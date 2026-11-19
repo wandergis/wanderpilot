@@ -1,0 +1,12 @@
+{
+  "en": {
+    "name": "Plan",
+    "description": "Plan card and floating dock driven by the bundled todo tool.",
+    "ui.plan.float": "Plan"
+  },
+  "zh-CN": {
+    "name": "计划",
+    "description": "由内置 todo 工具驱动的计划卡片与浮动面板。",
+    "ui.plan.float": "计划"
+  }
+}

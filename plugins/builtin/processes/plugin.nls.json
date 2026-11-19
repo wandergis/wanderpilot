@@ -1,0 +1,16 @@
+{
+  "en": {
+    "name": "Processes",
+    "description": "Always-visible activity strip backed by the pi-processes extension: list, inspect output, start and stop.",
+    "cmd.processes.open": "Processes",
+    "cmd.processes.open.desc": "Focus the background process activity strip",
+    "ui.processes.activity": "Processes"
+  },
+  "zh-CN": {
+    "name": "进程",
+    "description": "始终可见的活动条，由 pi-processes 扩展驱动：列表、查看输出、启动与停止。",
+    "cmd.processes.open": "进程",
+    "cmd.processes.open.desc": "聚焦后台进程活动条",
+    "ui.processes.activity": "进程"
+  }
+}

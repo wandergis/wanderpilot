@@ -1,0 +1,30 @@
+{
+  "id": "gruvbox-light",
+  "name": "Gruvbox Light",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#fbf1c7",
+    "sidebar": "#f5ebc3",
+    "panel": "#f2e9c0",
+    "panelRaised": "#ede3bc",
+    "border": "rgba(60, 56, 54, 0.14)",
+    "borderStrong": "rgba(60, 56, 54, 0.24)",
+    "text": "#3c3836",
+    "textMuted": "#7d7767",
+    "textDim": "#a7a087",
+    "accent": "#458588",
+    "accentContrast": "#ffffff",
+    "accentSoft": "rgba(69, 133, 136, 0.16)",
+    "success": "#98971a",
+    "warning": "#d79921",
+    "danger": "#cc241d",
+    "codeBg": "#f0e6be",
+    "selection": "rgba(98, 93, 83, 0.14)",
+    "shadow": "rgba(15, 18, 22, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "builtin.settings",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "settings.open",
+        "title": "%cmd.settings.open%",
+        "description": "%cmd.settings.open.desc%",
+        "keybinding": "Mod+,"
+      },
+      {
+        "id": "settings.theme",
+        "title": "%cmd.settings.theme%",
+        "description": "%cmd.settings.theme.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "settings.author",
+        "slot": "app.rail.bottom",
+        "title": "%ui.settings.author%",
+        "entry": "build/author.mjs",
+        "order": 10
+      },
+      {
+        "id": "settings",
+        "slot": "overlay",
+        "title": "%ui.settings%",
+        "entry": "build/settings.mjs",
+        "order": 20
+      },
+      {
+        "id": "settings.entry",
+        "slot": "app.rail.bottom",
+        "title": "%ui.settings.entry%",
+        "entry": "ui/entry.mjs",
+        "order": 20
+      }
+    ]
+  }
+}

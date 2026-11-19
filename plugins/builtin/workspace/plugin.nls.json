@@ -1,0 +1,24 @@
+{
+  "en": {
+    "name": "Workspace",
+    "description": "Projects header with the project count and a single add-folder action; workspace switching and worktree creation stay in commands.",
+    "cmd.workspace.open": "Open workspace folder",
+    "cmd.workspace.open.desc": "Choose a folder as the active workspace",
+    "cmd.workspace.switch": "Switch workspace",
+    "cmd.workspace.switch.desc": "Switch the active workspace to a path, or open the folder picker",
+    "cmd.workspace.worktree": "New worktree",
+    "cmd.workspace.worktree.desc": "Create a linked git worktree on a fresh branch and switch into it",
+    "ui.workspace.projects": "Projects"
+  },
+  "zh-CN": {
+    "name": "工作区",
+    "description": "显示项目数与单一添加文件夹动作的项目头部；切换工作区与创建 worktree 保留在命令中。",
+    "cmd.workspace.open": "打开工作区文件夹",
+    "cmd.workspace.open.desc": "选择一个文件夹作为当前工作区",
+    "cmd.workspace.switch": "切换工作区",
+    "cmd.workspace.switch.desc": "切换到指定路径的工作区，或打开文件夹选择器",
+    "cmd.workspace.worktree": "新建 worktree",
+    "cmd.workspace.worktree.desc": "在新分支上创建关联 git worktree 并切换过去",
+    "ui.workspace.projects": "项目"
+  }
+}

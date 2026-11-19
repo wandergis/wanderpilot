@@ -1,0 +1,30 @@
+{
+  "id": "nord",
+  "name": "Nord",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#2e3440",
+    "sidebar": "#333945",
+    "panel": "#363c48",
+    "panelRaised": "#3b414d",
+    "border": "rgba(216, 222, 233, 0.12)",
+    "borderStrong": "rgba(216, 222, 233, 0.22)",
+    "text": "#d8dee9",
+    "textMuted": "#9ea4b0",
+    "textDim": "#797f8a",
+    "accent": "#81a1c1",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(129, 161, 193, 0.16)",
+    "success": "#a3be8c",
+    "warning": "#ebcb8b",
+    "danger": "#d8dee9",
+    "codeBg": "#373d48",
+    "selection": "rgba(198, 202, 208, 0.2)",
+    "shadow": "rgba(0, 0, 0, 0.45)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

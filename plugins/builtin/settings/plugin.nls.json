@@ -1,0 +1,24 @@
+{
+  "en": {
+    "name": "Settings",
+    "description": "Unified settings: runtime, appearance, models, tools, shortcuts and about.",
+    "cmd.settings.open": "Open settings",
+    "cmd.settings.open.desc": "Theme, model and workspace configuration",
+    "cmd.settings.theme": "Change theme",
+    "cmd.settings.theme.desc": "Open the appearance settings",
+    "ui.settings": "Settings",
+    "ui.settings.entry": "Settings",
+    "ui.settings.author": "About the author"
+  },
+  "zh-CN": {
+    "name": "设置",
+    "description": "统一设置：运行时、外观、模型、工具、快捷键与关于。",
+    "cmd.settings.open": "打开设置",
+    "cmd.settings.open.desc": "主题、模型与工作区配置",
+    "cmd.settings.theme": "切换主题",
+    "cmd.settings.theme.desc": "打开外观设置",
+    "ui.settings": "设置",
+    "ui.settings.entry": "设置",
+    "ui.settings.author": "关于作者"
+  }
+}

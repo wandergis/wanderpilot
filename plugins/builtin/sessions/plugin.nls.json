@@ -1,0 +1,34 @@
+{
+  "en": {
+    "name": "Sessions",
+    "description": "Session list, creation and lifecycle controls.",
+    "cmd.session.new": "New session",
+    "cmd.session.new.desc": "Start a fresh Pi conversation",
+    "cmd.session.search": "Search sessions",
+    "cmd.session.search.desc": "Filter the session list",
+    "cmd.session.history": "Session history",
+    "cmd.session.history.desc": "Rewind to an earlier message or fork the conversation",
+    "cmd.session.switch": "Switch session",
+    "cmd.session.switch.desc": "Jump to any session across recent projects",
+    "ui.sessions.actions": "Session actions",
+    "ui.sessions.list": "Sessions",
+    "ui.sessions.history": "Session history",
+    "ui.sessions.switch": "Switch session"
+  },
+  "zh-CN": {
+    "name": "会话",
+    "description": "会话列表、创建与生命周期控制。",
+    "cmd.session.new": "新建会话",
+    "cmd.session.new.desc": "开始一段新的 Pi 对话",
+    "cmd.session.search": "搜索会话",
+    "cmd.session.search.desc": "筛选会话列表",
+    "cmd.session.history": "会话历史",
+    "cmd.session.history.desc": "回退到较早消息或分叉对话",
+    "cmd.session.switch": "切换会话",
+    "cmd.session.switch.desc": "跳转到最近项目中的任意会话",
+    "ui.sessions.actions": "会话操作",
+    "ui.sessions.list": "会话",
+    "ui.sessions.history": "会话历史",
+    "ui.sessions.switch": "切换会话"
+  }
+}

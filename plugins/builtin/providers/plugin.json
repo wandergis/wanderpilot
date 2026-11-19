@@ -1,0 +1,59 @@
+{
+  "id": "builtin.providers",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "providers.open",
+        "title": "%cmd.providers.open%",
+        "description": "%cmd.providers.open.desc%"
+      },
+      {
+        "id": "providers.add",
+        "title": "%cmd.providers.add%",
+        "description": "%cmd.providers.add.desc%"
+      },
+      {
+        "id": "providers.apply",
+        "title": "%cmd.providers.apply%",
+        "description": "%cmd.providers.apply.desc%",
+        "palette": false
+      },
+      {
+        "id": "providers.probe",
+        "title": "%cmd.providers.probe%",
+        "description": "%cmd.providers.probe.desc%",
+        "palette": false
+      },
+      {
+        "id": "providers.list",
+        "title": "%cmd.providers.list%",
+        "description": "%cmd.providers.list.desc%",
+        "palette": false
+      },
+      {
+        "id": "providers.save",
+        "title": "%cmd.providers.save%",
+        "description": "%cmd.providers.save.desc%",
+        "palette": false
+      },
+      {
+        "id": "providers.remove",
+        "title": "%cmd.providers.remove%",
+        "description": "%cmd.providers.remove.desc%",
+        "palette": false
+      },
+      {
+        "id": "providers.import",
+        "title": "%cmd.providers.import%",
+        "description": "%cmd.providers.import.desc%",
+        "palette": false
+      }
+    ]
+  }
+}

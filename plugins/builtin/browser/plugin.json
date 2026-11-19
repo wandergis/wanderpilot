@@ -1,0 +1,42 @@
+{
+  "id": "builtin.browser",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "browser.open",
+        "title": "%cmd.browser.open%",
+        "description": "%cmd.browser.open.desc%"
+      },
+      {
+        "id": "browser.devtools",
+        "title": "%cmd.browser.devtools%",
+        "description": "%cmd.browser.devtools.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "browser.panel",
+        "slot": "right.panel",
+        "title": "%ui.browser.panel%",
+        "entry": "ui/browser.mjs",
+        "order": 30
+      }
+    ],
+    "chatBlocks": [
+      {
+        "id": "browser.shot",
+        "entry": "ui/shot.mjs",
+        "order": 20,
+        "tools": [
+          "browser_screenshot"
+        ]
+      }
+    ]
+  }
+}

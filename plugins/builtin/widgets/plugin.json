@@ -1,0 +1,21 @@
+{
+  "id": "builtin.widgets",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "chatBlocks": [
+      {
+        "id": "widget.card",
+        "entry": "build/widget.mjs",
+        "order": 2,
+        "tools": ["show_widget"],
+        "standalone": true,
+        "streamArgs": true
+      }
+    ]
+  }
+}

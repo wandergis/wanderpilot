@@ -1,0 +1,30 @@
+{
+  "id": "nord-light",
+  "name": "Nord Light",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#e5e9f0",
+    "sidebar": "#e0e4eb",
+    "panel": "#dee2e9",
+    "panelRaised": "#d9dde5",
+    "border": "rgba(65, 72, 88, 0.14)",
+    "borderStrong": "rgba(65, 72, 88, 0.24)",
+    "text": "#414858",
+    "textMuted": "#797f8c",
+    "textDim": "#9da2ad",
+    "accent": "#81a1c1",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(129, 161, 193, 0.16)",
+    "success": "#414858",
+    "warning": "#414858",
+    "danger": "#bf616a",
+    "codeBg": "#dbdfe7",
+    "selection": "rgba(219, 224, 234, 0.14)",
+    "shadow": "rgba(15, 18, 22, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

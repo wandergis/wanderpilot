@@ -1,0 +1,30 @@
+{
+  "id": "builtin.plan",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "ui": [
+      {
+        "id": "plan.float",
+        "slot": "chat.floating",
+        "title": "%ui.plan.float%",
+        "entry": "build/plan-panel.mjs",
+        "order": 10
+      }
+    ],
+    "chatBlocks": [
+      {
+        "id": "plan.card",
+        "entry": "build/plan.mjs",
+        "order": 5,
+        "tools": [
+          "todo"
+        ]
+      }
+    ]
+  }
+}

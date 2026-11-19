@@ -1,0 +1,10 @@
+{
+  "en": {
+    "name": "Plugin Authoring",
+    "description": "Bundled skill that teaches the agent to extend the workbench with new plugins."
+  },
+  "zh-CN": {
+    "name": "插件开发",
+    "description": "内置技能：教 agent 用插件扩展工作台，完成自举开发。"
+  }
+}

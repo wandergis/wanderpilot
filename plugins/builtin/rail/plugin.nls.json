@@ -1,0 +1,12 @@
+{
+  "en": {
+    "name": "Activity Rail",
+    "description": "Leftmost activity rail: conversations, search, history and the command palette.",
+    "ui.rail.top": "Activity rail"
+  },
+  "zh-CN": {
+    "name": "活动栏",
+    "description": "最左侧活动栏：会话、搜索、历史与命令面板。",
+    "ui.rail.top": "活动栏"
+  }
+}

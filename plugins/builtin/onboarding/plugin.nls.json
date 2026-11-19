@@ -1,0 +1,16 @@
+{
+  "en": {
+    "name": "Setup",
+    "description": "Connects a model provider on first launch so the workbench can chat.",
+    "cmd.onboarding.open": "Connect a model provider",
+    "cmd.onboarding.open.desc": "Open the first-run guide for adding a model provider",
+    "ui.onboarding": "Connect a model"
+  },
+  "zh-CN": {
+    "name": "初始设置",
+    "description": "首次启动时引导连接模型提供商，让工作台可以直接对话。",
+    "cmd.onboarding.open": "连接模型提供商",
+    "cmd.onboarding.open.desc": "打开添加模型提供商的首次使用引导",
+    "ui.onboarding": "连接模型"
+  }
+}

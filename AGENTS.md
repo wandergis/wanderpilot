@@ -1,0 +1,146 @@
+# Pi Workbench · Agent Guide
+
+本文件只记录 agent 改动本仓库时必须知道的约束、入口与验证方式。产品能力、截图和
+验证故事以 `README.md` / `README.zh-CN.md` 为准；架构细节见 `docs/`，不要在这里重复。
+
+## 项目边界
+
+- 纯本地桌面应用：不引入后端服务、账号体系、付费、云同步、沙箱、容器或 VM。
+- Pi 只通过公开 SDK 使用：不修改、不 fork `@earendil-works/pi-coding-agent`，也不破坏
+  extensions / skills / MCP / custom provider / themes 五类原生能力的兼容。
+- `~/.pi`、`~/.agents` 及用户其他 Pi 配置只读；不要写入、迁移或“顺手修复”。
+- 禁止向 GitHub 等公网托管推送代码；只做本地 git。提交信息用中文约定式：
+  `类型(范围): 描述`（`feat` / `fix` / `docs` / `refactor` / `test` / `chore`）。
+- 只改与当前任务相关的文件；不要做无关重构或顺手优化。
+
+## 分支与提交
+
+- 集成分支是 `dev`：新改动先走功能分支，再 `merge --ff-only` 到 `dev`。
+- `master` 暂时冻结：不要提交、合并或推送；只有用户明确要求时才恢复。
+
+## 常用命令
+
+```bash
+pnpm install
+pnpm rebuild:native          # node-pty 对齐 Electron 43，仅首次或升级后需要
+
+pnpm typecheck
+pnpm lint
+pnpm test                    # vitest，测试文件与被测代码同目录
+pnpm build                   # typecheck + 构建插件 + Electron 三端构建
+pnpm dev                     # 开发模式；默认网关 http://127.0.0.1:3425/v1
+```
+
+本地真实会话环境：
+
+```bash
+export OPENAI_BASE_URL=http://127.0.0.1:3425/v1
+export OPENAI_API_KEY=magpie
+# 默认模型 workbench/qoder/dfmodel
+```
+
+打包与端到端：
+
+```bash
+pnpm e2e
+node scripts/smoke-packaged.mjs
+
+# 分发：插件打包 + 混淆 + Electron fuses，产出 .app 与 DMG
+pnpm dist
+DMG_PASSWORD='…' pnpm dist:encrypted
+
+# 分发层说明与签名/公证变量见 docs/distribution.md
+
+# `pnpm package` 在拉取 Electron 超时时改用本地 dist：
+pnpm exec electron-builder --mac dir --publish never \
+  -c.electronDist=$PWD/node_modules/electron/dist
+```
+
+- Electron 固定 `43.3.0`；不要自行升级来“试试看”。
+- 网络拉取 Electron 失败时可加
+  `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`。
+- Playwright 临时脚本放在 `.workbench/`（已被 gitignore），用 `tty=true` 运行；
+  正式证据脚本放 `scripts/`。
+
+## 代码地图
+
+```text
+apps/desktop          Electron main / preload / React renderer
+packages/plugin-api   公开契约唯一来源：manifest、类型、主题 token、i18n
+packages/plugin-host  插件发现、清单校验、生命周期、主题与贡献注册表
+packages/pi-bridge    Pi SDK 引擎、事件映射、原生资源发现、危险命令拦截
+plugins/builtin       工作台自身能力，全部以插件实现
+plugins/example-focus 第三方插件示例（主题 / UI / 命令 / agent 能力）
+scripts               插件打包、e2e、打包冒烟、headless Pi
+docs                  architecture / pi-integration / plugin-api / generative-ui / runtime / evidence
+```
+
+新增或修改插件能力时：
+
+- 契约、类型与校验集中在 `packages/plugin-api`；同步更新 `docs/plugin-api.md`。
+- 工作台自身功能也必须走插件，不要在 React 外壳里新增硬编码功能入口。
+- 内置插件目录结构固定：`plugin.json`、`main.mjs`（主进程/agent 侧）、`ui/*.mjs`
+  （渲染侧）。UI 入口 import npm 包时，manifest 必须指向 `scripts/build-plugins.mjs`
+  产出的 `build/<name>.mjs`，不要直接引用 `node_modules`。
+- 新插件至少覆盖：manifest 校验、加载/卸载、贡献注册或事件映射之一；复杂逻辑必须有测试。
+
+## 渲染与设计约束
+
+- 颜色、字体、间距优先使用主题 token；不要在组件里硬编码品牌色。
+- 页内子视图用 tab / 分段控件切换，不要用按钮跳另一个全屏页；切换保留列表、搜索与折叠
+  状态，只有「新建会话」这类完成性动作才离开当前页。
+- 整页视觉契约见 `docs/ui-conventions.md`；新增页面必须复用
+  `plugins/builtin/shared/page.mjs` 的 `PAGE_CSS` / `pageHeader()` / `sectionHeader()`，
+  不要复制页头样式。
+- 禁止用 emoji 当 UI 图标；图标用 Lucide 或内联 SVG。
+- 禁止 Inter / Roboto / Arial / 系统默认字体栈、白底紫色渐变等模板风。
+  UI 字体是 IBM Plex Sans + 平台中文字体回退，终端使用 Nerd Font 回退链。
+- 所有用户可见文案走 i18n：React 用 `useT()`；插件用 `api.i18n.scope` 读自己
+  `ui/locales.mjs` 的词条（缺失语言回退英文，再回退核心词库）。核心词库
+  `packages/plugin-api/src/i18n.ts` 只放外壳与跨插件通用文案，新增 key 必须同时补
+  `EN_MESSAGES` 与 `ZH_CN_MESSAGES`，否则 typecheck 会失败。
+- 工具名、命令 id、模型 id、文件路径保持原文，不翻译；插件清单里的命令标题
+  （`plugin.json` 的 `title`）仍是英文，属于待办项。
+- 危险命令护栏是 UX 拦截而非安全边界；不要把它描述成沙箱或权限系统。
+
+## 验证与证据
+
+改动后的默认顺序：
+
+1. 先跑最相关的单测或聚焦脚本。
+2. `pnpm typecheck`。
+3. `pnpm lint`。
+4. `pnpm test`。
+5. 涉及构建产物时跑 `pnpm build`；涉及真实 Pi 行为时启动一次应用。
+
+- UI 改动必须用**当前构建**重新截图，不能复用旧产物；只更新相关截图，不做全量重拍。
+- 截图放 `docs/evidence/`，命令输出追加到 `docs/evidence/checks.txt`。
+- 行为或能力变化同步更新中英文 README 的对应段落与验证数量。
+- 失败先读应用 console / 日志再重试；同类失败出现两次就停下来换思路。
+- **默认不跑全量回归**：`pnpm e2e`、`node scripts/smoke-packaged.mjs` 只在跨模块行为变化、
+  打包/签名链路改动、发布前才跑，跑之前先说明理由；其余情况只跑相关脚本与单测，别用全量当保险。
+- 打包验证优先用便宜的手段：`electron-fuses read` 读 fuse 位、`hdiutil attach` 看产物结构、
+  启动一次应用看日志，够用就别起整套冒烟。
+- `pnpm e2e` 失败时只复现失败的那一步（或那条断言），不要用“再跑一遍全量 e2e”
+  当回归手段；它一次要重拍几十张截图，成本高且会掩盖真正的失败点。
+
+## 已知坑
+
+- `@pierre/diffs` 的 Shiki 目录在构建时被裁剪；新界面必须保持
+  `preferredHighlighter: "highlights"`，否则没有语法定义。
+- 插件 UI 的 `build/*.mjs` 不会被 HMR 重建：改完 `plugins/*/ui/*.mjs` 要重启
+  `pnpm dev`（启动时会先跑 `build:plugins`）或单独执行 `pnpm build:plugins`，否则应用还在用旧卡片。
+- 工作台数据目录由 `PI_WORKBENCH_DATA_DIR` 控制；e2e 用独立目录，避免污染真实设置。
+- 原生发现用 `PI_WORKBENCH_NATIVE=off` 保证测试确定性。
+- 变更快照只覆盖 `write` / `edit`，且跳过 400 KB 以上文件；不要假设任意工具都可回滚。
+- pnpm 默认跳过 `node-pty` 的安装脚本，回落到 `prebuilds/`，那里 `spawn-helper` 无执行权限，开终端直接
+  `posix_spawnp failed`；首次安装后必须跑 `pnpm rebuild:native`。
+- pnpm 缺失用 `corepack enable` 补（不要 sudo，也不要 `npm i -g`）；版本由 `packageManager`
+  字段决定。
+- 安装型插件的主模块运行在 Electron `utilityProcess`：宿主侧是
+  `apps/desktop/src/main/plugin-worker-host.ts`，worker 入口
+  `apps/desktop/src/main/plugin-worker.mjs` 通过 `extraResources` 复制到包内。改消息协议要同时改
+  两端，并保证工具结果/Provider 数据可结构化克隆；内置插件仍走进程内 `activateMain`。
+- `asarUnpack` 除了 `.node`/`.dylib`，还要覆盖从 `app.asar.unpacked` 加载的包的裸依赖：
+  `@ff-labs/pi-fff → @ff-labs/fff-node → ffi-rs` 这条链缺了 `node_modules/ffi-rs/**` 会
+  静默退回 `@ff-labs/fff-bun`，报 `Cannot find module 'bun:ffi'`。不需要因此内置 Bun。

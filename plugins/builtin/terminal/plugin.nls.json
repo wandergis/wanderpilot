@@ -1,0 +1,24 @@
+{
+  "en": {
+    "name": "Terminal",
+    "description": "Multiple persistent PTY shells with tabs, restart/clear and workspace process control.",
+    "cmd.terminal.run": "Run in terminal",
+    "cmd.terminal.run.desc": "Run a shell command in the workspace",
+    "cmd.terminal.stop": "Stop terminal command",
+    "cmd.terminal.stop.desc": "Stop the most recent running command",
+    "cmd.terminal.new": "New terminal",
+    "cmd.terminal.new.desc": "Open another persistent shell tab",
+    "ui.terminal.panel": "Terminal"
+  },
+  "zh-CN": {
+    "name": "终端",
+    "description": "多个持久 PTY shell 标签页，支持重启/清屏与工作区进程控制。",
+    "cmd.terminal.run": "在终端运行",
+    "cmd.terminal.run.desc": "在工作区运行一条 shell 命令",
+    "cmd.terminal.stop": "停止终端命令",
+    "cmd.terminal.stop.desc": "停止最近运行的命令",
+    "cmd.terminal.new": "新建终端",
+    "cmd.terminal.new.desc": "再打开一个持久 shell 标签页",
+    "ui.terminal.panel": "终端"
+  }
+}

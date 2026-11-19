@@ -1,0 +1,2510 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import {
+  createAgentSession,
+  createCodemodeExtension,
+  createMcpExtension,
+  createToolSearchExtension,
+  DefaultResourceLoader,
+  ModelRuntime,
+  SessionManager,
+  SettingsManager,
+  VERSION,
+  type AgentSession,
+  type ExtensionAPI,
+  type ExtensionFactory,
+  isToolCallEventType,
+} from "@earendil-works/pi-coding-agent";
+import { listSessionsCached } from "./session-cache";
+import type { PluginHost } from "@pi-workbench/plugin-host";
+import type {
+  AgentContextInfo,
+  ApprovalDecision,
+  ApprovalRequest,
+  ChatItem,
+  DelegateStep,
+  DelegateTaskInput,
+  DelegateTaskResult,
+  FileDiff,
+  Locale,
+  McpServerDetail,
+  McpServerInput,
+  PiCommandInfo,
+  PromptImage,
+  ProviderSummary,
+  ProcessCommandResult,
+  ProcessInfoSummary,
+  ProcessOutputLine,
+  SessionCheckpoint,
+  SessionChange,
+  SessionSummary,
+  SkillSummary,
+  SubagentRun,
+} from "@pi-workbench/plugin-api";
+import { Type } from "typebox";
+import { approvalFor, resolveApproval } from "./approval";
+import { runToolMiddlewareAfter, runToolMiddlewareBefore } from "./tool-middleware";
+import {
+  collectContextInjections,
+  collectProviderHeaders,
+  hasHook,
+  rewriteProviderPayload,
+  runBeforeCompactHooks,
+  runHookObservers,
+  summarizeContextMessages,
+} from "./plugin-hooks";
+import { assemblePiCommands, collectPiCommandSources } from "./commands";
+import { buildPrompt, stripPromptContext, type PromptInput } from "./context";
+import { withReplyLanguage } from "./reply-language";
+import { createFileDiff } from "./diff";
+import { isPlaceholderModel } from "./models";
+import { mcpToolsFor } from "./mcp-tools";
+import { estimateContextBreakdown } from "./context-usage";
+import {
+  assertMcpServerName,
+  assertValidMcpEntry,
+  parseMcpJsonInput,
+  splitCommandLine,
+} from "./mcp-json";
+import {
+  applyUiEvent,
+  contentToText,
+  createPiEventMapper,
+  displayUserPrompt,
+  toolImagesFromSession,
+  transcriptFromBranch,
+  type PiEventMapper,
+  type PiUiEvent,
+} from "./events";
+import { discoverNativePiResources, type NativePiResources } from "./native";
+import { PromptQueue } from "./queue";
+import {
+  questionnaireForDialog,
+  describeAnswer,
+  findRunningQuestionnaire,
+  type QuestionnaireQuestion,
+  type QuestionnaireState,
+} from "./questionnaire";
+import {
+  reduceSubagentEvent,
+  subagentSignature,
+  trimSubagentRuns,
+} from "./subagents";
+import {
+  isSubagentOutputPath,
+  parseSubagentChat,
+  subagentOutputPath,
+} from "./subagent-transcript";
+import {
+  attachCheckpoints,
+  createTurnDraft,
+  recordTurnFile,
+  summarizeTurn,
+  toStoredCheckpoint,
+  type StoredTurnCheckpoint,
+  type TurnFileSnapshot,
+  type TurnDraft,
+} from "./checkpoints";
+import { revertHunkText } from "./hunks";
+import {
+  acquireModelRuntime,
+  releaseModelRuntime,
+  type ModelRuntimeLease,
+} from "./runtime-pool";
+import { enabledHarnessSources, HARNESS_PACKAGES, resolvePackageRoot } from "./harness";
+import { skillOriginOf } from "./skill-origin";
+import {
+  createWorkbenchUiContext,
+  type WorkbenchDialogRequest,
+} from "./ui-context";
+
+export interface ActiveModel {
+  provider: string;
+  id: string;
+  name: string;
+  active?: boolean;
+  input?: Array<"text" | "image">;
+  reasoning?: boolean;
+  contextWindow?: number;
+  maxTokens?: number;
+}
+
+export interface PiEngineState {
+  cwd: string;
+  profileDir: string;
+  sessionPath?: string;
+  sessionId?: string;
+  sessionName?: string;
+  status: "booting" | "idle" | "running" | "error";
+  error?: string;
+  model?: ActiveModel;
+  tools: string[];
+  skills: string[];
+  transcript: ChatItem[];
+  native: {
+    extensions: number;
+    skills: number;
+    themes: number;
+    prompts: number;
+    extensionPaths: string[];
+    skillPaths: string[];
+    themePaths: string[];
+    promptPaths: string[];
+    copied: string[];
+    diagnostics: string[];
+  };
+  /** Live pi-subagents fleet, oldest first. */
+  subagents: SubagentRun[];
+}
+
+export interface PiEngineOptions {
+  cwd: string;
+  appDataDir: string;
+  pluginHost: PluginHost;
+  /** Language the model should answer in; omitted keeps the prompt untouched. */
+  replyLanguage?: Locale;
+  includeNative?: boolean;
+  disabledSkills?: string[];
+  defaultModel?: { provider: string; id: string };
+  /** Attach this engine straight to an existing session instead of a fresh one. */
+  initialSessionId?: string;
+  /**
+   * Paint a restored transcript immediately and defer the Pi session boot
+   * (extension/package discovery is the expensive part) to the first prompt.
+   */
+  lazyRestore?: boolean;
+  onUiEvent: (event: PiUiEvent) => void;
+  onState: (state: PiEngineState) => void;
+  onSessionsChanged: () => void;
+  onModelChanged: (model: ActiveModel) => void;
+  onChanges?: (changes: SessionChange[]) => void;
+  onExtensionDialog?: (request: EngineDialogRequest) => void;
+  onExtensionDialogResolved?: (id: string) => void;
+  onApprovalRequest?: (
+    request: ApprovalRequest,
+    signal?: AbortSignal,
+  ) => Promise<ApprovalDecision>;
+}
+
+export type EngineDialogRequest = WorkbenchDialogRequest & { id: string };
+
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+function normalizePromptInput(input: string | PromptInput): PromptInput {
+  return typeof input === "string"
+    ? { text: input }
+    : { text: input.text, context: input.context, images: input.images, memory: input.memory };
+}
+
+function toImageContents(images: PromptInput["images"]) {
+  return images?.map((image) => ({
+    type: "image" as const,
+    data: image.data,
+    mimeType: image.mimeType,
+  }));
+}
+
+export class PiEngine {
+  private readonly cwd: string;
+  private readonly appDataDir: string;
+  private readonly sessionDir: string;
+  private readonly checkpointDir: string;
+  private readonly profileDir: string;
+  private readonly pluginHost: PluginHost;
+  private readonly includeNative: boolean;
+  private readonly defaultModel?: { provider: string; id: string };
+  private readonly initialSessionId?: string;
+  private readonly lazyRestore: boolean;
+  private readonly callbacks: Pick<
+    PiEngineOptions,
+    | "onUiEvent"
+    | "onState"
+    | "onSessionsChanged"
+    | "onModelChanged"
+    | "onChanges"
+    | "onExtensionDialog"
+    | "onExtensionDialogResolved"
+    | "onApprovalRequest"
+  >;
+  private native!: NativePiResources;
+  private replyLanguage?: Locale;
+  private session?: AgentSession;
+  private manager?: SessionManager;
+  private loader?: DefaultResourceLoader;
+  private unsubscribe?: () => void;
+  private mapper?: PiEventMapper;
+  private transcript: ChatItem[] = [];
+  private sessionSurfaced = false;
+  private status: PiEngineState["status"] = "booting";
+  private error?: string;
+  private bridgePi?: ExtensionAPI;
+  private eventBus?: ExtensionAPI["events"];
+  private runtimeLease?: ModelRuntimeLease;
+  private preferredModel?: { provider: string; id: string };
+  private modelsCache?: { at: number; models: ActiveModel[] };
+  private reloadQueued = false;
+  private readonly sessionAllowedRules = new Set<string>();
+  private readonly pendingEdits = new Map<
+    string,
+    { path: string; relativePath: string; before?: string }
+  >();
+  private readonly changes = new Map<string, SessionChange>();
+  /**
+   * The session-start content of every path the agent edits. Changes are shown
+   * against this baseline, so undoing one turn does not erase earlier work.
+   */
+  private readonly baselines = new Map<string, { relativePath: string; before?: string }>();
+  private readonly toolStartedAt = new Map<string, number>();
+  private readonly turnCheckpoints = new Map<string, StoredTurnCheckpoint>();
+  private readonly turnDrafts = new Map<string, TurnDraft>();
+  private currentTurnId?: string;
+  private readonly queue = new PromptQueue();
+  private draining = false;
+  private readonly disabledSkillDirs = new Set<string>();
+  /** Package roots whose skills count as plugin-provided, not custom paths. */
+  private harnessRoots: string[] = [];
+  private allSkills: SkillSummary[] = [];
+  /** Set while a restored session paints its transcript before the engine boots. */
+  private bootPromise?: Promise<void>;
+  private pendingManager?: SessionManager;
+  private restoredThinking?: string;
+  private restoredModel?: ActiveModel;
+  private breakdownCache?: { key: string; value: ReturnType<typeof estimateContextBreakdown> };
+  private disposed = false;
+  private dialogSeq = 0;
+  private readonly pendingDialogs = new Map<
+    string,
+    (value: string | boolean | undefined) => void
+  >();
+  private subagents: SubagentRun[] = [];
+  private subagentSignature = "";
+  private subagentTimer?: NodeJS.Timeout;
+  private subagentOff: Array<() => void> = [];
+  /** Question the currently open select/input dialog belongs to. */
+  private questionnaire?: QuestionnaireState;
+  private readonly dialogQuestions = new Map<
+    string,
+    { question: QuestionnaireQuestion; multiSelect: boolean }
+  >();
+
+  constructor(options: PiEngineOptions) {
+    this.cwd = resolve(options.cwd);
+    this.appDataDir = resolve(options.appDataDir);
+    for (const dir of options.disabledSkills ?? []) this.disabledSkillDirs.add(resolve(dir));
+    this.sessionDir = join(this.appDataDir, "sessions");
+    this.checkpointDir = join(this.appDataDir, "checkpoints");
+    this.profileDir = join(this.appDataDir, "agent");
+    this.pluginHost = options.pluginHost;
+    this.includeNative = options.includeNative ?? true;
+    this.defaultModel = options.defaultModel;
+    this.replyLanguage = options.replyLanguage;
+    this.initialSessionId = options.initialSessionId;
+    this.lazyRestore = options.lazyRestore ?? false;
+    this.callbacks = options;
+  }
+
+  /** Applies to the next run; the prompt addendum is rebuilt on every turn. */
+  setReplyLanguage(locale: Locale | undefined): void {
+    this.replyLanguage = locale;
+  }
+
+  async initialize(): Promise<void> {
+    await mkdir(this.sessionDir, { recursive: true });
+    await mkdir(this.checkpointDir, { recursive: true });
+    // rpiv-* extensions honor XDG_CONFIG_HOME; keep their state inside the
+    // workbench profile instead of writing to the user's ~/.config.
+    process.env.XDG_CONFIG_HOME = join(this.appDataDir, "config");
+    this.native = await discoverNativePiResources({
+      cwd: this.cwd,
+      profileDir: this.profileDir,
+      includeNative: this.includeNative,
+    });
+    this.sessionAllowedRules.clear();
+    process.env.PI_CODING_AGENT_DIR = this.profileDir;
+    if (this.initialSessionId) {
+      const existing = (await listSessionsCached(this.cwd, this.sessionDir)).find(
+        (session) => session.id === this.initialSessionId,
+      );
+      if (existing) {
+        this.sessionSurfaced = true;
+        const manager = SessionManager.open(existing.path, this.sessionDir, this.cwd);
+        this.manager = manager;
+        // Paint the stored conversation immediately; the loader and agent
+        // session boot in the background so switching never waits on scans.
+        this.transcript = this.decorateTranscript(
+          transcriptFromBranch(manager.getBranch(), this.cwd, {
+            sessionPath: existing.path,
+            lazyImages: true,
+          }),
+        );
+        this.restoredModel = await this.storedModel(manager);
+        if (this.lazyRestore) {
+          // Extensions and harness packages are the expensive part of a boot.
+          // Load just skills/prompts/themes so slash commands still work, and
+          // start the full Pi session on the first prompt.
+          this.loader = await this.createPreviewLoader();
+          this.pendingManager = manager;
+          this.status = "idle";
+          this.emitState();
+          return;
+        }
+        this.status = "booting";
+        this.emitState();
+        this.bootPromise = this.createSession(manager)
+          .catch((error) => {
+            this.error = error instanceof Error ? error.message : String(error);
+            this.status = "error";
+            this.emitState();
+          })
+          .finally(() => {
+            this.bootPromise = undefined;
+          });
+        return;
+      }
+    }
+    await this.createSession(SessionManager.create(this.cwd, this.sessionDir));
+  }
+
+  getState(): PiEngineState {
+    const sessionModel = this.session?.model
+      ? {
+          provider: this.session.model.provider,
+          id: this.session.model.id,
+          name: this.session.model.name ?? this.session.model.id,
+        }
+      : this.restoredModel;
+    return {
+      cwd: this.cwd,
+      profileDir: this.profileDir,
+      sessionPath: this.session?.sessionFile ?? this.manager?.getSessionFile(),
+      sessionId: this.session?.sessionId ?? this.manager?.getSessionId(),
+      sessionName: this.session?.sessionName
+        ? displayUserPrompt(this.session.sessionName)
+        : this.manager?.getSessionName(),
+      status: this.status,
+      error: this.error,
+      model: sessionModel,
+      tools: this.session
+        ? this.session.getAllTools().map((tool) => tool.name).sort()
+        : [],
+      skills: this.loader?.getSkills().skills.map((skill) => skill.name).sort() ?? [],
+      transcript: this.transcript,
+      native: {
+        extensions: this.native.extensionPaths.length,
+        skills: this.native.skillPaths.length,
+        themes: this.native.themes.length,
+        prompts: this.native.promptPaths.length,
+        extensionPaths: this.native.extensionPaths,
+        skillPaths: this.native.skillPaths,
+        themePaths: this.native.themePaths,
+        promptPaths: this.native.promptPaths,
+        copied: this.native.copied,
+        diagnostics: this.native.diagnostics,
+      },
+      subagents: trimSubagentRuns(this.subagents).map((run) => ({ ...run })),
+    };
+  }
+
+  /**
+   * Restored transcripts keep only a reference to each historical tool image;
+   * the renderer asks for the bytes when a card is actually opened.
+   */
+  async readTranscriptImages(sessionPath: string, callId: string): Promise<PromptImage[]> {
+    const target = resolve(sessionPath);
+    const rel = relative(resolve(this.sessionDir), target);
+    if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+      throw new Error("Session file is outside the workbench store");
+    }
+    const raw = await readFile(target, "utf8");
+    return toolImagesFromSession(raw, callId);
+  }
+
+  /** Live pi-subagents fleet for the activity strip. */
+  getSubagents(): SubagentRun[] {
+    return trimSubagentRuns(this.subagents).map((run) => ({ ...run }));
+  }
+
+  /**
+   * Reads the transcript pi-subagents streams for one agent. The path comes
+   * from the Agent tool result; the file is re-parsed on demand so the drawer
+   * shows fresh tool calls while the agent is still running.
+   */
+  async subagentChat(id: string): Promise<ChatItem[]> {
+    const path = subagentOutputPath(this.transcript, id);
+    if (!path || !isSubagentOutputPath(path, id)) return [];
+    try {
+      const raw = await readFile(path, "utf8");
+      return parseSubagentChat(raw);
+    } catch {
+      return [];
+    }
+  }
+
+  get transcriptItems(): ChatItem[] {
+    return this.transcript;
+  }
+
+  /** Cheap identity lookup for high-frequency event routing. */
+  get sessionId(): string | undefined {
+    return this.session?.sessionId ?? this.manager?.getSessionId();
+  }
+
+  /**
+   * Everything Pi would offer behind `/`: built-ins, extension commands,
+   * prompt templates and skills. Skills stay filtered by the workbench's
+   * enable/disable state because the resource loader already dropped them.
+   */
+  listPiCommands(): PiCommandInfo[] {
+    // A lazily restored session has a preview loader but no session yet; its
+    // skills and prompts are already known, so the slash menu must not wait
+    // for the first prompt to show them. Extension commands do need the
+    // running session and appear once it boots.
+    return assemblePiCommands(
+      collectPiCommandSources({ session: this.session, loader: this.loader }),
+    );
+  }
+
+  listChanges(): SessionChange[] {
+    return [...this.changes.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+
+  getChange(path: string): SessionChange | undefined {
+    return this.changes.get(resolve(path));
+  }
+
+  /**
+   * Reverts a single hunk of a tracked diff. The file must still match the
+   * `after` snapshot, so a stale review can never write over newer edits.
+   */
+  async revertHunk(relativePath: string, index: number): Promise<SessionChange | undefined> {
+    const absolute = resolve(this.cwd, relativePath);
+    const rel = relative(this.cwd, absolute);
+    if (rel.startsWith("..") || isAbsolute(rel)) {
+      throw new Error("This change is outside the workspace.");
+    }
+    const change = this.changes.get(absolute);
+    if (!change) throw new Error("This file has no tracked change in the current session.");
+    const diff = change.diff;
+    if (diff.truncated || diff.after === undefined) {
+      throw new Error("This diff is too large for hunk-level revert; revert the whole file instead.");
+    }
+    const hunk = diff.hunks[index];
+    if (!hunk) throw new Error(`Unknown hunk: ${index}`);
+    const current = await readFile(absolute, "utf8");
+    if (current !== diff.after) {
+      throw new Error("The file changed on disk since this diff. Reopen the review to refresh.");
+    }
+    const next = revertHunkText(current, hunk);
+    if (next === current) throw new Error("This hunk is already reverted.");
+    await writeFile(absolute, next, "utf8");
+
+    const baseline = this.baselines.get(absolute) ?? {
+      relativePath,
+      before: diff.before,
+    };
+    const nextDiff = createFileDiff(relativePath, baseline.before, next);
+    if (!nextDiff) {
+      this.changes.delete(absolute);
+    } else {
+      this.changes.set(absolute, {
+        path: absolute,
+        relativePath,
+        status: nextDiff.status,
+        additions: nextDiff.additions,
+        deletions: nextDiff.deletions,
+        updatedAt: Date.now(),
+        diff: nextDiff,
+      });
+    }
+    this.callbacks.onChanges?.(this.listChanges());
+    return this.changes.get(absolute);
+  }
+
+  forgetChange(path: string): void {
+    if (this.changes.delete(resolve(path))) {
+      this.callbacks.onChanges?.(this.listChanges());
+    }
+  }
+
+  /** Turns that changed files, newest first, for the active session. */
+  listTurnCheckpoints(): Array<{
+    id: string;
+    text: string;
+    createdAt: number;
+    files: ReturnType<typeof summarizeTurn>;
+  }> {
+    return [...this.turnCheckpoints.values()]
+      .sort((left, right) => right.createdAt - left.createdAt)
+      .map((checkpoint) => ({
+        id: checkpoint.id,
+        text: checkpoint.text,
+        createdAt: checkpoint.createdAt,
+        files: summarizeTurn(checkpoint.files),
+      }));
+  }
+
+  /**
+   * Restores every file a turn touched to its content at the start of that
+   * turn. Files the turn created are removed. Runs synchronously relative to
+   * the agent, so it refuses while a turn is streaming.
+   */
+  async restoreTurn(turnId: string): Promise<ReturnType<typeof summarizeTurn>> {
+    if (this.status === "running") {
+      throw new Error("Stop the running turn before restoring files.");
+    }
+    const checkpoint = this.turnCheckpoints.get(turnId);
+    if (!checkpoint || checkpoint.files.length === 0) {
+      throw new Error("This turn has no tracked file changes to restore.");
+    }
+    for (const file of checkpoint.files) {
+      const target = resolve(this.cwd, file.relativePath);
+      const rel = relative(this.cwd, target);
+      if (rel.startsWith("..") || isAbsolute(rel)) continue;
+      if (file.before === undefined) {
+        await rm(target, { force: true });
+      } else {
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, file.before, "utf8");
+      }
+      await this.refreshChangeAfterRestore(target, file.relativePath);
+    }
+    const summary = summarizeTurn(checkpoint.files);
+    this.turnCheckpoints.delete(turnId);
+    await this.saveCheckpoints();
+    this.apply({
+      type: "notice",
+      text: `Restored ${summary.length} file${summary.length === 1 ? "" : "s"} from this turn.`,
+      tone: "success",
+    });
+    this.apply({ type: "turn-files", id: turnId, undone: true });
+    this.callbacks.onChanges?.(this.listChanges());
+    this.emitState();
+    return summary;
+  }
+
+  /**
+   * Runs a task in a child Pi session. The child owns a fresh conversation and
+   * context window, shares the workspace, model and skills, and gets no plugin
+   * tools — so `delegate_task` cannot recurse. Progress streams back through
+   * the tool card; the parent keeps its own transcript untouched.
+   */
+  async delegate(
+    input: DelegateTaskInput,
+    onUpdate?: (text: string) => void,
+  ): Promise<DelegateTaskResult> {
+    const task = input.task.trim();
+    if (!task) throw new Error("delegate_task needs a task.");
+    const subagentDir = join(this.appDataDir, "subagents");
+    await mkdir(subagentDir, { recursive: true });
+
+    const session = await this.createChildSession(subagentDir);
+
+    const steps: DelegateStep[] = [];
+    const running = new Map<string, { name: string; summary: string; startedAt: number }>();
+    const unsubscribe = session.subscribe((event) => {
+      if (event.type === "tool_execution_start") {
+        if (steps.length >= MAX_DELEGATE_STEPS) return;
+        const summary = progressTarget(event.args);
+        const step: DelegateStep = {
+          name: event.toolName,
+          summary,
+          status: "running",
+        };
+        steps.push(step);
+        running.set(event.toolCallId, {
+          name: event.toolName,
+          summary,
+          startedAt: Date.now(),
+        });
+        onUpdate?.(`→ ${event.toolName}${summary ? ` ${summary}` : ""}`);
+        return;
+      }
+      if (event.type === "tool_execution_end") {
+        const pending = running.get(event.toolCallId);
+        if (!pending) return;
+        running.delete(event.toolCallId);
+        const step = steps.find(
+          (entry) =>
+            entry.status === "running" &&
+            entry.name === pending.name &&
+            entry.summary === pending.summary,
+        );
+        if (step) {
+          step.status = event.isError ? "error" : "ok";
+          step.durationMs = Date.now() - pending.startedAt;
+        }
+        if (event.isError) {
+          onUpdate?.(`✗ ${pending.name}${pending.summary ? ` ${pending.summary}` : ""}`);
+        }
+      }
+    });
+
+    const abort = () => void session.abort();
+    input.signal?.addEventListener("abort", abort, { once: true });
+    try {
+      const prompt = input.context?.trim()
+        ? `${task}\n\nContext from the parent agent:\n${input.context.trim()}`
+        : task;
+      await session.prompt(prompt);
+      const text = session.getLastAssistantText()?.trim() ?? "";
+      return {
+        text: text || "The subagent finished without a written answer.",
+        sessionId: session.sessionId,
+        steps,
+      };
+    } finally {
+      input.signal?.removeEventListener("abort", abort);
+      unsubscribe();
+      session.dispose();
+    }
+  }
+
+  /**
+   * Runs an unattended prompt in a child session stored in the normal session
+   * folder, so the run shows up in the sidebar like any other conversation.
+   * The active session and composer are left alone.
+   */
+  async runAutomation(input: {
+    name: string;
+    prompt: string;
+  }): Promise<{ sessionId: string; text: string }> {
+    if (this.status === "running") {
+      throw new Error("Wait for the current turn to finish before running an automation.");
+    }
+    const session = await this.createChildSession(this.sessionDir);
+    session.setSessionName(input.name);
+    try {
+      await session.prompt(input.prompt);
+      return {
+        sessionId: session.sessionId,
+        text: session.getLastAssistantText()?.trim() ?? "",
+      };
+    } finally {
+      session.dispose();
+      this.callbacks.onSessionsChanged?.();
+    }
+  }
+
+  private async createChildSession(sessionDir: string): Promise<AgentSession> {
+    const parent = this.requireSession();
+    const modelRuntime = await this.ensureModelRuntime();
+    const settingsManager = SettingsManager.inMemory(this.native.settings, {
+      projectTrusted: true,
+    });
+    const loader = new DefaultResourceLoader({
+      cwd: this.cwd,
+      agentDir: this.profileDir,
+      settingsManager,
+      additionalSkillPaths: [
+        ...new Set([
+          ...this.native.skillPaths,
+          ...this.pluginHost.getAgentContributions().skillPaths,
+        ]),
+      ],
+      additionalPromptTemplatePaths: this.native.promptPaths,
+      additionalThemePaths: this.native.themePaths,
+      extensionFactories: [this.createProviderOnlyFactory()],
+    });
+    await loader.reload();
+
+    const manager = SessionManager.create(this.cwd, sessionDir);
+    const { session } = await createAgentSession({
+      cwd: this.cwd,
+      agentDir: this.profileDir,
+      modelRuntime,
+      resourceLoader: loader,
+      sessionManager: manager,
+      settingsManager,
+      model: parent.model,
+      thinkingLevel: parent.thinkingLevel,
+    });
+    await session.bindExtensions({ mode: "json" });
+    return session;
+  }
+
+  async prompt(input: string | PromptInput): Promise<void> {
+    await this.waitForSession();
+    const normalized = normalizePromptInput(input);
+    if (this.status === "running") {
+      const queued = this.queue.push(normalized);
+      this.apply({
+        type: "user-queued",
+        id: queued.id,
+        text: normalized.text,
+        images: normalized.images,
+        timestamp: Date.now(),
+      });
+      this.emitState();
+      return;
+    }
+    await this.runTurn(normalized, `user-${Date.now()}`);
+  }
+
+  /**
+   * Delivers a message into the turn that is already running. Pi hands it to the
+   * model after the current tool calls finish, without aborting the run, so the
+   * user can correct course without losing work. Returns false when idle: the
+   * caller then sends a normal prompt instead.
+   */
+  async steer(input: string | PromptInput): Promise<boolean> {
+    if (this.status !== "running") return false;
+    const session = this.requireSession();
+    const normalized = normalizePromptInput(input);
+    await session.steer(buildPrompt(normalized), toImageContents(normalized.images));
+    this.apply({
+      type: "user-steer",
+      id: `steer-${Date.now()}`,
+      text: normalized.text,
+      images: normalized.images,
+      timestamp: Date.now(),
+    });
+    this.emitState();
+    return true;
+  }
+
+  private async runTurn(input: PromptInput, id: string): Promise<void> {
+    const session = this.requireSession();
+    const timestamp = Date.now();
+    const draft = createTurnDraft(id, input.text, timestamp);
+    this.turnDrafts.set(id, draft);
+    this.currentTurnId = id;
+    this.apply({
+      type: "user",
+      id,
+      text: input.text,
+      images: input.images,
+      timestamp,
+    });
+    this.status = "running";
+    this.emitState();
+    // Sessions are flushed to disk at turn end; surface the live thread now.
+    if (!this.sessionSurfaced) {
+      this.sessionSurfaced = true;
+      this.callbacks.onSessionsChanged?.();
+    }
+    try {
+      await session.prompt(buildPrompt(input), {
+        images: toImageContents(input.images),
+      });
+      this.status = "idle";
+      this.error = undefined;
+    } catch (error) {
+      this.status = "error";
+      this.error = error instanceof Error ? error.message : String(error);
+      this.apply({ type: "notice", text: this.error, tone: "error" });
+    } finally {
+      this.currentTurnId = undefined;
+      this.turnDrafts.delete(id);
+      const checkpoint =
+        draft.files.size > 0 ? toStoredCheckpoint(draft) : undefined;
+      if (checkpoint) {
+        this.turnCheckpoints.set(id, checkpoint);
+        this.pruneCheckpoints();
+        void this.saveCheckpoints();
+      }
+      this.apply({
+        type: "turn-files",
+        id,
+        files: checkpoint ? summarizeTurn(checkpoint.files) : undefined,
+      });
+      this.emitState();
+      this.callbacks.onSessionsChanged();
+      if (this.queue.size > 0 && this.status !== "error") void this.drainQueue();
+    }
+  }
+
+  private async drainQueue(): Promise<void> {
+    if (this.draining) return;
+    this.draining = true;
+    try {
+      while (this.queue.size > 0 && this.status !== "error") {
+        const next = this.queue.shift();
+        if (!next) break;
+        await this.runTurn(next.input, next.id);
+      }
+      if (this.status === "error" && this.queue.size > 0) {
+        const dropped = this.queue.clear();
+        this.apply({ type: "queue-cleared", count: dropped });
+        this.apply({
+          type: "notice",
+          text: `Discarded ${dropped} queued prompt${dropped === 1 ? "" : "s"} after an error.`,
+          tone: "warning",
+        });
+      }
+    } finally {
+      this.draining = false;
+    }
+  }
+
+  async abort(): Promise<void> {
+    const dropped = this.queue.clear();
+    await this.session?.abort();
+    if (dropped > 0) {
+      this.apply({ type: "queue-cleared", count: dropped });
+      this.apply({
+        type: "notice",
+        text: `Stopped. Discarded ${dropped} queued prompt${dropped === 1 ? "" : "s"}.`,
+        tone: "info",
+      });
+    }
+    this.status = "idle";
+    this.emitState();
+  }
+
+  cancelQueued(id: string): void {
+    if (!this.queue.remove(id)) return;
+    this.apply({ type: "queue-remove", id });
+    this.emitState();
+  }
+
+  reorderQueued(id: string, index: number): void {
+    if (!this.queue.move(id, index)) return;
+    this.apply({ type: "queue-reorder", id, index });
+    this.emitState();
+  }
+
+  contextInfo(): AgentContextInfo {
+    const session = this.session;
+    const usage = session?.getContextUsage();
+    const contextWindow =
+      usage?.contextWindow ??
+      session?.model?.contextWindow ??
+      this.restoredModel?.contextWindow ??
+      0;
+    const cacheKey = `${this.manager?.getEntryCount() ?? 0}:${usage?.tokens ?? "unknown"}`;
+    const cached = this.manager ? this.breakdownCache : undefined;
+    let breakdown = cached?.key === cacheKey ? cached.value : undefined;
+    if (!breakdown) {
+      // A lazily restored session has no live AgentSession yet; its manager
+      // still holds the projected messages, so the split works before the
+      // first prompt.
+      const messages =
+        this.manager?.buildSessionProjection().messages ?? session?.messages ?? [];
+      breakdown = estimateContextBreakdown({
+        messages,
+        tools: session?.getAllTools() ?? [],
+        activeToolNames: session?.getActiveToolNames(),
+        usageTokens: usage?.tokens ?? null,
+      });
+    }
+    if (this.manager && cached?.key !== cacheKey) {
+      this.breakdownCache = { key: cacheKey, value: breakdown };
+    }
+    const estimated = breakdown.parts.reduce((sum, part) => sum + part.tokens, 0);
+    const tokens = usage?.tokens ?? (estimated > 0 ? estimated : null);
+    const percent =
+      usage?.percent ??
+      (tokens !== null && contextWindow > 0 ? (tokens / contextWindow) * 100 : null);
+    const supportsThinking = session
+      ? session.supportsThinking()
+      : Boolean(this.restoredModel?.reasoning);
+    return {
+      tokens,
+      contextWindow,
+      percent,
+      thinkingLevel: session?.thinkingLevel ?? this.restoredThinking ?? "off",
+      thinkingLevels: session
+        ? supportsThinking
+          ? session.getAvailableThinkingLevels()
+          : []
+        : supportsThinking
+          ? [...THINKING_LEVELS]
+          : [],
+      supportsThinking,
+      estimated: usage?.tokens == null && estimated > 0,
+      ...breakdown,
+    };
+  }
+
+  async compact(instructions?: string): Promise<AgentContextInfo> {
+    await this.waitForSession();
+    const session = this.requireSession();
+    await session.compact(instructions);
+    this.emitState();
+    return this.contextInfo();
+  }
+
+  async setThinkingLevel(level: string): Promise<AgentContextInfo> {
+    if (!this.session) {
+      this.restoredThinking = level;
+      return this.contextInfo();
+    }
+    const session = this.requireSession();
+    session.setThinkingLevel(level as Parameters<AgentSession["setThinkingLevel"]>[0]);
+    return this.contextInfo();
+  }
+
+  listCheckpoints(): SessionCheckpoint[] {
+    const session = this.session;
+    if (!session) {
+      const manager = this.pendingManager ?? this.manager;
+      if (!manager) return [];
+      const checkpoints: SessionCheckpoint[] = [];
+      for (const raw of manager.getBranch()) {
+        const entry = raw as {
+          type?: string;
+          id?: string;
+          message?: { role?: string; content?: unknown };
+        };
+        if (entry.type !== "message" || !entry.message || typeof entry.id !== "string") continue;
+        if (entry.message.role !== "user") continue;
+        checkpoints.push({
+          id: entry.id,
+          text: stripPromptContext(contentToText(entry.message.content)),
+          index: checkpoints.length,
+        });
+      }
+      return checkpoints;
+    }
+    const branch = new Set(session.sessionManager.getBranch().map((entry) => entry.id));
+    return session
+      .getUserMessagesForForking()
+      .filter((entry) => branch.has(entry.entryId))
+      .map((entry, index) => ({
+        id: entry.entryId,
+        text: stripPromptContext(entry.text),
+        index,
+      }));
+  }
+
+  async rewind(entryId: string): Promise<string | undefined> {
+    await this.waitForSession();
+    const session = this.requireSession();
+    const dropped = this.queue.clear();
+    if (dropped > 0) this.apply({ type: "queue-cleared", count: dropped });
+    const result = await session.navigateTree(entryId, { summarize: false });
+    this.afterBranchChange(session);
+    return result.editorText ? stripPromptContext(result.editorText) : undefined;
+  }
+
+  async editPrompt(original: string, input: string | PromptInput): Promise<void> {
+    if (this.status === "running") {
+      throw new Error("Stop the running turn before editing an earlier message.");
+    }
+    const target = [...this.listCheckpoints()].reverse().find((entry) => entry.text === original);
+    if (!target) {
+      throw new Error(
+        "This message is not on the active branch anymore. Use Session history to pick a checkpoint.",
+      );
+    }
+    await this.rewind(target.id);
+    await this.prompt(input);
+  }
+
+  async fork(entryId: string): Promise<string> {
+    await this.waitForSession();
+    const session = this.requireSession();
+    const source = session.sessionFile;
+    if (!source) throw new Error("This session has not been saved yet; send a prompt first.");
+    const manager = SessionManager.forkFrom(source, this.cwd, this.sessionDir);
+    await this.createSession(manager);
+    const forked = this.requireSession();
+    await forked.navigateTree(entryId, { summarize: false });
+    this.afterBranchChange(forked);
+    return forked.sessionId;
+  }
+
+  listSkills(): SkillSummary[] {
+    return this.allSkills.map((skill) => ({ ...skill }));
+  }
+
+  /** Re-reads skill roots after the profile or project gained a new skill. */
+  async reloadSkills(): Promise<SkillSummary[]> {
+    if (this.loader) await this.loader.reload();
+    this.emitState();
+    return this.listSkills();
+  }
+
+  /**
+   * Skill roots that ship with the app: builtin plugin skills plus the bundled
+   * Pi ecosystem packages. A shipped build hides these from user-facing lists.
+   */
+  private bundledSkillRoots(): string[] {
+    const pluginSkills = this.pluginHost
+      .list()
+      .filter((plugin) => plugin.source === "builtin")
+      .flatMap((plugin) => plugin.contributions.skills);
+    const harnessRoots = HARNESS_PACKAGES.map((entry) => resolvePackageRoot(entry.name))
+      .filter((root): root is string => Boolean(root));
+    return [...pluginSkills, ...harnessRoots].map((root) => resolve(root));
+  }
+
+  private isBundledSkill(baseDir: string, roots: string[]): boolean {
+    const target = resolve(baseDir);
+    return roots.some((root) => {
+      const rel = relative(root, target);
+      return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+    });
+  }
+
+  async setSkillEnabled(baseDir: string, enabled: boolean): Promise<SkillSummary[]> {
+    const target = resolve(baseDir);
+    if (enabled) this.disabledSkillDirs.delete(target);
+    else this.disabledSkillDirs.add(target);
+    if (this.loader) await this.loader.reload();
+    this.allSkills = this.allSkills.map((skill) => ({
+      ...skill,
+      enabled: !this.disabledSkillDirs.has(resolve(skill.baseDir)),
+    }));
+    this.emitState();
+    return this.listSkills();
+  }
+
+  async listProviders(): Promise<ProviderSummary[]> {
+    const active = this.session?.model ?? this.restoredModel;
+    const result: ProviderSummary[] = [];
+    const config = await readJsonFile(join(this.profileDir, "models.json"));
+    const providers = isRecord(config?.providers)
+      ? config.providers
+      : isRecord(config)
+        ? Object.fromEntries(
+            Object.entries(config).filter(([, value]) => isRecord(value)),
+          )
+        : {};
+    for (const [id, entry] of Object.entries(providers)) {
+      if (!isRecord(entry)) continue;
+      const models = Array.isArray(entry.models) ? entry.models.length : 0;
+      result.push({
+        id,
+        name: typeof entry.name === "string" ? entry.name : id,
+        api: typeof entry.api === "string" ? entry.api : undefined,
+        baseUrl: typeof entry.baseUrl === "string" ? entry.baseUrl : undefined,
+        models,
+        source: "pi",
+        active: Boolean(active && active.provider === id),
+      });
+    }
+    for (const { pluginId, provider } of this.pluginHost.getAgentContributions().providers) {
+      result.push({
+        id: provider.id,
+        name: provider.name ?? provider.id,
+        api: provider.api,
+        baseUrl: provider.baseUrl,
+        models: provider.models?.length ?? 0,
+        source: "plugin",
+        active: Boolean(active && active.provider === provider.id),
+      });
+      void pluginId;
+    }
+    return result.sort((left, right) => left.name.localeCompare(right.name));
+  }
+
+  async listMcpServers(): Promise<McpServerDetail[]> {
+    const config = await readJsonFile(join(this.profileDir, "mcp.json"));
+    const servers = isRecord(config?.mcpServers) ? config.mcpServers : {};
+    const liveTools = this.session?.getAllTools() ?? undefined;
+    const result: McpServerDetail[] = [];
+    for (const [name, entry] of Object.entries(servers)) {
+      if (!isRecord(entry)) continue;
+      result.push({
+        name,
+        transport: mcpTransport(entry),
+        enabled: entry.enabled !== false,
+        description: typeof entry.description === "string" ? entry.description : undefined,
+        command: typeof entry.command === "string" ? entry.command : undefined,
+        url: typeof entry.url === "string" ? entry.url : undefined,
+        args: Array.isArray(entry.args)
+          ? entry.args.filter((arg): arg is string => typeof arg === "string")
+          : undefined,
+        tools: liveTools ? mcpToolsFor(name, liveTools) : undefined,
+      });
+    }
+    return result.sort((left, right) => left.name.localeCompare(right.name));
+  }
+
+  async saveMcpServer(server: McpServerInput): Promise<McpServerDetail[]> {
+    const name = server.name.trim();
+    assertMcpServerName(name);
+    if (server.transport === "sse") {
+      throw new Error(
+        "Pi does not support legacy SSE servers. Use a streamable HTTP URL instead.",
+      );
+    }
+    const path = join(this.profileDir, "mcp.json");
+    const config = (await readJsonFile(path)) ?? {};
+    const servers = isRecord(config.mcpServers) ? { ...config.mcpServers } : {};
+    const entry: Record<string, unknown> = {
+      type: server.transport,
+      enabled: server.enabled !== false,
+    };
+    if (server.transport === "stdio") {
+      const line =
+        server.commandLine?.trim() ||
+        [server.command?.trim(), server.args?.trim()].filter(Boolean).join(" ");
+      if (!line) throw new Error("stdio servers need a command.");
+      const { command, args } = splitCommandLine(line);
+      entry.command = command;
+      if (args.length > 0) entry.args = args;
+      if (server.env && Object.keys(server.env).length > 0) entry.env = server.env;
+    } else {
+      if (!/^https?:\/\//.test(server.url ?? "")) {
+        throw new Error("HTTP servers need an http(s) URL.");
+      }
+      entry.url = server.url?.trim();
+      if (server.headers && Object.keys(server.headers).length > 0) {
+        entry.headers = server.headers;
+      }
+    }
+    if (server.description?.trim()) entry.description = server.description.trim();
+    if (server.timeout !== undefined) entry.timeout = server.timeout;
+    assertValidMcpEntry(name, entry);
+    servers[name] = entry;
+    await this.writeMcpConfig(path, { ...config, mcpServers: servers });
+    return this.listMcpServers();
+  }
+
+  async saveMcpServerJson(raw: string): Promise<McpServerDetail[]> {
+    const entries = parseMcpJsonInput(raw);
+    const path = join(this.profileDir, "mcp.json");
+    const config = (await readJsonFile(path)) ?? {};
+    const servers = isRecord(config.mcpServers) ? { ...config.mcpServers } : {};
+    for (const [name, entry] of Object.entries(entries)) servers[name] = entry;
+    await this.writeMcpConfig(path, { ...config, mcpServers: servers });
+    return this.listMcpServers();
+  }
+
+  async removeMcpServer(name: string): Promise<McpServerDetail[]> {
+    const path = join(this.profileDir, "mcp.json");
+    const config = (await readJsonFile(path)) ?? {};
+    if (!isRecord(config.mcpServers) || !(name in config.mcpServers)) {
+      throw new Error(`Unknown MCP server: ${name}`);
+    }
+    const servers = { ...config.mcpServers };
+    delete servers[name];
+    await this.writeMcpConfig(path, { ...config, mcpServers: servers });
+    return this.listMcpServers();
+  }
+
+  async newSession(): Promise<string> {
+    this.sessionAllowedRules.clear();
+    this.sessionSurfaced = false;
+    const manager = SessionManager.create(this.cwd, this.sessionDir);
+    await this.createSession(manager);
+    return manager.getSessionId();
+  }
+
+  async openSession(id: string): Promise<void> {
+    const sessions = await this.listSessions();
+    const target = sessions.find((session) => session.id === id);
+    if (!target) throw new Error(`Unknown session: ${id}`);
+    if (this.session?.sessionFile === target.path) return;
+    this.sessionAllowedRules.clear();
+    this.sessionSurfaced = true;
+    const manager = SessionManager.open(target.path, this.sessionDir, this.cwd);
+    await this.createSession(manager);
+  }
+
+  async renameSession(name: string): Promise<void> {
+    await this.waitForSession();
+    this.requireSession().setSessionName(name);
+    this.callbacks.onSessionsChanged();
+    this.emitState();
+  }
+
+  async deleteSession(id: string): Promise<void> {
+    const sessions = await this.listSessions();
+    const target = sessions.find((session) => session.id === id);
+    if (!target) throw new Error(`Unknown session: ${id}`);
+    const pendingPath = this.manager?.getSessionFile();
+    if (
+      this.session?.sessionFile === target.path ||
+      (!this.session && pendingPath === target.path)
+    ) {
+      this.pendingManager = undefined;
+      this.manager = undefined;
+      await this.newSession();
+    }
+    await rm(target.path, { force: true });
+    this.callbacks.onSessionsChanged();
+  }
+
+  /** Sessions recorded for a workspace folder, without touching the live session. */
+  async listWorkspaceSessions(cwd: string): Promise<SessionSummary[]> {
+    const sessions = await listSessionsCached(cwd, this.sessionDir);
+    const activePath = this.session?.sessionFile ?? this.manager?.getSessionFile();
+    return sessions.map((session) => ({
+      id: session.id,
+      path: session.path,
+      name: session.name,
+      firstMessage: displayUserPrompt(session.firstMessage),
+      messageCount: session.messageCount,
+      modified: session.modified.toISOString(),
+      active: session.path === activePath,
+    }));
+  }
+
+  async listSessions(): Promise<SessionSummary[]> {
+    const summaries = await this.listWorkspaceSessions(this.cwd);
+    const live = this.liveSessionSummary();
+    if (live && !summaries.some((summary) => summary.path === live.path)) {
+      summaries.unshift(live);
+    }
+    return summaries;
+  }
+
+  /**
+   * One-off completion against the active model, without touching the agent
+   * transcript. Used for background tasks such as memory extraction.
+   */
+  async completeText(input: { systemPrompt: string; prompt: string; maxTokens?: number }): Promise<string> {
+    await this.waitForSession();
+    const session = this.requireSession();
+    const model = session.model;
+    if (!model) throw new Error("No active model");
+    const message = await session.modelRuntime.complete(
+      model,
+      {
+        systemPrompt: input.systemPrompt,
+        messages: [{ role: "user", content: input.prompt, timestamp: Date.now() }],
+      },
+      input.maxTokens ? { maxTokens: input.maxTokens } : undefined,
+    );
+    return message.content
+      .filter((part): part is Extract<typeof part, { type: "text" }> => part.type === "text")
+      .map((part) => part.text)
+      .join("\n")
+      .trim();
+  }
+
+  /**
+   * A brand-new session is only flushed once its turn ends; the sidebar still
+   * wants it as soon as the first prompt is recorded so the thread is not MIA.
+   */
+  liveSessionSummary(): SessionSummary | undefined {
+    const live = this.session;
+    const firstPrompt = this.transcript.find(
+      (item): item is Extract<ChatItem, { kind: "user" }> =>
+        item.kind === "user" && !item.pending,
+    );
+    if (!live?.sessionFile || !firstPrompt) return undefined;
+    return {
+      id: live.sessionId,
+      path: live.sessionFile,
+      name: live.sessionName,
+      firstMessage: firstPrompt.text,
+      messageCount: this.transcript.length,
+      modified: new Date().toISOString(),
+      active: true,
+    };
+  }
+
+  async listModels(): Promise<ActiveModel[]> {
+    const runtime = this.session?.modelRuntime ?? (await this.ensureModelRuntime());
+    if (this.modelsCache && Date.now() - this.modelsCache.at < 15000) {
+      return this.modelsCache.models;
+    }
+    const available = await runtime.getAvailable().catch(() => []);
+    const models = (
+      available.length > 0
+        ? available
+        : runtime.getAllModels().slice(0, 40)
+    ).filter((model) => !isPlaceholderModel(model));
+    const active = this.session?.model ?? this.restoredModel;
+    const result: ActiveModel[] = models.map((model) => ({
+      provider: model.provider,
+      id: model.id,
+      name: model.name ?? model.id,
+      active: active?.provider === model.provider && active.id === model.id,
+      input: model.input,
+      reasoning: "reasoning" in model ? model.reasoning : undefined,
+      contextWindow: "contextWindow" in model ? model.contextWindow : undefined,
+      maxTokens: "maxTokens" in model ? model.maxTokens : undefined,
+    }));
+    if (
+      active &&
+      !isPlaceholderModel(active) &&
+      !result.some((model) => model.provider === active.provider && model.id === active.id)
+    ) {
+      result.unshift({
+        provider: active.provider,
+        id: active.id,
+        name: active.name ?? active.id,
+        active: true,
+        input: active.input,
+        reasoning: active.reasoning,
+        contextWindow: active.contextWindow,
+        maxTokens: active.maxTokens,
+      });
+    }
+    this.modelsCache = { at: Date.now(), models: result };
+    return result;
+  }
+
+  async setModel(provider: string, id: string): Promise<void> {
+    await this.waitForSession();
+    const session = this.requireSession();
+    const model = session.modelRuntime.getModel(provider, id);
+    if (!model) throw new Error(`Unknown model: ${provider}/${id}`);
+    await session.setModel(model);
+    this.preferredModel = { provider, id };
+    // The settings page re-reads the catalog right after switching; a cached
+    // snapshot would still flag the previous model as active.
+    this.modelsCache = undefined;
+    this.callbacks.onModelChanged({
+      provider,
+      id,
+      name: model.name ?? model.id,
+      input: model.input,
+      reasoning: model.reasoning,
+      contextWindow: model.contextWindow,
+      maxTokens: model.maxTokens,
+    });
+    this.emitState();
+  }
+
+  async syncPluginContributions(): Promise<void> {
+    if (!this.session) return;
+    if (this.session.isStreaming) {
+      this.reloadQueued = true;
+      return;
+    }
+    this.syncProvidersImmediately();
+    try {
+      if (!this.manager) return;
+      await this.createSession(this.manager);
+      this.modelsCache = undefined;
+      this.emitState();
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : String(error);
+      this.apply({ type: "notice", text: `Plugin reload failed: ${this.error}`, tone: "error" });
+      this.emitState();
+    }
+  }
+
+  /**
+   * The processes package speaks an in-process EventBus protocol. Requests are
+   * fire-and-reply with a timeout so a disabled or missing extension surfaces
+   * as "unavailable" instead of hanging the panel.
+   */
+  private async processRequest<T>(
+    channel: string,
+    payload: Record<string, unknown>,
+    pick: (...args: any[]) => T,
+    timeoutMs = 1500,
+  ): Promise<T | undefined> {
+    const bus = this.eventBus;
+    if (!bus) return undefined;
+    return new Promise<T | undefined>((resolveRequest) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        resolveRequest(undefined);
+      }, timeoutMs);
+      const reply = (...args: any[]) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolveRequest(pick(...args));
+      };
+      try {
+        bus.emit(channel, { ...payload, reply });
+      } catch {
+        settled = true;
+        clearTimeout(timer);
+        resolveRequest(undefined);
+      }
+    });
+  }
+
+  async listProcesses(): Promise<ProcessInfoSummary[]> {
+    const result = await this.processRequest<ProcessInfoSummary[]>(
+      "processes:request:list",
+      {},
+      (entries) => entries,
+    );
+    return result ?? [];
+  }
+
+  async processOutput(id: string, tailLines = 400): Promise<ProcessOutputLine[]> {
+    const result = await this.processRequest<ProcessOutputLine[]>(
+      "processes:request:combined_output",
+      { id, tailLines },
+      (lines) => lines ?? [],
+    );
+    return result ?? [];
+  }
+
+  async startProcess(name: string, command: string, cwd?: string): Promise<ProcessCommandResult> {
+    const result = await this.processRequest<ProcessCommandResult>(
+      "processes:command:start",
+      { name, command, cwd },
+      (value) =>
+        value?.ok
+          ? { ok: true, id: value.process?.id }
+          : { ok: false, error: value?.error ?? "Processes extension is not available" },
+    );
+    return result ?? { ok: false, error: "Processes extension is not available" };
+  }
+
+  async killProcess(id: string): Promise<ProcessCommandResult> {
+    const result = await this.processRequest<ProcessCommandResult>(
+      "processes:command:kill",
+      { id },
+      (value) => (value?.ok ? { ok: true } : { ok: false, error: value?.reason ?? "Kill failed" }),
+      8000,
+    );
+    return result ?? { ok: false, error: "Processes extension is not available" };
+  }
+
+  async clearProcesses(): Promise<number> {
+    const result = await this.processRequest<number>(
+      "processes:command:clear",
+      {},
+      (count) => count ?? 0,
+    );
+    return result ?? 0;
+  }
+
+  async dispose(): Promise<void> {
+    this.disposed = true;
+    await this.disposeSession();
+    if (this.runtimeLease) {
+      releaseModelRuntime(this.runtimeLease);
+      this.runtimeLease = undefined;
+    }
+  }
+
+  /** Tears down the Pi session but keeps the shared profile runtime alive. */
+  private async disposeSession(): Promise<void> {
+    this.cancelPendingDialogs();
+    for (const off of this.subagentOff) off();
+    this.subagentOff = [];
+    if (this.subagentTimer) {
+      clearTimeout(this.subagentTimer);
+      this.subagentTimer = undefined;
+    }
+    this.questionnaire = undefined;
+    this.dialogQuestions.clear();
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+    this.session?.dispose();
+    this.session = undefined;
+    this.breakdownCache = undefined;
+    this.bridgePi = undefined;
+    this.eventBus = undefined;
+  }
+
+  private async ensureModelRuntime(): Promise<ModelRuntime> {
+    if (!this.runtimeLease) this.runtimeLease = await acquireModelRuntime(this.profileDir);
+    return this.runtimeLease.runtime;
+  }
+
+  /**
+   * A lazy restore still needs the slash-command surface (skills, prompts and
+   * themes) before the first prompt. Package and extension discovery is the
+   * expensive part, so this preview loader deliberately skips both.
+   */
+  private async createPreviewLoader(): Promise<DefaultResourceLoader> {
+    const settingsManager = SettingsManager.inMemory({}, { projectTrusted: true });
+    const pluginSkills = this.pluginHost.getAgentContributions().skillPaths;
+    const bundledRoots = this.bundledSkillRoots();
+    const loader = new DefaultResourceLoader({
+      cwd: this.cwd,
+      agentDir: this.profileDir,
+      settingsManager,
+      noExtensions: true,
+      additionalSkillPaths: [...new Set([...this.native.skillPaths, ...pluginSkills])],
+      additionalPromptTemplatePaths: this.native.promptPaths,
+      additionalThemePaths: this.native.themePaths,
+      skillsOverride: (base) => {
+        this.allSkills = base.skills.map((skill) => ({
+          name: skill.name,
+          description: skill.description,
+          baseDir: skill.baseDir,
+          source: skill.sourceInfo?.source ?? "local",
+          origin: skillOriginOf(skill.baseDir, {
+            cwd: this.cwd,
+            profileDir: this.profileDir,
+            pluginRoots: [...pluginSkills, ...this.harnessRoots],
+          }),
+          bundled: this.isBundledSkill(skill.baseDir, bundledRoots),
+          enabled: !this.disabledSkillDirs.has(resolve(skill.baseDir)),
+        }));
+        return {
+          ...base,
+          skills: base.skills.filter(
+            (skill) => !this.disabledSkillDirs.has(resolve(skill.baseDir)),
+          ),
+        };
+      },
+    });
+    await loader.reload();
+    return loader;
+  }
+
+  private async createSettingsManager(): Promise<SettingsManager> {
+    const packages = await enabledHarnessSources(this.profileDir);
+    this.harnessRoots = packages;
+    return SettingsManager.inMemory(
+      { ...this.native.settings, packages },
+      { projectTrusted: true },
+    );
+  }
+
+  /** Answers an inline select/confirm/input requested by a loaded extension. */
+  respondToUiRequest(id: string, value: string | boolean | undefined): boolean {
+    const resolve = this.pendingDialogs.get(id);
+    if (!resolve) return false;
+    this.pendingDialogs.delete(id);
+    const pending = this.dialogQuestions.get(id);
+    this.dialogQuestions.delete(id);
+    if (pending && this.questionnaire) {
+      if (value === undefined) {
+        // Escaped in the composer cancels the whole questionnaire.
+        this.questionnaire = undefined;
+      } else {
+        this.questionnaire.answers.push({
+          question: pending.question.question,
+          answer: describeAnswer(pending.question, value),
+        });
+        this.questionnaire.index += 1;
+      }
+    }
+    resolve(value);
+    this.callbacks.onExtensionDialogResolved?.(id);
+    return true;
+  }
+
+  private openDialog(request: WorkbenchDialogRequest): Promise<string | boolean | undefined> {
+    const id = `ext-ui-${Date.now()}-${++this.dialogSeq}`;
+    const withQuestionnaire = this.attachQuestionnaire(request);
+    const attached =
+      withQuestionnaire.kind === "select" || withQuestionnaire.kind === "input"
+        ? withQuestionnaire.questionnaire
+        : undefined;
+    const question = attached
+      ? this.questionnaire?.questions[this.questionnaire.index]
+      : undefined;
+    if (question) {
+      this.dialogQuestions.set(id, {
+        question,
+        multiSelect: question.multiSelect,
+      });
+    }
+    // AbortSignal is not structured-cloneable, so it must never reach the
+    // renderer through webContents.send. Keep it on the main-process side and
+    // forward only the plain dialog fields.
+    const { signal, ...payload } = withQuestionnaire;
+    return new Promise((resolve) => {
+      this.pendingDialogs.set(id, resolve);
+      this.callbacks.onExtensionDialog?.({ ...payload, id });
+      signal?.addEventListener(
+        "abort",
+        () => {
+          if (!this.pendingDialogs.delete(id)) return;
+          this.dialogQuestions.delete(id);
+          resolve(undefined);
+          this.callbacks.onExtensionDialogResolved?.(id);
+        },
+        { once: true },
+      );
+    });
+  }
+
+  /**
+   * Attaches the full questionnaire to the walker's current select/input so
+   * the renderer can show every question in one card. Ordinary dialogs pass
+   * through untouched.
+   */
+  private attachQuestionnaire(request: WorkbenchDialogRequest): WorkbenchDialogRequest {
+    if (request.kind !== "select" && request.kind !== "input") return request;
+    const running = findRunningQuestionnaire(this.transcript);
+    if (!running) return request;
+    const state = questionnaireForDialog(this.questionnaire, running, request.title);
+    if (!state) return request;
+    this.questionnaire = state;
+    return {
+      ...request,
+      questionnaire: {
+        toolCallId: state.toolCallId,
+        questions: state.questions,
+        index: state.index,
+        answers: state.answers,
+      },
+    };
+  }
+
+  private createUiContext() {
+    return createWorkbenchUiContext({
+      dialog: (request) => this.openDialog(request),
+      notify: (message, type) =>
+        this.apply({
+          type: "notice",
+          text: message,
+          tone: type === "error" ? "error" : type === "warning" ? "warning" : "info",
+        }),
+      status: () => {},
+    });
+  }
+
+  cancelPendingDialogs(): void {
+    this.questionnaire = undefined;
+    this.dialogQuestions.clear();
+    for (const [id, resolve] of this.pendingDialogs) {
+      resolve(undefined);
+      this.callbacks.onExtensionDialogResolved?.(id);
+    }
+    this.pendingDialogs.clear();
+  }
+
+  private async createSession(manager: SessionManager): Promise<void> {
+    if (this.disposed) return;
+    this.queue.clear();
+    await this.disposeSession();
+    this.status = "booting";
+    this.pendingEdits.clear();
+    this.baselines.clear();
+    this.toolStartedAt.clear();
+    this.subagents = [];
+    this.subagentSignature = "";
+    this.emitState();
+
+    const modelRuntime = await this.ensureModelRuntime();
+    const settingsManager = await this.createSettingsManager();
+    const pluginSkills = this.pluginHost.getAgentContributions().skillPaths;
+    const bundledRoots = this.bundledSkillRoots();
+    const loader = new DefaultResourceLoader({
+      cwd: this.cwd,
+      agentDir: this.profileDir,
+      settingsManager,
+      additionalExtensionPaths: this.native.extensionPaths,
+      additionalSkillPaths: [...new Set([...this.native.skillPaths, ...pluginSkills])],
+      additionalPromptTemplatePaths: this.native.promptPaths,
+      additionalThemePaths: this.native.themePaths,
+      skillsOverride: (base) => {
+        this.allSkills = base.skills.map((skill) => ({
+          name: skill.name,
+          description: skill.description,
+          baseDir: skill.baseDir,
+          source: skill.sourceInfo?.source ?? "local",
+          origin: skillOriginOf(skill.baseDir, {
+            cwd: this.cwd,
+            profileDir: this.profileDir,
+            pluginRoots: [...pluginSkills, ...this.harnessRoots],
+          }),
+          bundled: this.isBundledSkill(skill.baseDir, bundledRoots),
+          enabled: !this.disabledSkillDirs.has(resolve(skill.baseDir)),
+        }));
+        return {
+          ...base,
+          skills: base.skills.filter(
+            (skill) => !this.disabledSkillDirs.has(resolve(skill.baseDir)),
+          ),
+        };
+      },
+      extensionFactories: [
+        this.createBridgeFactory(),
+        createCodemodeExtension(),
+        createToolSearchExtension(),
+        createMcpExtension(),
+      ],
+    });
+    await loader.reload();
+
+    const { session } = await createAgentSession({
+      cwd: this.cwd,
+      agentDir: this.profileDir,
+      modelRuntime,
+      resourceLoader: loader,
+      sessionManager: manager,
+      settingsManager,
+      // `createCodemodeExtension()` registers the tool inactive; the workbench
+      // ships scripting on by default so models can batch tool calls in one
+      // QuickJS sandbox run. A bare `+name` entry extends the default loadout
+      // instead of replacing it.
+      tools: ["+codemode"],
+    });
+    if (this.disposed) {
+      session.dispose();
+      return;
+    }
+    this.loader = loader;
+    this.session = session;
+    this.manager = manager;
+    this.breakdownCache = undefined;
+    this.mapper = createPiEventMapper(this.cwd, (toolName) =>
+      this.pluginHost.list().some(
+        (plugin) =>
+          plugin.status === "active" &&
+          plugin.enabled &&
+          plugin.contributions.chatBlocks.some(
+            (block) => block.streamArgs && block.tools?.includes(toolName),
+          ),
+      ),
+    );
+    await session.bindExtensions({ mode: "rpc", uiContext: this.createUiContext() });
+
+    await this.loadCheckpoints(session.sessionId);
+    this.transcript = this.decorateTranscript(
+      transcriptFromBranch(manager.getBranch(), this.cwd, {
+        sessionPath: manager.getSessionFile(),
+        lazyImages: true,
+      }),
+    );
+    this.rebuildChanges();
+    this.callbacks.onChanges?.(this.listChanges());
+    this.unsubscribe = session.subscribe((event) => {
+      const mapped = this.mapper?.map(event) ?? [];
+      for (const uiEvent of mapped) {
+        if (uiEvent.type === "status") {
+          this.status = uiEvent.status;
+        }
+        this.apply(uiEvent);
+      }
+      // Compaction entries do not record why they ran. Persist the reason next
+      // to the boundary so a reopened session can still label it.
+      if (event.type === "compaction_end" && !event.aborted && !event.errorMessage) {
+        session.sessionManager.appendCustomEntry("workbench-compaction", {
+          reason: event.reason,
+          tokensBefore: event.result?.tokensBefore,
+        });
+      }
+      if (event.type === "agent_end") {
+        this.emitState();
+        if (this.reloadQueued) {
+          this.reloadQueued = false;
+          void this.syncPluginContributions();
+        }
+      }
+      if (event.type === "auto_retry_start") {
+        this.status = "running";
+        this.emitState();
+      }
+    });
+
+    try {
+      await this.selectModel();
+    } catch (error) {
+      this.apply({
+        type: "notice",
+        text: `Model unavailable: ${error instanceof Error ? error.message : String(error)}. Configure a provider to start.`,
+        tone: "warning",
+      });
+    }
+    if (this.restoredThinking) {
+      try {
+        session.setThinkingLevel(
+          this.restoredThinking as Parameters<AgentSession["setThinkingLevel"]>[0],
+        );
+      } catch {
+        // The restored model may not support that level; keep its default.
+      }
+      this.restoredThinking = undefined;
+    }
+    this.pendingManager = undefined;
+    this.modelsCache = undefined;
+    this.status = "idle";
+    this.error = undefined;
+    this.callbacks.onSessionsChanged();
+    this.emitState();
+  }
+
+  private createBridgeFactory(): ExtensionFactory {
+    return (pi) => {
+      this.bridgePi = pi;
+      this.eventBus = pi.events;
+      this.watchSubagents(pi.events);
+      // Reply language lives in the system prompt, not the user message, so a
+      // switch never rewrites the transcript and the cached prefix stays put.
+      pi.on("before_agent_start", (event) => {
+        if (!this.replyLanguage) return;
+        return { systemPrompt: withReplyLanguage(event.systemPrompt, this.replyLanguage) };
+      });
+      pi.on("context", async (event) => {
+        const hooks = this.pluginHost.getAgentContributions().hooks;
+        if (!hasHook(hooks, "context")) return;
+        const appended = await collectContextInjections(hooks, {
+          messages: summarizeContextMessages(event.messages),
+          model: this.hookModelRef(),
+        });
+        if (appended.length === 0) return;
+        return {
+          messages: [
+            ...event.messages,
+            ...appended.map((item) => ({
+              role: "user" as const,
+              content: item.text,
+              timestamp: Date.now(),
+            })),
+          ],
+        };
+      });
+      pi.on("before_provider_request", async (event) => {
+        const hooks = this.pluginHost.getAgentContributions().hooks;
+        if (!hasHook(hooks, "beforeProviderRequest")) return;
+        return await rewriteProviderPayload(hooks, {
+          payload: event.payload,
+          model: this.hookModelRef(),
+        });
+      });
+      pi.on("before_provider_headers", async (event) => {
+        const hooks = this.pluginHost.getAgentContributions().hooks;
+        if (!hasHook(hooks, "beforeProviderHeaders")) return;
+        const merged = await collectProviderHeaders(hooks, event.headers);
+        for (const key of Object.keys(event.headers)) delete event.headers[key];
+        Object.assign(event.headers, merged);
+      });
+      pi.on("after_provider_response", async (event) => {
+        const hooks = this.pluginHost.getAgentContributions().hooks;
+        if (!hasHook(hooks, "afterProviderResponse")) return;
+        await runHookObservers(hooks, "afterProviderResponse", {
+          status: event.status,
+          headers: event.headers,
+        });
+      });
+      pi.on("session_before_compact", async (event) => {
+        const hooks = this.pluginHost.getAgentContributions().hooks;
+        if (!hasHook(hooks, "sessionBeforeCompact")) return;
+        return await runBeforeCompactHooks(hooks, {
+          reason: event.reason,
+          willRetry: event.willRetry,
+          tokensBefore: event.preparation.tokensBefore,
+          customInstructions: event.customInstructions,
+        });
+      });
+      pi.on("session_compact", async (event) => {
+        const hooks = this.pluginHost.getAgentContributions().hooks;
+        if (!hasHook(hooks, "sessionCompact")) return;
+        await runHookObservers(hooks, "sessionCompact", {
+          reason: event.reason,
+          willRetry: event.willRetry,
+          tokensBefore: event.compactionEntry.tokensBefore,
+        });
+      });
+      pi.on("tool_call", async (event) => {
+        this.toolStartedAt.set(event.toolCallId, Date.now());
+        const middleware = this.pluginHost.getAgentContributions().toolMiddleware;
+        if (middleware.length === 0) return;
+        const decision = await runToolMiddlewareBefore(middleware, {
+          id: event.toolCallId,
+          name: event.toolName,
+          args: { ...(event.input as Record<string, unknown>) },
+          cwd: this.cwd,
+        });
+        if (!decision) return;
+        if (decision.block) {
+          this.toolStartedAt.delete(event.toolCallId);
+          return {
+            block: true,
+            reason: decision.reason,
+            terminate: decision.terminate,
+          };
+        }
+        if (decision.args) {
+          // Pi exposes argument rewriting as an in-place mutation; later
+          // handlers (including the dangerous-command guard) see the result.
+          const target = event.input as Record<string, unknown>;
+          for (const key of Object.keys(target)) delete target[key];
+          Object.assign(target, decision.args);
+        }
+      });
+      pi.on("tool_call", async (event, ctx) => {
+        if (!isToolCallEventType("bash", event)) return;
+        if (ctx.signal?.aborted) return { block: true, reason: "Cancelled" };
+        const command = String(event.input?.command ?? "");
+        const match = approvalFor(command, this.sessionAllowedRules);
+        if (!match) return;
+
+        const request: ApprovalRequest = {
+          id: event.toolCallId,
+          toolName: "bash",
+          command,
+          rule: match.rule,
+          title: match.title,
+          reason: match.reason,
+          timestamp: Date.now(),
+        };
+        this.apply({ type: "approval-request", request });
+        let decision: ApprovalDecision = "deny";
+        try {
+          decision = this.callbacks.onApprovalRequest
+            ? await this.callbacks.onApprovalRequest(request, ctx.signal)
+            : "deny";
+        } catch (error) {
+          console.error("[workbench] approval request failed", error);
+        }
+        this.apply({
+          type: "approval-resolved",
+          requestId: request.id,
+          decision,
+          timestamp: Date.now(),
+        });
+        const resolution = resolveApproval(decision, match);
+        if (resolution.remember) this.sessionAllowedRules.add(match.rule);
+        return resolution.block;
+      });
+      pi.on("tool_call", (event) => {
+        const target = editTarget(event.toolName, event.input);
+        if (!target) return;
+        const absolute = resolve(this.cwd, target);
+        const relativePath = relative(this.cwd, absolute);
+        if (relativePath.startsWith("..") || isAbsolute(relativePath)) return;
+        let before: string | undefined;
+        try {
+          if (existsSync(absolute)) {
+            const info = statSync(absolute);
+            if (!info.isFile() || info.size > MAX_SNAPSHOT_BYTES) return;
+            before = readFileSync(absolute, "utf8");
+          }
+        } catch {
+          return;
+        }
+        this.pendingEdits.set(event.toolCallId, { path: absolute, relativePath, before });
+      });
+      pi.on("tool_result", async (event) => {
+        const started = this.toolStartedAt.get(event.toolCallId);
+        this.toolStartedAt.delete(event.toolCallId);
+        const middleware = this.pluginHost.getAgentContributions().toolMiddleware;
+        if (middleware.length === 0) return;
+        const text = event.content
+          .filter((block) => block.type === "text")
+          .map((block) => (block.type === "text" ? block.text : ""))
+          .join("\n");
+        const patch = await runToolMiddlewareAfter(middleware, {
+          id: event.toolCallId,
+          name: event.toolName,
+          args: { ...event.input },
+          cwd: this.cwd,
+          text,
+          details: event.details,
+          isError: event.isError,
+          durationMs: started ? Date.now() - started : 0,
+        });
+        if (!patch) return;
+        const result: {
+          content?: typeof event.content;
+          details?: unknown;
+          isError?: boolean;
+        } = {};
+        if (patch.text !== undefined) result.content = [{ type: "text", text: patch.text }];
+        if (patch.details !== undefined) result.details = patch.details;
+        if (patch.isError !== undefined) result.isError = patch.isError;
+        return result;
+      });
+      pi.on("tool_result", (event) => {
+        const pending = this.pendingEdits.get(event.toolCallId);
+        if (!pending) return;
+        this.pendingEdits.delete(event.toolCallId);
+        if (event.isError) return;
+
+        let after: string | undefined;
+        try {
+          if (existsSync(pending.path)) {
+            const info = statSync(pending.path);
+            if (info.isFile() && info.size <= MAX_SNAPSHOT_BYTES) {
+              after = readFileSync(pending.path, "utf8");
+            }
+          }
+        } catch {
+          return;
+        }
+
+        const draft = this.currentTurnId
+          ? this.turnDrafts.get(this.currentTurnId)
+          : undefined;
+        if (draft) {
+          recordTurnFile(
+            draft,
+            pending.path,
+            pending.relativePath,
+            pending.before,
+            after,
+          );
+        }
+
+        const baseline = this.baselines.get(pending.path);
+        if (!baseline) {
+          this.baselines.set(pending.path, {
+            relativePath: pending.relativePath,
+            before: pending.before,
+          });
+        }
+        const sessionBefore = baseline ? baseline.before : pending.before;
+        const diff = createFileDiff(pending.relativePath, sessionBefore, after);
+        if (diff) {
+          this.changes.set(pending.path, {
+            path: pending.path,
+            relativePath: pending.relativePath,
+            status: diff.status,
+            additions: diff.additions,
+            deletions: diff.deletions,
+            updatedAt: Date.now(),
+            diff,
+          });
+        } else {
+          // The turn restored the file to its session baseline.
+          this.changes.delete(pending.path);
+        }
+        this.callbacks.onChanges?.(this.listChanges());
+
+        const details =
+          typeof event.details === "object" && event.details !== null && !Array.isArray(event.details)
+            ? (event.details as Record<string, unknown>)
+            : {};
+        return diff ? { details: { ...details, workbenchDiff: diff } } : undefined;
+      });
+      pi.on("resources_discover", () => ({
+        skillPaths: this.pluginHost.getAgentContributions().skillPaths,
+      }));
+      const contributions = this.pluginHost.getAgentContributions();
+      const cwd = resolve(this.cwd);
+      for (const { pluginId, tool } of contributions.tools) {
+        pi.registerTool({
+          name: tool.name,
+          label: tool.label,
+          description: tool.description,
+          parameters: Type.Unsafe(tool.parameters),
+          execute: async (_toolCallId, params, signal, onUpdate) => {
+            const result = await tool.execute(params as Record<string, unknown>, {
+              cwd,
+              signal,
+              pluginId,
+              onUpdate: (text) => {
+                onUpdate?.({ content: [{ type: "text", text }], details: {} });
+              },
+            });
+            return {
+              content: [{ type: "text", text: result.text }],
+              details: result.details ?? {},
+            };
+          },
+        });
+      }
+      for (const { provider } of contributions.providers) {
+        this.registerProvider(pi, provider);
+      }
+    };
+  }
+
+  private registerProvider(
+    pi: ExtensionAPI,
+    provider: ReturnType<PluginHost["getAgentContributions"]>["providers"][number]["provider"],
+  ): void {
+    this.applyProvider(pi, provider);
+    this.runtimeLease?.providers.add(provider.id);
+  }
+
+  private hookModelRef(): { provider: string; id: string } | undefined {
+    const model = this.session?.model;
+    return model ? { provider: model.provider, id: model.id } : undefined;
+  }
+
+  /**
+   * Mirrors the bundled pi-subagents fleet from its public event channels.
+   * Emissions are throttled: a long run reports usage per assistant message,
+   * and the strip only needs a steady snapshot.
+   */
+  private watchSubagents(events: ExtensionAPI["events"]): void {
+    for (const off of this.subagentOff) off();
+    this.subagentOff = [];
+    this.subagentSignature = subagentSignature(this.subagents);
+    const channels = [
+      "subagents:created",
+      "subagents:started",
+      "subagents:usage",
+      "subagents:completed",
+      "subagents:failed",
+    ];
+    for (const channel of channels) {
+      this.subagentOff.push(
+        events.on(channel, (payload) => {
+          this.subagents = reduceSubagentEvent(this.subagents, channel, payload);
+          const next = subagentSignature(this.subagents);
+          if (next === this.subagentSignature) return;
+          this.subagentSignature = next;
+          this.scheduleSubagentEmit();
+        }),
+      );
+    }
+  }
+
+  private scheduleSubagentEmit(): void {
+    if (this.subagentTimer) return;
+    this.subagentTimer = setTimeout(() => {
+      this.subagentTimer = undefined;
+      this.emitState();
+    }, 250);
+    this.subagentTimer.unref?.();
+  }
+
+  /** Registers plugin providers without touching the parent's bookkeeping. */
+  private applyProvider(
+    pi: ExtensionAPI,
+    provider: ReturnType<PluginHost["getAgentContributions"]>["providers"][number]["provider"],
+  ): void {
+    const runtime = this.runtimeLease?.runtime;
+    pi.registerProvider(provider.id, {
+      name: provider.name,
+      baseUrl: provider.baseUrl,
+      apiKey: provider.apiKey ?? "$OPENAI_API_KEY",
+      api: (provider.api ?? "openai-completions") as never,
+      models: provider.models.map((model) => {
+        // A contribution only overrides what it actually declares: a model the
+        // runtime already knows (same provider + id) keeps its own window,
+        // output cap and capabilities instead of inheriting our 128k default.
+        const known = runtime?.getModel(provider.id, model.id);
+        return {
+          id: model.id,
+          name: model.name,
+          reasoning: model.reasoning ?? known?.reasoning ?? false,
+          input: model.input ?? known?.input ?? ["text"],
+          cost: model.cost ?? known?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+          contextWindow: model.contextWindow ?? known?.contextWindow ?? 128000,
+          maxTokens: model.maxTokens ?? known?.maxTokens ?? 8192,
+        };
+      }),
+    });
+  }
+
+  private createProviderOnlyFactory(): ExtensionFactory {
+    return (pi) => {
+      for (const { provider } of this.pluginHost.getAgentContributions().providers) {
+        this.applyProvider(pi, provider);
+      }
+    };
+  }
+
+  private syncProvidersImmediately(): void {
+    if (!this.bridgePi || !this.runtimeLease) return;
+    const registered = this.runtimeLease.providers;
+    const desired = new Map(
+      this.pluginHost
+        .getAgentContributions()
+        .providers.map(({ provider }) => [provider.id, provider] as const),
+    );
+    for (const id of Array.from(registered)) {
+      if (!desired.has(id)) {
+        this.bridgePi.unregisterProvider(id);
+        registered.delete(id);
+      }
+    }
+    for (const provider of desired.values()) {
+      if (!registered.has(provider.id)) {
+        this.registerProvider(this.bridgePi, provider);
+      }
+    }
+  }
+
+  private async selectModel(): Promise<void> {
+    if (!this.session) return;
+    const preferences = [
+      this.preferredModel,
+      this.defaultModel,
+      this.session.model
+        ? { provider: this.session.model.provider, id: this.session.model.id }
+        : undefined,
+    ].filter((item): item is { provider: string; id: string } => !isPlaceholderModel(item));
+
+    for (const preference of preferences) {
+      const model = this.session.modelRuntime.getModel(preference.provider, preference.id);
+      if (model) {
+        if (
+          !this.session.model ||
+          this.session.model.provider !== model.provider ||
+          this.session.model.id !== model.id
+        ) {
+          await this.session.setModel(model);
+        }
+        return;
+      }
+    }
+
+    const available = await this.session.modelRuntime.getAvailable().catch(() => []);
+    const fallback = available.find((model) => !isPlaceholderModel(model));
+    if (fallback) await this.session.setModel(fallback);
+  }
+
+  private apply(event: PiUiEvent): void {
+    this.transcript = applyUiEvent(this.transcript, event);
+    if (
+      event.type === "tool-end" &&
+      this.questionnaire &&
+      this.questionnaire.toolCallId === `tool-${event.callId}`
+    ) {
+      this.questionnaire = undefined;
+    }
+    this.callbacks.onUiEvent(event);
+  }
+
+  private async refreshChangeAfterRestore(path: string, relativePath: string): Promise<void> {
+    const baseline = this.baselines.get(path);
+    let current: string | undefined;
+    try {
+      current = await readFile(path, "utf8");
+    } catch {
+      current = undefined;
+    }
+    const diff = baseline
+      ? createFileDiff(relativePath, baseline.before, current)
+      : undefined;
+    if (!diff) {
+      this.changes.delete(path);
+      return;
+    }
+    this.changes.set(path, {
+      path,
+      relativePath,
+      status: diff.status,
+      additions: diff.additions,
+      deletions: diff.deletions,
+      updatedAt: Date.now(),
+      diff,
+    });
+  }
+
+  private decorateTranscript(items: ChatItem[]): ChatItem[] {
+    return attachCheckpoints(items, [...this.turnCheckpoints.values()]);
+  }
+
+  private checkpointPath(sessionId: string): string {
+    const safe = sessionId.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120);
+    return join(this.checkpointDir, `${safe}.json`);
+  }
+
+  private async loadCheckpoints(sessionId?: string): Promise<void> {
+    this.turnCheckpoints.clear();
+    if (!sessionId) return;
+    const data = await readJsonFile(this.checkpointPath(sessionId));
+    const entries = Array.isArray(data?.checkpoints) ? data.checkpoints : [];
+    for (const entry of entries) {
+      if (!isRecord(entry)) continue;
+      if (
+        typeof entry.id !== "string" ||
+        typeof entry.text !== "string" ||
+        typeof entry.createdAt !== "number" ||
+        !Array.isArray(entry.files)
+      ) {
+        continue;
+      }
+      const files: TurnFileSnapshot[] = [];
+      for (const file of entry.files) {
+        if (!isRecord(file) || typeof file.relativePath !== "string") continue;
+        if (file.status !== "created" && file.status !== "modified" && file.status !== "deleted") {
+          continue;
+        }
+        files.push({
+          path:
+            typeof file.path === "string"
+              ? file.path
+              : resolve(this.cwd, file.relativePath),
+          relativePath: file.relativePath,
+          before: typeof file.before === "string" ? file.before : undefined,
+          after: typeof file.after === "string" ? file.after : undefined,
+          status: file.status,
+          additions: typeof file.additions === "number" ? file.additions : 0,
+          deletions: typeof file.deletions === "number" ? file.deletions : 0,
+        });
+      }
+      if (files.length === 0) continue;
+      this.turnCheckpoints.set(entry.id, {
+        id: entry.id,
+        text: entry.text,
+        createdAt: entry.createdAt,
+        files,
+      });
+    }
+  }
+
+  private pruneCheckpoints(): void {
+    if (this.turnCheckpoints.size <= MAX_TURN_CHECKPOINTS) return;
+    const ordered = [...this.turnCheckpoints.values()].sort(
+      (left, right) => left.createdAt - right.createdAt,
+    );
+    for (const checkpoint of ordered.slice(0, ordered.length - MAX_TURN_CHECKPOINTS)) {
+      this.turnCheckpoints.delete(checkpoint.id);
+    }
+  }
+
+  private async saveCheckpoints(): Promise<void> {
+    const sessionId = this.session?.sessionId;
+    if (!sessionId) return;
+    const checkpoints = [...this.turnCheckpoints.values()].sort(
+      (left, right) => left.createdAt - right.createdAt,
+    );
+    const path = this.checkpointPath(sessionId);
+    try {
+      await mkdir(this.checkpointDir, { recursive: true });
+      const temp = `${path}.tmp`;
+      await writeFile(temp, `${JSON.stringify({ checkpoints }, null, 2)}\n`, "utf8");
+      await rename(temp, path);
+    } catch (error) {
+      console.error("[workbench] failed to persist turn checkpoints", error);
+    }
+  }
+
+  private rebuildChanges(): void {
+    this.changes.clear();
+    this.baselines.clear();
+    const latest = new Map<
+      string,
+      {
+        relativePath: string;
+        after?: string;
+        updatedAt: number;
+        truncated?: boolean;
+        diff: FileDiff;
+      }
+    >();
+    for (const item of this.transcript) {
+      if (item.kind !== "tool") continue;
+      if (typeof item.details !== "object" || item.details === null) continue;
+      const diff = (item.details as { workbenchDiff?: FileDiff }).workbenchDiff;
+      if (!diff || typeof diff.relativePath !== "string") continue;
+      const absolute = resolve(this.cwd, diff.relativePath);
+      if (!this.baselines.has(absolute)) {
+        this.baselines.set(absolute, {
+          relativePath: diff.relativePath,
+          before: diff.before,
+        });
+      }
+      latest.set(absolute, {
+        relativePath: diff.relativePath,
+        after: diff.after,
+        updatedAt: item.timestamp,
+        truncated: diff.truncated,
+        diff,
+      });
+    }
+    for (const [absolute, entry] of latest) {
+      const baseline = this.baselines.get(absolute);
+      const diff =
+        (entry.truncated
+          ? undefined
+          : createFileDiff(entry.relativePath, baseline?.before, entry.after)) ?? entry.diff;
+      if (!diff) continue;
+      this.changes.set(absolute, {
+        path: absolute,
+        relativePath: entry.relativePath,
+        status: diff.status,
+        additions: diff.additions,
+        deletions: diff.deletions,
+        updatedAt: entry.updatedAt,
+        diff,
+      });
+    }
+  }
+
+  private afterBranchChange(session: AgentSession): void {
+    this.transcript = this.decorateTranscript(
+      transcriptFromBranch(session.sessionManager.getBranch(), this.cwd, {
+        sessionPath: session.sessionManager.getSessionFile(),
+        lazyImages: true,
+      }),
+    );
+    this.apply({ type: "reset", items: this.transcript });
+    this.rebuildChanges();
+    this.callbacks.onChanges?.(this.listChanges());
+    this.status = "idle";
+    this.error = undefined;
+    this.callbacks.onSessionsChanged();
+    this.emitState();
+  }
+
+  private async writeMcpConfig(path: string, config: Record<string, unknown>): Promise<void> {
+    await mkdir(dirname(path), { recursive: true });
+    const temp = `${path}.tmp`;
+    await writeFile(temp, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+    await rename(temp, path);
+  }
+
+  private emitState(): void {
+    this.callbacks.onState(this.getState());
+  }
+
+  private requireSession(): AgentSession {
+    if (!this.session) throw new Error("Pi session is not ready");
+    return this.session;
+  }
+
+  /** A restored engine paints first; the first prompt waits for its boot. */
+  private async waitForSession(): Promise<void> {
+    if (!this.session && !this.bootPromise && this.pendingManager) {
+      const manager = this.pendingManager;
+      this.pendingManager = undefined;
+      this.bootPromise = this.createSession(manager)
+        .catch((error) => {
+          this.error = error instanceof Error ? error.message : String(error);
+          this.status = "error";
+          this.emitState();
+          throw error;
+        })
+        .finally(() => {
+          this.bootPromise = undefined;
+        });
+    }
+    if (!this.session && this.bootPromise) await this.bootPromise;
+  }
+
+  private async storedModel(manager: SessionManager): Promise<ActiveModel | undefined> {
+    const change = manager.getEntries().findLast((entry) => entry.type === "model_change");
+    const preferred =
+      change && change.type === "model_change"
+        ? { provider: change.provider, id: change.modelId }
+        : this.defaultModel;
+    if (!preferred) return undefined;
+    const runtime = await this.ensureModelRuntime();
+    const model = runtime.getModel(preferred.provider, preferred.id);
+    return {
+      provider: preferred.provider,
+      id: preferred.id,
+      name: model?.name ?? preferred.id,
+      input: model?.input,
+      reasoning: model?.reasoning,
+      contextWindow: model?.contextWindow,
+      maxTokens: model?.maxTokens,
+    };
+  }
+
+  get piVersion(): string {
+    return VERSION;
+  }
+}
+
+const MAX_SNAPSHOT_BYTES = 400_000;
+const MAX_TURN_CHECKPOINTS = 10;
+const MAX_DELEGATE_STEPS = 40;
+
+function progressTarget(args: unknown): string {
+  if (!isRecord(args)) return "";
+  const path = args.path ?? args.file_path ?? args.filePath;
+  if (typeof path === "string") return path;
+  const command = args.command ?? args.cmd;
+  if (typeof command === "string") {
+    return command.split("\n")[0].slice(0, 120);
+  }
+  const pattern = args.pattern ?? args.query;
+  if (typeof pattern === "string") return pattern.slice(0, 120);
+  const serialized = JSON.stringify(args);
+  return serialized.length > 100 ? `${serialized.slice(0, 100)}…` : serialized;
+}
+
+function editTarget(toolName: string, input: unknown): string | undefined {
+  if (toolName !== "write" && toolName !== "edit") return undefined;
+  if (typeof input !== "object" || input === null) return undefined;
+  const path = (input as { path?: unknown }).path;
+  return typeof path === "string" && path.length > 0 ? path : undefined;
+}
+
+async function readJsonFile(path: string): Promise<Record<string, unknown> | undefined> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(path, "utf8"));
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function mcpTransport(entry: Record<string, unknown>): McpServerDetail["transport"] {
+  const declared = typeof entry.type === "string" ? entry.type.toLowerCase() : "";
+  if (declared === "sse" || declared === "http" || declared === "stdio") return declared;
+  if (declared === "streamable-http") return "http";
+  if (typeof entry.url === "string") return entry.url.startsWith("http") ? "http" : "unknown";
+  if (typeof entry.command === "string") return "stdio";
+  return "unknown";
+}

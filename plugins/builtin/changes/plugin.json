@@ -1,0 +1,47 @@
+{
+  "id": "builtin.changes",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "changes.review",
+        "title": "%cmd.changes.review%",
+        "description": "%cmd.changes.review.desc%",
+        "keybinding": "Mod+Shift+G"
+      }
+    ],
+    "chatBlocks": [
+      {
+        "id": "changes.tool-diff",
+        "entry": "build/diff.mjs",
+        "order": 10,
+        "tools": [
+          "write",
+          "edit"
+        ],
+        "streamArgs": true
+      }
+    ],
+    "ui": [
+      {
+        "id": "changes.chip",
+        "slot": "statusbar.left",
+        "title": "%ui.changes.chip%",
+        "entry": "build/chip.mjs",
+        "order": 30
+      },
+      {
+        "id": "changes.review",
+        "slot": "overlay",
+        "title": "%ui.changes.review%",
+        "entry": "build/review.mjs",
+        "order": 10
+      }
+    ]
+  }
+}

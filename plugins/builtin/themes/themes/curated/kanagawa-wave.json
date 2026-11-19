@@ -1,0 +1,30 @@
+{
+  "id": "kanagawa-wave",
+  "name": "Kanagawa Wave",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#1f1f28",
+    "sidebar": "#25252c",
+    "panel": "#28272f",
+    "panelRaised": "#2d2d33",
+    "border": "rgba(220, 215, 186, 0.12)",
+    "borderStrong": "rgba(220, 215, 186, 0.22)",
+    "text": "#dcd7ba",
+    "textMuted": "#9c9888",
+    "textDim": "#727068",
+    "accent": "#7e9cd8",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(126, 156, 216, 0.16)",
+    "success": "#76946a",
+    "warning": "#c0a36e",
+    "danger": "#dcd7ba",
+    "codeBg": "#28282f",
+    "selection": "rgba(182, 178, 157, 0.2)",
+    "shadow": "rgba(0, 0, 0, 0.45)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

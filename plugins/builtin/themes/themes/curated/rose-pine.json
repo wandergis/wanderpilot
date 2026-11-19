@@ -1,0 +1,30 @@
+{
+  "id": "rose-pine",
+  "name": "Rose Pine",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#191724",
+    "sidebar": "#1f1d2a",
+    "panel": "#22202d",
+    "panelRaised": "#282634",
+    "border": "rgba(224, 222, 244, 0.12)",
+    "borderStrong": "rgba(224, 222, 244, 0.22)",
+    "text": "#e0def4",
+    "textMuted": "#9c9aad",
+    "textDim": "#716f80",
+    "accent": "#9ccfd8",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(156, 207, 216, 0.16)",
+    "success": "#e0def4",
+    "warning": "#f6c177",
+    "danger": "#eb6f92",
+    "codeBg": "#23212e",
+    "selection": "rgba(56, 53, 73, 0.2)",
+    "shadow": "rgba(0, 0, 0, 0.45)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

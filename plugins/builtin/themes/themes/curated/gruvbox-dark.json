@@ -1,0 +1,30 @@
+{
+  "id": "gruvbox-dark",
+  "name": "Gruvbox Dark",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#282828",
+    "sidebar": "#2e2d2c",
+    "panel": "#31302e",
+    "panelRaised": "#373532",
+    "border": "rgba(235, 219, 178, 0.12)",
+    "borderStrong": "rgba(235, 219, 178, 0.22)",
+    "text": "#ebdbb2",
+    "textMuted": "#a99e83",
+    "textDim": "#7e7765",
+    "accent": "#83a598",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(131, 165, 152, 0.16)",
+    "success": "#98971a",
+    "warning": "#d79921",
+    "danger": "#fb4934",
+    "codeBg": "#32312f",
+    "selection": "rgba(90, 82, 75, 0.2)",
+    "shadow": "rgba(0, 0, 0, 0.45)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

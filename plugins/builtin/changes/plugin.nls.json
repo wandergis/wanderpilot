@@ -1,0 +1,18 @@
+{
+  "en": {
+    "name": "Changes",
+    "description": "Inline diffs for file edits plus a session-level change review.",
+    "cmd.changes.review": "Review file changes",
+    "cmd.changes.review.desc": "Open the session change review",
+    "ui.changes.chip": "Changes",
+    "ui.changes.review": "Review changes"
+  },
+  "zh-CN": {
+    "name": "变更",
+    "description": "文件编辑的内联 diff，以及会话级变更审阅。",
+    "cmd.changes.review": "审阅文件变更",
+    "cmd.changes.review.desc": "打开本次会话的变更审阅",
+    "ui.changes.chip": "变更",
+    "ui.changes.review": "审阅变更"
+  }
+}

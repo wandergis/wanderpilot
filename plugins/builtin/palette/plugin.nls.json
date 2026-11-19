@@ -1,0 +1,16 @@
+{
+  "en": {
+    "name": "Command Palette",
+    "description": "Keyboard-first command discovery and execution.",
+    "cmd.palette.open": "Show all commands",
+    "cmd.palette.open.desc": "Search commands contributed by every active plugin",
+    "ui.palette": "Command palette"
+  },
+  "zh-CN": {
+    "name": "命令面板",
+    "description": "键盘优先的命令发现与执行。",
+    "cmd.palette.open": "显示全部命令",
+    "cmd.palette.open.desc": "搜索所有已启用插件提供的命令",
+    "ui.palette": "命令面板"
+  }
+}

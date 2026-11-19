@@ -1,0 +1,13 @@
+{
+  "id": "builtin.plugin-dev",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "skills": ["skills"]
+  }
+}

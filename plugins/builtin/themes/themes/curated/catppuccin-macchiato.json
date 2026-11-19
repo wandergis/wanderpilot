@@ -1,0 +1,30 @@
+{
+  "id": "catppuccin-macchiato",
+  "name": "Catppuccin Macchiato",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#24273a",
+    "sidebar": "#292c40",
+    "panel": "#2b2f42",
+    "panelRaised": "#303448",
+    "border": "rgba(202, 211, 245, 0.12)",
+    "borderStrong": "rgba(202, 211, 245, 0.22)",
+    "text": "#cad3f5",
+    "textMuted": "#9299b5",
+    "textDim": "#6d738c",
+    "accent": "#8aadf4",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(138, 173, 244, 0.16)",
+    "success": "#a6da95",
+    "warning": "#eed49f",
+    "danger": "#ed8796",
+    "codeBg": "#2c3043",
+    "selection": "rgba(202, 183, 183, 0.2)",
+    "shadow": "rgba(0, 0, 0, 0.45)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

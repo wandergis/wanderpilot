@@ -1,0 +1,22 @@
+{
+  "en": {
+    "name": "Memory",
+    "description": "Automatic wiki-style memory: global and per-workspace facts, reviewed and edited as cards.",
+    "cmd.memory.open": "Open memory",
+    "cmd.memory.open.desc": "Browse the global and project memory wiki",
+    "cmd.memory.add": "Remember this project fact",
+    "cmd.memory.add.desc": "Save the command arguments as a project memory",
+    "ui.memory": "Memory",
+    "ui.memory.rail": "Memory"
+  },
+  "zh-CN": {
+    "name": "记忆",
+    "description": "自动的 wiki 式记忆：全局与按工作区的事实，以卡片形式审阅和编辑。",
+    "cmd.memory.open": "打开记忆",
+    "cmd.memory.open.desc": "浏览全局与项目记忆百科",
+    "cmd.memory.add": "记住这条项目事实",
+    "cmd.memory.add.desc": "把命令参数保存为一条项目记忆",
+    "ui.memory": "记忆",
+    "ui.memory.rail": "记忆"
+  }
+}

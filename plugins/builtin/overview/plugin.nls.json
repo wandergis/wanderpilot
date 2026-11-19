@@ -1,0 +1,16 @@
+{
+  "en": {
+    "name": "Session Overview",
+    "description": "Environment rail for the current session: changes, repository, artifacts and usage.",
+    "cmd.overview.open": "Open session overview",
+    "cmd.overview.open.desc": "Focus the environment rail for the current session",
+    "ui.overview.environment": "Overview"
+  },
+  "zh-CN": {
+    "name": "会话概览",
+    "description": "当前会话的环境栏：变更、仓库、产物与用量。",
+    "cmd.overview.open": "打开会话概览",
+    "cmd.overview.open.desc": "聚焦当前会话的环境栏",
+    "ui.overview.environment": "概览"
+  }
+}

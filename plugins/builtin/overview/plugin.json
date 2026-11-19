@@ -1,0 +1,27 @@
+{
+  "id": "builtin.overview",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "overview.open",
+        "title": "%cmd.overview.open%",
+        "description": "%cmd.overview.open.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "overview.environment",
+        "slot": "right.panel",
+        "title": "%ui.overview.environment%",
+        "entry": "ui/overview.mjs",
+        "order": 5
+      }
+    ]
+  }
+}

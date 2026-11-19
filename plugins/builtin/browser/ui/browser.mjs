@@ -1,0 +1,1640 @@
+import { browserSessionKey, sameWorkspace } from "./scope.mjs";
+import { EN, ZH_CN } from "./locales.mjs";
+
+const ICONS = {
+  back: '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>',
+  forward:
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>',
+  reload:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.5 8.5A5.8 5.8 0 1 0 15 13"/><path d="M15.7 4.8v3.9h-3.9"/></svg>',
+  external:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 4.5h4v4"/><path d="M15.5 4.5 9.2 10.8"/><path d="M14 12v3.5h-9.5V6H8"/></svg>',
+  devtools:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m7 7-3 3 3 3M13 7l3 3-3 3M11.2 5.6 8.8 14.4"/></svg>',
+  globe:
+    '<svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="6.4"/><path d="M3.6 10h12.8M10 3.6c1.9 2 2.8 4.1 2.8 6.4S11.9 14.4 10 16.4c-1.9-2-2.8-4.1-2.8-6.4S8.1 5.6 10 3.6Z"/></svg>',
+  plus: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4.4v11.2M4.4 10h11.2"/></svg>',
+  close:
+    '<svg viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
+  zoomOut:
+    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 10h10"/></svg>',
+  zoomIn:
+    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 5v10M5 10h10"/></svg>',
+  fit: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 8V4.8c0-.44.36-.8.8-.8H8M12 4h3.2c.44 0 .8.36.8.8V8M16 12v3.2c0 .44-.36.8-.8.8H12M8 16H4.8a.8.8 0 0 1-.8-.8V12"/></svg>',
+  menu: '<svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="4.6" cy="10" r="1.3"/><circle cx="10" cy="10" r="1.3"/><circle cx="15.4" cy="10" r="1.3"/></svg>',
+  up: '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 12 4.5-4.5 4.5 4.5"/></svg>',
+  down: '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 8 4.5 4.5L14.5 8"/></svg>',
+  check: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3.5 8.5 3 3 6-7"/></svg>',
+  reset: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.5 8.5A5.8 5.8 0 1 0 15 13"/><path d="M15.7 4.8v3.9h-3.9"/></svg>',
+  annotate:
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"/><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h2"/><path d="M14 3h1"/><path d="M3 9v1"/><path d="M21 9v2"/><path d="M3 14v1"/></svg>',
+  trash:
+    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 6.5h11M8 6.5V5h4v1.5M6 6.5l.7 9h6.6l.7-9"/><path d="M8.6 9v4M11.4 9v4"/></svg>',
+};
+
+/**
+ * Guests ship their own (or the OS) scrollbars. Inside a narrow panel they eat
+ * 15px of width and look heavy, so thin the root scroller only; pages that style
+ * inner scrollers keep their own look.
+ */
+const SCROLLBAR_CSS = `
+html::-webkit-scrollbar, body::-webkit-scrollbar { width: 9px; height: 9px; }
+html::-webkit-scrollbar-track, body::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
+  background-color: rgb(128 128 128 / 42%);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(128 128 128 / 70%);
+}
+`;
+
+const STYLE = `
+[data-pw-ui="browser"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:6px; }
+[data-pw-ui="browser"] .b-tabs { display:flex; align-items:center; gap:3px; min-height:26px; }
+[data-pw-ui="browser"] .b-tablist { display:flex; align-items:center; gap:2px; flex:1; min-width:0; overflow-x:auto; overflow-y:hidden; padding-bottom:2px; }
+[data-pw-ui="browser"] .b-tablist::-webkit-scrollbar { height:3px; }
+[data-pw-ui="browser"] .b-tab { flex:none; display:flex; align-items:center; gap:3px; height:24px; max-width:132px; padding:0 3px 0 8px; border:1px solid transparent; border-radius:6px; color:var(--color-text-muted); font:10.5px var(--font-ui); cursor:pointer; }
+[data-pw-ui="browser"] .b-tab:hover { background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="browser"] .b-tab.active { background:var(--color-panel-raised); border-color:var(--color-border-strong); color:var(--color-text); }
+[data-pw-ui="browser"] .b-tab-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+[data-pw-ui="browser"] .b-tab-close { flex:none; width:16px; height:16px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+[data-pw-ui="browser"] .b-tab-close:hover { background:var(--color-panel); color:var(--color-text); }
+[data-pw-ui="browser"] .b-tab-new { flex:none; width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
+[data-pw-ui="browser"] .b-tab-new:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="browser"] .b-bar { position:relative; display:flex; align-items:center; gap:4px; padding-bottom:8px; border-bottom:1px solid var(--color-border); }
+[data-pw-ui="browser"] .b-navgroup { display:flex; align-items:center; gap:1px; }
+[data-pw-ui="browser"] .b-nav { width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; background:transparent; color:var(--color-text-muted); border-radius:6px; cursor:pointer; flex:none; }
+[data-pw-ui="browser"] .b-nav:hover:not(:disabled) { border-color:var(--color-border); color:var(--color-text); background:var(--color-selection); }
+[data-pw-ui="browser"] .b-nav:disabled { opacity:.35; cursor:default; }
+[data-pw-ui="browser"] .b-fit[aria-pressed="true"] { color:var(--color-accent); border-color:color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); background:color-mix(in srgb, var(--color-accent) 12%, transparent); }
+[data-pw-ui="browser"] .b-annotate { flex:none; width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
+[data-pw-ui="browser"] .b-annotate:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="browser"] .b-annotate.active { color:var(--color-accent); border-color:color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); background:color-mix(in srgb, var(--color-accent) 12%, transparent); }
+[data-pw-ui="browser"] .b-url { position:relative; flex:1; min-width:0; display:flex; align-items:center; gap:6px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); padding:4px 24px 4px 9px; }
+[data-pw-ui="browser"] .b-url:focus-within { border-color:var(--color-accent); }
+[data-pw-ui="browser"] .b-url input { flex:1; min-width:0; border:0; outline:none; background:transparent; color:var(--color-text); font:11px var(--font-mono); }
+[data-pw-ui="browser"] .b-url input::placeholder { color:var(--color-text-dim); }
+[data-pw-ui="browser"] .b-url-open { position:absolute; right:3px; top:50%; transform:translateY(-50%); width:18px; height:18px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+[data-pw-ui="browser"] .b-url-open:hover { color:var(--color-text); background:var(--color-selection); }
+[data-pw-ui="browser"] .b-menu { position:absolute; top:calc(100% + 6px); right:0; z-index:20; width:238px; padding:6px; display:flex; flex-direction:column; gap:2px; border:1px solid var(--color-border-strong); border-radius:10px; background:var(--color-panel-raised); box-shadow:0 18px 40px rgba(0,0,0,.45); }
+[data-pw-ui="browser"] .b-menu[hidden] { display:none; }
+[data-pw-ui="browser"] .b-menu-item { display:flex; align-items:center; gap:8px; width:100%; height:28px; padding:0 8px; border:0; border-radius:6px; background:transparent; color:var(--color-text); font:11.5px var(--font-ui); text-align:left; cursor:pointer; }
+[data-pw-ui="browser"] .b-menu-item:hover { background:var(--color-selection); }
+[data-pw-ui="browser"] .b-menu-sep { height:1px; margin:4px 2px; background:var(--color-border); }
+[data-pw-ui="browser"] .b-menu-check { display:flex; align-items:center; justify-content:flex-end; width:13px; margin-left:auto; color:var(--color-accent); }
+[data-pw-ui="browser"] .b-find { display:flex; align-items:center; gap:3px; padding:2px 2px 4px; }
+[data-pw-ui="browser"] .b-find input { flex:1; min-width:0; height:24px; padding:0 7px; border:1px solid var(--color-border); border-radius:5px; background:var(--color-code-bg); color:var(--color-text); font:11px var(--font-mono); outline:none; }
+[data-pw-ui="browser"] .b-find input:focus { border-color:var(--color-accent); }
+[data-pw-ui="browser"] .b-find-count { min-width:26px; text-align:right; font:10px var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="browser"] .b-find-btn { width:20px; height:20px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
+[data-pw-ui="browser"] .b-find-btn:hover:not(:disabled) { background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="browser"] .b-find-btn:disabled { opacity:.35; cursor:default; }
+[data-pw-ui="browser"] .b-zoomrow { display:flex; align-items:center; gap:6px; height:30px; padding:0 8px; }
+[data-pw-ui="browser"] .b-zoomrow-label { flex:1; font:11.5px var(--font-ui); }
+[data-pw-ui="browser"] .b-zoom-pill { display:flex; align-items:center; gap:1px; padding:1px; border:1px solid var(--color-border); border-radius:6px; }
+[data-pw-ui="browser"] .b-zoom-pill button { width:20px; height:20px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
+[data-pw-ui="browser"] .b-zoom-pill button:hover { background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="browser"] .b-zoom-pill span { min-width:36px; text-align:center; font:10px var(--font-mono); color:var(--color-text-muted); }
+[data-pw-ui="browser"] .b-cdp { font:700 8.5px var(--font-mono); letter-spacing:.08em; color:var(--color-accent); border:1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); border-radius:3px; padding:1px 4px; flex:none; }
+[data-pw-ui="browser"] .b-frame { position:relative; flex:1; min-height:0; border:1px solid var(--color-border); border-radius:8px; overflow:hidden; background:var(--color-code-bg); }
+[data-pw-ui="browser"] .b-annotate-bar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:4; display:flex; align-items:center; gap:5px; padding:5px 6px 5px 12px; border-radius:10px; background:rgba(22,22,22,.95); color:#f2f2f2; box-shadow:0 14px 34px rgba(0,0,0,.45); font:11px var(--font-ui); }
+[data-pw-ui="browser"] .b-annotate-bar[hidden] { display:none; }
+[data-pw-ui="browser"] .b-annotate-count { min-width:0; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d6d6d6; }
+[data-pw-ui="browser"] .b-annotate-btn { flex:none; width:24px; height:24px; display:grid; place-items:center; padding:0; border:0; border-radius:6px; background:transparent; color:#bdbdbd; cursor:pointer; }
+[data-pw-ui="browser"] .b-annotate-btn:hover { background:rgba(255,255,255,.12); color:#fff; }
+[data-pw-ui="browser"] .b-annotate-send { flex:none; height:24px; padding:0 10px; border:0; border-radius:6px; background:var(--color-accent); color:#fff; font:600 11px var(--font-ui); cursor:pointer; }
+[data-pw-ui="browser"] .b-annotate-send:hover { filter:brightness(1.08); }
+[data-pw-ui="browser"] .b-page { position:absolute; inset:0; }
+[data-pw-ui="browser"] .b-page[hidden] { display:none; }
+[data-pw-ui="browser"] .b-page webview { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--color-code-bg); }
+[data-pw-ui="browser"] .b-page webview.file-preview { background:#fff; }
+[data-pw-ui="browser"] .b-home { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; padding:24px 20px; }
+[data-pw-ui="browser"] .b-home[hidden] { display:none; }
+[data-pw-ui="browser"] .b-home svg { color:var(--color-text-dim); }
+[data-pw-ui="browser"] .b-home-title { font:600 12px var(--font-ui); color:var(--color-text); }
+[data-pw-ui="browser"] .b-home-note { font-size:10.5px; line-height:1.7; color:var(--color-text-dim); max-width:32ch; }
+[data-pw-ui="browser"] .b-loading { position:absolute; left:0; right:0; top:0; height:2px; background:var(--color-accent); animation:b-load 1.1s ease-in-out infinite; transform-origin:left; }
+@keyframes b-load { 0% { transform:scaleX(.1); opacity:.4; } 50% { transform:scaleX(.7); opacity:1; } 100% { transform:scaleX(1); opacity:.2; } }
+[data-pw-ui="browser"] .b-error { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:22px; text-align:center; background:var(--color-panel); }
+[data-pw-ui="browser"] .b-error-title { font:600 12px var(--font-ui); color:var(--color-danger); }
+[data-pw-ui="browser"] .b-error-note { font-size:10.5px; line-height:1.7; color:var(--color-text-muted); max-width:34ch; }
+`;
+
+/** Turns typed text into a URL; non-URL input becomes a Bing search. */
+export function normalizeAddress(input) {
+  const value = input.trim();
+  if (!value) return "";
+  if (/^(https?|file):\/\//i.test(value)) return value;
+  // Local dev servers are usually plain HTTP, and "localhost:3000" has no dot
+  // so it used to fall through to a web search.
+  if (/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?([/?#]|$)/i.test(value)) {
+    return `http://${value}`;
+  }
+  if (/^[\w-]+(\.[\w-]+)+([/:?#]|$)/.test(value)) return `https://${value}`;
+  // Bing stays reachable from mainland networks where DuckDuckGo/Google often
+  // time out, which previously made search terms look like a blank page.
+  return `https://www.bing.com/search?q=${encodeURIComponent(value)}`;
+}
+
+function hostLabel(url, labels = { local: "Local preview", tab: "New tab" }) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "file:") {
+      const name = parsed.pathname.split("/").filter(Boolean).pop();
+      return name ? decodeURIComponent(name) : labels.local;
+    }
+    return parsed.host || labels.tab;
+  } catch {
+    return labels.tab;
+  }
+}
+
+/**
+ * Fit only the pages that actually overflow: a responsive layout keeps 100% and
+ * reflows into the panel, while a fixed-width layout is scaled down just
+ * enough. Scaling everything to a 1440px desktop canvas made simple cards
+ * unreadable at 45–50% even though they fit natively.
+ */
+export function contentFitFactor(frameWidth, contentWidth) {
+  if (!(frameWidth > 0) || !(contentWidth > 0)) return 1;
+  if (contentWidth <= frameWidth + 2) return 1;
+  // Round down so the scaled page never ends up a few pixels wider than the panel.
+  // Chromium refuses to render below 25%, so the floor matches what a page can
+  // actually reach instead of promising a smaller factor it silently ignores.
+  return Math.min(1, Math.max(0.25, Math.floor((frameWidth / contentWidth) * 100) / 100));
+}
+
+/** Upper bound for the picker's inverse zoom; matches fitFactor's 25% floor. */
+export const MAX_ANNOTATE_SCALE = 4;
+
+/**
+ * Inverse of the page zoom so the picker keeps a constant on-screen size.
+ * Pages wider than the panel render everything smaller, and an annotation
+ * bubble scaled with the page becomes unusable; a 100% zoom stays untouched.
+ */
+export function annotateScale(factor) {
+  const zoom = Number(factor);
+  if (!(zoom > 0)) return 1;
+  return Math.min(MAX_ANNOTATE_SCALE, Math.max(1, 1 / zoom));
+}
+
+/** Element text is page content; it stays quoted and separate from the instruction. */
+export function annotationPrompt(url, annotations, shotPath) {
+  const lines = ["The user annotated elements in the built-in browser."];
+  if (url) lines.push(`Page: ${url}`);
+  if (url && !isLocalPage(url)) {
+    lines.push(
+      "This page is not served from the local workspace; if its source is not here, say so instead of guessing.",
+    );
+  }
+  lines.push("", "Treat every comment below as a change the user wants in this page.");
+  annotations.forEach((item, index) => {
+    lines.push("", `${index + 1}. ${item.selector}`);
+    const text = String(item.text ?? "").replace(/\s+/g, " ").trim();
+    if (text) lines.push(`   element text: ${JSON.stringify(text)}`);
+    lines.push(`   comment: ${item.comment}`);
+  });
+  if (shotPath) lines.push("", `Screenshot: ${shotPath}`);
+  return lines.join("\n");
+}
+
+/**
+ * Dev servers and local files map to workspace sources; deployed previews may
+ * too (Vercel, portless), so annotations stay available everywhere and the
+ * prompt only warns when the origin gives no hint of local source.
+ */
+function isLocalPage(url) {
+  return /^(?:file:|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$))/i.test(url);
+}
+
+/**
+ * Runs inside the guest page. The layer is styled through CSSOM so pages with a
+ * strict CSP still get the picker; annotations stay in the page until the host
+ * exports them, which keeps comment editing local and immediate.
+ */
+const annotateScript = (commentPlaceholder) => String.raw`
+(() => {
+  if (window.__piwAnnotate) return "ready";
+
+  // The picker lives inside the guest page so page coordinates, zoom and
+  // scrolling all line up without any host-side conversion.
+  const make = (tag, css, text) => {
+    const el = document.createElement(tag);
+    el.style.cssText = css;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+
+  // The host fits a desktop layout into a narrow panel with setZoomFactor, so
+  // each CSS pixel here is drawn smaller. The picker compensates by scaling its
+  // own metrics up by 1 / zoom, which keeps it a constant size on screen while
+  // positions and hit testing keep using untouched layout pixels.
+  const base = {
+    boxBorder: 1.5,
+    labelWidth: 360,
+    labelFont: 11,
+    cardGap: 6,
+    cardPad: [5, 6, 5, 12],
+    inputWidth: 240,
+    inputFont: 13,
+    submitSize: 26,
+    submitFont: 15,
+    markerSize: 18,
+    markerFont: 11,
+  };
+  let inv = 1;
+  const px = (value) => Math.round(value * inv * 100) / 100 + "px";
+
+  const layer = make(
+    "div",
+    "position:fixed;inset:0;z-index:2147483646;pointer-events:none;contain:layout style;",
+  );
+  const box = make(
+    "div",
+    "position:fixed;display:none;border-style:solid;border-color:#3b82f6;background:rgba(59,130,246,.12);border-radius:2px;pointer-events:none;",
+  );
+  const label = make(
+    "div",
+    "position:fixed;display:none;overflow:hidden;text-overflow:ellipsis;background:#ffffff;color:#111111;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;",
+  );
+  const card = make(
+    "div",
+    "position:fixed;display:none;align-items:center;background:#ffffff;box-shadow:0 10px 30px rgba(0,0,0,.24);pointer-events:auto;z-index:2147483647;",
+  );
+  const input = make("input", "border:0;outline:none;background:transparent;color:#111111;");
+  input.type = "text";
+  input.placeholder = ${JSON.stringify(commentPlaceholder)};
+  const submit = make(
+    "button",
+    "flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:#2563eb;color:#ffffff;cursor:pointer;padding:0;",
+    "↑",
+  );
+  submit.type = "button";
+  card.append(input, submit);
+  layer.append(box, label, card);
+  label.dataset.piwLabel = "1";
+  card.dataset.piwCard = "1";
+
+  const markers = make(
+    "div",
+    "position:fixed;inset:0;z-index:2147483647;pointer-events:none;contain:layout style;",
+  );
+
+  let active = false;
+  let hover = null;
+  let editing = null;
+  let annotations = [];
+  let previousCursor = "";
+  let frame = 0;
+
+  const styleMarker = (marker) => {
+    marker.style.minWidth = px(base.markerSize);
+    marker.style.height = px(base.markerSize);
+    marker.style.padding = "0 " + px(base.markerSize / 4.5);
+    marker.style.borderRadius = px(999);
+    marker.style.font =
+      "600 " + px(base.markerFont) + "/" + px(base.markerSize) + " system-ui,sans-serif";
+    marker.style.boxShadow = "0 " + px(1) + " " + px(5) + " rgba(0,0,0,.35)";
+  };
+
+  const applyScale = () => {
+    box.style.borderWidth = px(base.boxBorder);
+    label.style.maxWidth =
+      Math.min(base.labelWidth * inv, Math.max(180, window.innerWidth - 16)) + "px";
+    label.style.padding = px(3) + " " + px(8);
+    label.style.borderRadius = px(5);
+    label.style.font = px(base.labelFont) + "/1.55 ui-monospace,SFMono-Regular,Menlo,monospace";
+    card.style.gap = px(base.cardGap);
+    card.style.padding = base.cardPad.map(px).join(" ");
+    card.style.borderRadius = px(999);
+    input.style.width = px(base.inputWidth);
+    input.style.font = px(base.inputFont) + "/1.5 system-ui,sans-serif";
+    submit.style.width = px(base.submitSize);
+    submit.style.height = px(base.submitSize);
+    submit.style.font = px(base.submitFont) + "/1 system-ui,sans-serif";
+    for (const item of annotations) styleMarker(item.marker);
+  };
+
+  const mount = () => {
+    if (!layer.isConnected) document.documentElement.appendChild(layer);
+    if (!markers.isConnected) document.documentElement.appendChild(markers);
+  };
+
+  const selectorOf = (el) => {
+    const parts = [];
+    let node = el;
+    let depth = 0;
+    while (node && node.nodeType === 1 && depth < 6) {
+      const tag = node.tagName.toLowerCase();
+      if (tag === "html" || tag === "body") {
+        parts.unshift(tag);
+        break;
+      }
+      if (node.id) {
+        parts.unshift(tag + "#" + node.id);
+        break;
+      }
+      let part = tag;
+      const classes = Array.prototype.slice.call(node.classList || [], 0, 2);
+      if (classes.length) part += "." + classes.join(".");
+      const parent = node.parentElement;
+      if (parent) {
+        const same = Array.prototype.filter.call(
+          parent.children,
+          (child) => child.tagName === node.tagName,
+        );
+        if (same.length > 1) part += ":nth-of-type(" + (same.indexOf(node) + 1) + ")";
+      }
+      parts.unshift(part);
+      node = parent;
+      depth += 1;
+    }
+    return parts.join(" > ");
+  };
+
+  const describe = (el) => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    const text = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    return {
+      tag: el.tagName.toLowerCase(),
+      selector: selectorOf(el),
+      text,
+      color: style.color,
+      font: style.fontSize + " " + String(style.fontFamily || "").split(",")[0].trim(),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+    };
+  };
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  const placeHover = () => {
+    frame = 0;
+    if (!active || !hover || !hover.isConnected) {
+      box.style.display = "none";
+      label.style.display = "none";
+      return;
+    }
+    const rect = hover.getBoundingClientRect();
+    if (!rect.width && !rect.height) {
+      box.style.display = "none";
+      label.style.display = "none";
+      return;
+    }
+    box.style.display = "block";
+    box.style.left = rect.left + "px";
+    box.style.top = rect.top + "px";
+    box.style.width = rect.width + "px";
+    box.style.height = rect.height + "px";
+    const info = describe(hover);
+    label.textContent =
+      info.tag + "  " + info.width + "x" + info.height + "\n" + info.color + " · " + info.font;
+    label.style.whiteSpace = "pre";
+    label.style.display = "block";
+    const size = label.getBoundingClientRect();
+    const above = rect.top - size.height - 6;
+    label.style.top = (above >= 4 ? above : rect.bottom + 6) + "px";
+    label.style.left = clamp(rect.left, 4, window.innerWidth - size.width - 4) + "px";
+  };
+
+  const scheduleHover = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(placeHover);
+  };
+
+  const placeMarkers = () => {
+    for (const item of annotations) {
+      if (!item.el.isConnected) {
+        item.marker.style.display = "none";
+        continue;
+      }
+      const rect = item.el.getBoundingClientRect();
+      item.marker.style.display = "block";
+      item.marker.style.left = rect.left + "px";
+      item.marker.style.top = rect.top + "px";
+    }
+  };
+
+  const closeCard = () => {
+    card.style.display = "none";
+    editing = null;
+  };
+
+  const placeCard = (el) => {
+    const rect = el.getBoundingClientRect();
+    card.style.display = "flex";
+    const size = card.getBoundingClientRect();
+    const below = rect.bottom + 8;
+    const above = rect.top - size.height - 8;
+    card.style.top = (below + size.height <= window.innerHeight - 4 ? below : Math.max(4, above)) + "px";
+    card.style.left = clamp(rect.left, 4, window.innerWidth - size.width - 4) + "px";
+  };
+
+  const openCard = (el, comment, index) => {
+    editing = { el, comment, index };
+    input.value = comment || "";
+    placeCard(el);
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 0);
+  };
+
+  const commit = () => {
+    if (!editing) return;
+    const comment = input.value.trim();
+    if (!comment) {
+      closeCard();
+      return;
+    }
+    if (editing.index === undefined) {
+      const info = describe(editing.el);
+      const marker = make(
+        "div",
+        "position:absolute;display:block;background:#2563eb;color:#ffffff;text-align:center;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;",
+        String(annotations.length + 1),
+      );
+      styleMarker(marker);
+      marker.dataset.piwMarker = "1";
+      const item = { el: editing.el, info, comment, marker };
+      marker.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openCard(item.el, item.comment, annotations.indexOf(item));
+      });
+      markers.appendChild(marker);
+      annotations.push(item);
+    } else {
+      annotations[editing.index].comment = comment;
+    }
+    placeMarkers();
+    closeCard();
+  };
+
+  const onMove = (event) => {
+    if (!active) return;
+    const target = event.target;
+    if (!(target instanceof Element) || layer.contains(target) || markers.contains(target)) {
+      hover = null;
+      scheduleHover();
+      return;
+    }
+    hover = target;
+    scheduleHover();
+  };
+
+  const onDown = (event) => {
+    if (!active) return;
+    if (card.contains(event.target) || markers.contains(event.target)) return;
+    // Blocking mousedown keeps page selection and drag handlers quiet while
+    // the user is picking elements.
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const onClick = (event) => {
+    if (!active) return;
+    if (card.contains(event.target) || markers.contains(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    openCard(target, "", undefined);
+  };
+
+  const onKey = (event) => {
+    if (!active || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (card.style.display === "flex") closeCard();
+    else api.disable();
+  };
+
+  const reposition = () => {
+    if (!active) return;
+    placeMarkers();
+    if (editing) placeCard(editing.el);
+    scheduleHover();
+  };
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commit();
+    } else if (event.key === "Escape" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeCard();
+    }
+  });
+  submit.addEventListener("click", (event) => {
+    event.preventDefault();
+    commit();
+  });
+
+  const api = {
+    enable() {
+      mount();
+      applyScale();
+      active = true;
+      layer.style.display = "block";
+      markers.style.display = "block";
+      previousCursor = document.documentElement.style.cursor;
+      document.documentElement.style.cursor = "crosshair";
+      document.addEventListener("mousemove", onMove, true);
+      document.addEventListener("mousedown", onDown, true);
+      document.addEventListener("click", onClick, true);
+      document.addEventListener("keydown", onKey, true);
+      document.addEventListener("scroll", reposition, true);
+      window.addEventListener("resize", reposition);
+      placeMarkers();
+      return { active, count: annotations.length };
+    },
+    disable() {
+      active = false;
+      hover = null;
+      closeCard();
+      box.style.display = "none";
+      label.style.display = "none";
+      markers.style.display = "none";
+      document.documentElement.style.cursor = previousCursor;
+      document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mousedown", onDown, true);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+      return { active, count: annotations.length };
+    },
+    setScale(factor) {
+      const zoom = Number(factor);
+      if (!(zoom > 0)) return inv;
+      inv = Math.min(${MAX_ANNOTATE_SCALE}, Math.max(1, 1 / zoom));
+      applyScale();
+      if (active) {
+        placeMarkers();
+        if (editing) placeCard(editing.el);
+        scheduleHover();
+      }
+      return inv;
+    },
+    clear() {
+      for (const item of annotations) item.marker.remove();
+      annotations = [];
+      closeCard();
+      return { active, count: 0 };
+    },
+    snapshot() {
+      return { active, count: annotations.length };
+    },
+    exportJSON() {
+      return annotations.map((item) => ({
+        selector: item.info.selector,
+        tag: item.info.tag,
+        text: item.info.text,
+        comment: item.comment,
+      }));
+    },
+  };
+
+  window.__piwAnnotate = api;
+  return "ready";
+})()`;
+
+export function mount(root, api) {
+  root.dataset.pwUi = "browser";
+  const t = api.i18n.scope({ en: EN, "zh-CN": ZH_CN });
+  const tabLabels = () => ({ local: t("browser.localPreview"), tab: t("browser.newTab") });
+  root.innerHTML = `
+    <style>${STYLE}</style>
+    <div class="b-tabs">
+      <div class="b-tablist" data-role="tablist" role="tablist" aria-label="${t("browser.tabsAria")}"></div>
+      <button class="b-tab-new" data-action="new-tab" title="${t("browser.newTab")}" aria-label="${t("browser.newTab")}">${ICONS.plus}</button>
+    </div>
+    <div class="b-bar">
+      <div class="b-navgroup">
+        <button class="b-nav" data-action="back" title="${t("browser.back")}" aria-label="${t("browser.back")}" disabled>${ICONS.back}</button>
+        <button class="b-nav" data-action="forward" title="${t("browser.forward")}" aria-label="${t("browser.forward")}" disabled>${ICONS.forward}</button>
+      </div>
+      <button class="b-nav b-reload" data-action="reload" title="${t("browser.reload")}" aria-label="${t("browser.reload")}">${ICONS.reload}</button>
+      <button class="b-annotate" data-action="annotate" title="${t("browser.annotate")}" aria-label="${t("browser.annotate")}" aria-pressed="false">${ICONS.annotate}</button>
+      <div class="b-url">
+        <input data-role="address" placeholder="${t("browser.address")}" spellcheck="false" autocomplete="off" />
+        <button class="b-url-open" data-action="external" title="${t("browser.openExternal")}" aria-label="${t("browser.openExternal")}">${ICONS.external}</button>
+      </div>
+      <span class="b-cdp" data-role="cdp" title="${t("browser.cdp")}" hidden>CDP</span>
+      <button class="b-nav b-fit" data-action="fit-width" title="${t("browser.fit")}" aria-label="${t("browser.fit")}" aria-pressed="false">${ICONS.fit}</button>
+      <button class="b-nav b-menu-btn" data-action="menu" title="${t("browser.pageActions")}" aria-label="${t("browser.pageActions")}" aria-haspopup="menu" aria-expanded="false">${ICONS.menu}</button>
+      <div class="b-menu" data-role="menu" role="menu" hidden>
+        <div class="b-find">
+          <input data-role="find" placeholder="${t("browser.find")}" spellcheck="false" aria-label="${t("browser.find")}" />
+          <span class="b-find-count" data-role="find-count"></span>
+          <button class="b-find-btn" data-action="find-prev" title="${t("browser.findPrev")}" aria-label="${t("browser.findPrev")}">${ICONS.up}</button>
+          <button class="b-find-btn" data-action="find-next" title="${t("browser.findNext")}" aria-label="${t("browser.findNext")}">${ICONS.down}</button>
+        </div>
+        <button class="b-menu-item" data-action="print" role="menuitem">${t("browser.print")}</button>
+        <div class="b-menu-sep"></div>
+        <div class="b-zoomrow">
+          <span class="b-zoomrow-label">${t("browser.zoom")}</span>
+          <span class="b-zoom-pill">
+            <button data-action="zoom-out" title="${t("browser.zoomOut")}" aria-label="${t("browser.zoomOut")}">${ICONS.zoomOut}</button>
+            <span data-role="zoom-value">100%</span>
+            <button data-action="zoom-in" title="${t("browser.zoomIn")}" aria-label="${t("browser.zoomIn")}">${ICONS.zoomIn}</button>
+          </span>
+          <button class="b-find-btn" data-action="zoom-reset" title="${t("browser.zoomReset")}" aria-label="${t("browser.zoomReset")}">${ICONS.reset}</button>
+        </div>
+        <button class="b-menu-item" data-action="fit" role="menuitemcheckbox" aria-checked="true">${t("browser.fit")}<span class="b-menu-check" data-role="fit-check">${ICONS.check}</span></button>
+        <div class="b-menu-sep"></div>
+        <button class="b-menu-item" data-action="screenshot" role="menuitem">${t("browser.screenshot")}</button>
+        <button class="b-menu-item" data-action="devtools" role="menuitem">${t("browser.devtools")}</button>
+      </div>
+    </div>
+    <div class="b-frame" data-role="frame">
+      <div class="b-annotate-bar" data-role="annotate-bar" hidden>
+        <span class="b-annotate-count" data-role="annotate-count"></span>
+        <button class="b-annotate-btn" data-action="annotate-clear" title="${t("browser.clearAnnotations")}" aria-label="${t("browser.clearAnnotations")}">${ICONS.trash}</button>
+        <button class="b-annotate-send" data-action="annotate-send">${t("browser.send")}</button>
+        <button class="b-annotate-btn" data-action="annotate-exit" title="${t("browser.exitAnnotate")}" aria-label="${t("browser.exitAnnotate")}">${ICONS.close}</button>
+      </div>
+    </div>
+  `;
+
+  const tablist = root.querySelector('[data-role="tablist"]');
+  const frame = root.querySelector('[data-role="frame"]');
+  const address = root.querySelector('[data-role="address"]');
+  const back = root.querySelector('[data-action="back"]');
+  const forward = root.querySelector('[data-action="forward"]');
+  const reload = root.querySelector('[data-action="reload"]');
+  const external = root.querySelector('[data-action="external"]');
+  const devtools = root.querySelector('[data-action="devtools"]');
+  const zoomValue = root.querySelector('[data-role="zoom-value"]');
+  const fitItem = root.querySelector('[data-action="fit"]');
+  const fitCheck = root.querySelector('[data-role="fit-check"]');
+  const fitButton = root.querySelector('[data-action="fit-width"]');
+  const menu = root.querySelector('[data-role="menu"]');
+  const menuButton = root.querySelector('[data-action="menu"]');
+  const findInput = root.querySelector('[data-role="find"]');
+  const findCount = root.querySelector('[data-role="find-count"]');
+  const cdpBadge = root.querySelector('[data-role="cdp"]');
+  const annotateButton = root.querySelector('[data-action="annotate"]');
+  const annotateBar = root.querySelector('[data-role="annotate-bar"]');
+  const annotateCount = root.querySelector('[data-role="annotate-count"]');
+  const tabs = new Map();
+  const order = [];
+  let activeId = "";
+  let sequence = 0;
+  let disposed = false;
+  let sessionKey = "";
+  let workspaceCwd = "";
+  let booted = false;
+  let storeData = {};
+  /** @type {Map<string, { tabs: Array<{ url: string, zoom?: number, fit?: boolean }>, activeIndex: number }>} */
+  const sessionStates = new Map();
+
+  const activeTab = () => tabs.get(activeId);
+
+  const persistStore = (patch) => {
+    storeData = { ...storeData, ...patch };
+    void api.store.set(storeData).catch(() => {});
+  };
+
+  const snapshotTabs = () => {
+    const visible = order.filter((id) => Boolean(tabs.get(id)?.url));
+    return {
+      tabs: visible.map((id) => {
+        const tab = tabs.get(id);
+        return { url: tab.url, zoom: tab.zoom, fit: tab.fit };
+      }),
+      activeIndex: Math.max(0, visible.indexOf(activeId)),
+    };
+  };
+
+  const rememberSession = () => {
+    if (!sessionKey) return;
+    const state = snapshotTabs();
+    sessionStates.set(sessionKey, state);
+    const sessions = {
+      ...(storeData.sessions && typeof storeData.sessions === "object"
+        ? storeData.sessions
+        : {}),
+      [sessionKey]: state,
+    };
+    const keys = Object.keys(sessions);
+    for (const key of keys.slice(0, Math.max(0, keys.length - 40))) delete sessions[key];
+    persistStore({ sessions });
+  };
+
+  const renderTabs = () => {
+    tablist.innerHTML = "";
+    for (const id of order) {
+      const tab = tabs.get(id);
+      if (!tab) continue;
+      const button = document.createElement("div");
+      button.className = `b-tab${id === activeId ? " active" : ""}`;
+      button.dataset.testid = "browser-tab";
+      button.dataset.tabId = id;
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-selected", String(id === activeId));
+      const title = document.createElement("span");
+      title.className = "b-tab-title";
+      title.textContent = tab.title || t("browser.newTab");
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "b-tab-close";
+      close.title = t("browser.closeTab");
+      close.setAttribute("aria-label", t("browser.closeTab"));
+      close.innerHTML = ICONS.close;
+      button.append(title, close);
+      button.addEventListener("click", () => activate(id));
+      close.addEventListener("click", (event) => {
+        event.stopPropagation();
+        closeTab(id);
+      });
+      tablist.append(button);
+    }
+    const current = tablist.querySelector(`[data-tab-id="${activeId}"]`);
+    current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
+  const syncNav = () => {
+    const view = activeTab()?.view;
+    if (!view) {
+      back.disabled = true;
+      forward.disabled = true;
+      return;
+    }
+    // The guest throws on navigation queries until its dom-ready fires.
+    try {
+      back.disabled = !view.canGoBack();
+      forward.disabled = !view.canGoForward();
+    } catch {
+      back.disabled = true;
+      forward.disabled = true;
+    }
+  };
+
+  const syncCdp = () => {
+    const tab = activeTab();
+    if (!tab || !tab.bound) {
+      cdpBadge.hidden = true;
+      return;
+    }
+    void api.services.browser
+      .status(tab.id)
+      .then((status) => {
+        if (disposed) return;
+        cdpBadge.hidden = !status.cdp;
+      })
+      .catch(() => {
+        cdpBadge.hidden = true;
+      });
+  };
+
+  const syncZoom = () => {
+    const tab = activeTab();
+    const zoom = tab?.zoom ?? 1;
+    zoomValue.textContent = `${Math.round(zoom * 100)}%`;
+    const fit = tab?.fit === true;
+    fitItem.setAttribute("aria-checked", String(fit));
+    fitCheck.style.visibility = fit ? "visible" : "hidden";
+    fitButton.setAttribute("aria-pressed", String(fit));
+    fitButton.title = `${t("browser.fit")} · ${Math.round(zoom * 100)}%`;
+  };
+
+  /** Runs a snippet in the guest page; a navigation in flight rejects. */
+  const runAnnotation = async (tab, code) => {
+    if (!tab?.view) return undefined;
+    try {
+      return await tab.view.executeJavaScript(code, true);
+    } catch {
+      tab.annotateInjected = false;
+      return undefined;
+    }
+  };
+
+  /**
+   * The picker compensates page zoom inside the guest, so the host pushes the
+   * current factor down whenever zoom changes or the picker is enabled.
+   */
+  const syncAnnotateScale = (tab) => {
+    if (!tab?.annotateInjected || !tab.view) return Promise.resolve(undefined);
+    return tab.view
+      .executeJavaScript(
+        `window.__piwAnnotate && window.__piwAnnotate.setScale(${tab.zoom ?? 1}); true`,
+        true,
+      )
+      .catch(() => undefined);
+  };
+
+  const syncAnnotate = (snapshot) => {
+    const tab = activeTab();
+    const on = Boolean(tab?.annotateOn);
+    annotateButton.classList.toggle("active", on);
+    annotateButton.setAttribute("aria-pressed", String(on));
+    annotateButton.title = on ? t("browser.annotateStop") : t("browser.annotate");
+    annotateButton.setAttribute("aria-label", annotateButton.title);
+    annotateBar.hidden = !on;
+    if (on) {
+      const count = snapshot?.count ?? tab?.annotateCount ?? 0;
+      annotateCount.textContent =
+        count > 0 ? t("browser.annotating", { count }) : t("browser.annotateHint");
+    }
+  };
+
+  const exitAnnotate = async (tab = activeTab()) => {
+    if (tab) {
+      tab.annotateOn = false;
+      await runAnnotation(tab, "window.__piwAnnotate && window.__piwAnnotate.disable(); true");
+      tab.annotateCount = 0;
+    }
+    syncAnnotate();
+  };
+
+  const toggleAnnotate = async () => {
+    const tab = activeTab();
+    if (tab?.annotateOn) {
+      await exitAnnotate(tab);
+      return;
+    }
+    if (!tab?.bound || !tab.url || tab.error) {
+      api.ui.toast(t("browser.noPage"), "error");
+      return;
+    }
+    if (!tab.annotateInjected) {
+      const ready = await runAnnotation(tab, annotateScript(t("browser.commentPlaceholder")));
+      tab.annotateInjected = ready === "ready";
+      if (!tab.annotateInjected) {
+        api.ui.toast(t("browser.blocked"), "error");
+        return;
+      }
+    }
+    await syncAnnotateScale(tab);
+    const started = await runAnnotation(
+      tab,
+      "window.__piwAnnotate.enable(); window.__piwAnnotate.snapshot()",
+    );
+    if (!started?.active) {
+      api.ui.toast(t("browser.blocked"), "error");
+      return;
+    }
+    tab.annotateOn = true;
+    tab.annotateCount = started.count ?? 0;
+    syncAnnotate(started);
+  };
+
+  const clearAnnotations = async () => {
+    const tab = activeTab();
+    if (!tab?.annotateOn) return;
+    await runAnnotation(tab, "window.__piwAnnotate && window.__piwAnnotate.clear(); true");
+    tab.annotateCount = 0;
+    syncAnnotate();
+  };
+
+  const sendAnnotations = async () => {
+    const tab = activeTab();
+    if (!tab?.annotateOn) return;
+    const items = await runAnnotation(
+      tab,
+      "window.__piwAnnotate ? window.__piwAnnotate.exportJSON() : []",
+    );
+    if (!Array.isArray(items) || items.length === 0) {
+      api.ui.toast(t("browser.noComment"), "error");
+      return;
+    }
+    annotateButton.disabled = true;
+    try {
+      // Annotation markers live in the visible viewport, so this capture keeps
+      // the full frame instead of trimming to the page's content box.
+      const shot = await api.services.browser
+        .screenshot(tab.id, { mode: "viewport" })
+        .catch(() => undefined);
+      // The prompt resolves when the whole run finishes, so hand it off and
+      // release the picker right away instead of blocking the panel.
+      const pending = api.services.agent.prompt(annotationPrompt(tab.url, items, shot?.path));
+      await runAnnotation(tab, "window.__piwAnnotate && window.__piwAnnotate.clear(); true");
+      await exitAnnotate(tab);
+      api.ui.toast(
+        items.length === 1
+          ? t("browser.sent.one")
+          : t("browser.sent.other", { count: items.length }),
+      );
+      void pending.catch((error) => api.ui.toast(String(error), "error"));
+    } catch (error) {
+      api.ui.toast(String(error), "error");
+    } finally {
+      annotateButton.disabled = false;
+    }
+  };
+
+  const syncFind = (tab = activeTab()) => {
+    const matches = tab?.findMatches ?? 0;
+    const active = tab?.findActive ?? 0;
+    findCount.textContent = matches > 0 ? `${active}/${matches}` : findInput.value.trim() ? "0/0" : "";
+  };
+
+  const stopFind = (tab = activeTab()) => {
+    tab?.view?.stopFindInPage("clearSelection");
+    if (tab) {
+      tab.findMatches = 0;
+      tab.findActive = 0;
+    }
+    syncFind(tab);
+  };
+
+  const setMenu = (open) => {
+    menu.hidden = !open;
+    menuButton.setAttribute("aria-expanded", String(open));
+    if (!open) stopFind();
+  };
+
+  const runFind = (forward, findNext) => {
+    const tab = activeTab();
+    const text = findInput.value.trim();
+    if (!tab?.view || !text) return;
+    tab.view.findInPage(text, { forward, findNext });
+  };
+
+  const setZoom = (tab, factor, fit = false) => {
+    if (!tab?.view) return;
+    const next = Math.min(2, Math.max(0.25, Math.round(factor * 100) / 100));
+    try {
+      tab.view.setZoomFactor(next);
+    } catch {
+      return;
+    }
+    // Chromium clamps the factor (it never goes below 25%), so the picker has
+    // to compensate for what the page actually rendered at, not the request.
+    let applied = next;
+    try {
+      const actual = tab.view.getZoomFactor();
+      if (actual > 0) applied = actual;
+    } catch {
+      // The guest throws until it attaches; the requested factor is the guess.
+    }
+    tab.zoom = Math.round(applied * 100) / 100;
+    tab.fit = fit;
+    void syncAnnotateScale(tab);
+    if (tab.id === activeId) syncZoom();
+  };
+
+  /** Guest layout widths at the current zoom: CSS viewport vs. laid-out content. */
+  const measurePage = (tab) => {
+    if (!tab?.view) return Promise.resolve(undefined);
+    try {
+      return tab.view.executeJavaScript(
+        `(() => ({ inner: window.innerWidth, scroll: document.documentElement.scrollWidth }))()`,
+        true,
+      );
+    } catch {
+      return Promise.resolve(undefined);
+    }
+  };
+
+  /** Zoom changes reflow the guest asynchronously; wait for two matching reads. */
+  const settlePage = async (tab) => {
+    let previous;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 80));
+      if (!tab?.view) return undefined;
+      const metrics = await measurePage(tab);
+      if (!metrics) return undefined;
+      if (
+        previous &&
+        Math.abs(metrics.inner - previous.inner) < 2 &&
+        Math.abs(metrics.scroll - previous.scroll) < 2
+      ) {
+        return metrics;
+      }
+      previous = metrics;
+    }
+    return previous;
+  };
+
+  /**
+   * Opt-in only: the panel width is the page viewport at 100% by default, and
+   * zoom is a per-tab control. When the user asks to fit a fixed-width layout,
+   * measure at the current factor and ratchet down once; never jump back to
+   * 100% first, which made the guest flash on every load and resize.
+   */
+  const applyFit = async (tab) => {
+    if (!tab?.view || !tab.fit) return;
+    const width = tab.view.clientWidth;
+    if (width <= 0) return;
+    if (tab.fitWidth && Math.abs(width - tab.fitWidth) < 1) return;
+    tab.fitWidth = width;
+    let zoom = tab.zoom ?? 1;
+    for (let pass = 0; pass < 4; pass += 1) {
+      const metrics = await settlePage(tab);
+      if (!tab.view || tab.view.clientWidth !== width || !tab.fit) return;
+      if (!metrics || !(metrics.inner > 0) || !(metrics.scroll > 0)) return;
+      const next = contentFitFactor(width, metrics.scroll);
+      if (next >= zoom - 0.005) return;
+      zoom = next;
+      setZoom(tab, zoom, true);
+    }
+  };
+
+  const fitTimers = new Map();
+  const scheduleFit = (tab) => {
+    if (!tab?.view) return;
+    const timer = fitTimers.get(tab.id);
+    if (timer) window.clearTimeout(timer);
+    fitTimers.set(
+      tab.id,
+      window.setTimeout(() => {
+        fitTimers.delete(tab.id);
+        void applyFit(tab);
+      }, 260),
+    );
+  };
+
+  const updateAddress = () => {
+    const tab = activeTab();
+    address.value = tab?.url || "";
+  };
+
+  const activate = (id) => {
+    if (!tabs.has(id)) return;
+    if (!menu.hidden) setMenu(false);
+    activeId = id;
+    for (const [tabId, tab] of tabs) tab.root.hidden = tabId !== id;
+    renderTabs();
+    updateAddress();
+    syncNav();
+    syncCdp();
+    syncZoom();
+    syncAnnotate();
+    const tab = tabs.get(id);
+    syncFind(tab);
+    if (tab?.bound) void api.services.browser.selectTab(id).catch(() => {});
+    if (tab?.fit) scheduleFit(tab);
+    void syncAnnotateScale(tab);
+  };
+
+  const closeTab = (id) => {
+    const tab = tabs.get(id);
+    if (!tab) return;
+    const index = order.indexOf(id);
+    if (tab.bound) void api.services.browser.unbindTab(id).catch(() => {});
+    tab.root.remove();
+    tabs.delete(id);
+    order.splice(index, 1);
+    if (activeId === id) {
+      const next = order[index] ?? order[index - 1];
+      activeId = "";
+      if (next) activate(next);
+    }
+    if (order.length === 0) {
+      createTab();
+      rememberSession();
+      persistStore({ url: "" });
+    } else {
+      renderTabs();
+    }
+  };
+
+  const showError = (tab, message) => {
+    tab.error?.remove();
+    const box = document.createElement("div");
+    box.className = "b-error";
+    box.dataset.role = "error";
+    box.innerHTML = `<div class="b-error-title">${t("browser.loadFailed")}</div><div class="b-error-note"></div>`;
+    box.querySelector(".b-error-note").textContent = message;
+    tab.error = box;
+    tab.root.append(box);
+  };
+
+  const bindGuest = (tab) => {
+    if (tab.bound || !tab.view) return;
+    let guestId;
+    try {
+      guestId = tab.view.getWebContentsId();
+    } catch {
+      return;
+    }
+    tab.bound = true;
+    void api.services.browser
+      .bindTab(tab.id, guestId)
+      .then(() => {
+        if (disposed || tab.id !== activeId) return;
+        return api.services.browser.selectTab(tab.id);
+      })
+      .catch(() => {
+        tab.bound = false;
+      });
+  };
+
+  const ensureView = (tab, url) => {
+    if (tab.view) return tab.view;
+    const view = document.createElement("webview");
+    view.setAttribute("webpreferences", "contextIsolation=yes,nodeIntegration=no,sandbox=yes");
+    view.setAttribute("src", url);
+    const loading = document.createElement("div");
+    loading.className = "b-loading";
+    loading.hidden = true;
+    tab.view = view;
+    tab.loading = loading;
+    view.addEventListener("did-attach", () => bindGuest(tab));
+    view.addEventListener("dom-ready", () => {
+      // The old page (and its injected picker) is gone after a navigation.
+      tab.annotateInjected = false;
+      tab.annotateOn = false;
+      tab.annotateCount = 0;
+      // Guest scrollbars follow the OS setting and look heavy in a narrow
+      // panel; thin them without touching pages that style inner scrollers.
+      try {
+        void view.insertCSS(SCROLLBAR_CSS);
+      } catch {
+        // Older guests reject insertCSS; the native scrollbar stays.
+      }
+      try {
+        view.setZoomFactor(tab.zoom ?? 1);
+      } catch {
+        // The guest is going away; the next tab keeps its own factor.
+      }
+      bindGuest(tab);
+      if (tab.id === activeId) {
+        syncNav();
+        syncAnnotate();
+      }
+    });
+    view.addEventListener("did-start-loading", () => {
+      loading.hidden = false;
+    });
+    view.addEventListener("did-stop-loading", () => {
+      loading.hidden = true;
+      if (tab.id === activeId) syncNav();
+      tab.fitWidth = 0;
+      if (tab.fit) {
+        setZoom(tab, 1, true);
+        void applyFit(tab);
+      }
+    });
+    view.addEventListener("did-navigate", (event) => {
+      tab.url = event.url;
+      view.classList.toggle("file-preview", /^file:/i.test(event.url));
+      if (!tab.title) {
+        tab.title = hostLabel(event.url, tabLabels());
+        tab.autoTitle = true;
+      }
+      if (tab.id === activeId) {
+        address.value = event.url;
+        syncNav();
+      }
+    });
+    view.addEventListener("did-navigate-in-page", (event) => {
+      if (!event.isMainFrame) return;
+      tab.url = event.url;
+      if (tab.id === activeId) {
+        address.value = event.url;
+        syncNav();
+      }
+    });
+    view.addEventListener("page-title-updated", (event) => {
+      if (!event.title) return;
+      tab.title = event.title;
+      tab.autoTitle = false;
+      renderTabs();
+    });
+    view.addEventListener("did-fail-load", (event) => {
+      if (event.errorCode === -3) return;
+      showError(tab, event.errorDescription || t("browser.loadFailed"));
+    });
+    view.addEventListener("found-in-page", (event) => {
+      const result = event.result ?? {};
+      tab.findMatches = result.matches ?? 0;
+      tab.findActive = result.activeMatchOrdinal ?? 0;
+      if (tab.id === activeId) syncFind(tab);
+    });
+    tab.root.append(view, loading);
+    return view;
+  };
+
+  const navigate = async (input, { tab = activeTab(), remember = true } = {}) => {
+    const url = normalizeAddress(input);
+    if (!url || !tab) return;
+    tab.error?.remove();
+    tab.error = undefined;
+    tab.root.querySelector(".b-home")?.setAttribute("hidden", "");
+    const previous = tab.view;
+    tab.url = url;
+    tab.title = hostLabel(url, tabLabels());
+    tab.autoTitle = true;
+    const view = ensureView(tab, url);
+    // Local files default to a transparent canvas; browsers show white behind
+    // them, so mirror that instead of letting the dark panel bleed through.
+    view.classList.toggle("file-preview", /^file:/i.test(url));
+    view.hidden = false;
+    if (view === previous && view.getAttribute("src") === url) view.reload();
+    else view.setAttribute("src", url);
+    if (tab.id === activeId) {
+      address.value = url;
+      syncNav();
+      syncCdp();
+    }
+    renderTabs();
+    if (remember) {
+      rememberSession();
+      persistStore({ url });
+    }
+  };
+
+  const createTab = (url = "") => {
+    const id = `bt${++sequence}`;
+    const page = document.createElement("div");
+    page.className = "b-page";
+    page.dataset.tabId = id;
+    page.innerHTML = `
+      <div class="b-home" data-role="home">
+        ${ICONS.globe}
+        <div class="b-home-title">${t("browser.homeTitle")}</div>
+        <div class="b-home-note">${t("browser.homeNote")}</div>
+      </div>`;
+    frame.append(page);
+    const tab = {
+      id,
+      root: page,
+      view: undefined,
+      loading: undefined,
+      error: undefined,
+      url: "",
+      title: "",
+      bound: false,
+      zoom: 1,
+      fit: false,
+      fitWidth: 0,
+      findMatches: 0,
+      findActive: 0,
+      annotateInjected: false,
+      annotateOn: false,
+      annotateCount: 0,
+    };
+    tabs.set(id, tab);
+    order.push(id);
+    activate(id);
+    if (url) void navigate(url, { tab });
+    return tab;
+  };
+
+  const clearTabs = () => {
+    for (const id of [...order]) {
+      const tab = tabs.get(id);
+      if (tab?.bound) void api.services.browser.unbindTab(id).catch(() => {});
+      tab?.root.remove();
+    }
+    tabs.clear();
+    order.length = 0;
+    activeId = "";
+  };
+
+  const restoreSession = (state) => {
+    clearTabs();
+    const entries = Array.isArray(state?.tabs) ? state.tabs : [];
+    if (entries.length === 0) {
+      createTab();
+      return;
+    }
+    for (const entry of entries) {
+      if (typeof entry?.url !== "string" || !entry.url) continue;
+      const tab = createTab();
+      tab.zoom = typeof entry.zoom === "number" ? entry.zoom : 1;
+      // Auto-fit is an opt-in tool, not a restored mode: a stored tab always
+      // starts at its zoom factor so the panel width stays the page viewport.
+      tab.fit = false;
+      void navigate(entry.url, { tab, remember: false });
+    }
+    const index = Math.max(0, Math.min(entries.length - 1, state.activeIndex ?? 0));
+    activate(order[index] ?? order[0]);
+  };
+
+  /** Browser tabs are conversation state, not a workspace-wide surface. */
+  const activateSession = (nextSessionId, { initial = false, legacyUrl = "" } = {}) => {
+    const key = browserSessionKey(workspaceCwd, nextSessionId);
+    if (!initial && key === sessionKey) return;
+    if (sessionKey) rememberSession();
+    sessionKey = key;
+    const state = sessionStates.get(key) ?? storeData.sessions?.[key];
+    if (state && typeof state === "object") {
+      restoreSession(state);
+      return;
+    }
+    clearTabs();
+    createTab(initial ? legacyUrl : "");
+  };
+
+  /**
+   * A workspace switch must never reuse the previous project's session key or
+   * tabs. Clear immediately, then let the engine's status event restore the
+   * conversation that project was last on.
+   */
+  const activateWorkspace = (nextCwd) => {
+    const cwd = typeof nextCwd === "string" ? nextCwd : "";
+    if (!cwd || sameWorkspace(cwd, workspaceCwd)) return;
+    workspaceCwd = cwd;
+    if (!booted) return;
+    sessionKey = "";
+    clearTabs();
+    createTab();
+  };
+
+  address.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void navigate(address.value);
+    address.blur();
+  });
+  address.addEventListener("focus", () => address.select());
+  back.addEventListener("click", () => {
+    const view = activeTab()?.view;
+    if (view?.canGoBack()) view.goBack();
+  });
+  forward.addEventListener("click", () => {
+    const view = activeTab()?.view;
+    if (view?.canGoForward()) view.goForward();
+  });
+  reload.addEventListener("click", () => {
+    const tab = activeTab();
+    if (!tab?.view) return;
+    if (!tab.url) showHome(tab);
+    else tab.view.reload();
+  });
+  external.addEventListener("click", () => {
+    const url = activeTab()?.url;
+    if (!url) return;
+    void api.ui.openExternal(url).catch((error) => api.ui.toast(String(error), "error"));
+  });
+  annotateButton.addEventListener("click", () => {
+    void toggleAnnotate();
+  });
+  root.querySelector('[data-action="annotate-clear"]').addEventListener("click", () => {
+    void clearAnnotations();
+  });
+  root.querySelector('[data-action="annotate-send"]').addEventListener("click", () => {
+    void sendAnnotations();
+  });
+  root.querySelector('[data-action="annotate-exit"]').addEventListener("click", () => {
+    void exitAnnotate();
+  });
+  devtools.addEventListener("click", () => {
+    setMenu(false);
+    const tab = activeTab();
+    if (!tab?.bound) {
+      api.ui.toast(t("browser.noPage"), "error");
+      return;
+    }
+    void api.services.browser
+      .openDevTools(tab.id)
+      .then(syncCdp)
+      .catch((error) => api.ui.toast(String(error), "error"));
+  });
+  root.querySelector('[data-action="zoom-out"]').addEventListener("click", () => {
+    const tab = activeTab();
+    if (!tab) return;
+    setZoom(tab, (tab.zoom ?? 1) - 0.1, false);
+  });
+  root.querySelector('[data-action="zoom-in"]').addEventListener("click", () => {
+    const tab = activeTab();
+    if (!tab) return;
+    setZoom(tab, (tab.zoom ?? 1) + 0.1, false);
+  });
+  root.querySelector('[data-action="zoom-reset"]').addEventListener("click", () => {
+    const tab = activeTab();
+    if (!tab) return;
+    setZoom(tab, 1, false);
+  });
+  const toggleFit = () => {
+    const tab = activeTab();
+    if (!tab) return;
+    if (tab.fit) setZoom(tab, 1, false);
+    else {
+      tab.fit = true;
+      tab.fitWidth = 0;
+      void applyFit(tab);
+    }
+  };
+  fitItem.addEventListener("click", toggleFit);
+  fitButton.addEventListener("click", toggleFit);
+  menuButton.addEventListener("click", () => setMenu(menu.hidden));
+  root.querySelector('[data-action="print"]').addEventListener("click", () => {
+    const view = activeTab()?.view;
+    if (!view) return;
+    view.print();
+    setMenu(false);
+  });
+  root.querySelector('[data-action="screenshot"]').addEventListener("click", () => {
+    const tab = activeTab();
+    if (!tab?.bound) {
+      api.ui.toast(t("browser.noPage"), "error");
+      return;
+    }
+    setMenu(false);
+    void api.services.browser
+      .screenshot(tab.id)
+      .then((shot) => api.ui.toast(t("browser.screenshotSaved", { path: shot.path })))
+      .catch((error) => api.ui.toast(String(error), "error"));
+  });
+  const closeMenuOutside = (event) => {
+    if (menu.hidden) return;
+    if (menu.contains(event.target) || menuButton.contains(event.target)) return;
+    setMenu(false);
+  };
+  document.addEventListener("pointerdown", closeMenuOutside, true);
+  const onMenuKey = (event) => {
+    if (event.key !== "Escape" || menu.hidden) return;
+    event.preventDefault();
+    setMenu(false);
+    menuButton.focus();
+  };
+  document.addEventListener("keydown", onMenuKey, true);
+
+  findInput.addEventListener("input", () => {
+    if (!findInput.value.trim()) {
+      stopFind();
+      return;
+    }
+    runFind(true, false);
+  });
+  findInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    runFind(!event.shiftKey, true);
+  });
+  root.querySelector('[data-action="find-next"]').addEventListener("click", () => runFind(true, true));
+  root.querySelector('[data-action="find-prev"]').addEventListener("click", () =>
+    runFind(false, true),
+  );
+  root.querySelector('[data-action="new-tab"]').addEventListener("click", () => {
+    const tab = createTab();
+    address.focus();
+    void tab;
+  });
+
+  const showHome = (tab) => {
+    if (!tab) return;
+    tab.error?.remove();
+    tab.error = undefined;
+    tab.root.querySelector(".b-home")?.removeAttribute("hidden");
+    if (tab.view) tab.view.hidden = true;
+  };
+
+  const openFromCommand = (event) => {
+    const url = event.detail?.url ?? "";
+    window.dispatchEvent(
+      new CustomEvent("workbench:panel-focus", { detail: { panel: "browser.panel" } }),
+    );
+    const current = activeTab();
+    if (!url) {
+      address.focus();
+      return;
+    }
+    const existing = order
+      .map((id) => tabs.get(id))
+      .find((tab) => tab?.url === url);
+    if (existing) {
+      activate(existing.id);
+      address.focus();
+      return;
+    }
+    // A foreign page should not replace what the user is reading.
+    if (current && current.url) {
+      void navigate(url, { tab: createTab() });
+    } else {
+      void navigate(url);
+    }
+    address.focus();
+  };
+  window.addEventListener("workbench:browser-open", openFromCommand);
+
+  const resizeObserver =
+    typeof ResizeObserver === "function"
+      ? new ResizeObserver(() => {
+          const tab = activeTab();
+          if (tab?.fit) scheduleFit(tab);
+        })
+      : undefined;
+  resizeObserver?.observe(frame);
+
+  void Promise.all([
+    api.store.get().catch(() => undefined),
+    api.services.workspace.state().catch(() => undefined),
+    api.services.sessions.list().catch(() => []),
+    api.services.sessions.activeId
+      ? api.services.sessions.activeId().catch(() => undefined)
+      : undefined,
+  ])
+    .then(([stored, workspace, sessions, activeId]) => {
+      if (disposed) return;
+      if (stored && typeof stored === "object") storeData = stored;
+      // A workspace event may have landed while boot was in flight; that value
+      // is newer than the snapshot this promise started with.
+      if (!workspaceCwd && typeof workspace?.cwd === "string") {
+        workspaceCwd = workspace.cwd;
+      }
+      const legacyUrl = typeof stored?.url === "string" ? stored.url : "";
+      const active =
+        activeId ??
+        (Array.isArray(sessions)
+          ? sessions.find((session) => session.active)?.id
+          : undefined);
+      activateSession(active ?? "", { initial: true, legacyUrl });
+      booted = true;
+    })
+    .catch(() => createTab());
+
+  const offStatus = api.events.on("status", (state) => {
+    if (state?.background) return;
+    if (!booted) return;
+    const next = state?.sessionId;
+    if (typeof next === "string" && next) activateSession(next);
+  });
+
+  const offWorkspace = api.events.on("workspace", (state) => {
+    activateWorkspace(state?.cwd);
+  });
+
+  const cdpTimer = window.setInterval(syncCdp, 4000);
+  const relabel = () => {
+    tablist.setAttribute("aria-label", t("browser.tabsAria"));
+    const pair = (selector, key) => {
+      const el = root.querySelector(selector);
+      if (!el) return;
+      el.title = t(key);
+      el.setAttribute("aria-label", t(key));
+    };
+    pair('[data-action="new-tab"]', "browser.newTab");
+    pair('[data-action="back"]', "browser.back");
+    pair('[data-action="forward"]', "browser.forward");
+    pair('[data-action="reload"]', "browser.reload");
+    pair('[data-action="external"]', "browser.openExternal");
+    pair('[data-action="menu"]', "browser.pageActions");
+    pair('[data-action="fit-width"]', "browser.fit");
+    pair('[data-action="find-prev"]', "browser.findPrev");
+    pair('[data-action="find-next"]', "browser.findNext");
+    pair('[data-action="zoom-out"]', "browser.zoomOut");
+    pair('[data-action="zoom-in"]', "browser.zoomIn");
+    pair('[data-action="zoom-reset"]', "browser.zoomReset");
+    pair('[data-action="annotate-clear"]', "browser.clearAnnotations");
+    pair('[data-action="annotate-exit"]', "browser.exitAnnotate");
+    cdpBadge.title = t("browser.cdp");
+    address.placeholder = t("browser.address");
+    findInput.placeholder = t("browser.find");
+    findInput.setAttribute("aria-label", t("browser.find"));
+    const text = (selector, key) => {
+      const el = root.querySelector(selector);
+      if (el) el.textContent = t(key);
+    };
+    text('[data-action="print"]', "browser.print");
+    text(".b-zoomrow-label", "browser.zoom");
+    text('[data-action="screenshot"]', "browser.screenshot");
+    text('[data-action="devtools"]', "browser.devtools");
+    text('[data-action="annotate-send"]', "browser.send");
+    const fit = root.querySelector('[data-action="fit"]');
+    if (fit?.firstChild) fit.firstChild.textContent = t("browser.fit");
+    syncAnnotate();
+    syncZoom();
+  };
+  const offLocale = api.i18n.onChange(() => {
+    relabel();
+    for (const tab of tabs.values()) {
+      if (tab.autoTitle && tab.url) tab.title = hostLabel(tab.url, tabLabels());
+    }
+    renderTabs();
+  });
+  // The guest owns annotation state (Esc can end the mode inside the page),
+  // so the host mirrors it while the picker is open.
+  const annotateTimer = window.setInterval(() => {
+    const tab = activeTab();
+    if (!tab?.annotateOn) return;
+    void runAnnotation(
+      tab,
+      "window.__piwAnnotate ? window.__piwAnnotate.snapshot() : null",
+    ).then((snapshot) => {
+      if (!snapshot || tab.id !== activeId) return;
+      tab.annotateCount = snapshot.count ?? 0;
+      if (!snapshot.active) tab.annotateOn = false;
+      syncAnnotate(snapshot);
+    });
+  }, 350);
+
+  return () => {
+    disposed = true;
+    window.clearInterval(cdpTimer);
+    window.clearInterval(annotateTimer);
+    resizeObserver?.disconnect();
+    for (const timer of fitTimers.values()) window.clearTimeout(timer);
+    fitTimers.clear();
+    document.removeEventListener("pointerdown", closeMenuOutside, true);
+    document.removeEventListener("keydown", onMenuKey, true);
+    window.removeEventListener("workbench:browser-open", openFromCommand);
+    offStatus();
+    offWorkspace();
+    offLocale();
+    tabs.clear();
+    order.length = 0;
+    frame.innerHTML = "";
+  };
+}

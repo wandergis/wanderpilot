@@ -1,0 +1,20 @@
+{
+  "en": {
+    "name": "Global Search",
+    "description": "Search session transcripts and workspace files from one overlay.",
+    "cmd.search.open": "Search sessions and files",
+    "cmd.search.open.desc": "Full-text search across saved conversations and the workspace",
+    "cmd.search.find": "Find in conversation",
+    "cmd.search.find.desc": "Highlight matches in the current transcript and step through them",
+    "ui.search": "Global search"
+  },
+  "zh-CN": {
+    "name": "全局搜索",
+    "description": "在一个浮层里搜索会话记录与工作区文件。",
+    "cmd.search.open": "搜索会话与文件",
+    "cmd.search.open.desc": "在已保存会话与工作区中进行全文搜索",
+    "cmd.search.find": "在对话中查找",
+    "cmd.search.find.desc": "高亮当前对话中的匹配并逐条跳转",
+    "ui.search": "全局搜索"
+  }
+}

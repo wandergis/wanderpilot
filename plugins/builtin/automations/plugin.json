@@ -1,0 +1,40 @@
+{
+  "id": "builtin.automations",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "automations.open",
+        "title": "%cmd.automations.open%",
+        "description": "%cmd.automations.open.desc%",
+        "keybinding": "Mod+Shift+A"
+      },
+      {
+        "id": "automations.run",
+        "title": "%cmd.automations.run%",
+        "description": "%cmd.automations.run.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "automations",
+        "slot": "overlay",
+        "title": "%ui.automations%",
+        "entry": "build/automations.mjs",
+        "order": 30
+      },
+      {
+        "id": "automations.rail",
+        "slot": "app.rail.top",
+        "title": "%ui.automations.rail%",
+        "entry": "ui/rail.mjs",
+        "order": 40
+      }
+    ]
+  }
+}

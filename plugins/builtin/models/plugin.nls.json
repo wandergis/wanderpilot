@@ -1,0 +1,24 @@
+{
+  "en": {
+    "name": "Gateway Models",
+    "description": "Registers the local OpenAI-compatible gateway as a Pi model provider.",
+    "cmd.models.credentials": "Gateway credentials",
+    "cmd.models.credentials.desc": "Report the effective key source for the bundled gateway",
+    "cmd.models.credentials.save": "Save gateway credentials",
+    "cmd.models.credentials.save.desc": "Store or clear the bundled gateway key",
+    "cmd.models.compact": "Compact conversation",
+    "cmd.models.compact.desc": "Summarize older turns to free context window space",
+    "ui.models.context": "Context meter"
+  },
+  "zh-CN": {
+    "name": "网关模型",
+    "description": "将本地 OpenAI 兼容网关注册为 Pi 模型提供商。",
+    "cmd.models.credentials": "网关凭据",
+    "cmd.models.credentials.desc": "查看内置网关当前生效的密钥来源",
+    "cmd.models.credentials.save": "保存网关凭据",
+    "cmd.models.credentials.save.desc": "保存或清除内置网关密钥",
+    "cmd.models.compact": "压缩对话",
+    "cmd.models.compact.desc": "总结较早轮次以释放上下文窗口",
+    "ui.models.context": "上下文用量"
+  }
+}

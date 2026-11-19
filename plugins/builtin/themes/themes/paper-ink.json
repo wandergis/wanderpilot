@@ -1,0 +1,30 @@
+{
+  "id": "paper-ink",
+  "name": "Paper & Ink",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#f0ebdf",
+    "sidebar": "#eae4d7",
+    "panel": "#f7f2e8",
+    "panelRaised": "#fffaf0",
+    "border": "rgba(54, 45, 34, 0.12)",
+    "borderStrong": "rgba(54, 45, 34, 0.25)",
+    "text": "#221d17",
+    "textMuted": "#6d6355",
+    "textDim": "#8d8274",
+    "accent": "#b5532a",
+    "accentContrast": "#fff8ef",
+    "accentSoft": "rgba(181, 83, 42, 0.12)",
+    "success": "#4f7045",
+    "warning": "#9a6a1f",
+    "danger": "#a33c32",
+    "codeBg": "#eee7da",
+    "selection": "rgba(181, 83, 42, 0.14)",
+    "shadow": "rgba(70, 55, 35, 0.16)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "en": {
+    "name": "Themes",
+    "description": "Workbench themes and the status-bar theme switcher.",
+    "cmd.theme.cycle": "Cycle theme",
+    "cmd.theme.cycle.desc": "Apply the next installed theme",
+    "cmd.theme.pick": "Choose theme",
+    "cmd.theme.pick.desc": "Open the appearance settings",
+    "ui.themes.switcher": "Theme switcher"
+  },
+  "zh-CN": {
+    "name": "主题",
+    "description": "工作台主题与状态栏主题切换器。",
+    "cmd.theme.cycle": "循环切换主题",
+    "cmd.theme.cycle.desc": "应用下一个已安装主题",
+    "cmd.theme.pick": "选择主题",
+    "cmd.theme.pick.desc": "打开外观设置",
+    "ui.themes.switcher": "主题切换器"
+  }
+}

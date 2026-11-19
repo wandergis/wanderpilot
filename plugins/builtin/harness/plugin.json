@@ -1,0 +1,54 @@
+{
+  "id": "builtin.harness",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "harness.open",
+        "title": "%cmd.harness.open%",
+        "description": "%cmd.harness.open.desc%"
+      }
+    ],
+    "chatBlocks": [
+      {
+        "id": "harness.ask",
+        "entry": "build/ask.mjs",
+        "order": 21,
+        "tools": [
+          "ask_user_question"
+        ]
+      },
+      {
+        "id": "harness.process",
+        "entry": "build/process.mjs",
+        "order": 23,
+        "tools": [
+          "process"
+        ]
+      },
+      {
+        "id": "harness.search",
+        "entry": "build/search.mjs",
+        "order": 24,
+        "tools": [
+          "ffgrep",
+          "fffind",
+          "fff-multi-grep"
+        ]
+      },
+      {
+        "id": "harness.mcp",
+        "entry": "build/mcp.mjs",
+        "order": 25,
+        "tools": [
+          "mcp"
+        ]
+      }
+    ]
+  }
+}

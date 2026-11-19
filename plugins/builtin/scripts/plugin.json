@@ -1,0 +1,27 @@
+{
+  "id": "builtin.scripts",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "scripts.open",
+        "title": "%cmd.scripts.open%",
+        "description": "%cmd.scripts.open.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "scripts.activity",
+        "slot": "chat.activity",
+        "title": "%ui.scripts.activity%",
+        "entry": "ui/scripts.mjs",
+        "order": 20
+      }
+    ]
+  }
+}

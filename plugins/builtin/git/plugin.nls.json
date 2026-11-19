@@ -1,0 +1,20 @@
+{
+  "en": {
+    "name": "Git",
+    "description": "Branch status, staging and commits for the workspace repository.",
+    "cmd.git.refresh": "Refresh git status",
+    "cmd.git.refresh.desc": "Reload branch, staged files and commits",
+    "cmd.git.commit": "Commit staged changes",
+    "cmd.git.commit.desc": "Commit with the trailing text as the message",
+    "ui.git.panel": "Git"
+  },
+  "zh-CN": {
+    "name": "Git",
+    "description": "工作区仓库的分支状态、暂存与提交。",
+    "cmd.git.refresh": "刷新 Git 状态",
+    "cmd.git.refresh.desc": "重新加载分支、暂存文件与提交",
+    "cmd.git.commit": "提交暂存变更",
+    "cmd.git.commit.desc": "用尾部文本作为提交信息进行提交",
+    "ui.git.panel": "Git"
+  }
+}

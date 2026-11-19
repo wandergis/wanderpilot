@@ -1,0 +1,30 @@
+{
+  "id": "ayu-light",
+  "name": "Ayu Light",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#f8f9fa",
+    "sidebar": "#f3f4f6",
+    "panel": "#f1f2f3",
+    "panelRaised": "#eceeef",
+    "border": "rgba(92, 97, 102, 0.14)",
+    "borderStrong": "rgba(92, 97, 102, 0.24)",
+    "text": "#5c6166",
+    "textMuted": "#919598",
+    "textDim": "#b3b6b9",
+    "accent": "#3199e1",
+    "accentContrast": "#ffffff",
+    "accentSoft": "rgba(49, 153, 225, 0.16)",
+    "success": "#6cbf43",
+    "warning": "#5c6166",
+    "danger": "#ea6c6d",
+    "codeBg": "#eff0f1",
+    "selection": "rgba(52, 123, 221, 0.14)",
+    "shadow": "rgba(15, 18, 22, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

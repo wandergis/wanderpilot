@@ -1,0 +1,30 @@
+{
+  "id": "botanical",
+  "name": "Botanical Study",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#ecefe4",
+    "sidebar": "#e4e8da",
+    "panel": "#f5f6ee",
+    "panelRaised": "#fbfcf6",
+    "border": "rgba(42, 58, 42, 0.12)",
+    "borderStrong": "rgba(42, 58, 42, 0.26)",
+    "text": "#1e2a1f",
+    "textMuted": "#5f6f5d",
+    "textDim": "#7f8e7b",
+    "accent": "#3d6b47",
+    "accentContrast": "#f6fbf3",
+    "accentSoft": "rgba(61, 107, 71, 0.13)",
+    "success": "#3d6b47",
+    "warning": "#a5742a",
+    "danger": "#a0443c",
+    "codeBg": "#e8ecdf",
+    "selection": "rgba(61, 107, 71, 0.14)",
+    "shadow": "rgba(45, 60, 42, 0.16)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "builtin.plugins",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "plugins.manage",
+        "title": "%cmd.plugins.manage%",
+        "description": "%cmd.plugins.manage.desc%"
+      }
+    ],
+    "ui": []
+  }
+}

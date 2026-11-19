@@ -1,0 +1,40 @@
+{
+  "en": {
+    "name": "Customize",
+    "description": "Dedicated capability page: plugins, skills and MCP servers with install, enable, remove and search.",
+    "cmd.customize.open": "Customize capabilities",
+    "cmd.customize.open.desc": "Open the plugins, skills and MCP page",
+    "cmd.customize.plugins": "Manage plugins",
+    "cmd.customize.plugins.desc": "Open Customize on the plugins section",
+    "cmd.customize.skills": "Manage skills",
+    "cmd.customize.skills.desc": "Open Customize on the skills section",
+    "cmd.customize.mcp": "Manage MCP servers",
+    "cmd.customize.mcp.desc": "Open Customize on the MCP section",
+    "cmd.customize.extensions": "Manage extensions",
+    "cmd.customize.extensions.desc": "Open Customize on the Pi extensions section",
+    "ui.customize": "Customize",
+    "ui.plugins": "Plugins",
+    "ui.skills": "Skills",
+    "ui.mcp": "MCP servers",
+    "ui.extensions": "Extensions"
+  },
+  "zh-CN": {
+    "name": "定制",
+    "description": "能力管理页：插件、技能和 MCP 服务器的安装、启用、移除与搜索。",
+    "cmd.customize.open": "自定义能力",
+    "cmd.customize.open.desc": "打开插件、技能与 MCP 页面",
+    "cmd.customize.plugins": "管理插件",
+    "cmd.customize.plugins.desc": "在自定义页打开插件分区",
+    "cmd.customize.skills": "管理技能",
+    "cmd.customize.skills.desc": "在自定义页打开技能分区",
+    "cmd.customize.mcp": "管理 MCP 服务器",
+    "cmd.customize.mcp.desc": "在自定义页打开 MCP 分区",
+    "cmd.customize.extensions": "管理扩展",
+    "cmd.customize.extensions.desc": "在自定义页打开 Pi 扩展分区",
+    "ui.customize": "自定义",
+    "ui.plugins": "插件",
+    "ui.skills": "技能",
+    "ui.mcp": "MCP 服务器",
+    "ui.extensions": "扩展"
+  }
+}

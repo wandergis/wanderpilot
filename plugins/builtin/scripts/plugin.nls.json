@@ -1,0 +1,16 @@
+{
+  "en": {
+    "name": "Scripts",
+    "description": "Lists package.json scripts from the workspace and its workspace packages, and runs them through the processes strip.",
+    "cmd.scripts.open": "Scripts",
+    "cmd.scripts.open.desc": "Show package.json scripts you can run",
+    "ui.scripts.activity": "Scripts"
+  },
+  "zh-CN": {
+    "name": "脚本",
+    "description": "扫描工作区及 workspace 包里的 package.json 脚本，并通过进程条运行。",
+    "cmd.scripts.open": "脚本",
+    "cmd.scripts.open.desc": "显示可直接运行的 package.json 脚本",
+    "ui.scripts.activity": "脚本"
+  }
+}

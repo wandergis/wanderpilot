@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": false,
+    "noEmit": true,
+    "types": ["node"],
+    "paths": {
+      "@pi-workbench/plugin-api": ["./packages/plugin-api/src/index.ts"],
+      "@pi-workbench/plugin-api/artifact-refs": ["./packages/plugin-api/src/artifact-refs.ts"],
+      "@pi-workbench/plugin-api/provider-brands": ["./packages/plugin-api/src/provider-brands.ts"],
+      "@pi-workbench/plugin-host": ["./packages/plugin-host/src/index.ts"],
+      "@pi-workbench/pi-bridge": ["./packages/pi-bridge/src/index.ts"],
+      "@pi-workbench/pi-bridge/events": ["./packages/pi-bridge/src/events.ts"]
+    }
+  },
+  "include": [
+    "packages/**/*.ts",
+    "packages/**/*.tsx",
+    "apps/**/*.ts",
+    "apps/**/*.tsx",
+    "scripts/**/*.ts",
+    "vitest.config.ts"
+  ],
+  "exclude": ["node_modules", "apps/desktop/out", "release"]
+}

@@ -1,0 +1,322 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  defaultProviderIcon,
+  formatTokenCount,
+  inferModelCapabilities,
+  modelsEndpoint,
+  normalizeProvider,
+  normalizeProviders,
+  parseModelIds,
+  parseTokenCount,
+  probeProvider,
+  providerToContribution,
+  slugify,
+} from "./provider-spec.mjs";
+
+const valid = {
+  id: "deepseek",
+  name: "DeepSeek",
+  api: "openai-completions",
+  baseUrl: "https://api.deepseek.com/v1/",
+  apiKey: "sk-test",
+  modelIds: "deepseek-chat, deepseek-reasoner",
+  contextWindow: 128000,
+  maxTokens: 8192,
+  reasoning: true,
+  supportsImages: false,
+};
+
+describe("provider spec", () => {
+  it("reads token counts with k/m suffixes", () => {
+    expect(parseTokenCount("128k")).toBe(128_000);
+    expect(parseTokenCount("1M")).toBe(1_000_000);
+    expect(parseTokenCount(" 1.5m ")).toBe(1_500_000);
+    expect(parseTokenCount("1_000_000")).toBe(1_000_000);
+    expect(parseTokenCount("64000")).toBe(64_000);
+    expect(parseTokenCount("")).toBeUndefined();
+    expect(parseTokenCount("lots")).toBeUndefined();
+    expect(parseTokenCount("0")).toBeUndefined();
+  });
+
+  it("formats token counts for the form", () => {
+    expect(formatTokenCount(128_000)).toBe("128k");
+    expect(formatTokenCount(1_000_000)).toBe("1m");
+    expect(formatTokenCount(1_500_000)).toBe("1.5m");
+    expect(formatTokenCount(8192)).toBe("8192");
+    expect(formatTokenCount(undefined)).toBe("");
+  });
+
+  it("accepts suffixed limits and per-model overrides", () => {
+    const result = normalizeProvider({
+      ...valid,
+      contextWindow: "256k",
+      maxTokens: "32k",
+      models: [
+        { id: "deepseek-chat", contextWindow: "1m", maxTokens: "64k" },
+        { id: "deepseek-reasoner" },
+      ],
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.provider.models[0]).toMatchObject({
+      contextWindow: 1_000_000,
+      maxTokens: 64_000,
+    });
+    expect(result.provider.models[1]).toMatchObject({
+      contextWindow: 256_000,
+      maxTokens: 32_000,
+    });
+  });
+
+  it("normalizes a provider and expands model ids", () => {
+    const result = normalizeProvider(valid);
+    expect(result.errors).toEqual([]);
+    expect(result.provider).toMatchObject({
+      id: "deepseek",
+      baseUrl: "https://api.deepseek.com/v1",
+      apiKey: "sk-test",
+      enabled: true,
+    });
+    expect(result.provider.origin).toBeUndefined();
+    expect(result.provider.models).toHaveLength(2);
+    expect(result.provider.models[0]).toMatchObject({
+      id: "deepseek-chat",
+      name: "deepseek-chat",
+      reasoning: true,
+      input: ["text"],
+      contextWindow: 128000,
+      maxTokens: 8192,
+    });
+  });
+
+  it("keeps import provenance and ignores unknown origins", () => {
+    expect(normalizeProvider({ ...valid, origin: "pi" }).provider).toMatchObject({
+      id: "deepseek",
+      origin: "pi",
+    });
+    expect(normalizeProvider({ ...valid, origin: "opencode" }).provider).toMatchObject({
+      origin: "opencode",
+    });
+    expect(normalizeProvider({ ...valid, origin: "elsewhere" }).provider?.origin).toBeUndefined();
+  });
+
+  it("rejects reserved ids, bad urls and empty model lists", () => {
+    expect(normalizeProvider({ ...valid, id: "workbench" }).errors.join(" ")).toContain(
+      "reserved",
+    );
+    expect(normalizeProvider({ ...valid, baseUrl: "ftp://example.com" }).errors.join(" ")).toContain(
+      "http",
+    );
+    expect(normalizeProvider({ ...valid, baseUrl: "not a url" }).errors.join(" ")).toContain(
+      "valid URL",
+    );
+    expect(normalizeProvider({ ...valid, modelIds: "" }).errors.join(" ")).toContain(
+      "at least one model",
+    );
+    expect(normalizeProvider({ ...valid, api: "unknown-api" }).errors.join(" ")).toContain(
+      "supported protocols",
+    );
+  });
+
+  it("keeps a model's own context window ahead of the provider fallback", () => {
+    const result = normalizeProvider({
+      ...valid,
+      models: [
+        { id: "known-large", contextWindow: 400000, maxTokens: 128000 },
+        { id: "plain" },
+      ],
+    });
+    expect(result.provider.models[0]).toMatchObject({
+      contextWindow: 400000,
+      maxTokens: 128000,
+    });
+    // The provider-level fallback still covers models without their own value.
+    expect(result.provider.models[1].contextWindow).toBe(128000);
+  });
+
+  it("leaves the window unset when neither level declares one", () => {
+    const result = normalizeProvider({
+      ...valid,
+      contextWindow: undefined,
+      maxTokens: undefined,
+    });
+    expect(result.provider.models[0].contextWindow).toBeUndefined();
+    expect(result.provider.models[0].maxTokens).toBeUndefined();
+  });
+
+  it("allows probes without models", () => {
+    const result = normalizeProvider(
+      { ...valid, modelIds: "" },
+      { requireModels: false },
+    );
+    expect(result.provider?.models).toEqual([]);
+  });
+
+  it("drops duplicates and broken entries when reading the store", () => {
+    const providers = normalizeProviders({
+      providers: [valid, { ...valid, name: "Duplicate" }, { id: "??", baseUrl: "nope" }],
+    });
+    expect(providers.map((provider) => provider.id)).toEqual(["deepseek"]);
+  });
+
+  it("dedupes model ids and slugs provider names", () => {
+    expect(parseModelIds("a, b\na, c")).toEqual(["a", "b", "c"]);
+    expect(slugify("My Provider!")).toBe("my-provider");
+    expect(slugify("***")).toBe("provider");
+  });
+
+  it("maps a stored provider to an agent contribution", () => {
+    const provider = normalizeProvider(valid).provider;
+    const contribution = providerToContribution(provider);
+    expect(contribution).toMatchObject({
+      id: "deepseek",
+      name: "DeepSeek",
+      api: "openai-completions",
+      baseUrl: "https://api.deepseek.com/v1",
+      apiKey: "sk-test",
+    });
+    expect(contribution.models[0].id).toBe("deepseek-chat");
+    const keyless = providerToContribution({ ...provider, apiKey: "" });
+    expect("apiKey" in keyless).toBe(false);
+  });
+
+  it("infers vision and reasoning capabilities from model ids", () => {
+    expect(inferModelCapabilities("gpt-4o-mini")).toEqual({
+      input: ["text", "image"],
+      reasoning: false,
+    });
+    expect(inferModelCapabilities("deepseek-reasoner")).toMatchObject({
+      reasoning: true,
+    });
+    expect(inferModelCapabilities("deepseek-chat")).toEqual({
+      input: ["text"],
+      reasoning: false,
+    });
+    const provider = normalizeProvider({
+      ...valid,
+      modelIds: "gpt-4o, deepseek-reasoner",
+    }).provider;
+    expect(provider.models[0].input).toEqual(["text", "image"]);
+    expect(provider.models[1].reasoning).toBe(true);
+  });
+
+  it("stores a validated provider icon with a sensible default", () => {
+    expect(
+      defaultProviderIcon("Claude gateway", "openai-completions", "https://api.deepseek.com/v1"),
+    ).toBe("claude");
+    expect(defaultProviderIcon("Custom relay", "openai-responses")).toBe("generic");
+    expect(normalizeProvider({ ...valid, name: "Claude" }).provider.icon).toBe("claude");
+    expect(normalizeProvider({ ...valid, icon: "not-an-icon" }).provider.icon).toBe("deepseek");
+    expect(normalizeProvider({ ...valid, icon: "openrouter" }).provider.icon).toBe("openrouter");
+  });
+});
+
+describe("provider probe", () => {
+  const provider = {
+    id: "demo",
+    api: "openai-completions",
+    baseUrl: "https://example.test/v1",
+    apiKey: "secret",
+  };
+
+  it("calls /models with a bearer token and reads data[].id", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      json: async () => ({ data: [{ id: "a" }, { id: "b" }] }),
+    }));
+    const result = await probeProvider(provider, fetchImpl as never);
+    expect(modelsEndpoint(provider)).toBe("https://example.test/v1/models");
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://example.test/v1/models",
+      expect.objectContaining({ headers: { Authorization: "Bearer secret" } }),
+    );
+    expect(result).toMatchObject({ ok: true, models: ["a", "b"] });
+  });
+
+  it("uses Anthropic headers", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      json: async () => ({ data: [{ id: "claude" }] }),
+    }));
+    const result = await probeProvider(
+      { ...provider, api: "anthropic-messages" },
+      fetchImpl as never,
+    );
+    expect(fetchImpl.mock.calls[0][1].headers).toEqual({
+      "anthropic-version": "2023-06-01",
+      "x-api-key": "secret",
+    });
+    expect(result.models).toEqual(["claude"]);
+  });
+
+  it("strips the models/ prefix from Gemini responses", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      json: async () => ({ models: [{ name: "models/gemini-2.0" }] }),
+    }));
+    const result = await probeProvider(
+      { ...provider, api: "google-generative-ai", baseUrl: "https://generativelanguage.test/v1beta" },
+      fetchImpl as never,
+    );
+    expect(result.models).toEqual(["gemini-2.0"]);
+  });
+
+  it("reads vision, reasoning and limits from rich catalog metadata", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      json: async () => ({
+        data: [
+          {
+            id: "vendor/vision-model",
+            name: "Vision Model",
+            architecture: { input_modalities: ["text", "image"] },
+            supported_parameters: ["reasoning_effort"],
+            context_length: 200000,
+            top_provider: { max_completion_tokens: 16000 },
+          },
+        ],
+      }),
+    }));
+    const result = await probeProvider(provider, fetchImpl as never);
+    expect(result.models).toEqual(["vendor/vision-model"]);
+    expect(result.details?.[0]).toMatchObject({
+      id: "vendor/vision-model",
+      name: "Vision Model",
+      input: ["text", "image"],
+      reasoning: true,
+      contextWindow: 200000,
+      maxTokens: 16000,
+    });
+  });
+
+  it("reports http and network failures without leaking the key", async () => {
+    const denied = await probeProvider(
+      provider,
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        statusText: "Unauthorized",
+        json: async () => ({}),
+      })) as never,
+    );
+    expect(denied.ok).toBe(false);
+    expect(denied.message).toContain("401");
+    expect(JSON.stringify(denied)).not.toContain("secret");
+
+    const offline = await probeProvider(
+      provider,
+      vi.fn(async () => {
+        throw new Error("ECONNREFUSED");
+      }) as never,
+    );
+    expect(offline.ok).toBe(false);
+    expect(offline.message).toContain("ECONNREFUSED");
+  });
+});

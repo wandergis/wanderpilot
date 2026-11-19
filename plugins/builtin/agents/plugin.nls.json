@@ -1,0 +1,16 @@
+{
+  "en": {
+    "name": "Agents",
+    "description": "Always-visible subagent fleet strip backed by the pi-subagents event bus.",
+    "cmd.agents.open": "Agents",
+    "cmd.agents.open.desc": "Focus the subagent activity strip",
+    "ui.agents.activity": "Agents"
+  },
+  "zh-CN": {
+    "name": "子代理",
+    "description": "始终可见的子代理运行条，由 pi-subagents 事件总线驱动。",
+    "cmd.agents.open": "智能体",
+    "cmd.agents.open.desc": "聚焦子智能体活动条",
+    "ui.agents.activity": "智能体"
+  }
+}

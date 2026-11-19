@@ -1,0 +1,30 @@
+{
+  "id": "github-light",
+  "name": "GitHub Light",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#ffffff",
+    "sidebar": "#f6f8fa",
+    "panel": "#ffffff",
+    "panelRaised": "#f6f8fa",
+    "border": "rgba(31, 35, 40, 0.09)",
+    "borderStrong": "rgba(31, 35, 40, 0.18)",
+    "text": "#1f2328",
+    "textMuted": "#59636e",
+    "textDim": "#6e7781",
+    "accent": "#0969da",
+    "accentContrast": "#ffffff",
+    "accentSoft": "rgba(9, 105, 218, 0.1)",
+    "success": "#1a7f37",
+    "warning": "#9a6700",
+    "danger": "#cf222e",
+    "codeBg": "#f6f8fa",
+    "selection": "rgba(9, 105, 218, 0.12)",
+    "shadow": "rgba(31, 35, 40, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "en": {
+    "name": "Automations",
+    "description": "Scheduled prompts that run unattended in their own Pi session.",
+    "cmd.automations.open": "Open automations",
+    "cmd.automations.open.desc": "Schedule a prompt to run in a fresh Pi session",
+    "cmd.automations.run": "Run automation now",
+    "cmd.automations.run.desc": "Run a saved automation by name or id",
+    "ui.automations": "Automations",
+    "ui.automations.rail": "Automations"
+  },
+  "zh-CN": {
+    "name": "自动化",
+    "description": "定时任务，在独立 Pi 会话中无人值守运行。",
+    "cmd.automations.open": "打开定时任务",
+    "cmd.automations.open.desc": "安排提示词在全新的 Pi 会话中运行",
+    "cmd.automations.run": "立即运行定时任务",
+    "cmd.automations.run.desc": "按名称或 ID 运行已保存的定时任务",
+    "ui.automations": "定时任务",
+    "ui.automations.rail": "定时任务"
+  }
+}

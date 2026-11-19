@@ -1,0 +1,19 @@
+{
+  "id": "builtin.delegate",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "chatBlocks": [
+      {
+        "id": "delegate.card",
+        "entry": "build/delegate.mjs",
+        "order": 6,
+        "tools": ["Agent", "get_subagent_result", "steer_subagent"]
+      }
+    ]
+  }
+}

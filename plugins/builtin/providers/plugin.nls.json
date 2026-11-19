@@ -1,0 +1,42 @@
+{
+  "en": {
+    "name": "Model Providers",
+    "description": "Add and manage OpenAI, Anthropic and Gemini compatible model providers at runtime.",
+    "cmd.providers.open": "Manage model providers",
+    "cmd.providers.open.desc": "Add, edit and test custom OpenAI, Anthropic or Gemini compatible endpoints",
+    "cmd.providers.add": "Add model provider",
+    "cmd.providers.add.desc": "Open Settings → Providers with a new provider form",
+    "cmd.providers.apply": "Apply provider changes",
+    "cmd.providers.apply.desc": "Re-register stored providers with the running Pi session",
+    "cmd.providers.probe": "Probe provider models",
+    "cmd.providers.probe.desc": "Ask an endpoint for its model catalog",
+    "cmd.providers.list": "List stored providers",
+    "cmd.providers.list.desc": "Internal: returns providers stored by this plugin",
+    "cmd.providers.save": "Save provider",
+    "cmd.providers.save.desc": "Internal: validates, stores and registers one provider",
+    "cmd.providers.remove": "Remove provider",
+    "cmd.providers.remove.desc": "Internal: removes one stored provider and its models",
+    "cmd.providers.import": "Import providers",
+    "cmd.providers.import.desc": "Internal: copies providers from another local tool"
+  },
+  "zh-CN": {
+    "name": "模型提供商",
+    "description": "运行时添加和管理 OpenAI、Anthropic 与 Gemini 兼容的模型提供商。",
+    "cmd.providers.open": "管理模型提供商",
+    "cmd.providers.open.desc": "添加、编辑并测试兼容 OpenAI、Anthropic 或 Gemini 的端点",
+    "cmd.providers.add": "添加模型提供商",
+    "cmd.providers.add.desc": "打开设置 → 模型来源并新建表单",
+    "cmd.providers.apply": "应用提供商变更",
+    "cmd.providers.apply.desc": "把已保存的提供商重新注册到当前 Pi 会话",
+    "cmd.providers.probe": "探测提供商模型",
+    "cmd.providers.probe.desc": "向端点请求模型目录",
+    "cmd.providers.list": "列出已保存提供商",
+    "cmd.providers.list.desc": "内部命令：返回此插件保存的提供商",
+    "cmd.providers.save": "保存提供商",
+    "cmd.providers.save.desc": "内部命令：校验、保存并注册一个提供商",
+    "cmd.providers.remove": "移除提供商",
+    "cmd.providers.remove.desc": "内部命令：删除一个已保存提供商及其模型",
+    "cmd.providers.import": "导入提供商",
+    "cmd.providers.import.desc": "内部命令：从其他本机工具复制提供商"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "builtin.onboarding",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "commands": [
+      {
+        "id": "onboarding.open",
+        "title": "%cmd.onboarding.open%",
+        "description": "%cmd.onboarding.open.desc%",
+        "palette": true
+      }
+    ],
+    "ui": [
+      {
+        "id": "onboarding",
+        "slot": "overlay",
+        "title": "%ui.onboarding%",
+        "entry": "build/onboarding.mjs",
+        "order": 6
+      }
+    ]
+  }
+}

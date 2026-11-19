@@ -1,0 +1,825 @@
+import {
+  PROTOCOLS,
+  defaultProviderIcon,
+  formatTokenCount,
+  inferModelCapabilities,
+  isProviderIcon,
+  parseTokenCount,
+  slugify,
+} from "../provider-spec.mjs";
+import {
+  GENERIC_PROVIDER_ICONS,
+  PROVIDER_BRANDS,
+  matchProviderBrand,
+  providerBrandSvg,
+} from "@pi-workbench/plugin-api/provider-brands";
+
+const EYE =
+  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.2 10S5.6 4.8 10 4.8 17.8 10 17.8 10 14.4 15.2 10 15.2 2.2 10 2.2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>';
+const IMAGE =
+  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.8" y="3.8" width="14.4" height="12.4" rx="1.8"/><circle cx="7.2" cy="8" r="1.3"/><path d="m3.4 14.4 4.2-4 3.4 3.2 2.4-2.2 3.2 3"/></svg>';
+const BRAIN =
+  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 4.6a2 2 0 0 0-2 2.5A2.2 2.2 0 0 0 4.6 9.3a2.2 2.2 0 0 0 1.1 2 2.1 2.1 0 0 0 1.3 3.5A2 2 0 0 0 10 13.8V5.6a2 2 0 0 0-2-1Z"/><path d="M12 4.6a2 2 0 0 1 2 2.5 2.2 2.2 0 0 1 1.4 2.2 2.2 2.2 0 0 1-1.1 2 2.1 2.1 0 0 1-1.3 3.5A2 2 0 0 1 10 13.8V5.6a2 2 0 0 1 2-1Z"/></svg>';
+const CLOSE =
+  '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 5 10 10M15 5 5 15"/></svg>';
+const REFRESH =
+  '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M16 8a6 6 0 1 0-1.2 5.2"/><path d="M16 3.6V8h-4.4"/></svg>';
+const SEARCH =
+  '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.8" cy="8.8" r="4.6"/><path d="m12.2 12.2 3.3 3.3"/></svg>';
+
+const PROTOCOL_ICONS = {
+  "openai-completions":
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 9.5a6.5 6.5 0 0 1-7 6.5 7 7 0 0 1-2.6-.5L3 17l1-3.2A6.5 6.5 0 1 1 17 9.5Z"/><path d="M7 9h.01M10 9h.01M13 9h.01"/></svg>',
+  "openai-responses":
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="4.5" cy="5" r="1.6"/><circle cx="15.5" cy="15" r="1.6"/><path d="M6.1 5H10a4 4 0 0 1 0 8H8a2 2 0 0 0 0 4h5.9"/></svg>',
+  "anthropic-messages":
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 4.6a2 2 0 0 0-2 2.5A2.2 2.2 0 0 0 4.6 9.3a2.2 2.2 0 0 0 1.1 2 2.1 2.1 0 0 0 1.3 3.5A2 2 0 0 0 10 13.8V5.6a2 2 0 0 0-2-1Z"/><path d="M12 4.6a2 2 0 0 1 2 2.5 2.2 2.2 0 0 1 1.4 2.2 2.2 2.2 0 0 1-1.1 2 2.1 2.1 0 0 1-1.3 3.5A2 2 0 0 1 10 13.8V5.6a2 2 0 0 1 2-1Z"/></svg>',
+  "google-generative-ai":
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3.5 11.9 8 16.5 10l-4.6 2L10 16.5 8.1 12 3.5 10 8.1 8 10 3.5Z"/></svg>',
+};
+
+export const EDITOR_CSS = `
+.pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); }
+.pe-marks .pe-mark { display:inline-flex; }
+.pe-marks .pe-mark svg { display:block; }
+.pe-form { position:relative; display:flex; flex-direction:column; min-width:0; border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); }
+.pe-head { display:flex; align-items:flex-start; gap:10px; padding:12px 14px 0; }
+.pe-heading { flex:1; min-width:0; }
+.pe-title { font:600 13px var(--font-ui); color:var(--color-text); }
+.pe-sub { margin-top:3px; font:10.5px/1.5 var(--font-ui); color:var(--color-text-dim); }
+.pe-body { display:flex; flex-direction:column; gap:12px; padding:12px 14px 14px; }
+.pe-identity { display:flex; align-items:flex-start; gap:10px; }
+.pe-icon-tile { display:grid; place-items:center; width:38px; height:38px; flex:none; padding:0; border:1px solid var(--color-border-strong); border-radius:9px; background:var(--color-code-bg); color:var(--color-text-muted); cursor:pointer; }
+.pe-icon-tile:hover { border-color:var(--color-accent); color:var(--color-accent); }
+.pe-identity-fields { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,0.8fr); gap:8px; }
+.pe-field { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.pe-label { font:600 9.5px var(--font-ui); letter-spacing:.08em; text-transform:uppercase; color:var(--color-text-dim); }
+.pe-input, .pe-select { width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); color:var(--color-text); font:11.5px var(--font-ui); outline:none; }
+.pe-input.mono { font-family:var(--font-mono); font-size:10.5px; }
+.pe-input:focus, .pe-select:focus { border-color:var(--color-accent); }
+.pe-input[readonly] { opacity:.62; }
+.pe-hint { font:9.5px/1.5 var(--font-ui); color:var(--color-text-dim); }
+.pe-protocols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.pe-protocol { display:flex; align-items:flex-start; gap:7px; min-width:0; padding:7px 8px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-code-bg); color:var(--color-text-muted); text-align:left; cursor:pointer; }
+.pe-protocol:hover { border-color:var(--color-border-strong); }
+.pe-protocol.on { border-color:var(--color-accent); background:var(--color-accent-soft); color:var(--color-text); }
+.pe-protocol-icon { flex:none; margin-top:1px; color:var(--color-text-dim); }
+.pe-protocol.on .pe-protocol-icon { color:var(--color-accent); }
+.pe-protocol-text { min-width:0; }
+.pe-protocol-text strong { display:block; font:600 10.5px/1.3 var(--font-ui); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pe-protocol-text small { display:block; margin-top:1px; font:9px/1.35 var(--font-ui); color:var(--color-text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pe-key-row { display:flex; align-items:center; gap:6px; }
+.pe-key-row .pe-input { flex:1; min-width:0; }
+.pe-models-head { display:flex; align-items:center; gap:8px; min-height:20px; }
+.pe-status { margin-left:auto; min-width:0; font:9.5px var(--font-mono); color:var(--color-text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pe-status.loading { color:var(--color-accent); }
+.pe-status.error { color:var(--color-warning); }
+.pe-icon-btn { display:grid; place-items:center; width:24px; height:24px; flex:none; padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+.pe-icon-btn:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
+.pe-icon-btn:disabled { opacity:.4; cursor:default; }
+.pe-chipbox { display:flex; flex-wrap:wrap; align-items:center; gap:5px; min-height:36px; max-height:108px; overflow:auto; padding:6px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); }
+.pe-chipbox:focus-within { border-color:var(--color-accent); }
+.pe-chip-input { flex:1 1 120px; min-width:90px; padding:3px; border:0; background:transparent; color:var(--color-text); font:11px var(--font-mono); outline:none; }
+.pe-chip-input::placeholder { color:var(--color-text-dim); }
+.pe-chip { display:inline-flex; align-items:center; gap:3px; max-width:100%; padding:2px 3px 2px 6px; border:1px solid var(--color-border-strong); border-radius:5px; background:var(--color-panel-raised); font:10px var(--font-mono); color:var(--color-text); }
+.pe-chip-id { min-width:0; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pe-cap { display:grid; place-items:center; width:16px; height:16px; flex:none; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); opacity:.45; cursor:pointer; }
+.pe-cap:hover { background:var(--color-selection); opacity:1; }
+.pe-cap.on { color:var(--color-accent); opacity:1; }
+.pe-chip-x { display:grid; place-items:center; width:16px; height:16px; flex:none; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+.pe-chip-x:hover { background:var(--color-selection); color:var(--color-danger); }
+.pe-empty { padding:2px 3px; font:10.5px var(--font-ui); color:var(--color-text-dim); }
+.pe-suggest { display:flex; flex-direction:column; gap:5px; padding:6px 7px; border:1px dashed var(--color-border); border-radius:7px; }
+.pe-suggest[hidden] { display:none; }
+.pe-suggest-head { display:flex; align-items:center; gap:8px; font:600 9px var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--color-text-dim); }
+.pe-suggest-head span { flex:1; min-width:0; }
+.pe-addall { padding:2px 6px; border:1px solid var(--color-border); border-radius:4px; background:transparent; color:var(--color-text-muted); font:9.5px var(--font-ui); cursor:pointer; }
+.pe-addall:hover { border-color:var(--color-accent); color:var(--color-accent); }
+.pe-suggest-list { display:flex; flex-wrap:wrap; gap:4px; max-height:84px; overflow:auto; }
+.pe-suggest-chip { display:inline-flex; align-items:center; gap:4px; max-width:100%; padding:2px 6px; border:1px solid var(--color-border); border-radius:5px; background:transparent; color:var(--color-text-muted); font:9.5px var(--font-mono); cursor:pointer; }
+.pe-suggest-chip:hover { border-color:var(--color-accent); color:var(--color-text); }
+.pe-suggest-chip svg { color:var(--color-accent); }
+.pe-advanced summary { cursor:pointer; font:600 9.5px var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--color-text-dim); }
+.pe-advanced-body { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:8px; }
+.pe-sublabel { font:600 9.5px var(--font-ui); color:var(--color-text-muted); }
+.pe-tokens-row { display:flex; flex-wrap:wrap; gap:4px; }
+.pe-token-chip { padding:1px 7px; border:1px solid var(--color-border); border-radius:999px; background:transparent; color:var(--color-text-muted); font:9.5px var(--font-mono); cursor:pointer; }
+.pe-token-chip:hover { border-color:var(--color-accent); color:var(--color-accent); }
+.pe-input[aria-invalid="true"] { border-color:var(--color-danger); }
+.pe-chip-limit { color:var(--color-text-dim); font-size:9px; }
+.pe-limits { display:flex; flex-direction:column; gap:4px; margin-top:6px; max-height:180px; overflow:auto; }
+.pe-limit-head, .pe-limit-row { display:grid; grid-template-columns:minmax(0,1fr) 78px 78px; gap:6px; align-items:center; }
+.pe-limit-head { padding:0 2px 2px; }
+.pe-limit-id { font:10px var(--font-mono); color:var(--color-text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pe-limit-row .pe-input { padding:4px 6px; font-size:10px; }
+.pe-permodel .pe-hint { display:block; margin-top:6px; }
+.pe-count { margin-left:4px; font:9.5px var(--font-mono); color:var(--color-text-dim); }
+.pe-error { font:10.5px/1.5 var(--font-ui); color:var(--color-danger); }
+.pe-error:empty { display:none; }
+.pe-foot { display:flex; justify-content:flex-end; gap:6px; }
+.pe-btn { padding:6px 11px; border:1px solid var(--color-border-strong); border-radius:7px; background:var(--color-panel-raised); color:var(--color-text); font:600 11.5px var(--font-ui); cursor:pointer; }
+.pe-btn:hover:not(:disabled) { border-color:var(--color-accent); }
+.pe-btn.primary { border-color:var(--color-accent); background:var(--color-accent); color:var(--color-accent-contrast); }
+.pe-btn:disabled { opacity:.5; cursor:default; }
+.pe-icon-picker { position:absolute; z-index:8; top:64px; left:14px; width:284px; padding:8px; border:1px solid var(--color-border-strong); border-radius:9px; background:var(--color-panel-raised); box-shadow:0 18px 50px var(--color-shadow); }
+.pe-icon-picker[hidden] { display:none; }
+.pe-icon-search { display:flex; align-items:center; gap:6px; padding:0 7px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); color:var(--color-text-dim); }
+.pe-icon-search:focus-within { border-color:var(--color-accent); }
+.pe-icon-search input { flex:1; min-width:0; padding:5px 0; border:0; background:transparent; color:var(--color-text); font:11px var(--font-ui); outline:none; }
+.pe-icon-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; max-height:176px; overflow:auto; padding-top:6px; }
+.pe-icon-option { display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 2px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--color-text-muted); font:8.5px var(--font-ui); cursor:pointer; }
+.pe-icon-option[hidden] { display:none; }
+.pe-icon-option:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
+.pe-icon-option.on { border-color:var(--color-accent); color:var(--color-accent); background:var(--color-accent-soft); }
+.pe-icon-option span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+`;
+
+export function providerIconSvg(id) {
+  return providerBrandSvg(id, 18);
+}
+
+export function providerTile(provider, size = 18) {
+  const icon =
+    provider?.icon && isProviderIcon(provider.icon)
+      ? provider.icon
+      : matchProviderBrand(provider ?? {});
+  if (icon) return providerBrandSvg(icon, size);
+  return `<span class="pe-monogram">${escapeHtml(String(provider?.name ?? "?").trim().slice(0, 1) || "?")}</span>`;
+}
+
+/** Capability glyphs shared by every provider/model list. */
+export function capabilityMarks(model, t) {
+  const vision = model?.input?.includes("image");
+  const reasoning = model?.reasoning === true;
+  if (!vision && !reasoning) return "";
+  return `<span class="pe-marks">${
+    vision
+      ? `<span class="pe-mark" title="${escapeHtml(t("providers.vision"))}" aria-label="${escapeHtml(t("providers.vision"))}">${IMAGE}</span>`
+      : ""
+  }${
+    reasoning
+      ? `<span class="pe-mark" title="${escapeHtml(t("providers.reasoning"))}" aria-label="${escapeHtml(t("providers.reasoning"))}">${BRAIN}</span>`
+      : ""
+  }</span>`;
+}
+
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+export function createProviderDraft(provider, mode = "new") {
+  const api = provider?.api ?? "openai-completions";
+  const name = provider?.name ?? "";
+  return {
+    mode,
+    id: provider?.id ?? "",
+    name,
+    api,
+    baseUrl: provider?.baseUrl ?? "",
+    apiKey: "",
+    storedApiKey: provider?.apiKey ?? "",
+    icon:
+      provider?.icon ??
+      defaultProviderIcon(name, api, provider?.baseUrl, provider?.id),
+    iconTouched: Boolean(provider?.icon),
+    models: (provider?.models ?? []).map((model) => ({
+      id: model.id,
+      name: model.name ?? model.id,
+      reasoning: model.reasoning === true,
+      input: model.input?.includes("image") ? ["text", "image"] : ["text"],
+      contextWindow: model.contextWindow,
+      maxTokens: model.maxTokens,
+    })),
+    contextWindow: provider?.contextWindow,
+    maxTokens: provider?.maxTokens,
+    invalidTokens: false,
+  };
+}
+
+const protocolHint = (api) => PROTOCOLS.find((protocol) => protocol.id === api)?.hint ?? "";
+
+const CONTEXT_PRESETS = [128_000, 200_000, 256_000, 400_000, 512_000, 1_000_000];
+const OUTPUT_PRESETS = [8000, 16_000, 32_000, 64_000, 128_000];
+
+const presetChips = (kind, values) =>
+  values
+    .map(
+      (value) =>
+        `<button class="pe-token-chip" type="button" data-token="${kind}" data-token-value="${value}">${formatTokenCount(value).toUpperCase()}</button>`,
+    )
+    .join("");
+
+/**
+ * Per-model limits are the only way to override a fetched model that already
+ * declares its own context length. Blank inputs inherit the defaults above.
+ */
+export function renderLimitRows(models, t) {
+  if (!models.length) return `<span class="pe-empty">${escapeHtml(t("providers.limitsEmpty"))}</span>`;
+  return `<div class="pe-limit-head"><span></span><span class="pe-sublabel">${escapeHtml(
+    t("providers.contextShort"),
+  )}</span><span class="pe-sublabel">${escapeHtml(t("providers.outputShort"))}</span></div>
+  ${models
+    .map(
+      (model) => `<div class="pe-limit-row" data-limit-row="${escapeHtml(model.id)}">
+        <span class="pe-limit-id" title="${escapeHtml(model.id)}">${escapeHtml(model.id)}</span>
+        <input class="pe-input mono" data-limit="context" data-model="${escapeHtml(model.id)}" type="text" inputmode="numeric" spellcheck="false" placeholder="${escapeHtml(t("providers.inherit"))}" value="${formatTokenCount(model.contextWindow)}" />
+        <input class="pe-input mono" data-limit="output" data-model="${escapeHtml(model.id)}" type="text" inputmode="numeric" spellcheck="false" placeholder="${escapeHtml(t("providers.inherit"))}" value="${formatTokenCount(model.maxTokens)}" />
+      </div>`,
+    )
+    .join("")}`;
+}
+
+export function renderProviderForm({ draft, t, variant = "inline", title, error = "", saving = false }) {
+  return `<form class="pe-form" data-pe-form novalidate>
+  <div class="pe-head">
+    <div class="pe-heading">
+      <div class="pe-title">${escapeHtml(title)}</div>
+      <div class="pe-sub">${escapeHtml(t("providers.formHint"))}</div>
+    </div>
+    ${
+      variant === "panel"
+        ? `<button class="pe-icon-btn" type="button" data-pe-close title="${escapeHtml(t("providers.close"))}" aria-label="${escapeHtml(t("providers.close"))}">${CLOSE}</button>`
+        : ""
+    }
+  </div>
+  <div class="pe-body">
+    <div class="pe-identity">
+      <button class="pe-icon-tile" type="button" data-pe-icon-button title="${escapeHtml(t("providers.chooseIcon"))}" aria-label="${escapeHtml(t("providers.chooseIcon"))}">${providerIconSvg(draft.icon)}</button>
+      <div class="pe-identity-fields">
+        <label class="pe-field">
+          <span class="pe-label">${escapeHtml(t("providers.name"))}</span>
+          <input class="pe-input" data-pe-name spellcheck="false" placeholder="${escapeHtml(t("providers.namePlaceholder"))}" value="${escapeHtml(draft.name)}" />
+        </label>
+        <label class="pe-field">
+          <span class="pe-label">${escapeHtml(t("providers.id"))}</span>
+          <input class="pe-input mono" data-pe-id spellcheck="false" ${draft.mode === "edit" ? "readonly" : ""} value="${escapeHtml(draft.id)}" title="${escapeHtml(t("providers.idHint"))}" />
+        </label>
+      </div>
+    </div>
+    <div class="pe-field">
+      <span class="pe-label">${escapeHtml(t("providers.protocol"))}</span>
+      <div class="pe-protocols">
+        ${PROTOCOLS.map(
+          (protocol) => `<button class="pe-protocol${protocol.id === draft.api ? " on" : ""}" type="button" data-pe-api="${protocol.id}" aria-pressed="${protocol.id === draft.api}">
+            <span class="pe-protocol-icon">${PROTOCOL_ICONS[protocol.id]}</span>
+            <span class="pe-protocol-text"><strong>${escapeHtml(protocol.label)}</strong><small>${escapeHtml(protocolHint(protocol.id).split(".")[0])}</small></span>
+          </button>`,
+        ).join("")}
+      </div>
+      <span class="pe-hint" data-pe-protocol-hint>${escapeHtml(protocolHint(draft.api))}</span>
+    </div>
+    <label class="pe-field">
+      <span class="pe-label">${escapeHtml(t("providers.baseUrl"))}</span>
+      <input class="pe-input mono" data-pe-baseurl spellcheck="false" placeholder="${escapeHtml(t("providers.baseUrlPlaceholder"))}" value="${escapeHtml(draft.baseUrl)}" />
+    </label>
+    <label class="pe-field">
+      <span class="pe-label">${escapeHtml(t("providers.apiKey"))}</span>
+      <div class="pe-key-row">
+        <input class="pe-input mono" data-pe-apikey type="password" spellcheck="false" autocomplete="off" placeholder="${escapeHtml(draft.storedApiKey ? t("settings.provider.keepKey") : t("providers.apiKeyPlaceholder"))}" value="${escapeHtml(draft.apiKey)}" />
+        <button class="pe-icon-btn" type="button" data-pe-reveal title="${escapeHtml(t("providers.showKey"))}" aria-label="${escapeHtml(t("providers.showKey"))}">${EYE}</button>
+      </div>
+    </label>
+    <div class="pe-field">
+      <div class="pe-models-head">
+        <span class="pe-label">${escapeHtml(t("providers.modelsLabel"))}</span>
+        <span class="pe-status" data-pe-status>${escapeHtml(t("providers.modelsCount", { count: draft.models.length }))}</span>
+        <button class="pe-icon-btn" type="button" data-pe-fetch title="${escapeHtml(t("providers.fetchModels"))}" aria-label="${escapeHtml(t("providers.fetchModels"))}">${REFRESH}</button>
+      </div>
+      <div class="pe-chipbox" data-pe-chipbox>
+        <div class="pe-chip-list" data-pe-chips></div>
+        <input class="pe-chip-input" data-pe-model-input spellcheck="false" autocomplete="off" placeholder="${escapeHtml(t("providers.modelInputPlaceholder"))}" />
+      </div>
+      <div class="pe-suggest" data-pe-suggest hidden>
+        <div class="pe-suggest-head"><span data-pe-suggest-count></span><button class="pe-addall" type="button" data-pe-addall>${escapeHtml(t("providers.addAll"))}</button></div>
+        <div class="pe-suggest-list" data-pe-suggest-list></div>
+      </div>
+      <span class="pe-hint">${escapeHtml(t("providers.modelsAutoHint"))}</span>
+    </div>
+    <div class="pe-tokens">
+      <div class="pe-models-head">
+        <span class="pe-label">${escapeHtml(t("providers.defaults"))}</span>
+        <span class="pe-status">${escapeHtml(t("providers.tokenUnitHint"))}</span>
+      </div>
+      <div class="pe-advanced-body">
+        <div class="pe-field">
+          <span class="pe-sublabel">${escapeHtml(t("providers.contextWindow"))}</span>
+          <input class="pe-input mono" data-pe-context type="text" inputmode="numeric" spellcheck="false" placeholder="${escapeHtml(t("providers.tokenPlaceholder"))}" value="${formatTokenCount(draft.contextWindow)}" />
+          <div class="pe-tokens-row">${presetChips("context", CONTEXT_PRESETS)}</div>
+          <span class="pe-hint">${escapeHtml(t("providers.contextWindowHint"))}</span>
+        </div>
+        <div class="pe-field">
+          <span class="pe-sublabel">${escapeHtml(t("providers.maxTokens"))}</span>
+          <input class="pe-input mono" data-pe-maxtokens type="text" inputmode="numeric" spellcheck="false" placeholder="${escapeHtml(t("providers.tokenPlaceholder"))}" value="${formatTokenCount(draft.maxTokens)}" />
+          <div class="pe-tokens-row">${presetChips("output", OUTPUT_PRESETS)}</div>
+          <span class="pe-hint">${escapeHtml(t("providers.maxTokensHint"))}</span>
+        </div>
+      </div>
+    </div>
+    <details class="pe-advanced pe-permodel">
+      <summary>${escapeHtml(t("providers.perModelLimits"))}<span class="pe-count" data-pe-limits-count></span></summary>
+      <div class="pe-limits" data-pe-limits>${renderLimitRows(draft.models, t)}</div>
+      <span class="pe-hint">${escapeHtml(t("providers.perModelHint"))}</span>
+    </details>
+    <div class="pe-error" data-pe-error>${escapeHtml(error)}</div>
+    <div class="pe-foot">
+      <button class="pe-btn" type="button" data-pe-cancel>${escapeHtml(t("providers.cancel"))}</button>
+      <button class="pe-btn primary" type="button" data-pe-save ${saving ? "disabled" : ""}>${escapeHtml(saving ? t("providers.saving") : t("providers.save"))}</button>
+    </div>
+  </div>
+  <div class="pe-icon-picker" data-pe-icon-picker hidden>
+    <div class="pe-icon-search">${SEARCH}<input data-pe-icon-search placeholder="${escapeHtml(t("providers.searchIcons"))}" autocomplete="off" spellcheck="false" /></div>
+    <div class="pe-icon-grid" data-pe-icon-grid>
+      ${[...GENERIC_PROVIDER_ICONS, ...PROVIDER_BRANDS].map(
+        (icon) => {
+          const label = icon.id === "generic" ? t("providers.genericIcon") : icon.label;
+          return `<button class="pe-icon-option${icon.id === draft.icon ? " on" : ""}" type="button" data-pe-icon="${icon.id}" data-pe-search="${escapeHtml(`${label} ${icon.aliases.join(" ")}`.toLowerCase())}" title="${escapeHtml(label)}">
+          ${providerIconSvg(icon.id)}<span>${escapeHtml(label)}</span>
+        </button>`;
+        }
+      ).join("")}
+    </div>
+  </div>
+</form>`;
+}
+
+const isHttpUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+const isLocalUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return ["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+};
+
+const mergeModel = (raw, draft) => {
+  const inferred = inferModelCapabilities(raw.id);
+  return {
+    id: raw.id,
+    name: raw.name || raw.id,
+    input: raw.input?.includes("image") ? ["text", "image"] : raw.input ?? inferred.input,
+    reasoning: typeof raw.reasoning === "boolean" ? raw.reasoning : inferred.reasoning,
+    contextWindow: raw.contextWindow ?? draft.contextWindow,
+    maxTokens: raw.maxTokens ?? draft.maxTokens,
+  };
+};
+
+/**
+ * Binds a provider form. The controller owns chip state, icon picker state and
+ * the debounced model probe; the host only saves/cancels when asked.
+ */
+export function bindProviderForm(
+  form,
+  { draft, t, variant = "inline", probe, onSave, onCancel, onClose },
+) {
+  const $ = (selector) => form.querySelector(selector);
+  const chips = $("[data-pe-chips]");
+  const input = $("[data-pe-model-input]");
+  const suggest = $("[data-pe-suggest]");
+  const status = $("[data-pe-status]");
+  const error = $("[data-pe-error]");
+  const iconPicker = $("[data-pe-icon-picker]");
+  const iconSearch = $("[data-pe-icon-search]");
+  const limits = $("[data-pe-limits]");
+  const saveButton = $("[data-pe-save]");
+  let suggestions = [];
+  let timer;
+  let probeSeq = 0;
+  let saving = false;
+
+  const setStatus = (text, state) => {
+    status.textContent = text;
+    status.className = `pe-status${state ? ` ${state}` : ""}`;
+  };
+
+  const modelCount = () => t("providers.modelsCount", { count: draft.models.length });
+
+  const renderLimits = () => {
+    if (!limits) return;
+    limits.innerHTML = renderLimitRows(draft.models, t);
+    $("[data-pe-limits-count]").textContent = draft.models.length
+      ? String(draft.models.length)
+      : "";
+  };
+
+  const renderChips = () => {
+    chips.innerHTML = draft.models.length
+      ? draft.models
+          .map((model) => {
+            const vision = model.input?.includes("image");
+            const window = formatTokenCount(model.contextWindow);
+            return `<span class="pe-chip" data-chip="${escapeHtml(model.id)}">
+              <span class="pe-chip-id" title="${escapeHtml(model.id)}">${escapeHtml(model.id)}</span>
+              ${window ? `<span class="pe-chip-limit" title="${escapeHtml(t("providers.contextWindow"))}">${window}</span>` : ""}
+              <button class="pe-cap${vision ? " on" : ""}" type="button" data-cap="vision" title="${escapeHtml(t("providers.vision"))}" aria-label="${escapeHtml(t("providers.vision"))}" aria-pressed="${Boolean(vision)}">${IMAGE}</button>
+              <button class="pe-cap${model.reasoning ? " on" : ""}" type="button" data-cap="reasoning" title="${escapeHtml(t("providers.reasoning"))}" aria-label="${escapeHtml(t("providers.reasoning"))}" aria-pressed="${Boolean(model.reasoning)}">${BRAIN}</button>
+              <button class="pe-chip-x" type="button" data-remove title="${escapeHtml(t("providers.removeModel", { id: model.id }))}" aria-label="${escapeHtml(t("providers.removeModel", { id: model.id }))}">${CLOSE}</button>
+            </span>`;
+          })
+          .join("")
+      : `<span class="pe-empty">${escapeHtml(t("providers.modelsEmpty"))}</span>`;
+    renderLimits();
+    if (!saving) setStatus(modelCount());
+  };
+
+  const renderSuggestions = () => {
+    suggest.hidden = suggestions.length === 0;
+    if (!saving) {
+      setStatus(
+        suggestions.length
+          ? t("providers.available", { count: suggestions.length })
+          : modelCount(),
+      );
+    }
+    if (!suggestions.length) {
+      $("[data-pe-suggest-list]").replaceChildren();
+      return;
+    }
+    $("[data-pe-suggest-count]").textContent = t("providers.available", {
+      count: suggestions.length,
+    });
+    $("[data-pe-suggest-list]").innerHTML = suggestions
+      .map((model) => {
+        const inferred = mergeModel(model, draft);
+        return `<button class="pe-suggest-chip" type="button" data-suggest="${escapeHtml(model.id)}">
+          <span>${escapeHtml(model.id)}</span>
+          ${inferred.input?.includes("image") ? IMAGE : ""}
+          ${inferred.reasoning ? BRAIN : ""}
+        </button>`;
+      })
+      .join("");
+  };
+
+  const addModel = (id, metadata) => {
+    const modelId = String(id ?? "").trim();
+    if (!modelId || draft.models.some((model) => model.id === modelId)) return false;
+    draft.models.push(mergeModel({ ...metadata, id: modelId }, draft));
+    suggestions = suggestions.filter((model) => model.id !== modelId);
+    return true;
+  };
+
+  const addModels = (value) => {
+    const ids = String(value ?? "")
+      .split(/[\n,]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    let changed = false;
+    for (const id of ids) changed = addModel(id) || changed;
+    if (changed) {
+      renderChips();
+      renderSuggestions();
+    }
+    input.value = "";
+  };
+
+  const readTokenField = (selector) => {
+    const field = $(selector);
+    const raw = field.value.trim();
+    const tokens = parseTokenCount(raw);
+    const invalid = Boolean(raw) && tokens === undefined;
+    field.setAttribute("aria-invalid", String(invalid));
+    if (invalid) draft.invalidTokens = true;
+    return tokens;
+  };
+
+  const read = () => {
+    draft.invalidTokens = false;
+    draft.name = $("[data-pe-name]").value;
+    draft.id = $("[data-pe-id]").value;
+    draft.baseUrl = $("[data-pe-baseurl]").value;
+    draft.apiKey = $("[data-pe-apikey]").value;
+    draft.contextWindow = readTokenField("[data-pe-context]");
+    draft.maxTokens = readTokenField("[data-pe-maxtokens]");
+    for (const field of limits?.querySelectorAll("[data-limit]") ?? []) {
+      const model = draft.models.find((entry) => entry.id === field.dataset.model);
+      if (!model) continue;
+      const raw = field.value.trim();
+      const tokens = parseTokenCount(raw);
+      const invalid = Boolean(raw) && tokens === undefined;
+      field.setAttribute("aria-invalid", String(invalid));
+      if (invalid) {
+        draft.invalidTokens = true;
+        continue;
+      }
+      if (field.dataset.limit === "context") model.contextWindow = tokens;
+      else model.maxTokens = tokens;
+    }
+    if (input.value.trim()) addModels(input.value);
+    return draft;
+  };
+
+  const endpoint = () => ({
+    id: draft.id || slugify(draft.name || "provider"),
+    name: draft.name || "Provider",
+    api: draft.api,
+    baseUrl: draft.baseUrl.trim().replace(/\/+$/, ""),
+    apiKey: draft.apiKey.trim() || draft.storedApiKey,
+  });
+
+  const applyProbe = (data, auto) => {
+    const list = Array.isArray(data?.details) && data.details.length
+      ? data.details
+      : (data?.models ?? []).map((id) => ({ id }));
+    const details = list.map((model) => mergeModel(model, draft));
+    if (auto && draft.models.length === 0 && details.length <= 8) {
+      for (const model of details) addModel(model.id, model);
+      suggestions = [];
+      renderChips();
+      setStatus(modelCount());
+      renderSuggestions();
+      return;
+    }
+    suggestions = details.filter((model) => !draft.models.some((entry) => entry.id === model.id));
+    renderSuggestions();
+    setStatus(
+      details.length
+        ? t("providers.available", { count: details.length })
+        : t("providers.modelsFetchEmpty"),
+    );
+  };
+
+  const runProbe = async ({ auto = false } = {}) => {
+    const target = endpoint();
+    if (!isHttpUrl(target.baseUrl)) {
+      if (!auto) setStatus(t("providers.modelsFetchFailed"), "error");
+      return;
+    }
+    if (!target.apiKey && !isLocalUrl(target.baseUrl)) {
+      if (!auto) setStatus(t("providers.modelsNeedKey"), "error");
+      return;
+    }
+    const seq = ++probeSeq;
+    setStatus(t("providers.modelsFetching"), "loading");
+    let data;
+    try {
+      const result = await probe(JSON.stringify({ provider: target }));
+      data = result?.data ?? result;
+    } catch (cause) {
+      if (seq === probeSeq) setStatus(t("providers.modelsFetchFailed"), "error");
+      return;
+    }
+    if (seq !== probeSeq) return;
+    if (!data?.ok) {
+      setStatus(t("providers.modelsFetchFailed"), "error");
+      return;
+    }
+    applyProbe(data, auto);
+  };
+
+  const scheduleProbe = () => {
+    clearTimeout(timer);
+    if (draft.models.length > 0) return;
+    timer = setTimeout(() => void runProbe({ auto: true }), 800);
+  };
+
+  const refreshAutoIcon = () => {
+    if (draft.iconTouched) return;
+    draft.icon = defaultProviderIcon(draft.name, draft.api, draft.baseUrl, draft.id);
+    $("[data-pe-icon-button]").innerHTML = providerIconSvg(draft.icon);
+    form.querySelectorAll("[data-pe-icon]").forEach((button) => {
+      button.classList.toggle("on", button.dataset.peIcon === draft.icon);
+    });
+  };
+
+  const selectProtocol = (api) => {
+    draft.api = api;
+    form.querySelectorAll("[data-pe-api]").forEach((button) => {
+      const on = button.dataset.peApi === api;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", String(on));
+    });
+    $("[data-pe-protocol-hint]").textContent = protocolHint(api);
+    refreshAutoIcon();
+    scheduleProbe();
+  };
+
+  const toggleIconPicker = (open) => {
+    iconPicker.hidden = open === undefined ? !iconPicker.hidden : !open;
+    if (!iconPicker.hidden) {
+      iconSearch.value = "";
+      form.querySelectorAll("[data-pe-icon]").forEach((button) => {
+        button.hidden = false;
+      });
+      iconSearch.focus();
+    }
+  };
+
+  const onDocumentClick = (event) => {
+    if (iconPicker.hidden) return;
+    if (form.contains(event.target)) return;
+    toggleIconPicker(false);
+  };
+
+  const onEscape = (event) => {
+    if (event.key !== "Escape" || event.isComposing || !form.isConnected) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!iconPicker.hidden) {
+      toggleIconPicker(false);
+      return;
+    }
+    read();
+    onCancel?.(draft);
+  };
+
+  const wire = () => {
+    const name = $("[data-pe-name]");
+    const id = $("[data-pe-id]");
+    const idTouched = draft.mode === "edit";
+    name.addEventListener("input", () => {
+      if (!idTouched) {
+        id.value = slugify(name.value);
+        draft.id = id.value;
+      }
+      draft.name = name.value;
+      refreshAutoIcon();
+    });
+    id.addEventListener("input", () => {
+      if (!idTouched) id.dataset.touched = "true";
+      draft.id = id.value;
+    });
+    for (const field of [name, id]) {
+      field.addEventListener("input", () => {
+        draft.name = name.value;
+        draft.id = id.value;
+      });
+    }
+    $("[data-pe-baseurl]").addEventListener("input", () => {
+      draft.baseUrl = $("[data-pe-baseurl]").value;
+      refreshAutoIcon();
+      scheduleProbe();
+    });
+    $("[data-pe-apikey]").addEventListener("input", () => {
+      draft.apiKey = $("[data-pe-apikey]").value;
+      scheduleProbe();
+    });
+    for (const [selector, key] of [
+      ["[data-pe-context]", "contextWindow"],
+      ["[data-pe-maxtokens]", "maxTokens"],
+    ]) {
+      const field = $(selector);
+      field.addEventListener("input", () => {
+        const raw = field.value.trim();
+        const tokens = parseTokenCount(raw);
+        const invalid = Boolean(raw) && tokens === undefined;
+        field.setAttribute("aria-invalid", String(invalid));
+        if (!invalid) draft[key] = tokens;
+      });
+    }
+    form.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-token]");
+      if (!chip) return;
+      const kind = chip.dataset.token;
+      const value = Number(chip.dataset.tokenValue);
+      const field = kind === "context" ? $("[data-pe-context]") : $("[data-pe-maxtokens]");
+      field.value = formatTokenCount(value);
+      field.setAttribute("aria-invalid", "false");
+      if (kind === "context") draft.contextWindow = value;
+      else draft.maxTokens = value;
+    });
+    limits?.addEventListener("input", (event) => {
+      const field = event.target.closest("[data-limit]");
+      if (!field) return;
+      const model = draft.models.find((entry) => entry.id === field.dataset.model);
+      if (!model) return;
+      const raw = field.value.trim();
+      const tokens = parseTokenCount(raw);
+      const invalid = Boolean(raw) && tokens === undefined;
+      field.setAttribute("aria-invalid", String(invalid));
+      if (invalid) return;
+      if (field.dataset.limit === "context") model.contextWindow = tokens;
+      else model.maxTokens = tokens;
+    });
+    $("[data-pe-reveal]").addEventListener("click", () => {
+      const key = $("[data-pe-apikey]");
+      const show = key.type === "password";
+      key.type = show ? "text" : "password";
+      const button = $("[data-pe-reveal]");
+      button.title = show ? t("providers.hideKey") : t("providers.showKey");
+      button.setAttribute("aria-label", button.title);
+    });
+    for (const button of form.querySelectorAll("[data-pe-api]")) {
+      button.addEventListener("click", () => selectProtocol(button.dataset.peApi));
+    }
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === ",") {
+        event.preventDefault();
+        addModels(input.value);
+      } else if (event.key === "Backspace" && !input.value && draft.models.length) {
+        draft.models.pop();
+        renderChips();
+      }
+    });
+    input.addEventListener("paste", (event) => {
+      const text = event.clipboardData?.getData("text");
+      if (text && /[\n,]/.test(text)) {
+        event.preventDefault();
+        addModels(text);
+      }
+    });
+    chips.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      const chip = event.target.closest("[data-chip]");
+      if (!button || !chip) return;
+      const model = draft.models.find((entry) => entry.id === chip.dataset.chip);
+      if (!model) return;
+      if (button.dataset.remove !== undefined) {
+        draft.models = draft.models.filter((entry) => entry.id !== model.id);
+        renderChips();
+        return;
+      }
+      if (button.dataset.cap === "vision") {
+        model.input = model.input?.includes("image") ? ["text"] : ["text", "image"];
+      } else if (button.dataset.cap === "reasoning") {
+        model.reasoning = !model.reasoning;
+      }
+      renderChips();
+    });
+    suggest.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-suggest]");
+      if (!button) return;
+      const model = suggestions.find((entry) => entry.id === button.dataset.suggest);
+      if (model && addModel(model.id, model)) {
+        renderChips();
+        renderSuggestions();
+      }
+    });
+    $("[data-pe-addall]").addEventListener("click", () => {
+      for (const model of [...suggestions]) addModel(model.id, model);
+      renderChips();
+      renderSuggestions();
+    });
+    $("[data-pe-fetch]").addEventListener("click", () => void runProbe({ auto: false }));
+    $("[data-pe-icon-button]").addEventListener("click", () => toggleIconPicker());
+    iconSearch.addEventListener("input", () => {
+      const needle = iconSearch.value.trim().toLowerCase();
+      for (const button of form.querySelectorAll("[data-pe-icon]")) {
+        button.hidden = needle.length > 0 && !button.dataset.peSearch.includes(needle);
+      }
+    });
+    form.querySelectorAll("[data-pe-icon]").forEach((button) => {
+      button.addEventListener("click", () => {
+        draft.icon = button.dataset.peIcon;
+        draft.iconTouched = true;
+        $("[data-pe-icon-button]").innerHTML = providerIconSvg(draft.icon);
+        form.querySelectorAll("[data-pe-icon]").forEach((entry) => {
+          entry.classList.toggle("on", entry.dataset.peIcon === draft.icon);
+        });
+        toggleIconPicker(false);
+      });
+    });
+    $("[data-pe-cancel]").addEventListener("click", () => {
+      read();
+      onCancel?.(draft);
+    });
+    $("[data-pe-close]")?.addEventListener("click", () => {
+      read();
+      onClose?.(draft);
+    });
+    $("[data-pe-save]").addEventListener("click", () => {
+      const next = read();
+      if (next.invalidTokens) {
+        setError(t("providers.errorTokens"));
+        return;
+      }
+      onSave?.(draft);
+    });
+    // The editor is a side panel: Escape must close it even when focus sits on
+    // the backdrop or another control, not only inside the form.
+    document.addEventListener("keydown", onEscape, true);
+    document.addEventListener("mousedown", onDocumentClick);
+    renderChips();
+    renderSuggestions();
+  };
+
+  wire();
+
+  return {
+    read,
+    setError(message) {
+      error.textContent = message ?? "";
+    },
+    setSaving(value) {
+      saving = value;
+      saveButton.disabled = value;
+      saveButton.textContent = value ? t("providers.saving") : t("providers.save");
+      if (!value) setStatus(modelCount());
+    },
+    destroy() {
+      clearTimeout(timer);
+      document.removeEventListener("keydown", onEscape, true);
+      document.removeEventListener("mousedown", onDocumentClick);
+    },
+  };
+}

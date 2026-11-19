@@ -1,0 +1,40 @@
+{
+  "id": "builtin.themes",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "theme.cycle",
+        "title": "%cmd.theme.cycle%",
+        "description": "%cmd.theme.cycle.desc%"
+      },
+      {
+        "id": "theme.pick",
+        "title": "%cmd.theme.pick%",
+        "description": "%cmd.theme.pick.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "themes.switcher",
+        "slot": "statusbar.right",
+        "title": "%ui.themes.switcher%",
+        "entry": "ui/switcher.mjs",
+        "order": 20
+      }
+    ],
+    "themes": [
+      "themes/carbon-ember.json",
+      "themes/paper-ink.json",
+      "themes/tidepool.json",
+      "themes/github-light.json",
+      "themes/github-dark.json",
+      "themes/curated"
+    ]
+  }
+}

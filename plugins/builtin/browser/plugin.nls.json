@@ -1,0 +1,20 @@
+{
+  "en": {
+    "name": "Browser",
+    "description": "Embedded browser panel for docs, previews and local dev servers.",
+    "cmd.browser.open": "Open in browser panel",
+    "cmd.browser.open.desc": "Open a URL, or search the web when no URL is given",
+    "cmd.browser.devtools": "Open browser DevTools",
+    "cmd.browser.devtools.desc": "Inspect the embedded page with Chrome DevTools",
+    "ui.browser.panel": "Browser"
+  },
+  "zh-CN": {
+    "name": "浏览器",
+    "description": "内嵌浏览器面板，用于文档、预览和本地开发服务器。",
+    "cmd.browser.open": "在内置浏览器打开",
+    "cmd.browser.open.desc": "打开链接；未提供链接时进行网页搜索",
+    "cmd.browser.devtools": "打开浏览器开发者工具",
+    "cmd.browser.devtools.desc": "用 Chrome DevTools 检查内嵌页面",
+    "ui.browser.panel": "浏览器"
+  }
+}

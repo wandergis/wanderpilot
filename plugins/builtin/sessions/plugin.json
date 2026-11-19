@@ -1,0 +1,66 @@
+{
+  "id": "builtin.sessions",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "session.new",
+        "title": "%cmd.session.new%",
+        "description": "%cmd.session.new.desc%",
+        "keybinding": "Mod+N"
+      },
+      {
+        "id": "session.search",
+        "title": "%cmd.session.search%",
+        "description": "%cmd.session.search.desc%"
+      },
+      {
+        "id": "session.history",
+        "title": "%cmd.session.history%",
+        "description": "%cmd.session.history.desc%",
+        "keybinding": "Mod+Shift+H"
+      },
+      {
+        "id": "session.switch",
+        "title": "%cmd.session.switch%",
+        "description": "%cmd.session.switch.desc%",
+        "keybinding": "Mod+Shift+O"
+      }
+    ],
+    "ui": [
+      {
+        "id": "sessions.actions",
+        "slot": "sidebar.primary",
+        "title": "%ui.sessions.actions%",
+        "entry": "ui/actions.mjs",
+        "order": 2
+      },
+      {
+        "id": "sessions.list",
+        "slot": "sidebar.primary",
+        "title": "%ui.sessions.list%",
+        "entry": "ui/sessions.mjs",
+        "order": 10
+      },
+      {
+        "id": "sessions.history",
+        "slot": "overlay",
+        "title": "%ui.sessions.history%",
+        "entry": "ui/history.mjs",
+        "order": 30
+      },
+      {
+        "id": "sessions.switch",
+        "slot": "overlay",
+        "title": "%ui.sessions.switch%",
+        "entry": "ui/switcher.mjs",
+        "order": 35
+      }
+    ]
+  }
+}

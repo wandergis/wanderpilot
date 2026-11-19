@@ -1,0 +1,10 @@
+{
+  "en": {
+    "name": "Delegate",
+    "description": "Subagent conversation card for the bundled pi-subagents package."
+  },
+  "zh-CN": {
+    "name": "委派",
+    "description": "内置 pi-subagents 的子代理对话卡片。"
+  }
+}

@@ -1,0 +1,178 @@
+import {
+  normalizeProvider,
+  normalizeProviders,
+  probeProvider,
+  providerToContribution,
+} from "./provider-spec.mjs";
+
+/**
+ * Owns user-defined model providers. Registrations live in the plugin store so
+ * disabling this plugin removes every provider it contributed.
+ */
+export async function activate(ctx) {
+  const registered = new Set();
+
+  const readProviders = async () => normalizeProviders(await ctx.store.get());
+
+  const persistProviders = async (providers) => {
+    await ctx.store.set({ version: 1, providers });
+    await sync();
+    ctx.agent.refreshProviders();
+  };
+
+  const sync = async () => {
+    const providers = (await readProviders()).filter((provider) => provider.enabled);
+    const desired = new Set(providers.map((provider) => provider.id));
+    for (const provider of providers) {
+      ctx.agent.registerProvider(providerToContribution(provider));
+      registered.add(provider.id);
+    }
+    for (const id of [...registered]) {
+      if (desired.has(id)) continue;
+      ctx.agent.unregisterProvider(id);
+      registered.delete(id);
+    }
+    return providers.length;
+  };
+
+  await sync();
+
+  // Settings is the single management surface: there is no second provider page.
+  ctx.commands.handle("providers.open", async () => ({
+    overlay: "settings",
+    section: "models",
+  }));
+  ctx.commands.handle("providers.add", async () => ({
+    overlay: "settings",
+    section: "models:new",
+  }));
+
+  // The settings page manages providers inline; these commands keep validation,
+  // persistence and live registration inside the plugin that owns the store.
+  ctx.commands.handle("providers.list", async () => ({ data: await readProviders() }));
+
+  ctx.commands.handle("providers.save", async ({ args }) => {
+    let payload;
+    try {
+      payload = JSON.parse(args || "{}");
+    } catch {
+      return { data: { ok: false, errors: ["Invalid provider payload."] } };
+    }
+    const result = normalizeProvider(payload);
+    if (!result.provider) return { data: { ok: false, errors: result.errors } };
+    const current = await readProviders();
+    const existing = current.find((provider) => provider.id === result.provider.id);
+    const provider = {
+      ...result.provider,
+      // An edit that leaves the key blank keeps the stored secret.
+      apiKey: result.provider.apiKey || existing?.apiKey || "",
+      // Provenance survives edits; old stores without it stay local.
+      origin: result.provider.origin ?? existing?.origin,
+    };
+    await persistProviders([
+      ...current.filter((entry) => entry.id !== provider.id),
+      provider,
+    ]);
+    return { data: { ok: true, id: provider.id } };
+  });
+
+  ctx.commands.handle("providers.remove", async ({ args }) => {
+    let id;
+    try {
+      id = JSON.parse(args || "{}").id;
+    } catch {
+      return { data: { ok: false, errors: ["Invalid provider payload."] } };
+    }
+    const current = await readProviders();
+    const next = current.filter((provider) => provider.id !== id);
+    if (next.length === current.length) {
+      return { data: { ok: false, errors: ["Provider not found."] } };
+    }
+    await persistProviders(next);
+    return { data: { ok: true } };
+  });
+
+  /**
+   * Bulk import keeps the "copy, then register once" contract: duplicates are
+   * skipped by id, and the caller gets enough data to pick the first model of
+   * the first imported provider.
+   */
+  ctx.commands.handle("providers.import", async ({ args }) => {
+    let payload;
+    try {
+      payload = JSON.parse(args || "{}");
+    } catch {
+      return { data: { ok: false, errors: ["Invalid provider payload."] } };
+    }
+    const incoming = Array.isArray(payload.providers) ? payload.providers : [];
+    const replace = payload.replace === true;
+    const current = await readProviders();
+    const next = [...current];
+    const imported = [];
+    let skipped = 0;
+    for (const raw of incoming) {
+      const result = normalizeProvider({
+        ...raw,
+        origin: raw.origin ?? raw.source,
+      });
+      if (!result.provider) {
+        skipped += 1;
+        continue;
+      }
+      const index = next.findIndex((provider) => provider.id === result.provider.id);
+      if (index >= 0) {
+        if (!replace) {
+          skipped += 1;
+          continue;
+        }
+        // Re-sync refreshes the source fields but keeps local-only choices.
+        next[index] = {
+          ...result.provider,
+          enabled: next[index].enabled !== false,
+          icon: next[index].icon ?? result.provider.icon,
+          origin: next[index].origin ?? result.provider.origin,
+        };
+        imported.push(next[index]);
+        continue;
+      }
+      next.push(result.provider);
+      imported.push(result.provider);
+    }
+    if (imported.length === 0) {
+      return { data: { ok: false, imported: 0, skipped, errors: ["Nothing new to import."] } };
+    }
+    await persistProviders(next);
+    const first = imported[0];
+    return {
+      data: {
+        ok: true,
+        imported: imported.length,
+        skipped,
+        ids: imported.map((provider) => provider.id),
+        first: first?.models?.[0]?.id
+          ? { provider: first.id, model: first.models[0].id }
+          : undefined,
+      },
+    };
+  });
+
+  ctx.commands.handle("providers.apply", async () => {
+    const count = await sync();
+    ctx.agent.refreshProviders();
+    return { data: { count } };
+  });
+
+  ctx.commands.handle("providers.probe", async ({ args }) => {
+    let input;
+    try {
+      input = JSON.parse(args || "{}");
+    } catch {
+      return { data: { ok: false, message: "Invalid probe payload.", models: [] } };
+    }
+    const result = normalizeProvider(input.provider ?? input, { requireModels: false });
+    if (!result.provider) {
+      return { data: { ok: false, message: result.errors[0], models: [] } };
+    }
+    return { data: await probeProvider(result.provider) };
+  });
+}

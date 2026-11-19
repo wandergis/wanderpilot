@@ -1,0 +1,82 @@
+import { PAGE_CSS, pageHeader } from "../../shared/page.mjs";
+import { EN, ZH_CN } from "./locales.mjs";
+
+const STYLE = `
+[data-pw-ui="onboarding"] .ob-card { max-width: 560px; margin: 0 auto; }
+[data-pw-ui="onboarding"] .pw-page-head { padding: 2px 4px 10px; gap: 12px; }
+[data-pw-ui="onboarding"] .pw-page-title { font-size: 17px; }
+[data-pw-ui="onboarding"] .pw-page-sub { margin-top: 4px; max-width: 62ch; font-size: 11.5px; line-height: 1.5; }
+[data-pw-ui="onboarding"] .pw-icon-btn { width: 24px; height: 24px; }
+[data-pw-ui="onboarding"] .pw-icon-btn svg { width: 14px; height: 14px; }
+[data-pw-ui="onboarding"] .ob-steps { display:flex; flex-direction:column; gap:10px; margin:14px 0 16px; }
+[data-pw-ui="onboarding"] .ob-step { display:flex; gap:10px; align-items:flex-start; }
+[data-pw-ui="onboarding"] .ob-num { display:grid; place-items:center; flex:none; width:20px; height:20px; border-radius:50%; border:1px solid var(--color-border-strong); color:var(--color-text-muted); font:600 10px var(--font-mono); }
+[data-pw-ui="onboarding"] .ob-copy { min-width:0; }
+[data-pw-ui="onboarding"] .ob-title { font:600 12px var(--font-ui); color:var(--color-text); }
+[data-pw-ui="onboarding"] .ob-hint { margin-top:1px; font:11px/1.45 var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="onboarding"] .ob-actions { display:flex; align-items:center; gap:7px; }
+[data-pw-ui="onboarding"] .ob-primary { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 12px; border:1px solid var(--color-accent); border-radius:6px; background:var(--color-accent); color:var(--color-accent-contrast); font:600 11px var(--font-ui); cursor:pointer; }
+[data-pw-ui="onboarding"] .ob-primary:hover { filter:brightness(1.06); }
+[data-pw-ui="onboarding"] .ob-ghost { height:28px; padding:0 11px; border:1px solid var(--color-border-strong); border-radius:6px; background:transparent; color:var(--color-text-muted); font:600 11px var(--font-ui); cursor:pointer; }
+[data-pw-ui="onboarding"] .ob-ghost:hover { border-color:var(--color-accent); color:var(--color-text); }
+[data-pw-ui="onboarding"] .ob-foot { margin-left:auto; max-width:230px; font:9.5px/1.45 var(--font-mono); color:var(--color-text-dim); }
+`;
+
+const ICON =
+  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg>';
+
+export function mount(root, api) {
+  const t = api.i18n.scope({ en: EN, "zh-CN": ZH_CN });
+  const auto = root.closest(".overlay-panel")?.dataset.overlaySection === "auto";
+  root.dataset.pwUi = "onboarding";
+  root.innerHTML = `
+    <style>${STYLE}</style>
+    ${PAGE_CSS ? `<style>${PAGE_CSS}</style>` : ""}
+    <section class="ob-card">
+      ${pageHeader({
+        title: t("onboarding.title"),
+        subtitle: t("onboarding.lead"),
+        closeLabel: t("onboarding.later"),
+      })}
+      <div class="ob-steps">
+        <div class="ob-step"><span class="ob-num">1</span><div class="ob-copy"><div class="ob-title">${t("onboarding.step1")}</div><div class="ob-hint">${t("onboarding.step1Hint")}</div></div></div>
+        <div class="ob-step"><span class="ob-num">2</span><div class="ob-copy"><div class="ob-title">${t("onboarding.step2")}</div><div class="ob-hint">${t("onboarding.step2Hint")}</div></div></div>
+        <div class="ob-step"><span class="ob-num">3</span><div class="ob-copy"><div class="ob-title">${t("onboarding.step3")}</div><div class="ob-hint">${t("onboarding.step3Hint")}</div></div></div>
+      </div>
+      <div class="ob-actions">
+        <button class="ob-primary" type="button" data-action="add">${t("onboarding.add")}${ICON}</button>
+        <button class="ob-ghost" type="button" data-action="later">${t("onboarding.later")}</button>
+        <span class="ob-foot">${t("onboarding.footnote")}</span>
+      </div>
+    </section>
+  `;
+
+  // Persisting the flag must not gate navigation: awaiting the store write
+  // would close the providers page right after we opened it.
+  const markDismissed = () => void api.store.set({ dismissed: true }).catch(() => {});
+  const dismiss = () => {
+    markDismissed();
+    api.ui.closeOverlay();
+  };
+
+  root.querySelector('[data-action="add"]').addEventListener("click", () => {
+    markDismissed();
+    api.ui.showOverlay("settings", "models:new");
+  });
+  root.querySelector('[data-action="later"]').addEventListener("click", dismiss);
+  root.querySelector('[data-action="close"]')?.addEventListener("click", dismiss);
+
+  if (!auto) return;
+  void api.services.agent
+    .providers()
+    .then((providers) => {
+      if (
+        providers.some(
+          (provider) => provider.id !== "workbench" && provider.models > 0,
+        )
+      ) {
+        dismiss();
+      }
+    })
+    .catch(() => api.ui.closeOverlay());
+}

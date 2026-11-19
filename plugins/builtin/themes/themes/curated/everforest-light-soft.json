@@ -1,0 +1,30 @@
+{
+  "id": "everforest-light-soft",
+  "name": "Everforest Light Soft",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#e5dfc5",
+    "sidebar": "#e1dbc3",
+    "panel": "#dfdac1",
+    "panelRaised": "#dbd6bf",
+    "border": "rgba(92, 106, 114, 0.14)",
+    "borderStrong": "rgba(92, 106, 114, 0.24)",
+    "text": "#5c6a72",
+    "textMuted": "#8b928e",
+    "textDim": "#a9aca0",
+    "accent": "#3a94c5",
+    "accentContrast": "#ffffff",
+    "accentSoft": "rgba(58, 148, 197, 0.16)",
+    "success": "#8da101",
+    "warning": "#5c6a72",
+    "danger": "#f85552",
+    "codeBg": "#ddd8c0",
+    "selection": "rgba(226, 227, 191, 0.14)",
+    "shadow": "rgba(15, 18, 22, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

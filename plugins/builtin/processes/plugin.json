@@ -1,0 +1,27 @@
+{
+  "id": "builtin.processes",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "processes.open",
+        "title": "%cmd.processes.open%",
+        "description": "%cmd.processes.open.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "processes.activity",
+        "slot": "chat.activity",
+        "title": "%ui.processes.activity%",
+        "entry": "build/processes.mjs",
+        "order": 30
+      }
+    ]
+  }
+}

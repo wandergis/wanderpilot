@@ -1,0 +1,75 @@
+{
+  "id": "builtin.customize",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "customize.open",
+        "title": "%cmd.customize.open%",
+        "description": "%cmd.customize.open.desc%"
+      },
+      {
+        "id": "customize.plugins",
+        "title": "%cmd.customize.plugins%",
+        "description": "%cmd.customize.plugins.desc%"
+      },
+      {
+        "id": "customize.skills",
+        "title": "%cmd.customize.skills%",
+        "description": "%cmd.customize.skills.desc%"
+      },
+      {
+        "id": "customize.mcp",
+        "title": "%cmd.customize.mcp%",
+        "description": "%cmd.customize.mcp.desc%"
+      },
+      {
+        "id": "customize.extensions",
+        "title": "%cmd.customize.extensions%",
+        "description": "%cmd.customize.extensions.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "customize",
+        "slot": "overlay",
+        "title": "%ui.customize%",
+        "entry": "build/customize.mjs",
+        "order": 15
+      },
+      {
+        "id": "plugins",
+        "slot": "overlay",
+        "title": "%ui.plugins%",
+        "entry": "build/customize.mjs",
+        "order": 16
+      },
+      {
+        "id": "skills",
+        "slot": "overlay",
+        "title": "%ui.skills%",
+        "entry": "build/customize.mjs",
+        "order": 17
+      },
+      {
+        "id": "mcp",
+        "slot": "overlay",
+        "title": "%ui.mcp%",
+        "entry": "build/customize.mjs",
+        "order": 18
+      },
+      {
+        "id": "extensions",
+        "slot": "overlay",
+        "title": "%ui.extensions%",
+        "entry": "build/customize.mjs",
+        "order": 19
+      }
+    ]
+  }
+}

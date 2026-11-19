@@ -1,0 +1,30 @@
+{
+  "id": "catppuccin-latte",
+  "name": "Catppuccin Latte",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#eff1f5",
+    "sidebar": "#eaecf1",
+    "panel": "#e8eaef",
+    "panelRaised": "#e3e5eb",
+    "border": "rgba(76, 79, 105, 0.14)",
+    "borderStrong": "rgba(76, 79, 105, 0.24)",
+    "text": "#4c4f69",
+    "textMuted": "#838699",
+    "textDim": "#a7aab7",
+    "accent": "#1e66f5",
+    "accentContrast": "#ffffff",
+    "accentSoft": "rgba(30, 102, 245, 0.16)",
+    "success": "#40a02b",
+    "warning": "#df8e1d",
+    "danger": "#d20f39",
+    "codeBg": "#e5e7ed",
+    "selection": "rgba(224, 159, 145, 0.14)",
+    "shadow": "rgba(15, 18, 22, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

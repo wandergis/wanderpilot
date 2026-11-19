@@ -1,0 +1,30 @@
+{
+  "id": "tokyonight-day",
+  "name": "TokyoNight Day",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#e1e2e7",
+    "sidebar": "#dcdee6",
+    "panel": "#d9dce5",
+    "panelRaised": "#d4d8e4",
+    "border": "rgba(55, 96, 191, 0.14)",
+    "borderStrong": "rgba(55, 96, 191, 0.24)",
+    "text": "#3760bf",
+    "textMuted": "#718ccd",
+    "textDim": "#96a9d5",
+    "accent": "#2e7de9",
+    "accentContrast": "#ffffff",
+    "accentSoft": "rgba(46, 125, 233, 0.16)",
+    "success": "#587539",
+    "warning": "#8c6c3e",
+    "danger": "#f52a65",
+    "codeBg": "#d7dae5",
+    "selection": "rgba(167, 179, 225, 0.14)",
+    "shadow": "rgba(15, 18, 22, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

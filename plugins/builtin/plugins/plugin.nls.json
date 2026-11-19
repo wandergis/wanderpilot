@@ -1,0 +1,14 @@
+{
+  "en": {
+    "name": "Plugin Manager",
+    "description": "Command that opens the Customize page on the plugins section.",
+    "cmd.plugins.manage": "Manage plugins",
+    "cmd.plugins.manage.desc": "Install, disable or remove plugins"
+  },
+  "zh-CN": {
+    "name": "插件管理",
+    "description": "打开定制页插件分区的命令。",
+    "cmd.plugins.manage": "管理插件",
+    "cmd.plugins.manage.desc": "安装、停用或移除插件"
+  }
+}

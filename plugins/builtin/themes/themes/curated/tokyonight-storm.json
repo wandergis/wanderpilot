@@ -1,0 +1,30 @@
+{
+  "id": "tokyonight-storm",
+  "name": "TokyoNight Storm",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#24283b",
+    "sidebar": "#292d41",
+    "panel": "#2b2f43",
+    "panelRaised": "#303449",
+    "border": "rgba(192, 202, 245, 0.12)",
+    "borderStrong": "rgba(192, 202, 245, 0.22)",
+    "text": "#c0caf5",
+    "textMuted": "#8b93b6",
+    "textDim": "#696f8d",
+    "accent": "#7aa2f7",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(122, 162, 247, 0.16)",
+    "success": "#9ece6a",
+    "warning": "#e0af68",
+    "danger": "#f7768e",
+    "codeBg": "#2c3044",
+    "selection": "rgba(50, 67, 116, 0.2)",
+    "shadow": "rgba(0, 0, 0, 0.45)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

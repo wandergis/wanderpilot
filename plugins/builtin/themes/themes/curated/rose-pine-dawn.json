@@ -1,0 +1,30 @@
+{
+  "id": "rose-pine-dawn",
+  "name": "Rose Pine Dawn",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#faf4ed",
+    "sidebar": "#f5efea",
+    "panel": "#f3ede8",
+    "panelRaised": "#eee8e4",
+    "border": "rgba(87, 82, 121, 0.14)",
+    "borderStrong": "rgba(87, 82, 121, 0.24)",
+    "text": "#575279",
+    "textMuted": "#8e89a0",
+    "textDim": "#b2adba",
+    "accent": "#56949f",
+    "accentContrast": "#ffffff",
+    "accentSoft": "rgba(86, 148, 159, 0.16)",
+    "success": "#286983",
+    "warning": "#ea9d34",
+    "danger": "#b4637a",
+    "codeBg": "#f0eae6",
+    "selection": "rgba(228, 223, 221, 0.14)",
+    "shadow": "rgba(15, 18, 22, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

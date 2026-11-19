@@ -1,0 +1,27 @@
+{
+  "id": "builtin.agents",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "agents.open",
+        "title": "%cmd.agents.open%",
+        "description": "%cmd.agents.open.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "agents.activity",
+        "slot": "chat.activity",
+        "title": "%ui.agents.activity%",
+        "entry": "build/agents.mjs",
+        "order": 29
+      }
+    ]
+  }
+}

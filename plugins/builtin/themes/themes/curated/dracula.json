@@ -1,0 +1,30 @@
+{
+  "id": "dracula",
+  "name": "Dracula",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#282a36",
+    "sidebar": "#2e303c",
+    "panel": "#31333e",
+    "panelRaised": "#383944",
+    "border": "rgba(248, 248, 242, 0.12)",
+    "borderStrong": "rgba(248, 248, 242, 0.22)",
+    "text": "#f8f8f2",
+    "textMuted": "#b1b2b2",
+    "textDim": "#848589",
+    "accent": "#bd93f9",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(189, 147, 249, 0.16)",
+    "success": "#50fa7b",
+    "warning": "#f1fa8c",
+    "danger": "#ff5555",
+    "codeBg": "#32343f",
+    "selection": "rgba(62, 65, 83, 0.2)",
+    "shadow": "rgba(0, 0, 0, 0.45)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

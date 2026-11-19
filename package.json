@@ -1,0 +1,149 @@
+{
+  "name": "pi-bot-buddy",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A plugin-first desktop workbench for the Pi coding agent.",
+  "type": "module",
+  "main": "apps/desktop/out/main/index.js",
+  "packageManager": "pnpm@10.13.1",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "node-pty",
+      "esbuild"
+    ],
+    "overrides": {
+      "@pierre/highlights": "0.5.1"
+    }
+  },
+  "scripts": {
+    "dev": "pnpm build:plugins && node scripts/dev.mjs",
+    "dev:hidden": "pnpm build:plugins && PI_WORKBENCH_HIDE_INTERNALS=1 node scripts/dev.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint packages/plugin-api/src packages/plugin-host/src packages/pi-bridge/src apps/desktop/src scripts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bench:boot": "tsx scripts/bench-engine-boot.ts",
+    "icons:providers": "node scripts/generate-provider-icons.mjs",
+    "icons:app": "node scripts/build-app-icon.mjs",
+    "build:plugins": "pnpm icons:providers && node scripts/build-plugins.mjs",
+    "fetch:tools": "node scripts/fetch-tools.mjs",
+    "rebuild:native": "electron-rebuild -f -w node-pty --version 43.3.0",
+    "build": "pnpm typecheck && pnpm build:plugins && pnpm --filter @pi-workbench/desktop build",
+    "package": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/package.mjs",
+    "dist": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/obfuscate.mjs && node scripts/dist.mjs",
+    "dist:fast": "PI_WORKBENCH_SKIP_OBFUSCATE=1 pnpm dist",
+    "dist:encrypted": "pnpm dist && node scripts/encrypt-dmg.mjs",
+    "headless:pi": "tsx scripts/headless-pi.ts",
+    "e2e": "node scripts/e2e.mjs"
+  },
+  "devDependencies": {
+    "@lobehub/icons": "^6.16.0",
+    "@types/node": "^24.13.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.3",
+    "electron": "43.3.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "javascript-obfuscator": "^5.10.1",
+    "oxlint": "^1.71.0",
+    "playwright": "^1.65.0",
+    "tsx": "^4.20.6",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "@aliou/pi-processes": "0.13.6",
+    "@earendil-works/pi-coding-agent": "1.5.2",
+    "@ff-labs/pi-fff": "0.11.0",
+    "@juicesharp/rpiv-ask-user-question": "2.15.0",
+    "@juicesharp/rpiv-todo": "2.15.0",
+    "@pi-workbench/plugin-api": "workspace:*",
+    "@pierre/diffs": "^1.6.4",
+    "@pierre/trees": "^1.0.0",
+    "@pierre/words": "0.2.2",
+    "@tintinweb/pi-subagents": "0.26.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "marked": "^18.2.0",
+    "morphdom": "^2.7.8",
+    "node-pty": "^1.1.0",
+    "pele": "1.13.0",
+    "pi-mcp-adapter": "7.0.1",
+    "typebox": "1.3.27"
+  },
+  "build": {
+    "appId": "dev.piworkbench.app",
+    "productName": "Pi Workbench",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "apps/desktop/out/**/*",
+      "package.json",
+      "!**/*.map",
+      "!**/node_modules/**/docs/**",
+      "!**/node_modules/**/examples/**",
+      "!**/node_modules/**/CHANGELOG.md"
+    ],
+    "extraResources": [
+      {
+        "from": ".workbench/dist/plugins/builtin",
+        "to": "plugins/builtin"
+      },
+      {
+        "from": "plugins/registry.json",
+        "to": "plugins/registry.json"
+      },
+      {
+        "from": "plugins/example-focus",
+        "to": "plugins/example-focus"
+      },
+      {
+        "from": "resources/runtime",
+        "to": "runtime"
+      },
+      {
+        "from": "apps/desktop/src/main/plugin-worker.mjs",
+        "to": "worker/plugin-worker.mjs"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/@earendil-works/**",
+      "node_modules/@ff-labs/**",
+      "node_modules/ffi-rs/**",
+      "node_modules/@napi-rs/**",
+      "node_modules/@silvia-odwyer/**",
+      "node_modules/jiti/**",
+      "node_modules/node-pty/**",
+      "node_modules/quickjs-wasi/**",
+      "**/*.node",
+      "**/*.dylib"
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns",
+    "electronLanguages": [
+      "en",
+      "zh_CN",
+      "zh_TW"
+    ],
+      "target": [
+        "dir",
+        "dmg"
+      ]
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
+    }
+  }
+}

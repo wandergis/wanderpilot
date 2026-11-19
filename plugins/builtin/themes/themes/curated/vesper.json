@@ -1,0 +1,30 @@
+{
+  "id": "vesper",
+  "name": "Vesper",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#101010",
+    "sidebar": "#171717",
+    "panel": "#1b1b1b",
+    "panelRaised": "#222222",
+    "border": "rgba(255, 255, 255, 0.12)",
+    "borderStrong": "rgba(255, 255, 255, 0.22)",
+    "text": "#ffffff",
+    "textMuted": "#aeaeae",
+    "textDim": "#797979",
+    "accent": "#aca1cf",
+    "accentContrast": "#101010",
+    "accentSoft": "rgba(172, 161, 207, 0.16)",
+    "success": "#90b99f",
+    "warning": "#e6b99d",
+    "danger": "#f5a191",
+    "codeBg": "#1c1c1c",
+    "selection": "rgba(125, 106, 62, 0.2)",
+    "shadow": "rgba(0, 0, 0, 0.45)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

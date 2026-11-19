@@ -1,0 +1,30 @@
+{
+  "id": "solarized-light",
+  "name": "Solarized Light",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#fdf6e3",
+    "sidebar": "#f8f2e0",
+    "panel": "#f6f0df",
+    "panelRaised": "#f2eddc",
+    "border": "rgba(101, 123, 131, 0.14)",
+    "borderStrong": "rgba(101, 123, 131, 0.24)",
+    "text": "#657b83",
+    "textMuted": "#99a5a4",
+    "textDim": "#bac0b9",
+    "accent": "#268bd2",
+    "accentContrast": "#ffffff",
+    "accentSoft": "rgba(38, 139, 210, 0.16)",
+    "success": "#859900",
+    "warning": "#b58900",
+    "danger": "#dc322f",
+    "codeBg": "#f4efdd",
+    "selection": "rgba(241, 235, 216, 0.14)",
+    "shadow": "rgba(15, 18, 22, 0.12)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

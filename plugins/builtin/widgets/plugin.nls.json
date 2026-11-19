@@ -1,0 +1,10 @@
+{
+  "en": {
+    "name": "Generative UI",
+    "description": "Renders model-authored HTML, SVG and chart widgets inline, streamed as the arguments arrive."
+  },
+  "zh-CN": {
+    "name": "生成式 UI",
+    "description": "内联渲染模型编写的 HTML、SVG 与图表组件，随参数流式到达。"
+  }
+}

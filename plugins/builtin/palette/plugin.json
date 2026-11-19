@@ -1,0 +1,28 @@
+{
+  "id": "builtin.palette",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "palette.open",
+        "title": "%cmd.palette.open%",
+        "description": "%cmd.palette.open.desc%",
+        "keybinding": "Mod+K"
+      }
+    ],
+    "ui": [
+      {
+        "id": "palette",
+        "slot": "overlay",
+        "title": "%ui.palette%",
+        "entry": "ui/palette.mjs",
+        "order": 10
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "id": "builtin.models",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "models.credentials",
+        "title": "%cmd.models.credentials%",
+        "description": "%cmd.models.credentials.desc%",
+        "palette": false
+      },
+      {
+        "id": "models.credentials.save",
+        "title": "%cmd.models.credentials.save%",
+        "description": "%cmd.models.credentials.save.desc%",
+        "palette": false
+      },
+      {
+        "id": "models.compact",
+        "title": "%cmd.models.compact%",
+        "description": "%cmd.models.compact.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "models.context",
+        "slot": "composer.actions",
+        "title": "%ui.models.context%",
+        "entry": "build/context.mjs",
+        "order": 5
+      }
+    ],
+    "themes": [],
+    "skills": []
+  }
+}

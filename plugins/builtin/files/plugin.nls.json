@@ -1,0 +1,32 @@
+{
+  "en": {
+    "name": "Files & Artifacts",
+    "description": "Workspace browser, artifact trail and file preview.",
+    "cmd.files.refresh": "Refresh files",
+    "cmd.files.refresh.desc": "Reload the workspace tree",
+    "cmd.files.open": "Open file",
+    "cmd.files.open.desc": "Open a workspace path in the inspector",
+    "cmd.files.wrap": "Toggle word wrap",
+    "cmd.files.wrap.desc": "Wrap long lines in the file preview",
+    "cmd.files.quick-open": "Quick open file",
+    "cmd.files.quick-open.desc": "Jump to any workspace file by name",
+    "ui.files.inspector": "Explorer",
+    "ui.files.quick-open": "Quick open",
+    "ctx.files.workspace": "Workspace files"
+  },
+  "zh-CN": {
+    "name": "文件与产物",
+    "description": "工作区浏览、产物轨迹与文件预览。",
+    "cmd.files.refresh": "刷新文件",
+    "cmd.files.refresh.desc": "重新加载工作区文件树",
+    "cmd.files.open": "打开文件",
+    "cmd.files.open.desc": "在检查器中打开工作区路径",
+    "cmd.files.wrap": "切换自动换行",
+    "cmd.files.wrap.desc": "在文件预览中折行显示长行",
+    "cmd.files.quick-open": "快速打开文件",
+    "cmd.files.quick-open.desc": "按名称跳转到任意工作区文件",
+    "ui.files.inspector": "资源管理器",
+    "ui.files.quick-open": "快速打开",
+    "ctx.files.workspace": "工作区文件"
+  }
+}

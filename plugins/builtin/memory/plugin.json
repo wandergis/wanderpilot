@@ -1,0 +1,39 @@
+{
+  "id": "builtin.memory",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "memory.open",
+        "title": "%cmd.memory.open%",
+        "description": "%cmd.memory.open.desc%"
+      },
+      {
+        "id": "memory.add",
+        "title": "%cmd.memory.add%",
+        "description": "%cmd.memory.add.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "memory",
+        "slot": "overlay",
+        "title": "%ui.memory%",
+        "entry": "build/memory.mjs",
+        "order": 20
+      },
+      {
+        "id": "memory.rail",
+        "slot": "app.rail.top",
+        "title": "%ui.memory.rail%",
+        "entry": "ui/rail.mjs",
+        "order": 40
+      }
+    ]
+  }
+}

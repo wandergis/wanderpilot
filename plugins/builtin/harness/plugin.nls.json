@@ -1,0 +1,14 @@
+{
+  "en": {
+    "name": "Harness",
+    "description": "Bundled Pi ecosystem packages: enable, inspect and render their tools.",
+    "cmd.harness.open": "Harness packages",
+    "cmd.harness.open.desc": "Inspect and toggle the bundled Pi ecosystem packages"
+  },
+  "zh-CN": {
+    "name": "扩展包",
+    "description": "内置 Pi 生态包：启用、查看并渲染它们的工具。",
+    "cmd.harness.open": "Harness 插件包",
+    "cmd.harness.open.desc": "查看并开关内置的 Pi 生态包"
+  }
+}

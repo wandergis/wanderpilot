@@ -1,0 +1,37 @@
+{
+  "id": "builtin.workspace",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "workspace.open",
+        "title": "%cmd.workspace.open%",
+        "description": "%cmd.workspace.open.desc%"
+      },
+      {
+        "id": "workspace.switch",
+        "title": "%cmd.workspace.switch%",
+        "description": "%cmd.workspace.switch.desc%"
+      },
+      {
+        "id": "workspace.worktree",
+        "title": "%cmd.workspace.worktree%",
+        "description": "%cmd.workspace.worktree.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "workspace.projects",
+        "slot": "sidebar.primary",
+        "title": "%ui.workspace.projects%",
+        "entry": "ui/switcher.mjs",
+        "order": 5
+      }
+    ]
+  }
+}

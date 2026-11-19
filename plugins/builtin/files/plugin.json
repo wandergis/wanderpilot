@@ -1,0 +1,59 @@
+{
+  "id": "builtin.files",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "Pi Workbench",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "files.refresh",
+        "title": "%cmd.files.refresh%",
+        "description": "%cmd.files.refresh.desc%"
+      },
+      {
+        "id": "files.open",
+        "title": "%cmd.files.open%",
+        "description": "%cmd.files.open.desc%"
+      },
+      {
+        "id": "files.wrap",
+        "title": "%cmd.files.wrap%",
+        "description": "%cmd.files.wrap.desc%",
+        "keybinding": "Alt+Z"
+      },
+      {
+        "id": "files.quick-open",
+        "title": "%cmd.files.quick-open%",
+        "description": "%cmd.files.quick-open.desc%",
+        "keybinding": "Mod+P"
+      }
+    ],
+    "ui": [
+      {
+        "id": "files.inspector",
+        "slot": "right.panel",
+        "title": "%ui.files.inspector%",
+        "entry": "build/files.mjs",
+        "order": 10
+      },
+      {
+        "id": "files.quick-open",
+        "slot": "overlay",
+        "title": "%ui.files.quick-open%",
+        "entry": "build/quick-open.mjs",
+        "order": 20
+      }
+    ],
+    "context": [
+      {
+        "id": "files.workspace",
+        "title": "%ctx.files.workspace%",
+        "entry": "build/context.mjs",
+        "order": 10
+      }
+    ]
+  }
+}
