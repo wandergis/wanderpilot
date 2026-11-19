@@ -24,10 +24,12 @@
  * @property {number} highlightLine
  * @property {boolean} scrollToHighlight
  * @property {number} [scrollTop]
+ * @property {boolean} [markdown] - Whether to show rendered Markdown (true) or source (false)
  */
 
 /** @param {FilePreview} preview */
 export function tabFromPreview(preview, { line = 0 } = {}) {
+  const isMarkdown = preview.name.endsWith(".md") || preview.name.endsWith(".markdown");
   return {
     id: preview.path,
     path: preview.path,
@@ -44,6 +46,7 @@ export function tabFromPreview(preview, { line = 0 } = {}) {
     dirty: false,
     highlightLine: line > 0 ? line : 0,
     scrollToHighlight: line > 0,
+    markdown: isMarkdown, // Default to preview mode for Markdown files
   };
 }
 
