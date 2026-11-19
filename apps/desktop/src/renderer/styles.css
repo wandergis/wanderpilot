@@ -2081,7 +2081,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 .user-message-content {
   position: relative;
   overflow: hidden;
-  max-height: 400px; /* ~15-17 lines at 13px font with 1.5 line-height */
+  max-height: 250px; /* ~15-17 lines at 13px font with 1.5 line-height */
   transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 

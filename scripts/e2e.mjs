@@ -39,6 +39,11 @@ const PIXEL_PNG = Buffer.from(
 );
 
 await rm(dataDir, { recursive: true, force: true });
+await mkdir(dataDir, { recursive: true });
+// Pre-configure settings with a valid model for the magpie provider
+await writeFile(join(dataDir, "settings.json"), JSON.stringify({
+  model: { provider: "openai", id: "codingplan/glm-5" }
+}, null, 2), "utf8");
 await mkdir(evidenceDir, { recursive: true });
 await rm(join(root, "e2e-workbench-proof.txt"), { force: true });
 await rm(join(root, ".workbench", "focus-notes.md"), { force: true });
@@ -146,6 +151,23 @@ try {
     activeModel: initial.snapshot.activeModel,
     status: initial.snapshot.status,
   });
+
+  // Select a valid model via UI (magpie has codingplan/glm-5 and codingplan/qwen3.7-plus)
+  try {
+    await page.click('[data-testid="model-button"]');
+    await page.waitForSelector('[data-testid="model-menu"]', { timeout: 10_000 });
+    // Search for glm model
+    await page.fill('[data-testid="model-search"]', "glm");
+    await page.waitForTimeout(300);
+    const glmOption = page.locator('[data-testid="model-option"]').filter({ hasText: "glm" }).first();
+    if (await glmOption.count() > 0) {
+      await glmOption.click();
+      log("selected glm model via UI");
+    }
+    await page.waitForSelector('[data-testid="model-menu"]', { state: "detached", timeout: 10_000 });
+  } catch (err) {
+    log("model selection via UI error", err.message);
+  }
   assert.equal(initial.snapshot.theme.id, "github-light", "default theme is GitHub Light");
   assert.equal(
     await page.evaluate(() => document.documentElement.dataset.theme),
@@ -345,7 +367,7 @@ try {
   log("message hover actions and token usage", { usageText, draftLength: draft.length });
 
   // --- Long user message expand/collapse test ---
-  const longText = "This is a very long message. ".repeat(50); // ~100 lines
+  const longText = "This is a very long message that needs to be repeated many times to trigger the truncation feature. ".repeat(100); // ~200+ lines, ensure truncation
   await page.fill('[data-testid="composer-input"]', longText);
   const assistantCountBeforeLong = await page.locator('[data-testid="assistant-message"]').count();
   await page.click('button[aria-label="Send"]');
@@ -357,7 +379,7 @@ try {
   );
   const longUserMsg = page.locator('[data-testid="user-message"]').filter({ hasText: "very long message" }).last();
   const contentBox = await longUserMsg.locator(".user-message-content").boundingBox();
-  assert(contentBox && contentBox.height <= 420, "long user message starts collapsed");
+  assert(contentBox && contentBox.height <= 270, "long user message starts collapsed");
   const toggleBtn = longUserMsg.locator(".user-message-toggle");
   await toggleBtn.waitFor({ timeout: 10_000 });
   const fadeEl = longUserMsg.locator(".user-message-fade");
@@ -367,14 +389,14 @@ try {
   await toggleBtn.click();
   await page.waitForTimeout(400);
   const expandedBox = await longUserMsg.locator(".user-message-content").boundingBox();
-  assert(expandedBox && expandedBox.height > 420, "expanded message exceeds collapsed height");
+  assert(expandedBox && expandedBox.height > 270, "expanded message exceeds collapsed height");
   assert.equal(await fadeEl.count(), 0, "expanded message hides fade gradient");
   assert.equal(await toggleBtn.innerText(), "Show less", "toggle button shows 'Show less'");
   await screenshot("61-long-message-expanded.png");
   await toggleBtn.click();
   await page.waitForTimeout(400);
   const collapsedAgain = await longUserMsg.locator(".user-message-content").boundingBox();
-  assert(collapsedAgain && collapsedAgain.height <= 420, "message collapses again");
+  assert(collapsedAgain && collapsedAgain.height <= 270, "message collapses again");
   log("long user message expand/collapse verified");
 
   const contextInfo = await invoke("agent:context");

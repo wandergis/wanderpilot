@@ -148,7 +148,7 @@ function UserMessage({ text }: { text: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [needsExpand, setNeedsExpand] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
-  const MAX_HEIGHT = 400; // ~15-17 lines
+  const MAX_HEIGHT = 250; // ~10 lines
 
   useEffect(() => {
     if (contentRef.current) {
