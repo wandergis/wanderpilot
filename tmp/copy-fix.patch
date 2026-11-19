@@ -1,0 +1,72 @@
+diff --git a/plugins/builtin/files/ui/files.mjs b/plugins/builtin/files/ui/files.mjs
+index 42213d8..5da4e61 100644
+--- a/plugins/builtin/files/ui/files.mjs
++++ b/plugins/builtin/files/ui/files.mjs
+@@ -324,11 +324,32 @@ export function mount(root, api) {
+   root.append(sendAction);
+   /** @type {{ text: string, record: Record<string, any> } | null} */
+   let pendingSelection = null;
++  let isCopying = false;
++  let hideTimer = null;
+   const hideSendAction = () => {
+     sendAction.hidden = true;
+     pendingSelection = null;
+   };
++  const debouncedHideSendAction = () => {
++    clearTimeout(hideTimer);
++    hideTimer = setTimeout(() => {
++      hideSendAction();
++    }, 100);
++  };
++  // Track copy operations (Cmd/Ctrl+C/X/V) to prevent send button flickering
++  const onKeyDown = (e) => {
++    if (e.metaKey || e.ctrlKey) {
++      const key = e.key.toLowerCase();
++      if (key === "c" || key === "x" || key === "v" || key === "a") {
++        isCopying = true;
++        clearTimeout(hideTimer);
++        setTimeout(() => { isCopying = false; }, 1000);
++      }
++    }
++  };
+   const trackSelection = () => {
++    // Skip tracking during copy/paste operations to avoid flickering
++    if (isCopying) return;
+     // The editor renders into a shadow root; `document.getSelection()` is a
+     // collapsed, zero-size retarget there. Read the owning tree's selection.
+     const editorHost = root.querySelector(".f-editor diffs-container");
+@@ -337,13 +358,13 @@ export function mount(root, api) {
+     const selection = shadow?.selection ?? native;
+     const range = shadow?.range ?? (native?.rangeCount ? native.getRangeAt(0) : null);
+     if (!selection || !range || (!shadow && (native?.isCollapsed ?? true))) {
+-      hideSendAction();
++      debouncedHideSendAction();
+       return;
+     }
+     const record = tabs.find((item) => item.id === activeId);
+     const text = selection.toString();
+     if (!record || !text.trim() || !selectionInCode(root, range)) {
+-      hideSendAction();
++      debouncedHideSendAction();
+       return;
+     }
+     const rect = range.getBoundingClientRect();
+@@ -389,8 +410,9 @@ export function mount(root, api) {
+     sendAction.style.left = `${left}px`;
+     // Keep clear of the preview toolbar: drop under the selection when there
+     // is no room above the code surface.
+-    sendAction.style.top = `${above >= limit.top + 4 ? above : Math.min(below, host.bottom - height - 6)}px`;
++      sendAction.style.top = `${above >= limit.top + 4 ? above : Math.min(below, host.bottom - height - 6)}px`;
+   };
++  document.addEventListener("keydown", onKeyDown);
+   document.addEventListener("selectionchange", trackSelection);
+   root.addEventListener("scroll", hideSendAction, true);
+   sendButton.addEventListener("mousedown", (event) => event.preventDefault());
+@@ -1953,6 +1986,7 @@ export function mount(root, api) {
+     window.removeEventListener("workbench:files-restored", restoredListener);
+     window.removeEventListener("workbench:files-wrap", wrapListener);
+     window.removeEventListener("workbench:focus-files", focusListener);
++    document.removeEventListener("keydown", onKeyDown);
+     document.removeEventListener("selectionchange", trackSelection);
+     root.removeEventListener("scroll", hideSendAction, true);
+     sendAction.remove();
