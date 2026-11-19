@@ -344,6 +344,39 @@ try {
   await page.locator('[data-testid="composer-edit-cancel"]').click();
   log("message hover actions and token usage", { usageText, draftLength: draft.length });
 
+  // --- Long user message expand/collapse test ---
+  const longText = "This is a very long message. ".repeat(50); // ~100 lines
+  await page.fill('[data-testid="composer-input"]', longText);
+  const assistantCountBeforeLong = await page.locator('[data-testid="assistant-message"]').count();
+  await page.click('button[aria-label="Send"]');
+  await page.waitForFunction(
+    (previous) =>
+      document.querySelectorAll('[data-testid="assistant-message"]').length > previous,
+    assistantCountBeforeLong,
+    { timeout: 60_000 },
+  );
+  const longUserMsg = page.locator('[data-testid="user-message"]').filter({ hasText: "very long message" }).last();
+  const contentBox = await longUserMsg.locator(".user-message-content").boundingBox();
+  assert(contentBox && contentBox.height <= 420, "long user message starts collapsed");
+  const toggleBtn = longUserMsg.locator(".user-message-toggle");
+  await toggleBtn.waitFor({ timeout: 10_000 });
+  const fadeEl = longUserMsg.locator(".user-message-fade");
+  assert.equal(await fadeEl.count(), 1, "collapsed long message shows fade gradient");
+  assert.equal(await toggleBtn.innerText(), "Show more", "toggle button shows 'Show more'");
+  await screenshot("60-long-message-collapsed.png");
+  await toggleBtn.click();
+  await page.waitForTimeout(400);
+  const expandedBox = await longUserMsg.locator(".user-message-content").boundingBox();
+  assert(expandedBox && expandedBox.height > 420, "expanded message exceeds collapsed height");
+  assert.equal(await fadeEl.count(), 0, "expanded message hides fade gradient");
+  assert.equal(await toggleBtn.innerText(), "Show less", "toggle button shows 'Show less'");
+  await screenshot("61-long-message-expanded.png");
+  await toggleBtn.click();
+  await page.waitForTimeout(400);
+  const collapsedAgain = await longUserMsg.locator(".user-message-content").boundingBox();
+  assert(collapsedAgain && collapsedAgain.height <= 420, "message collapses again");
+  log("long user message expand/collapse verified");
+
   const contextInfo = await invoke("agent:context");
   assert(contextInfo.contextWindow > 0, "context window comes from the active model");
   assert(
