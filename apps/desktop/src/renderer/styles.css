@@ -2070,6 +2070,58 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   overflow-wrap: anywhere;
 }
 
+/* User message expand/collapse styles */
+.user-message-container {
+  width: 100%;
+}
+
+.user-message-content {
+  position: relative;
+  overflow: hidden;
+  transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.user-message-content.expanded {
+  max-height: none !important;
+}
+
+.user-message-fade {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 80px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(246, 248, 250, 0.6) 50%,
+    var(--color-panel-raised) 100%
+  );
+  pointer-events: none;
+}
+
+.user-message-toggle {
+  display: block;
+  width: 100%;
+  padding: 8px 0 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.user-message-toggle:hover {
+  color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
+}
+
+.user-message-toggle:active {
+  transform: translateY(1px);
+}
+
 /* The command that opened the turn stays visible as a chip inside the bubble. */
 .user-bubble-command {
   padding: 8px 13px;

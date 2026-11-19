@@ -143,6 +143,46 @@ function ThinkingRow({
   );
 }
 
+/** User message with expand/collapse for long content */
+function UserMessage({ text }: { text: string }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [needsExpand, setNeedsExpand] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const MAX_HEIGHT = 400; // ~15-17 lines
+
+  useEffect(() => {
+    if (contentRef.current) {
+      const scrollHeight = contentRef.current.scrollHeight;
+      setNeedsExpand(scrollHeight > MAX_HEIGHT);
+    }
+  }, [text]);
+
+  return (
+    <div className="user-message-container">
+      <div
+        ref={contentRef}
+        className={`user-message-content ${isExpanded ? "expanded" : ""}`}
+        style={{ maxHeight: isExpanded ? "none" : `${MAX_HEIGHT}px` }}
+      >
+        {text}
+        {needsExpand && !isExpanded && (
+          <div className="user-message-fade" />
+        )}
+      </div>
+      {needsExpand && (
+        <button
+          type="button"
+          className="user-message-toggle"
+          onClick={() => setIsExpanded(!isExpanded)}
+          aria-expanded={isExpanded}
+        >
+          {isExpanded ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Commentary the model wrote between tool batches, kept inside the run. */
 function RunNoteRow({ text }: { text: string }) {
   return (
@@ -1430,7 +1470,7 @@ function MessageStreamView({
                             ) : null}
                           </>
                         ) : (
-                          item.text
+                          <UserMessage text={item.text} />
                         )}
                       </div>
                     ) : null}

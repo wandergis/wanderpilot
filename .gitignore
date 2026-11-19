@@ -5,6 +5,7 @@ dist
 release
 .deploy
 .workbench
+tmp
 *.log
 .DS_Store
 test-results
