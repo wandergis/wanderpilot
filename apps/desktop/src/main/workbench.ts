@@ -363,7 +363,7 @@ export class WorkbenchCore {
       isBusy: () => this.runtime.runningIds().size > 0,
       run: (automation) => this.engine.runAutomation(automation),
       onChange: (list) =>
-        this.send({ type: "ui-event", name: "workbench:automations", payload: list }),
+        this.send({ type: "ui-event", name: "automations", payload: list }),
       notify: (message, tone) =>
         this.send({ type: "toast", message, tone: tone ?? "info" }),
     });
