@@ -39,8 +39,8 @@ const PROTOCOL_ICONS = {
 };
 
 export const EDITOR_CSS = `
-.pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); }
-.pe-marks .pe-mark { display:inline-flex; }
+.pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); align-self:center; }
+.pe-marks .pe-mark { display:inline-flex; align-items:center; line-height:0; }
 .pe-marks .pe-mark svg { display:block; }
 .pe-form { position:relative; display:flex; flex-direction:column; min-width:0; border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); }
 .pe-head { display:flex; align-items:flex-start; gap:10px; padding:12px 14px 0; }
