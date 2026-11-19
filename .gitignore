@@ -24,3 +24,5 @@ docs/evidence/99-failure.png
 # E2E test screenshots (can be regenerated with pnpm e2e)
 docs/evidence/*.png
 !docs/evidence/01-default-theme.png
+!docs/evidence/i18n-zh-settings.png
+!docs/evidence/i18n-en-sessions.png
