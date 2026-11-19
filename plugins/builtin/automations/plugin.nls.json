@@ -6,6 +6,8 @@
     "cmd.automations.open.desc": "Schedule a prompt to run in a fresh Pi session",
     "cmd.automations.run": "Run automation now",
     "cmd.automations.run.desc": "Run a saved automation by name or id",
+    "cmd.automations.create": "Create automation",
+    "cmd.automations.create.desc": "Create a new automation from natural language, e.g. \"every 30 minutes report stock price\"",
     "ui.automations": "Automations",
     "ui.automations.rail": "Automations"
   },
@@ -16,6 +18,8 @@
     "cmd.automations.open.desc": "安排提示词在全新的 Pi 会话中运行",
     "cmd.automations.run": "立即运行定时任务",
     "cmd.automations.run.desc": "按名称或 ID 运行已保存的定时任务",
+    "cmd.automations.create": "创建定时任务",
+    "cmd.automations.create.desc": "用自然语言创建定时任务，如\"每半小时汇报阿里巴巴股价\"",
     "ui.automations": "定时任务",
     "ui.automations.rail": "定时任务"
   }

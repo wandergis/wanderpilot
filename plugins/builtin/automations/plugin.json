@@ -18,6 +18,11 @@
         "id": "automations.run",
         "title": "%cmd.automations.run%",
         "description": "%cmd.automations.run.desc%"
+      },
+      {
+        "id": "automations.create",
+        "title": "%cmd.automations.create%",
+        "description": "%cmd.automations.create.desc%"
       }
     ],
     "ui": [
