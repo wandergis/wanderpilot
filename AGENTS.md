@@ -115,6 +115,10 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 
 - UI 改动必须用**当前构建**重新截图，不能复用旧产物；只更新相关截图，不做全量重拍。
 - 截图放 `docs/evidence/`，命令输出追加到 `docs/evidence/checks.txt`。
+- **截图提交规则**：只提交 README/文档必需的核心截图，其他截图不提交（可通过 `pnpm e2e` 重新生成）。
+  - 提交的截图：首页展示图、功能说明必不可少的关键截图
+  - 不提交：测试中间态截图、可复现的功能截图、调试用截图
+  - `.gitignore` 已配置 `docs/evidence/*.png` 白名单模式
 - 行为或能力变化同步更新中英文 README 的对应段落与验证数量。
 - 失败先读应用 console / 日志再重试；同类失败出现两次就停下来换思路。
 - **默认不跑全量回归**：`pnpm e2e`、`node scripts/smoke-packaged.mjs` 只在跨模块行为变化、

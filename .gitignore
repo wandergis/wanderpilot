@@ -19,3 +19,8 @@ e2e-workbench-proof.txt
 search-e2e-fixture.txt
 packaged-diff-proof.txt
 docs/evidence/99-failure.png
+.alma-snapshots
+
+# E2E test screenshots (can be regenerated with pnpm e2e)
+docs/evidence/*.png
+!docs/evidence/01-default-theme.png
