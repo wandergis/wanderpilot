@@ -61,7 +61,7 @@ export async function activate(ctx) {
   }
 
   /**
-   * Dynamically fetch models from the gateway's /models endpoint.
+   * Dynamically fetch models from the magpie gateway's /models endpoint.
    * Returns an empty array if the gateway is not available.
    */
   const fetchModels = async () => {
@@ -103,11 +103,11 @@ export async function activate(ctx) {
       saved,
       baseUrl,
     });
-    // Fetch models dynamically from the gateway
+    // Fetch models dynamically from the magpie gateway
     const models = await fetchModels();
     ctx.agent.registerProvider({
-      id: "workbench",
-      name: "Workbench Gateway",
+      id: "magpie",
+      name: "Magpie",
       baseUrl,
       apiKey: credentials.apiKey,
       api: "openai-completions",
@@ -128,7 +128,7 @@ export async function activate(ctx) {
   };
   // Register provider on startup (async, but we don't block activation)
   register().catch((error) => {
-    console.error("Failed to register workbench provider:", error);
+    console.error("Failed to register magpie provider:", error);
   });
   let status = publicStatus();
 
