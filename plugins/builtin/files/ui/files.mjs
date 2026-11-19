@@ -164,7 +164,7 @@ const STYLE = `
   --diffs-token-constant:#d3a271; --diffs-token-keyword:#dd8a5c; --diffs-token-parameter:#c8b18f;
   --diffs-token-function:#e2b183; --diffs-token-punctuation:#a49b8c; --diffs-token-link:#7fa3c0;
   --diffs-token-inserted:#7fa463; --diffs-token-deleted:#c9705f; }
-[data-pw-ui="files"] .f-code { flex:1; min-height:0; overflow:auto; margin:8px -9px 0; padding:10px 10px 20px; background:var(--color-code-bg); font:13px/1.65 var(--font-terminal, var(--font-mono)); color:var(--color-text); }
+[data-pw-ui="files"] .f-code { flex:1; min-height:0; overflow:auto; margin:8px -9px 0; padding:10px 10px 20px; background:var(--color-code-bg); font:14px/1.5 var(--font-terminal, var(--font-mono)); color:var(--color-text); }
 html[data-appearance="light"] [data-pw-ui="files"] .f-code, html[data-appearance="light"] [data-pw-ui="files"] .f-editor {
   --diffs-token-comment:#6f7a68; --diffs-token-string:#4f6b3a; --diffs-token-string-expression:#4f6b3a;
   --diffs-token-constant:#94631f; --diffs-token-keyword:#a3502a; --diffs-token-parameter:#7a5b33;
