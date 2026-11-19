@@ -2189,6 +2189,10 @@ export class PiEngine {
 
   private async selectModel(): Promise<void> {
     if (!this.session) return;
+    // Only use models that are actually available from the provider
+    const available = await this.session.modelRuntime.getAvailable().catch(() => []);
+    const availableIds = new Set(available.map((m) => `${m.provider}/${m.id}`));
+
     const preferences = [
       this.preferredModel,
       this.defaultModel,
@@ -2198,21 +2202,24 @@ export class PiEngine {
     ].filter((item): item is { provider: string; id: string } => !isPlaceholderModel(item));
 
     for (const preference of preferences) {
-      const model = this.session.modelRuntime.getModel(preference.provider, preference.id);
-      if (model) {
-        if (
-          !this.session.model ||
-          this.session.model.provider !== model.provider ||
-          this.session.model.id !== model.id
-        ) {
-          await this.session.setModel(model);
+      const key = `${preference.provider}/${preference.id}`;
+      if (availableIds.has(key)) {
+        const model = this.session.modelRuntime.getModel(preference.provider, preference.id);
+        if (model) {
+          if (
+            !this.session.model ||
+            this.session.model.provider !== model.provider ||
+            this.session.model.id !== model.id
+          ) {
+            await this.session.setModel(model);
+          }
+          return;
         }
-        return;
       }
     }
 
-    const available = await this.session.modelRuntime.getAvailable().catch(() => []);
-    const fallback = available.find((model) => !isPlaceholderModel(model));
+    // Fallback to first model with a valid id (allow unknown provider for local gateways)
+    const fallback = available.find((model) => model.id && model.id !== "unknown");
     if (fallback) await this.session.setModel(fallback);
   }
 

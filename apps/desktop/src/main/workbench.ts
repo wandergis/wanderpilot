@@ -757,10 +757,7 @@ export class WorkbenchCore {
       initialSessionId,
       lazyRestore,
       disabledSkills: this.settings.disabledSkills,
-      defaultModel:
-        this.settings.model && !isPlaceholderModel(this.settings.model)
-          ? this.settings.model
-          : { provider: "workbench", id: "qoder/dfmodel" },
+      defaultModel: undefined,
       onUiEvent: (event) => this.handleUiEvent(engine, event),
       onState: (state) => this.handleEngineState(engine, state),
       onSessionsChanged: () => {
