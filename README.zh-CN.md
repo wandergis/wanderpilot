@@ -114,81 +114,26 @@ Electron renderer
 
 ## 插件 API
 
-契约集中在一个地方：`packages/plugin-api`。
+契约位于 `packages/plugin-api`。示例清单：
 
 ```json
 {
   "id": "example.focus",
   "name": "Focus Studio",
   "version": "0.3.0",
-  "apiVersion": "1.0",
   "main": "main.mjs",
-  "capabilities": ["fs", "agent", "ui"],
-  "activationEvents": ["onStartup", "onCommand:focus.start"],
   "contributes": {
-    "commands": [{ "id": "focus.start", "title": "Start a focus block", "keybinding": "Mod+Alt+F" }],
-    "ui": [{ "id": "focus.hud", "slot": "chat.aside", "entry": "ui/hud.mjs", "order": 10 }],
-    "chatBlocks": [{ "id": "focus.diff", "entry": "ui/diff.mjs", "tools": ["write", "edit"] }],
-    "context": [{ "id": "files.workspace", "title": "Workspace files", "entry": "ui/context.mjs" }],
-    "themes": ["themes/botanical.json"],
-    "skills": ["skills"],
-    "configuration": {
-      "properties": {
-        "duration": { "type": "number", "default": 25, "minimum": 1, "maximum": 180 },
-        "mode": { "type": "string", "enum": ["light", "deep"], "default": "light" }
-      }
-    }
+    "commands": [{ "id": "focus.start", "title": "开始专注", "keybinding": "Mod+Alt+F" }],
+    "ui": [{ "slot": "chat.aside", "entry": "ui/hud.mjs" }]
   }
 }
 ```
 
-插槽：`titlebar.right`、`sidebar.header`、`sidebar.primary`、`sidebar.bottom`、`chat.header`、
-`chat.aside`、`chat.floating`、`composer.actions`、`right.panel`、`statusbar.left`、
-`statusbar.right`、`overlay`。
+**插件类型**：内置（进程内）、安装型（utilityProcess）。都支持命令、主题、UI 插槽、智能体工具、Provider、技能、MCP。
 
-`chatBlocks` 条目可以按 Pi 工具名（`tools`）或自定义块名（`block`）认领对话卡片。未匹配的项
-回退到外壳，因此渲染插件可以在运行时移除而不丢记录。
+> 详细文档：[plugin-api.md](docs/plugin-api.md) · [开发指南](docs/plugin-development-guide.md)
 
-插件主代码可用的核心能力包括命令、通知、浮层、插件作用域数据、会话、主题循环、插件生命周期、
-agent prompt/abort、智能体工具注册、模型 provider 注册、插件作用域 `secrets`（主进程
-0600 profile 文件、不碰系统钥匙串）与声明式 `settings`。UI 入口获得同样的服务，外加文件访问、设置、命令调用、
-插件 store、密钥写入、事件订阅与格式化辅助函数。
-
-`activationEvents` 支持 `onStartup`、`onCommand:<id>` 与 `workspaceContains:<path>`。只声明惰性
-事件的插件启动后为 `inactive`：清单里的 UI、主题和命令仍然可见，主模块首次使用时才加载。
-`contributes.configuration` 让宿主按 schema 自动渲染、校验并按工作区保存设置，不必每个插件
-自己画设置页。
-
-清单之外的扩展点：
-
-- `ctx.rpc.handle/invoke/emit/on` 与 `api.rpc.*` 提供插件自己的主进程↔UI 通道；
-  `ctx.exports.provide/consume` 让插件之间共享只读值。安装型插件在 worker 中运行，载荷必须
-  可结构化克隆。
-- `engines.workbench` 与 `extensionDependencies` 声明版本范围与激活顺序；依赖缺失、被禁用或
-  激活失败都会让插件停在 `error` 并给出原因。
-- `ctx.ui.pick/input/confirm` 与 `ctx.ui.clipboard` 使用宿主弹层和剪贴板，命令插件不必为了
-  一个输入框自建面板；需要完整界面时用 `api.ui.openPanel({ entry })` 打开插件自有面板，
-  `ctx.notify({ actions })` 可以给 toast 挂命令按钮。
-- `contributes.menus` + `when` 把命令挂到宿主右键菜单（文件树已接入）；
-  `contributes.fileViewers` 与 `contributes.artifactRenderers` 可按扩展名/MIME/产物类型接管
-  文件预览与产物行，并按 `priority` 排序。
-- 注册表条目支持 `minAppVersion`、`apiVersion`、`capabilities`、sha256 `checksums`、
-  `signature` 与 `changelog`；安装前校验版本并在复制前逐个文件核对哈希。
-
-安装型插件的主模块运行在 Electron `utilityProcess`，保留完整 Node 权限；内置插件仍在主进程内。
-worker 崩溃、退出或未捕获异常时，宿主只把该插件标记为 `error` 并撤下贡献，不会停掉工作台。
-UI 运行时错误按 `piw-plugin://` 栈归属，安装型插件一分钟内三次失败会自动禁用。
-
-`ctx.log`（debug/info/warn/error）、`ctx.output.createChannel()` 与 `ctx.ui.progress()` 共用每插件
-的环形缓冲，Customize → 插件页直接提供 Reload 与日志面板；`ctx.watch()` 监听工作区 glob，
-`ctx.services.auth.oauth()` 通过系统浏览器完成 PKCE 授权。加载失败的插件有独立错误页
-（错误信息、堆栈、插件目录、能力与实时日志）；清单可用 `plugin.nls.json` + `%key%` 占位符
-按语言本地化展示文案。
-
-完整说明：[docs/plugin-api.md](docs/plugin-api.md)。从空目录开始写插件的分步教程见
-[docs/plugin-development-guide.md](docs/plugin-development-guide.md)。
-与 dsh / Cordis 插件体系的对照、导入器覆盖范围与不可兼容之处见
-[docs/plugin-systems.md](docs/plugin-systems.md)。
+### 内置插件
 
 ### 内置插件
 

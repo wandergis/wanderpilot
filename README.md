@@ -122,89 +122,24 @@ Full-workspace pages share one visual contract (header, gutters, sections, butto
 
 ## Plugin API
 
-The contract lives in one place: `packages/plugin-api`.
+The contract lives in `packages/plugin-api`. A sample manifest:
 
 ```json
 {
   "id": "example.focus",
   "name": "Focus Studio",
   "version": "0.3.0",
-  "apiVersion": "1.0",
   "main": "main.mjs",
-  "capabilities": ["fs", "agent", "ui"],
-  "activationEvents": ["onStartup", "onCommand:focus.start"],
   "contributes": {
-    "commands": [{ "id": "focus.start", "title": "Start a focus block", "keybinding": "Mod+Alt+F" }],
-    "ui": [{ "id": "focus.hud", "slot": "chat.aside", "entry": "ui/hud.mjs", "order": 10 }],
-    "chatBlocks": [{ "id": "focus.diff", "entry": "ui/diff.mjs", "tools": ["write", "edit"] }],
-    "context": [{ "id": "files.workspace", "title": "Workspace files", "entry": "ui/context.mjs" }],
-    "themes": ["themes/botanical.json"],
-    "skills": ["skills"],
-    "configuration": {
-      "properties": {
-        "duration": { "type": "number", "default": 25, "minimum": 1, "maximum": 180 },
-        "mode": { "type": "string", "enum": ["light", "deep"], "default": "light" }
-      }
-    }
+    "commands": [{ "id": "focus.start", "title": "Start focus", "keybinding": "Mod+Alt+F" }],
+    "ui": [{ "slot": "chat.aside", "entry": "ui/hud.mjs" }]
   }
 }
 ```
 
-Slots: `titlebar.right`, `sidebar.header`, `sidebar.primary`, `sidebar.bottom`, `chat.header`,
-`chat.aside`, `chat.floating`, `composer.actions`, `right.panel`, `statusbar.left`,
-`statusbar.right`, `overlay`.
+**Plugin types:** builtin (in-process), installed (utilityProcess). Both get commands, themes, UI slots, agent tools, providers, skills, MCP.
 
-`chatBlocks` entries claim a conversation card either by Pi tool name (`tools`) or by a custom
-block name (`block`). Unmatched items fall back to the shell, so a renderer plugin can be removed
-at runtime without losing the transcript.
-
-Core capabilities available to plugin main code include commands, notifications, overlays,
-plugin-scoped data, sessions, theme cycling, plugin lifecycle, agent prompt/abort, agent tool
-registration, model provider registration, plugin-scoped `secrets` (0600 profile file in the main
-process, never the OS keychain) and declarative `settings`. UI entries receive the same services
-plus file access,
-settings, command invocation, plugin store, secret writes, event subscriptions and formatting
-helpers.
-
-`activationEvents` accepts `onStartup`, `onCommand:<id>` and `workspaceContains:<path>`. A plugin
-with only lazy events starts as `inactive`: its manifest UI, themes and commands stay visible, and
-the main module loads on first use. `contributes.configuration` gives the host a schema to render,
-validate and scope settings without a bespoke options page.
-
-Extension points beyond the manifest basics:
-
-- `ctx.rpc.handle/invoke/emit/on` and `api.rpc.*` give a plugin its own main↔UI channel;
-  `ctx.exports.provide/consume` shares read-only values between plugins. Payloads must be
-  structured-clone safe because installed plugins run in a worker.
-- `engines.workbench` and `extensionDependencies` declare version ranges and activation order;
-  missing, disabled or failing dependencies stop the plugin with a clear `error` status.
-- `ctx.ui.pick/input/confirm` and `ctx.ui.clipboard` render host-owned dialogs and clipboard
-  access, so a command plugin does not need a panel for one input. `api.ui.openPanel({ entry })`
-  mounts a plugin-owned runtime panel when a full surface is needed; `ctx.notify({ actions })`
-  attaches command buttons to a toast.
-- `contributes.menus` + `when` clauses attach commands to host context menus (the file tree is
-  wired today); `contributes.fileViewers` and `contributes.artifactRenderers` let a plugin take
-  over previews and artifact rows by extension, MIME or artifact kind, with priority ordering.
-- Registry entries carry `minAppVersion`, `apiVersion`, `capabilities`, sha256 `checksums`,
-  `signature` and `changelog`. Installs check the version range and hash every declared file
-  before copying.
-
-Installed plugins run their main module in an Electron `utilityProcess` with full Node privileges;
-builtin plugins stay in-process. A worker crash, exit or unhandled rejection marks that plugin
-`error` and drops its contributions without stopping the workbench. UI failures are attributed via
-the `piw-plugin://` stack; an installed plugin is disabled after three reports within a minute.
-
-`ctx.log` (debug/info/warn/error), `ctx.output.createChannel()` and `ctx.ui.progress()` feed one
-per-plugin ring buffer that Customize → Plugins renders with a Reload action and a log panel;
-`ctx.watch()` watches workspace globs and `ctx.services.auth.oauth()` runs a PKCE flow through the
-system browser. A failed plugin opens a dedicated error page with its message, stack, folder,
-capabilities and live logs. Manifests can localize display strings through `plugin.nls.json` and
-`%key%` placeholders.
-
-Full details: [docs/plugin-api.md](docs/plugin-api.md). A step-by-step walkthrough that builds a
-plugin from an empty folder lives in [docs/plugin-development-guide.md](docs/plugin-development-guide.md).
-The comparison with dsh's Cordis plugins, what the importer covers and where the two systems stop
-being compatible are recorded in [docs/plugin-systems.md](docs/plugin-systems.md).
+> 详细文档：[plugin-api.md](docs/plugin-api.md) · [开发指南](docs/plugin-development-guide.md)
 
 ### Builtin plugins
 
