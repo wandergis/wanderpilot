@@ -22,8 +22,8 @@
   --font-mono: Menlo, Monaco, "Courier New", monospace;
   --font-display: "Instrument Serif", serif;
   /* Reading scale shared by chat markdown and file previews. */
-  --reader-size: 13px;
-  --reader-line: 1.6;
+  --reader-size: 14px;
+  --reader-line: 1.45;
   --reader-code-size: 13px;
   --sidebar-w: 268px;
   --inspector-w: 330px;
