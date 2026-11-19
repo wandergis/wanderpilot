@@ -91,7 +91,7 @@ const STYLE = `
   --trees-input-bg-override: var(--color-code-bg);
   --trees-file-icon-color: var(--color-text-dim); }
 [data-pw-ui="files"] .f-tree > file-tree-container { display:block; width:100%; }
-[data-pw-ui="files"] .f-row { display:flex; align-items:center; gap:7px; width:100%; border:0; background:transparent; color:var(--color-text); font:12px/1.3 var(--font-ui); text-align:left; padding:6px 7px; border-radius:5px; cursor:pointer; }
+[data-pw-ui="files"] .f-row { display:flex; align-items:center; gap:7px; width:100%; border:0; background:transparent; color:var(--color-text); font:11.5px/1.3 var(--font-ui); text-align:left; padding:5px 7px; border-radius:5px; cursor:pointer; }
 [data-pw-ui="files"] .f-row:hover { background:var(--color-selection); }
 [data-pw-ui="files"] .f-row svg { flex:none; color:var(--color-text-dim); }
 [data-pw-ui="files"] .f-row .f-row-name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -148,10 +148,10 @@ const STYLE = `
 [data-pw-ui="files"] .f-preview-head { display:flex; align-items:flex-start; gap:8px; padding:2px 4px 9px; border-bottom:1px solid var(--color-border); }
 [data-pw-ui="files"] .f-preview-head .f-actions { display:flex; align-items:center; gap:2px; flex:none; }
 [data-pw-ui="files"] .f-preview-title { flex:1; min-width:0; }
-[data-pw-ui="files"] .f-preview-name { font:600 13px var(--font-ui); color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:text; }
+[data-pw-ui="files"] .f-preview-name { font:600 12.5px var(--font-ui); color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:text; }
 [data-pw-ui="files"] .f-preview:focus { outline:none; }
-[data-pw-ui="files"] .f-rename-input { width:100%; padding:3px 6px; border:1px solid var(--color-accent); border-radius:4px; outline:none; background:var(--color-code-bg); color:var(--color-text); font:600 13px var(--font-ui); }
-[data-pw-ui="files"] .f-preview-path { font:10.5px var(--font-mono); color:var(--color-text-dim); margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+[data-pw-ui="files"] .f-rename-input { width:100%; padding:3px 6px; border:1px solid var(--color-accent); border-radius:4px; outline:none; background:var(--color-code-bg); color:var(--color-text); font:600 12.5px var(--font-ui); }
+[data-pw-ui="files"] .f-preview-path { font:10px var(--font-mono); color:var(--color-text-dim); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-pw-ui="files"] .f-sel-action { position:fixed; z-index:95; padding:3px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-panel); box-shadow:0 6px 18px var(--color-shadow); }
 [data-pw-ui="files"] .f-sel-action[hidden] { display:none; }
 [data-pw-ui="files"] .f-sel-action button { display:flex; align-items:center; gap:5px; padding:4px 8px; border:0; border-radius:5px; background:transparent; color:var(--color-text); font:11px var(--font-ui); white-space:nowrap; cursor:pointer; }

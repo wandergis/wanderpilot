@@ -18,13 +18,13 @@
   --color-code-bg: #f6f8fa;
   --color-selection: rgba(9, 105, 218, 0.12);
   --color-shadow: rgba(31, 35, 40, 0.12);
-  --font-ui: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  --font-ui: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", "PingFang SC", monospace;
   --font-display: "Instrument Serif", serif;
   /* Reading scale shared by chat markdown and file previews. */
-  --reader-size: 13.5px;
-  --reader-line: 1.68;
-  --reader-code-size: 11.5px;
+  --reader-size: 13px;
+  --reader-line: 1.6;
+  --reader-code-size: 12px;
   --sidebar-w: 268px;
   --inspector-w: 330px;
   --titlebar-h: 46px;
@@ -45,7 +45,7 @@ body {
   overflow: hidden;
   background: var(--color-canvas);
   color: var(--color-text);
-  font: 13px/1.5 var(--font-ui);
+  font: 12px/1.5 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
