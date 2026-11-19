@@ -2473,15 +2473,17 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 }
 
 .markdown h1 {
-  font: 400 26px/1.2 var(--font-display);
+  font: 600 22px/1.25 var(--font-ui);
 }
 
 .markdown h2 {
-  font-size: 17px;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .markdown h3 {
   font-size: 14px;
+  font-weight: 600;
 }
 
 .markdown ul,
