@@ -1986,6 +1986,7 @@ export function mount(root, api) {
     window.removeEventListener("workbench:files-restored", restoredListener);
     window.removeEventListener("workbench:files-wrap", wrapListener);
     window.removeEventListener("workbench:focus-files", focusListener);
+    document.removeEventListener("keydown", onKeyDown);
     document.removeEventListener("selectionchange", trackSelection);
     root.removeEventListener("scroll", hideSendAction, true);
     sendAction.remove();
