@@ -60,37 +60,58 @@ export async function activate(ctx) {
     saved = "";
   }
 
-  const register = () => {
+  /**
+   * Dynamically fetch models from the gateway's /models endpoint.
+   * Returns an empty array if the gateway is not available.
+   */
+  const fetchModels = async () => {
+    try {
+      const credentials = resolveGatewayCredentials({
+        environment: envKey(),
+        saved,
+        baseUrl,
+      });
+      const response = await fetch(`${baseUrl}/models`, {
+        headers: {
+          Authorization: `Bearer ${credentials.apiKey}`,
+        },
+      });
+      if (!response.ok) return [];
+      const data = await response.json();
+      // OpenAI-compatible /models returns { data: [...] }
+      const models = Array.isArray(data.data) ? data.data : [];
+      return models.map((model) => ({
+        id: model.id,
+        name: model.display_name || model.id,
+        reasoning: model.reasoning === true,
+        input: model.modalities?.input?.includes("image")
+          ? ["text", "image"]
+          : ["text"],
+        contextWindow: model.context_window || model.context_length || 128000,
+        maxTokens: model.max_output_tokens || 4096,
+      }));
+    } catch {
+      // Gateway not available, return empty list
+      return [];
+    }
+  };
+
+  const register = async () => {
     if (!bundledGateway) return;
     const credentials = resolveGatewayCredentials({
       environment: envKey(),
       saved,
       baseUrl,
     });
+    // Fetch models dynamically from the gateway
+    const models = await fetchModels();
     ctx.agent.registerProvider({
       id: "workbench",
       name: "Workbench Gateway",
       baseUrl,
       apiKey: credentials.apiKey,
       api: "openai-completions",
-      models: [
-        {
-          id: "codingplan/qwen3.7-plus",
-          name: "Qwen3.7 Plus",
-          reasoning: true,
-          input: ["text", "image", "video"],
-          contextWindow: 1000000,
-          maxTokens: 64000,
-        },
-        {
-          id: "codingplan/glm-5",
-          name: "GLM-5",
-          reasoning: true,
-          input: ["text"],
-          contextWindow: 202752,
-          maxTokens: 131072,
-        },
-      ],
+      models,
     });
     return { baseUrl, ...credentials };
   };
@@ -105,7 +126,10 @@ export async function activate(ctx) {
     });
     return { baseUrl, configured, source };
   };
-  register();
+  // Register provider on startup (async, but we don't block activation)
+  register().catch((error) => {
+    console.error("Failed to register workbench provider:", error);
+  });
   let status = publicStatus();
 
   ctx.commands.handle("models.compact", async ({ args }) => {
@@ -132,9 +156,16 @@ export async function activate(ctx) {
     if (apiKey) await ctx.secrets.set(SECRET_KEY, apiKey);
     else await ctx.secrets.delete(SECRET_KEY);
     saved = apiKey;
-    register();
+    await register();
     status = publicStatus();
     // Existing sessions keep the old client until their provider is refreshed.
+    ctx.agent.refreshProviders();
+    return { data: status };
+  });
+
+  ctx.commands.handle("models.refresh", async () => {
+    await register();
+    status = publicStatus();
     ctx.agent.refreshProviders();
     return { data: status };
   });
