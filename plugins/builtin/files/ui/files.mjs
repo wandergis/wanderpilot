@@ -324,11 +324,32 @@ export function mount(root, api) {
   root.append(sendAction);
   /** @type {{ text: string, record: Record<string, any> } | null} */
   let pendingSelection = null;
+  let isCopying = false;
+  let hideTimer = null;
   const hideSendAction = () => {
     sendAction.hidden = true;
     pendingSelection = null;
   };
+  const debouncedHideSendAction = () => {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      hideSendAction();
+    }, 100);
+  };
+  // Track copy operations (Cmd/Ctrl+C/X/V) to prevent send button flickering
+  const onKeyDown = (e) => {
+    if (e.metaKey || e.ctrlKey) {
+      const key = e.key.toLowerCase();
+      if (key === "c" || key === "x" || key === "v" || key === "a") {
+        isCopying = true;
+        clearTimeout(hideTimer);
+        setTimeout(() => { isCopying = false; }, 1000);
+      }
+    }
+  };
   const trackSelection = () => {
+    // Skip tracking during copy/paste operations to avoid flickering
+    if (isCopying) return;
     // The editor renders into a shadow root; `document.getSelection()` is a
     // collapsed, zero-size retarget there. Read the owning tree's selection.
     const editorHost = root.querySelector(".f-editor diffs-container");
@@ -337,13 +358,13 @@ export function mount(root, api) {
     const selection = shadow?.selection ?? native;
     const range = shadow?.range ?? (native?.rangeCount ? native.getRangeAt(0) : null);
     if (!selection || !range || (!shadow && (native?.isCollapsed ?? true))) {
-      hideSendAction();
+      debouncedHideSendAction();
       return;
     }
     const record = tabs.find((item) => item.id === activeId);
     const text = selection.toString();
     if (!record || !text.trim() || !selectionInCode(root, range)) {
-      hideSendAction();
+      debouncedHideSendAction();
       return;
     }
     const rect = range.getBoundingClientRect();
@@ -389,8 +410,9 @@ export function mount(root, api) {
     sendAction.style.left = `${left}px`;
     // Keep clear of the preview toolbar: drop under the selection when there
     // is no room above the code surface.
-    sendAction.style.top = `${above >= limit.top + 4 ? above : Math.min(below, host.bottom - height - 6)}px`;
+      sendAction.style.top = `${above >= limit.top + 4 ? above : Math.min(below, host.bottom - height - 6)}px`;
   };
+  document.addEventListener("keydown", onKeyDown);
   document.addEventListener("selectionchange", trackSelection);
   root.addEventListener("scroll", hideSendAction, true);
   sendButton.addEventListener("mousedown", (event) => event.preventDefault());
@@ -1827,7 +1849,7 @@ export function mount(root, api) {
     if (sendLabel) sendLabel.textContent = t("files.action.sendToChat");
     render();
   });
-  const offAgent = api.events.on("agent", () => {
+  const offAgent = api.events.on("agent", (payload) => {
     loadArtifacts().then(render);
     clearTimeout(treeSyncTimer);
     treeSyncTimer = setTimeout(() => void syncTreePaths(), 400);
@@ -1847,6 +1869,17 @@ export function mount(root, api) {
     if (!booted) return;
     const next = state?.sessionId;
     if (typeof next === "string" && next) void activateSession(next);
+    // Reload artifacts when the turn completes (status goes back to idle)
+    // so the list reflects newly produced files.
+    if (state?.status === "idle") {
+      loadArtifacts().then(render);
+    }
+  });
+  // Reload artifacts when switching back to this panel
+  const offPanelShow = api.events.on("panel:show", (payload) => {
+    if (payload?.panel === api.slot.id) {
+      loadArtifacts().then(render);
+    }
   });
   /** File code reuses the terminal family; keep preview and editor in sync. */
   let terminalFont = "";
