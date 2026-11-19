@@ -305,51 +305,13 @@ files that actually changed; `dist:fast` skips the pass entirely.
 How bundled `rg`/`fd`, the login-shell `PATH` merge and the Settings → Runtime probe fit together
 is in `docs/runtime.md`.
 
-## Risks And Open Items
+## 已知限制
 
-- Electron is pinned to `43.3.0`. Electron 45 was downloaded and verified by checksum but was
-  terminated by this macOS host at launch (`SIGKILL`); Electron 43 runs correctly. The packaging
-  path uses the same pinned version.
-- The distributed macOS app is unsigned and not notarized. Gatekeeper may require a manual
-  confirmation. This is a local first version, not a public release.
-- Plugin code runs in the same renderer with full app privileges by design (no sandbox). Only
-  install plugins you trust. Manifest validation protects against path escapes and bad identity,
-  not against hostile code.
-- The dangerous-command guard is a UX guardrail, not a security boundary. It matches obvious
-  command patterns and can be bypassed by obfuscated shell, scripts or tools other than `bash`.
-  Unattended sessions deny after a timeout; this is not a replacement for OS isolation.
-- Diff snapshots cover `write` and `edit` only, skip files above 400 KB, and are line-based with
-  no intra-line highlighting. A rewrite that exceeds the LCS budget renders as a full replacement,
-  and reverting a truncated binary/large file is refused rather than guessed.
-- Native Pi extensions and MCP servers load by default. The e2e run uses
-  `PI_WORKBENCH_NATIVE=off` for deterministic evidence. Settings → Capabilities lists tools,
-  skills, MCP servers (name/transport/description only, never commands or env) and native loader
-  diagnostics.
-- The transcript is not virtualized yet. A scripted 200-turn replay painted in roughly 0.1 s on
-  this host, so it is not the present bottleneck, but multi-thousand-turn files are untested.
-  Global search uses ordered substring matching (not a ranked/FTS index) over recent session files
-  and the workspace. Workspace, session, window bounds, sidebar width, inspector width and the
-  active inspector tab are remembered across launches. Reading position is remembered per session
-  for the running app (anchored to the message at the viewport top, so it survives rows that grew
-  while streaming) but not across a relaunch, and there is no automatic update channel.
-  In-conversation find re-walks the rendered transcript on
-  every turn update (linear in transcript text) and releases its ranges when the bar closes. The
-  change review mounts one `FileDiff` per expanded file rather than a virtualized multi-file
-  `CodeView`.
-- Image attachments are capped at four files / 8 MB each and rely on the model declaring image
-  input; a text-only model will reject the turn. Attachments are not written to the workspace,
-  so there is no reusable attachment library yet.
-- Approval is intentionally narrow: the app runs with full access and only interrupts obvious
-  destructive shell patterns. There is no per-tool policy editor or editable allow-list yet.
-- Review comments persist per Pi session and absolute file path in plugin data. Reopening `⌘⇧G`
-  restores the threads, but line anchors are not re-based if the agent rewrites the file, so a
-  stale thread can point at a shifted range; the captured snippet is still shown to the model.
-- The build stubs Shiki's lazy language/theme catalog because every workbench surface pins the
-  bundled Highlights backend; `plugins/builtin/changes/build` is about 1.9 MB instead of 13 MB.
-  A plugin that explicitly requests the Shiki backend from a builtin bundle would have no
-  grammars, so new surfaces must keep `preferredHighlighter: "highlights"`.
-- Pi native compatibility is implemented through public SDK APIs only. No Pi source was modified
-  or forked, and no `~/.pi` or `~/.agents` file is written.
+- **Electron 版本固定**：锁定 `43.3.0`。Electron 45 在 macOS 上启动时会被终止，Electron 43 正常运行。
+- **未签名应用**：macOS 应用未签名也未公证，Gatekeeper 可能需要手动确认。这是本地版，非公开发布。
+- **无沙箱设计**：插件代码运行在渲染器中拥有完整应用权限。只安装你信任的插件。
+
+> 更多设计限制详见 [docs/features.md](docs/features.md#limitations)
 
 ## Repository Layout
 
