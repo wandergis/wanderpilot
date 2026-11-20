@@ -109,6 +109,10 @@ export function registerIpc(core: WorkbenchCore): void {
     core.installCatalogEntry(id),
   );
   ipcMain.handle("workbench:agent:models", () => core.listModels());
+  ipcMain.handle(
+    "workbench:usage:stats",
+    (_event, options?: { days?: number; force?: boolean }) => core.usageStats(options),
+  );
   ipcMain.handle("workbench:agent:capabilities", () => core.capabilities());
   ipcMain.handle("workbench:agent:subagents", () => core.subagents());
   ipcMain.handle("workbench:agent:subagent-chat", (_event, id: string) => core.subagentChat(id));

@@ -139,6 +139,7 @@ import { MemoryStore } from "./memory";
 import { discoverProjectScripts } from "./scripts";
 import { createUtilityPluginWorker } from "./plugin-worker-host";
 import { authorizeOAuth } from "./plugin-oauth";
+import { UsageService } from "./usage";
 import {
   buildExtractionPrompt,
   buildMemoryDigest,
@@ -259,6 +260,7 @@ export class WorkbenchCore {
   private window?: BrowserWindow;
   private host!: PluginHost;
   private engine!: PiEngine;
+  private usageService?: UsageService;
   /** Lazily scanned Ghostty palettes, shared by the appearance gallery. */
   private ghosttyCatalog?: WorkbenchTheme[];
   /**
@@ -2045,6 +2047,17 @@ export class WorkbenchCore {
     const finish = this.pendingApprovals.get(id);
     if (!finish) throw new Error("This approval request has already been resolved.");
     finish(decision);
+  }
+
+  /**
+   * Token usage and cost across every stored session.
+   *
+   * The scan is incremental, so calling this on a repaint is cheap; `force`
+   * exists for the page's refresh button.
+   */
+  async usageStats(options: { days?: number; force?: boolean } = {}) {
+    this.usageService ??= new UsageService({ appDataDir: this.options.appDataDir });
+    return this.usageService.stats(options);
   }
 
   async listModels() {

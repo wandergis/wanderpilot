@@ -35,6 +35,40 @@ function withDeadline(promise, ms) {
   });
 }
 
+const perToken = (value) => {
+  const n = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
+/**
+ * Maps the gateway's `pricing` block onto the engine's cost shape.
+ *
+ * **The engine's `cost` fields are per million tokens, not per token.** Pi
+ * divides by 1e6 internally (`(rates.input / 1000000) * usage.input`), so
+ * passing the gateway's per-token price straight through undercounts by six
+ * orders of magnitude — a $0.003 turn records as $3e-9. The payload's
+ * `0.00000015` is therefore multiplied back up to `0.15`.
+ *
+ * Returns undefined when no field is usable, so the caller can omit `cost`
+ * entirely rather than registering the provider as free.
+ */
+export function toCost(pricing) {
+  if (!pricing || typeof pricing !== "object") return undefined;
+  const input = perToken(pricing.prompt);
+  const output = perToken(pricing.completion);
+  const cacheRead = perToken(pricing.input_cache_read);
+  const cacheWrite = perToken(pricing.input_cache_write);
+  if (input === undefined && output === undefined) return undefined;
+  /** Per-token → per-million, which is what the engine expects. */
+  const perMillion = (value) => (value === undefined ? 0 : value * 1_000_000);
+  return {
+    input: perMillion(input),
+    output: perMillion(output),
+    cacheRead: perMillion(cacheRead),
+    cacheWrite: perMillion(cacheWrite),
+  };
+}
+
 const isLoopback = (url) => {
   try {
     return LOOPBACK_HOSTS.has(new URL(url).hostname);
@@ -113,6 +147,11 @@ export async function activate(ctx) {
           : ["text"],
         contextWindow: model.context_window || model.context_length || 128000,
         maxTokens: model.max_output_tokens || 4096,
+        // The gateway publishes per-token prices; without them the engine
+        // records every turn as costing 0 and the usage page has nothing to
+        // show. Values are strings in the payload, and a missing key must stay
+        // undefined rather than becoming 0 — 0 would read as "this is free".
+        ...(toCost(model.pricing) ? { cost: toCost(model.pricing) } : {}),
       }));
     } catch {
       // Gateway not available, return empty list

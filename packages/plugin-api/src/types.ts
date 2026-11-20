@@ -1779,6 +1779,13 @@ export interface PluginUiApi {
       prompt: (text: string) => Promise<void>;
       abort: () => Promise<void>;
       models: () => Promise<Array<{ provider: string; id: string; name: string; active: boolean }>>;
+      /**
+       * Token usage and cost across every stored session.
+       *
+       * Read from Pi's own session files; the scan is incremental so calling it
+       * on a repaint is cheap. Pass `force` from an explicit refresh.
+       */
+      usage: (options?: { days?: number; force?: boolean }) => Promise<unknown>;
       setModel: (provider: string, id: string) => Promise<void>;
       tools: () => Promise<string[]>;
       capabilities: () => Promise<AgentCapabilities>;

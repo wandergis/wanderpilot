@@ -1,0 +1,34 @@
+{
+  "id": "builtin.usage",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "WanderPilot",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "usage.open",
+        "title": "%cmd.usage.open%",
+        "description": "%cmd.usage.open.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "usage",
+        "slot": "overlay",
+        "title": "%ui.usage%",
+        "entry": "build/usage.mjs",
+        "order": 45
+      },
+      {
+        "id": "usage.statusbar",
+        "slot": "statusbar.right",
+        "title": "%ui.usage.statusbar%",
+        "entry": "ui/statusbar.mjs",
+        "order": 10
+      }
+    ]
+  }
+}

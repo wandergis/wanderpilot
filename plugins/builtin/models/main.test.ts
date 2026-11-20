@@ -4,6 +4,7 @@ import {
   activate,
   resolveGatewayCredentials,
   shouldRegisterBundledGateway,
+  toCost,
 } from "./main.mjs";
 
 describe("gateway credentials", () => {
@@ -102,5 +103,55 @@ describe("provider activation", () => {
     expect(registered).toHaveLength(1);
     expect(registered[0].id).toBe("magpie");
     expect(registered[0].models).toHaveLength(1);
+  });
+});
+
+describe("gateway pricing", () => {
+  /**
+   * The gateway prices per token; the engine's `cost` fields are per million
+   * tokens and it divides by 1e6 again. Passing the raw value through recorded
+   * a $0.003 turn as $3e-9 — a factor of a million.
+   */
+  it("converts the gateway's per-token prices to per-million", () => {
+    // Real payload from qwen-token-plan/deepseek-v4.1-flash-1017:
+    // $0.15 / $0.60 / $0.003 per million tokens.
+    expect(
+      toCost({ prompt: "0.00000015", completion: "0.0000006", input_cache_read: "0.000000003" }),
+    ).toEqual({ input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0 });
+  });
+
+  it("prices a real turn to a plausible amount", () => {
+    // 20.5k fresh + 2k cached input, 4 output → about three tenths of a cent.
+    const cost = toCost({ prompt: "0.00000015", completion: "0.0000006", input_cache_read: "0.000000003" })!;
+    const total =
+      (20524 * cost.input + 2048 * cost.cacheRead + 4 * cost.output) / 1_000_000;
+    expect(total).toBeGreaterThan(0.001);
+    expect(total).toBeLessThan(0.01);
+  });
+
+  it("keeps a missing cache price at zero rather than dropping the field", () => {
+    // The engine multiplies all four; a hole would yield NaN.
+    // Compared loosely: multiplying a decimal by 1e6 leaves float noise
+    // (0.0000004 * 1e6 is 0.39999999999999997), which is not a real difference.
+    const cost = toCost({ prompt: "0.0000004", completion: "0.0000016" })!;
+    expect(cost.input).toBeCloseTo(0.4, 10);
+    expect(cost.output).toBeCloseTo(1.6, 10);
+    expect(cost.cacheRead).toBe(0);
+    expect(cost.cacheWrite).toBe(0);
+  });
+
+  it("returns undefined when the payload has no usable price", () => {
+    // Omitting `cost` lets the engine fall back to a known model's table
+    // instead of recording the turn as free.
+    expect(toCost(undefined)).toBeUndefined();
+    expect(toCost({})).toBeUndefined();
+    expect(toCost({ prompt: "free" })).toBeUndefined();
+    expect(toCost({ prompt: -1, completion: -1 })).toBeUndefined();
+  });
+
+  it("accepts numbers as well as strings", () => {
+    const cost = toCost({ prompt: 0.0000005, completion: 0.0000015 })!;
+    expect(cost.input).toBeCloseTo(0.5, 10);
+    expect(cost.output).toBeCloseTo(1.5, 10);
   });
 });
