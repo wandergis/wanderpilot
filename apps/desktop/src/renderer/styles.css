@@ -2912,6 +2912,46 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   font-weight: 600;
 }
 
+/* A settled prompt collapses to this one clickable row; see ApprovalCard. */
+button.approval-head {
+  width: 100%;
+  border: 0;
+  border-bottom: 0;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.approval-head:hover {
+  filter: brightness(0.97);
+}
+
+.approval-card.collapsed .approval-head {
+  border-bottom: 0;
+}
+
+.approval-summary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font: 10.5px var(--font-mono);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approval-chevron {
+  flex: none;
+  color: var(--color-text-dim);
+  transition: transform 0.13s ease;
+}
+
+.approval-chevron.open {
+  transform: rotate(180deg);
+}
+
 .approval-card.allowed .approval-head {
   background: color-mix(in srgb, var(--color-success) 7%, transparent);
   color: var(--color-success);

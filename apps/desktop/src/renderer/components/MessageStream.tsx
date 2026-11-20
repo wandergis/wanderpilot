@@ -1058,11 +1058,21 @@ function InterruptedTurnRow({
   );
 }
 
+/**
+ * A dangerous command asking for a decision.
+ *
+ * While it waits the full command and the buttons are on screen — you cannot
+ * judge a command you cannot read. Once answered it collapses to a single row:
+ * a settled prompt is history, and a tall card in the middle of the transcript
+ * costs attention on every following turn. Clicking the header reopens it.
+ */
 function ApprovalCard({ item }: { item: Extract<ChatItem, { kind: "approval" }> }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [reopened, setReopened] = useState(false);
   const pending = item.status === "pending";
+  const expanded = pending || reopened;
 
   const resolve = async (decision: "allow" | "allow-session" | "deny") => {
     setBusy(true);
@@ -1075,26 +1085,47 @@ function ApprovalCard({ item }: { item: Extract<ChatItem, { kind: "approval" }> 
     }
   };
 
+  /** One line of the command, so a collapsed row still says what it was. */
+  const summary = item.request.command.trim().split("\n")[0] ?? "";
+
   return (
     <div
-      className={`approval-card ${item.status}`}
+      className={`approval-card ${item.status}${expanded ? "" : " collapsed"}`}
       data-testid="approval-card"
       data-status={item.status}
+      data-expanded={expanded}
     >
-      <div className="approval-head">
-        <ShieldAlert size={15} />
-        <span>{t("chat.dangerous")}</span>
-        <span className="approval-rule">{item.request.title}</span>
-        <span className="approval-state">
-          {item.status === "pending"
-            ? t("chat.waiting")
-            : item.status === "allowed"
-              ? t("chat.allowed")
-              : t("chat.rejected")}
-        </span>
-      </div>
-      <p className="approval-reason">{item.request.reason}</p>
-      <pre className="approval-command">{item.request.command}</pre>
+      {pending ? (
+        <div className="approval-head">
+          <ShieldAlert size={15} />
+          <span>{t("chat.dangerous")}</span>
+          <span className="approval-rule">{item.request.title}</span>
+          <span className="approval-state">{t("chat.waiting")}</span>
+        </div>
+      ) : (
+        <button
+          className="approval-head"
+          type="button"
+          data-action="toggle-approval"
+          aria-expanded={expanded}
+          onClick={() => setReopened((value) => !value)}
+        >
+          <ShieldAlert size={15} />
+          <span>{t("chat.dangerous")}</span>
+          <span className="approval-rule">{item.request.title}</span>
+          {expanded ? null : <span className="approval-summary">{summary}</span>}
+          <span className="approval-state">
+            {item.status === "allowed" ? t("chat.allowed") : t("chat.rejected")}
+          </span>
+          <ChevronDown className={`approval-chevron${expanded ? " open" : ""}`} size={13} />
+        </button>
+      )}
+      {expanded ? (
+        <>
+          <p className="approval-reason">{item.request.reason}</p>
+          <pre className="approval-command">{item.request.command}</pre>
+        </>
+      ) : null}
       {pending ? (
         <div className="approval-actions">
           <button

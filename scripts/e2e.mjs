@@ -1166,6 +1166,28 @@ try {
   await page.waitForSelector('[data-testid="approval-card"][data-status="denied"]', {
     timeout: 10_000,
   });
+  // A settled prompt collapses to one row so it stops eating the transcript.
+  const collapsed = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="approval-card"]');
+    return {
+      expanded: card?.getAttribute("data-expanded"),
+      height: Math.round(card?.getBoundingClientRect().height ?? 0),
+      hasCommand: !!card?.querySelector(".approval-command"),
+      hasActions: !!card?.querySelector(".approval-actions"),
+    };
+  });
+  assert.equal(collapsed.expanded, "false", "an answered approval collapses");
+  assert(!collapsed.hasCommand && !collapsed.hasActions, "a collapsed card hides the body");
+  assert(collapsed.height <= 40, `a collapsed card is one row (${collapsed.height}px)`);
+  await page.click('[data-testid="approval-card"] [data-action="toggle-approval"]');
+  await page.waitForSelector('[data-testid="approval-card"][data-expanded="true"]', {
+    timeout: 5_000,
+  });
+  await page.click('[data-testid="approval-card"] [data-action="toggle-approval"]');
+  await page.waitForSelector('[data-testid="approval-card"][data-expanded="false"]', {
+    timeout: 5_000,
+  });
+  log("dangerous command card collapses after the decision", collapsed);
   await page.waitForFunction(() => !document.querySelector(".send-button.stop"), undefined, {
     timeout: 120_000,
   });
