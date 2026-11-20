@@ -93,8 +93,17 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `plugins/builtin/shared/page.mjs` 的 `PAGE_CSS` / `pageHeader()` / `sectionHeader()`，
   不要复制页头样式。
 - 禁止用 emoji 当 UI 图标；图标用 Lucide 或内联 SVG。
-- 禁止 Inter / Roboto / Arial / 系统默认字体栈、白底紫色渐变等模板风。
-  UI 字体是 IBM Plex Sans + 平台中文字体回退，终端使用 Nerd Font 回退链。
+- 禁止 Inter / Roboto / Arial、白底紫色渐变等模板风。
+- 字体以本机自带的常用字体为优先，中文文案要落在系统中文黑体上，不能回退到宋体：
+  - UI：`--font-ui` = `system-ui, -apple-system, ... PingFang SC, ...`。macOS 上即 SF Pro，
+    与系统原生应用（含 VS Code）一致；用户在设置里填了字体才覆盖。
+  - 代码/终端：`--font-mono` = Menlo（VS Code 默认）。`DEFAULT_TERMINAL_FONT`（定义在
+    `plugins/builtin/shared/fonts.mjs`）也是 `menlo`，空值/清空选择都回落到它，不要回落到
+    Nerd Font 链——没装那些字体的机器会出现难看的等宽回退。
+  - `--font-display` 只用于 Latin 展示性文案（welcome hero、boot error），后面必须挂中文
+    黑体回退，否则中文会掉到宋体。
+- 代码字号只有一个来源：`--reader-code-size: 14px` + `--reader-code-line: 1.5`（根定义）。
+  chat、Markdown 预览、文件编辑器必须一致，不要在插件里另外定义一份。
 - 所有用户可见文案走 i18n：React 用 `useT()`；插件用 `api.i18n.scope` 读自己
   `ui/locales.mjs` 的词条（缺失语言回退英文，再回退核心词库）。核心词库
   `packages/plugin-api/src/i18n.ts` 只放外壳与跨插件通用文案，新增 key 必须同时补

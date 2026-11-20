@@ -57,6 +57,22 @@ description: Build, extend, debug and publish Pi Workbench plugins. Use when the
   plugin.nls.json           # 清单多语言
 ```
 
+### 字段硬约束
+
+清单校验用的是 zod schema，写错会直接 fallback 成 `invalid:<dir> · v0.0.0`（界面全丢，只有日志）。
+
+| 字段 | 约束 | 示例 |
+| --- | --- | --- |
+| 插件 `id` | `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$`，3-64 | `"example.todo"` ✅ `"example.todoList"` ❌ |
+| 命令 `id` / UI `id` | `^[a-z0-9][a-z0-9._-]*$`（**全小写，点分隔**） | `"todo.add"` ✅ `"todo.clearDone"` ❌ |
+| 配置项 `key` | `^[a-z][a-zA-Z0-9._-]{0,63}$`（首字母小写，后续允许大写） | `"maxItems"` ✅ |
+| 命令 `title` ≤ 80，`description` ≤ 240，`keybinding` ≤ 40 | |
+| `activationEvents` | `onStartup` / `onCommand:<小写id>` / `workspaceContains:<path>` |
+| 任何 `entry`/`main` | 相对路径，不得以 `/` 或 `\` 开头，不得含 `..` |
+| `version` | semver，如 `"0.1.0"` |
+
+**命名习惯**：命令 id 用 `todo.clear-done` 或 `todo.clear_done`，不要用 camelCase。
+
 ```json
 {
   "id": "example.focus",
@@ -129,19 +145,71 @@ export function mount(root, api) {
 - `api.store`、`api.settings`、`api.secrets`（只有 `has/set/delete/keys`）是插件作用域。
 - `api.rpc` 打通主模块与 UI；`api.events.on` 订阅主题、会话、插件状态等变化。
 
-## 6. 开发循环
+## 6. 开发循环与热更新
+
+### 热更新语义
+
+`reload()` 只做 deactivate → activate，**不重新读取 `plugin.json`**。清单（manifest）在进程
+启动时只读一次（`discover()` 只在 `initialize()` 调一次，之后不会再跑）。
+
+| 你改了什么 | 需要的动作 |
+| --- | --- |
+| `main.mjs` 里的代码（命令实现、工具逻辑） | Reload 够用 |
+| 新增/改名命令 id、改 slot、改 entry、改 version | **必须完全重启应用** |
+| `ui/*.mjs` 的样式或结构 | 实践中也要重启（缓存键是 `version + dir`，version 取自内存里的 manifest） |
+| `plugin.nls.json` | 语言切换会重新 localize，但增删键最好重启 |
+
+UI 模块缓存键 = `version + dir`。改了 UI 文件但没升 `version`，缓存键不变，命中旧模块。
+升了 `version` 但没重启 → 缓存键里的 version 还是内存里的旧值 → 同样命中旧模块。所以
+**改 UI 既要升 version 也要重启**。
+
+### 自动禁用
+
+`installed` 插件 60 秒内连续 3 次运行时错误 → 自动禁用 + toast 通知。builtin 插件只 log
+不自动禁用（面板坏了比插件消失好）。被自动禁用的插件写进了 `plugin-state.json` 的
+`disabled` 数组，需要手动重新启用或重启。
+
+### 开发步骤
 
 1. 在插件目录写 `plugin.json`、`main.mjs`、UI 入口。
 2. 装到 `plugins/<id>/`，在 Customize → Plugins 里 Reload。
 3. 命令面板/`/` 菜单验证入口；面板验证挂载与主题。
 4. 出错时打开该插件的错误页看失败信息、堆栈与日志；修好再 Reload。
-5. 改 UI 文件时提升 `version`，否则可能命中旧模块缓存。
+5. 改 UI 文件时提升 `version` 并重启应用，否则命中旧模块缓存。
 
-验证要点：
+### 交付前自检
+
+1. **id 正则校验** — 跑一遍所有命令 id、UI id，确认全小写点分隔：
+   ```js
+   const CJK = /^[a-z0-9][a-z0-9._-]*$/;
+   // 检查 plugin.json 里每个 command.id 和 ui.id
+   ```
+2. **真实加载一次** — 确认 Customize → Plugins 卡片上的版本号 == `plugin.json` 里的
+   `version`。如果显示 `invalid:xxx · v0.0.0`，清单校验挂了。
+3. **禁用测试** — 禁用插件后，确认命令、面板、工具、Provider、主题全部消失。
+
+### 症状 → 原因对照
+
+| 症状 | 原因 |
+| --- | --- |
+| 卡片显示 `invalid:<dir> · v0.0.0`，有日志但无界面 | 清单校验抛错，contributes 全空 |
+| 有日志、有工具数，但没有 Tab/Panel | 同上（UI 贡献被丢掉） |
+| Reload 后卡片版本号还是旧的 | reload 不重读清单 → 重启 |
+| 改了 UI 没变化 | version 没升，缓存键命中旧模块 |
+| 插件突然从列表消失 | 60s 内 3 次运行时错误被自动禁用 |
+| Tab 出现但内容空白 | UI 入口 mount 抛错（看 Logs） |
+
+### 验证要点
 
 - 禁用插件后，它贡献的命令、面板、工具、Provider、主题应立即消失，其他插件不受影响。
 - 切换工作区、切换语言、切换主题后，面板不报错、不丢状态。
 - 失败路径可读：清单写错有明确字段名，运行时报错能在 Logs 找到堆栈。
+
+### 推荐开发姿势：mock api + 浏览器 harness
+
+UI 是普通 ES 模块 + DOM，可以脱离应用运行。写一个假 `api`（mock store/settings/
+i18n/events/ui.toast），在浏览器里 `mount(root, api)`，样式和交互都能验证，不用碰
+应用。比重启一次一次调快一个数量级。
 
 ## 7. 常见错误
 
@@ -151,6 +219,7 @@ export function mount(root, api) {
 - UI 直接 `import` npm 包却没有打包，`entry` 仍指向源码。
 - 只补一种语言的清单文案，或 UI 文案硬编码。
 - 把 `capabilities` 当成权限系统来做方案。
+- 命令 id 用了 camelCase（如 `todo.clearDone`），校验失败导致整个 contributes 丢失。
 
 ## 8. 分发
 
