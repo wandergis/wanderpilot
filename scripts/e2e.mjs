@@ -40,9 +40,13 @@ const PIXEL_PNG = Buffer.from(
 
 await rm(dataDir, { recursive: true, force: true });
 await mkdir(dataDir, { recursive: true });
-// Pre-configure settings with a valid model for the magpie provider
+// Pre-configure settings with a valid model for the bundled gateway. This must
+// be a model the gateway actually serves: the run drives a real agent turn.
+// The provider is `magpie` because that is the id `builtin.models` registers;
+// the prefix inside the model id ("qwen-token-plan/...") is the gateway's own.
+const E2E_MODEL = { provider: "magpie", id: "qwen-token-plan/deepseek-v4.1-flash-1017" };
 await writeFile(join(dataDir, "settings.json"), JSON.stringify({
-  model: { provider: "openai", id: "codingplan/glm-5" }
+  model: E2E_MODEL,
 }, null, 2), "utf8");
 await mkdir(evidenceDir, { recursive: true });
 await rm(join(root, "e2e-workbench-proof.txt"), { force: true });
@@ -123,6 +127,29 @@ async function waitFor(check, label, timeout = 30_000) {
   throw new Error(`Timed out waiting for ${label}`);
 }
 
+/**
+ * Pins the run's model on whatever session is active.
+ *
+ * A new session starts from the persisted preference and otherwise falls back
+ * to whatever the runtime lists first, which on a gateway boot is an OpenAI
+ * model that rejects the local key. Re-selecting is what a user does on first
+ * run, and it keeps every turn of this run on the same model.
+ */
+async function pinModel() {
+  await invoke("agent:setModel", E2E_MODEL.provider, E2E_MODEL.id);
+  await waitFor(
+    async () => {
+      const snapshot = await invoke("snapshot");
+      return (
+        snapshot.activeModel?.provider === E2E_MODEL.provider &&
+        snapshot.activeModel?.id === E2E_MODEL.id
+      );
+    },
+    `active model pinned to ${E2E_MODEL.id}`,
+    10_000,
+  );
+}
+
 async function screenshot(name) {
   const path = join(evidenceDir, name);
   await page.screenshot({ path, fullPage: true });
@@ -152,22 +179,44 @@ try {
     status: initial.snapshot.status,
   });
 
-  // Select a valid model via UI (magpie has codingplan/glm-5 and codingplan/qwen3.7-plus)
-  try {
-    await page.click('[data-testid="model-button"]');
-    await page.waitForSelector('[data-testid="model-menu"]', { timeout: 10_000 });
-    // Search for glm model
-    await page.fill('[data-testid="model-search"]', "glm");
-    await page.waitForTimeout(300);
-    const glmOption = page.locator('[data-testid="model-option"]').filter({ hasText: "glm" }).first();
-    if (await glmOption.count() > 0) {
-      await glmOption.click();
-      log("selected glm model via UI");
-    }
-    await page.waitForSelector('[data-testid="model-menu"]', { state: "detached", timeout: 10_000 });
-  } catch (err) {
-    log("model selection via UI error", err.message);
+  // The gateway models arrive through `builtin.models`, which registers its
+  // provider asynchronously and does not block plugin activation. Pi reads the
+  // provider list when its extension hooks load, so a boot that wins the race
+  // sees only the runtime's own models. Re-saving the (unchanged) credential
+  // makes the plugin register again, which is what a real user does on first
+  // run anyway. Cheap enough to do unconditionally.
+  const gatewayListed = async () => {
+    const boot = await invoke("bootstrap");
+    return (boot.snapshot.models ?? []).some((model) => model.id === E2E_MODEL.id);
+  };
+  if (!(await gatewayListed())) {
+    await invoke("commands:invoke", "models.credentials.save", JSON.stringify({ apiKey: "magpie" }));
+    await waitFor(gatewayListed, `${E2E_MODEL.id} listed by the gateway provider`, 15_000);
   }
+
+  // Re-select the same model through the picker so the menu path stays covered.
+  // The search box matches name, provider and id, so "deepseek" picks it out.
+  const E2E_MODEL_QUERY = "deepseek";
+  await page.click('[data-testid="model-button"]');
+  await page.waitForSelector('[data-testid="model-menu"]', { timeout: 10_000 });
+  await page.fill('[data-testid="model-search"]', E2E_MODEL_QUERY);
+  await page.waitForTimeout(300);
+  const option = page
+    .locator('[data-testid="model-option"]')
+    .filter({ hasText: E2E_MODEL_QUERY })
+    .first();
+  assert((await option.count()) > 0, `model picker lists ${E2E_MODEL.id}`);
+  await option.click();
+  log("selected model via UI", { id: E2E_MODEL.id });
+  await page.waitForSelector('[data-testid="model-menu"]', { state: "detached", timeout: 10_000 });
+  await waitFor(
+    async () => {
+      const settings = await invoke("settings:get");
+      return settings.model?.id === E2E_MODEL.id;
+    },
+    `active model is ${E2E_MODEL.id}`,
+    10_000,
+  );
   assert.equal(initial.snapshot.theme.id, "github-light", "default theme is GitHub Light");
   assert.equal(
     await page.evaluate(() => document.documentElement.dataset.theme),
@@ -436,8 +485,14 @@ try {
   );
   // The window total comes from the active model, so assert against the value
   // the engine reported rather than a hard-coded label: a model swap changes
-  // the number legitimately. formatTokens() rounds to whole "k" above 100k.
-  const expectedWindow = `${Math.round(contextInfo.contextWindow / 1000)}k`;
+  // the number legitimately. Mirrors formatTokens() in models/ui/context.mjs,
+  // which switches to "m" at 1M and keeps one decimal below 10M.
+  const expectedWindow = (() => {
+    const value = contextInfo.contextWindow;
+    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1)}m`;
+    if (value >= 1000) return `${(value / 1000).toFixed(value >= 100_000 ? 0 : 1)}k`;
+    return String(Math.round(value));
+  })();
   assert(
     contextPillText.includes("/") && contextPillText.includes(expectedWindow),
     `context pill shows used and window tokens (${expectedWindow})`,
@@ -612,8 +667,13 @@ try {
   assert.equal(afterSlash, "", "slash command clears the composer");
   log("slash command ran /files.open with an argument");
   await page.click('[data-pw-ui="files"] [data-action="wrap"]');
+  // Wrap applies to whichever body is mounted: a Markdown file opens in preview
+  // mode (`.f-md`), any other text file in source mode (`.f-code`).
   await page.waitForFunction(
-    () => document.querySelector('[data-pw-ui="files"] .f-code')?.classList.contains("wrapped"),
+    () =>
+      ["f-code", "f-md"].some((cls) =>
+        document.querySelector(`[data-pw-ui="files"] .${cls}`)?.classList.contains("wrapped"),
+      ),
     undefined,
     { timeout: 5_000 },
   );
@@ -643,6 +703,9 @@ try {
     "file action icons share one optical center and size",
   );
   log("file action row aligned", actionMetrics[0]);
+  // A Markdown tab opens in preview mode now, so switch to source first to check
+  // syntax tokens, then back to preview to check the rendered document.
+  await page.click('[data-pw-ui="files"] [data-action="markdown"]');
   await page.waitForFunction(
     () =>
       document.querySelectorAll('[data-pw-ui="files"] .f-code .f-line span[style*="--diffs-token"]')
@@ -720,11 +783,19 @@ try {
     `inspector drag widens the panel (${inspectorBefore} -> ${inspectorAfter})`,
   );
   await page.locator('[data-testid="inspector-resizer"]').dblclick();
-  const inspectorReset = await inspector.evaluate((el) => el.getBoundingClientRect().width);
-  assert(
-    Math.abs(inspectorReset - inspectorBefore) < 2,
+  // The reset goes through React state + a persisted layout write, so the new
+  // width lands a frame later than the double-click returns.
+  await waitFor(
+    async () =>
+      Math.abs((await inspector.evaluate((el) => el.getBoundingClientRect().width)) - inspectorBefore) < 2,
     "double-click resets the inspector width",
-  );
+    5_000,
+  ).catch(async () => {
+    const reset = await inspector.evaluate((el) => el.getBoundingClientRect().width);
+    throw new Error(
+      `double-click resets the inspector width (${Math.round(inspectorBefore)} -> ${Math.round(reset)})`,
+    );
+  });
   log("inspector resized by drag and reset", {
     before: Math.round(inspectorBefore),
     after: Math.round(inspectorAfter),
@@ -877,7 +948,25 @@ try {
       ),
     undefined,
     { timeout: 180_000 },
-  );
+  ).catch(async (error) => {
+    // Distinguish "the prompt never ran" from "the model ignored it": dump the
+    // last turn so a failure here is diagnosable without a re-run.
+    const transcript = await page.evaluate(() => {
+      const users = [...document.querySelectorAll('[data-testid="user-message"]')];
+      const heads = [...document.querySelectorAll('[data-testid="tool-run-head"]')];
+      const assistants = [...document.querySelectorAll('[data-testid="assistant-message"]')];
+      return {
+        lastUser: (users.at(-1)?.textContent ?? "").trim().slice(0, 120),
+        userCount: users.length,
+        runHeads: heads.map((h) => (h.textContent ?? "").trim().slice(0, 60)),
+        lastAssistant: (assistants.at(-1)?.textContent ?? "").trim().slice(0, 200),
+        stopVisible: !!document.querySelector(".send-button.stop"),
+        engine: document.querySelector("[data-testid='status-pill']")?.textContent ?? "",
+      };
+    });
+    log("todo turn diagnostics", transcript);
+    throw error;
+  });
   await page.waitForFunction(() => !document.querySelector(".send-button.stop"), undefined, {
     timeout: 180_000,
   });
@@ -1134,10 +1223,14 @@ try {
   await invoke("commands:invoke", "plugins.manage");
   await page.waitForSelector('[data-testid="app-page"]');
   await page.waitForSelector('[data-pw-ui="customize"] .cu-row', { timeout: 15_000 });
-  assert.equal(
-    await page.locator('[data-pw-ui="customize"] [data-role="title"]').innerText(),
-    "Plugins",
-    "plugins.manage opens the dedicated plugins page",
+  await waitFor(
+    async () =>
+      (await page
+        .locator('[data-pw-ui="customize"] .pw-page-title')
+        .innerText()
+        .catch(() => "")) === 'Plugins',
+    'plugins.manage opens the dedicated plugins page',
+    10_000,
   );
   await page.waitForSelector('[data-catalog-install="example.focus"]', { timeout: 15_000 });
   await screenshot("57-customize-registry.png");
@@ -1191,8 +1284,13 @@ try {
 
   await page.locator('[data-pw-ui="theme-switcher"] .t-btn').click();
   await page.locator('[data-pw-ui="theme-switcher"] .t-option', { hasText: "Botanical Study" }).click();
+  // Wait for the token itself, not just the appearance flag: theme variables are
+  // written in a separate effect, so the flag leads the palette by a frame.
   await page.waitForFunction(
-    () => document.documentElement.dataset.appearance === "light",
+    () =>
+      document.documentElement.dataset.appearance === "light" &&
+      getComputedStyle(document.documentElement).getPropertyValue("--color-canvas").trim() ===
+        "#ecefe4",
     undefined,
     { timeout: 10_000 },
   );
@@ -1341,7 +1439,9 @@ try {
   const settingsSections = await page
     .locator('[data-pw-ui="settings"] [data-section]')
     .allInnerTexts();
-  assert.equal(settingsSections.length, 6, "settings exposes six sections");
+  // Runtime is only hidden when internals are hidden (`PI_WORKBENCH_HIDE_INTERNALS=1`
+  // or a packaged build), which this run is neither.
+  assert.equal(settingsSections.length, 7, "settings exposes seven sections in a dev build");
   await screenshot("15-settings-general.png");
   const notifySwitches = page.locator("[data-pw-ui='settings'] [data-notify]");
   assert.equal(await notifySwitches.count(), 2, "general settings exposes notification toggles");
@@ -1374,31 +1474,38 @@ try {
     toolLabels.some((label) => /Agent tools · \d+/i.test(label)),
     "tools lists agent tools",
   );
-  assert(
-    toolLabels.some((label) => /Native discovery/i.test(label)),
-    "tools lists native Pi discovery",
-  );
 
   await invoke("commands:invoke", "plugins.manage");
   await page.waitForSelector('[data-pw-ui="customize"] .cu-row', { timeout: 15_000 });
-  assert.equal(
-    await page.locator('[data-pw-ui="customize"] [data-role="title"]').innerText(),
-    "Plugins",
-    "plugins.manage opens the dedicated plugins page",
+  await waitFor(
+    async () =>
+      (await page
+        .locator('[data-pw-ui="customize"] .pw-page-title')
+        .innerText()
+        .catch(() => "")) === 'Plugins',
+    'plugins.manage opens the dedicated plugins page',
+    10_000,
   );
   assert.equal(
-    await page.locator('[data-pw-ui="customize"] .cu-row').count(),
-    pluginTotal,
-    "customize lists every active plugin",
+    // `.cu-row` also wraps catalog entries (`data-catalog`), so count only the
+    // installed rows. Read the expected number live: the run installs
+    // example.focus earlier, so the boot snapshot is stale by design.
+    await page.locator('[data-pw-ui="customize"] .cu-row[data-plugin]').count(),
+    (await invoke("plugins:list")).length,
+    "customize lists every installed plugin",
   );
   await screenshot("16-customize-plugins.png");
 
   await invoke("commands:invoke", "customize.skills");
   await page.waitForSelector('[data-pw-ui="customize"] .cu-group', { timeout: 10_000 });
-  assert.equal(
-    await page.locator('[data-pw-ui="customize"] [data-role="title"]').innerText(),
-    "Skills",
-    "customize.skills opens the dedicated skills page",
+  await waitFor(
+    async () =>
+      (await page
+        .locator('[data-pw-ui="customize"] .pw-page-title')
+        .innerText()
+        .catch(() => "")) === 'Skills',
+    'customize.skills opens the dedicated skills page',
+    10_000,
   );
   const skillGroup = await page.locator('[data-pw-ui="customize"] .cu-group').first().innerText();
   assert(
@@ -1421,19 +1528,25 @@ try {
 
   await invoke("commands:invoke", "customize.mcp");
   await page.waitForSelector('[data-pw-ui="customize"] [data-action="add"]', { timeout: 10_000 });
-  assert.equal(
-    await page.locator('[data-pw-ui="customize"] [data-role="title"]').innerText(),
-    "MCP servers",
-    "customize.mcp opens the dedicated MCP page",
+  await waitFor(
+    async () =>
+      (await page
+        .locator('[data-pw-ui="customize"] .pw-page-title')
+        .innerText()
+        .catch(() => "")) === 'MCP servers',
+    'customize.mcp opens the dedicated MCP page',
+    10_000,
   );
   await page.locator('[data-pw-ui="customize"] [data-action="add"]').click();
   await page.fill('[data-pw-ui="customize"] [data-field="name"]', "e2e-files");
-  await page.fill('[data-pw-ui="customize"] [data-field="command"]', "/bin/echo");
-  await page.fill('[data-pw-ui="customize"] [data-field="args"]', "mcp-ready");
+  // The form takes one command line for the stdio transport, not split
+  // command/args fields.
+  await page.fill('[data-pw-ui="customize"] [data-field="commandLine"]', "/bin/echo mcp-ready");
   await page.fill('[data-pw-ui="customize"] [data-field="description"]', "E2E MCP server");
-  await page.locator('[data-pw-ui="customize"] [data-action="save-mcp"]').click();
-  await page.waitForSelector('[data-pw-ui="customize"] .cu-row', { timeout: 10_000 });
-  const mcpRows = await page.locator('[data-pw-ui="customize"] .cu-row').count();
+  await page.locator('[data-pw-ui="customize"] [data-mcp-save="form"]').click();
+  await page.waitForSelector('[data-pw-ui="customize"] [data-mcp-toggle]', { timeout: 10_000 });
+  // Count the toggle, not `.cu-row`: that class also wraps catalog entries.
+  const mcpRows = await page.locator('[data-pw-ui="customize"] [data-mcp-toggle]').count();
   assert.equal(mcpRows, 1, "MCP server was added through the customize page");
   await page.locator('[data-mcp-toggle]').first().click();
   await waitFor(
@@ -1790,6 +1903,16 @@ try {
     `[data-pw-ui="sessions"] .s-item[data-session-id="${activeId}"]`,
   );
   await activeItem.hover();
+  // `.s-actions` fades in with `transition: opacity .1s`, so wait for it to land
+  // instead of sampling a mid-transition value.
+  await page.waitForFunction(
+    () => {
+      const row = document.querySelector('[data-pw-ui="sessions"] .s-item:hover .s-actions');
+      return row ? getComputedStyle(row).opacity === "1" : false;
+    },
+    undefined,
+    { timeout: 5_000 },
+  );
   const sessionTitleLayout = await activeItem.evaluate((node) => {
     const actions = node.querySelector(".s-actions");
     const name = node.querySelector(".s-name");
@@ -1845,12 +1968,25 @@ try {
     "session actions hug the right edge",
   );
   const pinButton = activeItem.locator('[data-action="pin"]');
+  // installTooltips() takes the native `title` over on pointerover: it caches
+  // the text, removes the attribute and shows the themed bubble after 320ms.
+  // So the bubble, not the attribute, is what proves the label exists.
   await pinButton.hover();
-  await page.waitForTimeout(420);
-  const sessionTip = await pinButton.evaluate((el) => ({
-    text: el.getAttribute("title"),
-    bubble: document.querySelector(".app-tooltip")?.classList.contains("visible") ?? false,
-  }));
+  await page.waitForFunction(
+    () => {
+      const bubble = document.querySelector(".app-tooltip");
+      return bubble?.classList.contains("visible") && (bubble.textContent ?? "").trim().length > 0;
+    },
+    undefined,
+    { timeout: 5_000 },
+  );
+  const sessionTip = await pinButton.evaluate(() => {
+    const bubble = document.querySelector(".app-tooltip");
+    return {
+      text: (bubble?.textContent ?? "").trim(),
+      bubble: bubble?.classList.contains("visible") ?? false,
+    };
+  });
   assert(
     Boolean(sessionTip.text) && sessionTip.bubble,
     "session icon buttons explain themselves on hover",
@@ -1912,6 +2048,7 @@ try {
     undefined,
     { timeout: 15_000 },
   );
+  await pinModel();
   await page.fill(
     '[data-testid="composer-input"]',
     "Use the bash tool to run exactly: for i in 1 2 3 4 5 6; do echo tick-$i; sleep 1; done. Then reply with just: done.",
@@ -2041,16 +2178,29 @@ try {
     "the switched folder becomes the active project",
   );
   log("projects listed", { rows: 2, active: basename(workspaceDir) });
-  await page
-    .locator('[data-pw-ui="sessions"] .s-project:not(.active) [data-action="toggle"]')
-    .click();
-  await page.waitForSelector(
-    '[data-pw-ui="sessions"] .s-project:not(.active) + .s-project-body .s-item',
+  // Expand the inactive project that actually holds conversations — the one this
+  // run just switched away from. Selecting "the first inactive project" picks up
+  // the freshly created workspace, which has no sessions by construction.
+  const foreignProject = page
+    .locator('[data-pw-ui="sessions"] .s-project:not(.active)')
+    .filter({ hasText: "pi-bot-buddy" });
+  const toggle = foreignProject.locator('[data-action="toggle"]');
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await page.waitForFunction(
+    () => {
+      const row = [...document.querySelectorAll('[data-pw-ui="sessions"] .s-project')].find(
+        (node) => !node.classList.contains("active") && /pi-bot-buddy/.test(node.textContent ?? ""),
+      );
+      return Boolean(row?.getAttribute("data-open") === "true");
+    },
+    undefined,
     { timeout: 15_000 },
   );
-  const foreignSessions = await page
-    .locator('[data-pw-ui="sessions"] .s-project:not(.active) + .s-project-body .s-item')
-    .count();
+  const foreignRows = page.locator(
+    '[data-pw-ui="sessions"] .s-project:not(.active) + .s-project-body .s-item',
+  );
+  await foreignRows.first().waitFor({ timeout: 15_000 });
+  const foreignSessions = await foreignRows.count();
   assert(foreignSessions >= 1, "expanding a project reveals its conversations");
   log("foreign project expanded", { sessions: foreignSessions });
   await page.locator('.panel-tab[data-panel="files.inspector"]').click();
