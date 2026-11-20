@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Maximize2, Minimize2, SlidersHorizontal, X } from "lucide-react";
+import { ListChecks, ListTree, Maximize2, Minimize2, X } from "lucide-react";
 import type { PluginSnapshot } from "@pi-workbench/plugin-api";
 import type { PluginRuntime } from "../plugin-runtime";
 import { useT } from "../i18n";
@@ -122,50 +122,83 @@ export function Slot({
 }
 
 /**
- * Floating overview dock in the top-right of the conversation. It is a host
- * shell; every `chat.floating` contribution supplies one section, so a task
- * plan, changes summary or context list can share the same surface.
+ * Floating dock in the top-right of the conversation.
+ *
+ * It is a host shell: every `chat.floating` contribution supplies one section,
+ * so a task plan, a changes summary or a context list can share the surface.
+ * The dock itself has no opinion about what is inside — a contribution that
+ * wants to be seen asks for it with `workbench:floating-open`, which is how a
+ * freshly created plan gets shown without the user hunting for a button.
  */
 export function FloatingDock({
   plugins,
   runtime,
   title,
   subtitle,
+  planActive = false,
 }: {
   plugins: PluginSnapshot[];
   runtime: PluginRuntime;
   title: string;
   subtitle: string;
+  /** The session has a plan with at least one live step right now. */
+  planActive?: boolean;
 }) {
   const t = useT();
   const contributions = slotContributions(plugins, "chat.floating");
   const [open, setOpen] = useState(false);
+  const [hasContent, setHasContent] = useState(false);
+  /**
+   * The panel only mounts while it is open, so a contribution inside it cannot
+   * announce its own arrival — nothing is running to announce it. The host
+   * watches the transcript instead and opens the moment a plan appears.
+   */
+  useEffect(() => {
+    if (!planActive) return;
+    setHasContent(true);
+    setOpen(true);
+  }, [planActive]);
+
+  useEffect(() => {
+    const requestOpen = () => {
+      setHasContent(true);
+      setOpen(true);
+    };
+    window.addEventListener("workbench:floating-open", requestOpen);
+    return () => window.removeEventListener("workbench:floating-open", requestOpen);
+  }, []);
+
   if (contributions.length === 0) return null;
+
+  const label = hasContent ? t("app.togglePlan") : t("app.toggleOverview");
 
   return (
     <div className="floating-dock" data-testid="floating-dock">
       <button
         type="button"
-        className={`floating-toggle${open ? " active" : ""}`}
-        title={t("app.toggleOverview")}
-        aria-label={t("app.toggleOverview")}
+        className={`floating-toggle${open ? " active" : ""}${hasContent ? " has-content" : ""}`}
+        title={label}
+        aria-label={label}
         aria-expanded={open}
         data-testid="floating-toggle"
+        data-has-content={hasContent ? "true" : "false"}
         onClick={() => setOpen((value) => !value)}
       >
-        <SlidersHorizontal size={15} />
+        {hasContent ? <ListChecks size={15} /> : <ListTree size={15} />}
       </button>
       {open ? (
         <section className="floating-panel" data-testid="floating-panel">
           <header className="floating-head">
             <div className="floating-headings">
-              <span className="floating-title">{title}</span>
+              <span className="floating-title">
+                {hasContent ? t("app.floatingPlanTitle") : title}
+              </span>
               <span className="floating-subtitle">{subtitle}</span>
             </div>
             <button
               type="button"
               className="floating-close"
-              aria-label={t("app.closeOverview")}
+              aria-label={t("app.closePlan")}
               onClick={() => setOpen(false)}
             >
               <X size={14} />

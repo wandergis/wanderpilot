@@ -795,6 +795,31 @@ export function App() {
     () => transcript.filter((item) => !(item.kind === "user" && item.pending)),
     [transcript],
   );
+  /**
+   * Whether the session has a plan the user would want to see. The floating
+   * dock opens itself on this so a freshly created plan is visible without
+   * hunting for a button. Same rule the plan panel paints from: the newest
+   * `todo` / `update_plan` call, with at least one step that is not history.
+   */
+  const planActive = useMemo(() => {
+    for (let index = visibleTranscript.length - 1; index >= 0; index -= 1) {
+      const item = visibleTranscript[index];
+      if (item?.kind !== "tool") continue;
+      if (item.name !== "todo" && item.name !== "update_plan") continue;
+      const details = item.details as { tasks?: unknown } | undefined;
+      const args = item.args as { tasks?: unknown } | undefined;
+      const tasks = Array.isArray(details?.tasks)
+        ? details.tasks
+        : Array.isArray(args?.tasks)
+          ? args.tasks
+          : undefined;
+      if (!tasks) continue;
+      return tasks.some(
+        (task: { status?: string }) => task?.status !== "deleted" && task?.status !== "canceled",
+      );
+    }
+    return false;
+  }, [visibleTranscript]);
   const activeDialog = useMemo(() => Object.values(dialogs)[0], [dialogs]);
   const queuedPrompts = useMemo(
     () =>
@@ -1040,6 +1065,7 @@ export function App() {
                 runtime={runtime}
                 title={shortPath(snapshot.cwd).split("/").pop() ?? t("app.workspace")}
                 subtitle={title}
+                planActive={planActive}
               />
             ) : null}
           </div>
