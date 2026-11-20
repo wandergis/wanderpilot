@@ -1911,7 +1911,7 @@ export interface FilePreview {
   path: string;
   relativePath: string;
   name: string;
-  kind: "text" | "image" | "binary" | "directory";
+  kind: "text" | "image" | "video" | "audio" | "binary" | "directory";
   content?: string;
   dataUrl?: string;
   language?: string;
@@ -1919,7 +1919,15 @@ export interface FilePreview {
   modified: string;
 }
 
-export type ArtifactKind = "image" | "document" | "web" | "data" | "code" | "other";
+export type ArtifactKind =
+  | "image"
+  | "video"
+  | "audio"
+  | "document"
+  | "web"
+  | "data"
+  | "code"
+  | "other";
 
 /**
  * `output` is a file the agent produced (write/edit), `read` is something it

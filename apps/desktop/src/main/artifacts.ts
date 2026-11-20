@@ -2,6 +2,9 @@ import { basename, dirname, extname, relative } from "node:path";
 import type { ArtifactEntry, ArtifactKind, ArtifactSource } from "@pi-workbench/plugin-api";
 
 const IMAGE = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".avif"]);
+/** Downloaded or generated media belongs in the gallery, not under "other". */
+const VIDEO = new Set([".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi", ".ogv"]);
+const AUDIO = new Set([".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".oga"]);
 const DOCUMENT = new Set([
   ".md",
   ".mdx",
@@ -50,6 +53,8 @@ const CODE = new Set([
 export function artifactKind(path: string): ArtifactKind {
   const extension = extname(path).toLowerCase();
   if (IMAGE.has(extension)) return "image";
+  if (VIDEO.has(extension)) return "video";
+  if (AUDIO.has(extension)) return "audio";
   if (DOCUMENT.has(extension)) return "document";
   if (WEB.has(extension)) return "web";
   if (DATA.has(extension)) return "data";

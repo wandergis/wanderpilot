@@ -1,13 +1,13 @@
 import type { ChatItem, TurnFileSummary } from "@pi-workbench/plugin-api";
 import { referencedArtifacts } from "@pi-workbench/plugin-api/artifact-refs";
 
-export type TurnArtifactKind = "web" | "image" | "document" | "data" | "code";
+export type TurnArtifactKind = "web" | "image" | "video" | "audio" | "document" | "data" | "code";
 
 export interface TurnArtifact {
   path: string;
   relativePath: string;
   name: string;
-  kind: Extract<TurnArtifactKind, "web" | "image">;
+  kind: Extract<TurnArtifactKind, "web" | "image" | "video" | "audio">;
   additions?: number;
   deletions?: number;
 }
@@ -24,6 +24,9 @@ export interface TurnResult {
 
 const WEB = /\.(?:html?|xhtml)$/i;
 const IMAGE = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
+/** Downloaded or generated media gets a card row, like an image does. */
+const VIDEO = /\.(?:mp4|m4v|mov|webm|ogv|mkv|avi)$/i;
+const AUDIO = /\.(?:mp3|wav|m4a|aac|flac|ogg|oga|opus)$/i;
 const DOCUMENT = /\.(?:md|mdx|pdf|docx?|rtf|txt|pptx?|xlsx?)$/i;
 const DATA = /\.(?:csv|tsv|json|jsonl|ya?ml|toml)$/i;
 
@@ -32,6 +35,8 @@ export function artifactKind(path: string): TurnArtifactKind {
   const clean = path.split(/[?#]/, 1)[0];
   if (WEB.test(clean)) return "web";
   if (IMAGE.test(clean)) return "image";
+  if (VIDEO.test(clean)) return "video";
+  if (AUDIO.test(clean)) return "audio";
   if (DOCUMENT.test(clean)) return "document";
   if (DATA.test(clean)) return "data";
   return "code";
@@ -68,7 +73,7 @@ export function turnOutcomes(items: ChatItem[], cwd: string): TurnOutcome[] {
 
   const addArtifact = (file: TurnFileSummary) => {
     const kind = artifactKind(file.relativePath);
-    if (kind !== "web" && kind !== "image") return false;
+    if (kind !== "web" && kind !== "image" && kind !== "video" && kind !== "audio") return false;
     const path = absolutePath(cwd, file.relativePath);
     if (seen.has(path)) return false;
     seen.add(path);
@@ -96,7 +101,7 @@ export function turnOutcomes(items: ChatItem[], cwd: string): TurnOutcome[] {
           path: reference.path,
           relativePath: reference.relativePath,
           name: baseName(reference.relativePath),
-          kind: artifactKind(reference.relativePath) as "web" | "image",
+          kind: artifactKind(reference.relativePath) as "web" | "image" | "video" | "audio",
         });
       }
     }

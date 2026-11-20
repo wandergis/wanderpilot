@@ -169,9 +169,11 @@ const artifactRendererSchema = z
       .regex(/^[a-z0-9][a-z0-9._-]*$/, "must be lowercase, dot-separated"),
     title: z.string().min(1).max(80).optional(),
     kinds: z
-      .array(z.enum(["image", "document", "web", "data", "code", "other"]))
+      .array(
+        z.enum(["image", "video", "audio", "document", "web", "data", "code", "other"]),
+      )
       .min(1)
-      .max(6)
+      .max(8)
       .optional(),
     extensions: z
       .array(z.string().regex(/^\.[a-z0-9]+$/i, "must be a file extension like .geojson"))

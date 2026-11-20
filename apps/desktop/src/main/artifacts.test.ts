@@ -17,6 +17,15 @@ describe("artifact metadata", () => {
     expect(artifactKind("/w/archive.zip")).toBe("other");
   });
 
+  it("puts downloaded media in the gallery, not under other", () => {
+    // A downloaded clip is a deliverable the user wants to find and play.
+    expect(artifactKind("/w/clip.mp4")).toBe("video");
+    expect(artifactKind("/w/clip.MOV")).toBe("video");
+    expect(artifactKind("/w/recording.webm")).toBe("video");
+    expect(artifactKind("/w/take.mp3")).toBe("audio");
+    expect(artifactKind("/w/voice.wav")).toBe("audio");
+  });
+
   it("keeps workspace folders short and outside paths absolute", () => {
     expect(artifactFolder("/w", "/w/docs/shot.png")).toBe("docs");
     expect(artifactFolder("/w", "/w/shot.png")).toBe("Workspace");
