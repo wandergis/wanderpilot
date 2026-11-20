@@ -153,18 +153,29 @@ function hostLabel(url, labels = { local: "Local preview", tab: "New tab" }) {
 }
 
 /**
+ * The narrowest factor Chromium will actually render. Anything below this is
+ * silently clamped, which is why asking for it is worse than not fitting.
+ */
+export const MIN_FIT_ZOOM = 0.25;
+
+/**
  * Fit only the pages that actually overflow: a responsive layout keeps 100% and
  * reflows into the panel, while a fixed-width layout is scaled down just
  * enough. Scaling everything to a 1440px desktop canvas made simple cards
  * unreadable at 45–50% even though they fit natively.
+ *
+ * Returns `null` when the page cannot be fit at all: Chromium clamps zoom at
+ * 0.25, so a 1440px design needs a 360px panel at minimum. Clamping to 0.25 and
+ * reporting success is what used to leave the panel blank — the guest rendered
+ * a 1228px-wide page inside a 307px viewport.
  */
 export function contentFitFactor(frameWidth, contentWidth) {
   if (!(frameWidth > 0) || !(contentWidth > 0)) return 1;
   if (contentWidth <= frameWidth + 2) return 1;
   // Round down so the scaled page never ends up a few pixels wider than the panel.
-  // Chromium refuses to render below 25%, so the floor matches what a page can
-  // actually reach instead of promising a smaller factor it silently ignores.
-  return Math.min(1, Math.max(0.25, Math.floor((frameWidth / contentWidth) * 100) / 100));
+  const factor = Math.floor((frameWidth / contentWidth) * 100) / 100;
+  if (factor < MIN_FIT_ZOOM) return null;
+  return Math.min(1, factor);
 }
 
 /** Upper bound for the picker's inverse zoom; matches fitFactor's 25% floor. */
@@ -1032,6 +1043,20 @@ export function mount(root, api) {
       if (!tab.view || tab.view.clientWidth !== width || !tab.fit) return;
       if (!metrics || !(metrics.inner > 0) || !(metrics.scroll > 0)) return;
       const next = contentFitFactor(width, metrics.scroll);
+      if (next === null) {
+        // The page is too wide for this panel even at the smallest zoom
+        // Chromium renders. Say so and leave the zoom alone — applying the
+        // clamped factor drew a blank panel.
+        tab.fit = false;
+        tab.fitWidth = 0;
+        setZoom(tab, 1, false);
+        if (tab.id === activeId) syncZoom();
+        api.ui.toast(
+          t("browser.fitTooWide", { width: metrics.scroll, panel: width }),
+          "warning",
+        );
+        return;
+      }
       if (next >= zoom - 0.005) return;
       zoom = next;
       setZoom(tab, zoom, true);

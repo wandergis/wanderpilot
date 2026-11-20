@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plugin UI ships as plain ESM, outside the workspace tsconfig
-import { annotateScale, annotationPrompt, contentFitFactor, normalizeAddress } from "./browser.mjs";
+import {
+  MIN_FIT_ZOOM,
+  annotateScale,
+  annotationPrompt,
+  contentFitFactor,
+  normalizeAddress,
+} from "./browser.mjs";
 
 describe("browser address normalization", () => {
   it("keeps absolute URLs", () => {
@@ -45,12 +51,16 @@ describe("browser fit-to-width zoom", () => {
     expect(contentFitFactor(720, 1440)).toBe(0.5);
     expect(contentFitFactor(850, 1440)).toBe(0.59);
     expect(contentFitFactor(500, 1600)).toBe(0.31);
-    expect(contentFitFactor(307, 1200)).toBe(0.25);
-    expect(contentFitFactor(120, 2400)).toBe(0.25);
+    expect(contentFitFactor(360, 1440)).toBe(0.25);
   });
 
-  it("never asks for a factor Chromium would not render", () => {
-    expect(contentFitFactor(40, 1000)).toBe(0.25);
+  it("reports a page it cannot fit instead of clamping to the floor", () => {
+    // Chromium refuses to render below 25%, so a 307px panel cannot present a
+    // 1440px design at all. Clamping to 0.25 and claiming success is what left
+    // the panel blank: the guest laid out at 1228px inside 307px.
+    expect(contentFitFactor(307, 1440)).toBeNull();
+    expect(contentFitFactor(120, 2400)).toBeNull();
+    expect(contentFitFactor(40, 1000)).toBeNull();
   });
 
   it("falls back to 100% before layout is available", () => {
@@ -71,7 +81,8 @@ describe("browser annotation scale", () => {
   });
 
   it("caps compensation at the fit floor instead of outgrowing the page", () => {
-    expect(annotateScale(contentFitFactor(120, 2400))).toBe(4);
+    // The smallest renderable factor needs the largest inverse.
+    expect(annotateScale(MIN_FIT_ZOOM)).toBe(4);
     expect(annotateScale(0.01)).toBe(4);
   });
 

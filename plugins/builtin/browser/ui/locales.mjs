@@ -19,6 +19,8 @@ export const EN = {
   "browser.zoomIn": "Zoom in",
   "browser.zoomReset": "Reset zoom",
   "browser.fit": "Fit to panel width",
+  "browser.fitTooWide":
+    "This page is {width} px wide — too wide to fit a {panel} px panel. Drag the panel wider to see it all.",
   "browser.screenshot": "Capture screenshot",
   "browser.devtools": "Open DevTools",
   "browser.clearAnnotations": "Clear annotations",
@@ -65,6 +67,8 @@ export const ZH_CN = {
   "browser.zoomIn": "放大",
   "browser.zoomReset": "重置缩放",
   "browser.fit": "适应面板宽度",
+  "browser.fitTooWide":
+    "这个页面宽 {width} px，{panel} px 的面板装不下。把面板拉宽一些就能看全。",
   "browser.screenshot": "截取页面截图",
   "browser.devtools": "打开开发者工具",
   "browser.clearAnnotations": "清除标注",
