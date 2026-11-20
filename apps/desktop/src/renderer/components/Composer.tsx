@@ -13,7 +13,6 @@ import {
   Image,
   ListEnd,
   Loader2,
-  MoreHorizontal,
   Plus,
   Pencil,
   Search,
@@ -656,7 +655,6 @@ export function Composer({
     }
   };
 
-  const [queuedMenu, setQueuedMenu] = useState<string>();
   const [steering, setSteering] = useState<string>();
   const [dragId, setDragId] = useState<string>();
   const [dropIndex, setDropIndex] = useState<number>();
@@ -674,8 +672,8 @@ export function Composer({
     }
   };
 
+  /** Pulls a queued prompt back into the composer for editing. */
   const editQueued = async (item: QueuedPrompt) => {
-    setQueuedMenu(undefined);
     await invoke("agent:cancelQueued", item.id);
     changeText(item.text);
     textarea.current?.focus();
@@ -897,6 +895,16 @@ export function Composer({
                 <button
                   type="button"
                   className="stack-icon"
+                  data-testid="queue-edit"
+                  title={t("composer.editQueued")}
+                  aria-label={t("composer.editQueued")}
+                  onClick={() => void editQueued(item)}
+                >
+                  <Pencil size={12} />
+                </button>
+                <button
+                  type="button"
+                  className="stack-icon"
                   data-testid="queue-cancel"
                   title={t("chat.removeQueued")}
                   aria-label={t("chat.removeQueued")}
@@ -904,34 +912,7 @@ export function Composer({
                 >
                   <Trash2 size={13} />
                 </button>
-                <button
-                  type="button"
-                  className="stack-icon"
-                  data-testid="queue-more"
-                  title={t("composer.moreActions")}
-                  aria-label={t("composer.moreActions")}
-                  aria-expanded={queuedMenu === item.id}
-                  onClick={() => setQueuedMenu(queuedMenu === item.id ? undefined : item.id)}
-                >
-                  <MoreHorizontal size={14} />
-                </button>
               </span>
-              {queuedMenu === item.id ? (
-                <div className="stack-menu" data-testid="queue-menu">
-                  <button type="button" onClick={() => void editQueued(item)}>
-                    {t("composer.editQueued")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQueuedMenu(undefined);
-                      void invoke("agent:cancelQueued", item.id);
-                    }}
-                  >
-                    {t("chat.removeQueued")}
-                  </button>
-                </div>
-              ) : null}
             </div>
             );
           })}
