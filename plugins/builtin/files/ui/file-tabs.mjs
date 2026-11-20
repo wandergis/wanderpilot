@@ -27,9 +27,17 @@
  * @property {boolean} [markdown] - Whether to show rendered Markdown (true) or source (false)
  */
 
-/** @param {FilePreview} preview */
+import { isMarkdownFile } from "./file-kind.mjs";
+
+/**
+ * A tab opens in preview mode for Markdown, source mode otherwise.
+ *
+ * The predicate deliberately matches the one the renderer uses, so a tab that
+ * ships with preview on always has a body capable of rendering it.
+ *
+ * @param {FilePreview} preview
+ */
 export function tabFromPreview(preview, { line = 0 } = {}) {
-  const isMarkdown = preview.name.endsWith(".md") || preview.name.endsWith(".markdown");
   return {
     id: preview.path,
     path: preview.path,
@@ -46,7 +54,7 @@ export function tabFromPreview(preview, { line = 0 } = {}) {
     dirty: false,
     highlightLine: line > 0 ? line : 0,
     scrollToHighlight: line > 0,
-    markdown: isMarkdown, // Default to preview mode for Markdown files
+    markdown: isMarkdownFile(preview.name),
   };
 }
 

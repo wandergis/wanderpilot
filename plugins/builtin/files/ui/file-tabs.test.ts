@@ -10,6 +10,7 @@ import {
   renameTab,
   tabFromPreview,
 } from "./file-tabs.mjs";
+import { isMarkdownFile } from "./file-kind.mjs";
 
 const preview = (path: string, content = "alpha\nbeta\n") => ({
   path,
@@ -33,6 +34,23 @@ describe("file tab model", () => {
       highlightLine: 4,
       scrollToHighlight: true,
     });
+  });
+
+  it("opens Markdown in preview mode and everything else in source mode", () => {
+    expect(tabFromPreview(preview("/w/README.md")).markdown).toBe(true);
+    expect(tabFromPreview(preview("/w/notes.markdown")).markdown).toBe(true);
+    expect(tabFromPreview(preview("/w/page.mdx")).markdown).toBe(true);
+    expect(tabFromPreview(preview("/w/a.ts")).markdown).toBe(false);
+    expect(tabFromPreview(preview("/w/a.txt")).markdown).toBe(false);
+  });
+
+  it("matches the renderer's Markdown predicate, including case", () => {
+    // Same predicate the preview body uses to decide whether it can render a
+    // tab, so a tab never opens in preview mode without a renderable body.
+    for (const name of ["README.MD", "Notes.Markdown", "page.MDX", "a.b.md"]) {
+      expect(tabFromPreview(preview(`/w/${name}`)).markdown).toBe(isMarkdownFile(name));
+    }
+    expect(tabFromPreview(preview("/w/README.MD")).markdown).toBe(true);
   });
 
   it("opens a second file beside the first and activates it", () => {

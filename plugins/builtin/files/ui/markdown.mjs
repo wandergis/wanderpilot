@@ -76,6 +76,6 @@ export function renderMarkdown(content) {
   return markExternalLinks(deferImages(html));
 }
 
-export function isMarkdownFile(name) {
-  return /\.(md|markdown|mdx)$/i.test(String(name ?? ""));
-}
+// Re-exported so existing imports from this module keep working; the predicate
+// itself lives in `file-kind.mjs` where the DOM-free tab state can use it.
+export { isMarkdownFile } from "./file-kind.mjs";
