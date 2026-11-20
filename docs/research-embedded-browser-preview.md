@@ -163,6 +163,52 @@ look like Safari iOS.
 
 ---
 
+## 3b. 关键补充：`<webview>` 可以通过 CDP 做设备模拟
+
+**上面「`<webview>` 没有 `enableDeviceEmulation`，要换 `WebContentsView`」的结论下早了。**
+
+`<webview>` 没有 Electron 的 emulation **方法**，但 guest 有 `webContents`，
+可以 `webContents.debugger.attach()` 后发送任意 CDP 命令：
+
+```js
+guest.debugger.attach("1.3");
+await guest.debugger.sendCommand("Emulation.setDeviceMetricsOverride", {
+  width: 1440,          // 布局 / 媒体查询宽度
+  height: 900,
+  deviceScaleFactor: 2,
+  mobile: false,
+  screenWidth: 1440,
+  screenHeight: 900,
+  // scale 是纯视觉缩放，**没有 0.25 的下限**
+});
+await guest.debugger.sendCommand("Emulation.setTouchEmulationEnabled", { enabled: true });
+await guest.debugger.sendCommand("Emulation.setUserAgentOverride", { userAgent: "..." });
+// 复原：
+await guest.debugger.sendCommand("Emulation.clearDeviceMetricsOverride");
+```
+
+`Emulation.setDeviceMetricsOverride` 就是 Chrome DevTools 设备模式用的那条命令。
+它的 `scale` 参数没有 zoom 的 0.25 下限，所以 307px 面板也能装下 1440px 设计。
+
+**Alma 自己就是这么做的**（`alma iab viewport 390 844 --mobile`）：
+
+| CDP 域 | 用途 |
+|---|---|
+| `Emulation.setDeviceMetricsOverride` | 视口尺寸 + 视觉缩放 |
+| `Emulation.setTouchEmulationEnabled` | 触摸模拟 |
+| `Emulation.setUserAgentOverride` | UA |
+| `Emulation.clearDeviceMetricsOverride` | 复原 |
+
+Alma 同样用 `<webview>` 作容器，不是 `WebContentsView`。**容器不是瓶颈，驱动方式才是。**
+
+所以「桌面 / 平板 / 手机」这个功能在我们现有架构上就能做，不需要换 `WebContentsView` ——
+只需要在已有的 CDP 桥（`apps/desktop/src/main/browser.ts`）上多发一条 `Emulation` 命令。
+
+`WebContentsView` 那条路仍然是 VS Code integrated browser 的选择，但那是因为它要
+三进程隔离、Playwright 共存、会话分组等一整套东西，不是为了设备模拟本身。
+
+---
+
 ## 4. Products
 
 ### VS Code — Simple Browser

@@ -22,6 +22,14 @@ const ICONS = {
     '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 5v10M5 10h10"/></svg>',
   fit: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 8V4.8c0-.44.36-.8.8-.8H8M12 4h3.2c.44 0 .8.36.8.8V8M16 12v3.2c0 .44-.36.8-.8.8H12M8 16H4.8a.8.8 0 0 1-.8-.8V12"/></svg>',
   menu: '<svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="4.6" cy="10" r="1.3"/><circle cx="10" cy="10" r="1.3"/><circle cx="15.4" cy="10" r="1.3"/></svg>',
+  devicePanel:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.4" y="4.2" width="15.2" height="11.6" rx="1.6"/><path d="M2.4 7.4h15.2"/></svg>',
+  deviceDesktop:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.2" y="3.8" width="15.6" height="10.4" rx="1.4"/><path d="M7 17h6M10 14.2V17"/></svg>',
+  deviceTablet:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4.4" y="2.4" width="11.2" height="15.2" rx="1.8"/><path d="M8.8 15.6h2.4"/></svg>',
+  devicePhone:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="2.2" width="8" height="15.6" rx="1.9"/><path d="M8.9 4.3h2.2"/></svg>',
   up: '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 12 4.5-4.5 4.5 4.5"/></svg>',
   down: '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 8 4.5 4.5L14.5 8"/></svg>',
   check: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3.5 8.5 3 3 6-7"/></svg>',
@@ -69,6 +77,8 @@ const STYLE = `
 [data-pw-ui="browser"] .b-nav { width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; background:transparent; color:var(--color-text-muted); border-radius:6px; cursor:pointer; flex:none; }
 [data-pw-ui="browser"] .b-nav:hover:not(:disabled) { border-color:var(--color-border); color:var(--color-text); background:var(--color-selection); }
 [data-pw-ui="browser"] .b-nav:disabled { opacity:.35; cursor:default; }
+[data-pw-ui="browser"] .b-device.active-mode { color:var(--color-accent); border-color:color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); background:color-mix(in srgb, var(--color-accent) 12%, transparent); }
+[data-pw-ui="browser"] .b-device-menu { min-width:168px; }
 [data-pw-ui="browser"] .b-fit[aria-pressed="true"] { color:var(--color-accent); border-color:color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); background:color-mix(in srgb, var(--color-accent) 12%, transparent); }
 [data-pw-ui="browser"] .b-annotate { flex:none; width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
 [data-pw-ui="browser"] .b-annotate:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
@@ -110,6 +120,13 @@ const STYLE = `
 [data-pw-ui="browser"] .b-page { position:absolute; inset:0; }
 [data-pw-ui="browser"] .b-page[hidden] { display:none; }
 [data-pw-ui="browser"] .b-page webview { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--color-code-bg); }
+/* A device preset pins the guest to its emulated CSS size and scales it down.
+   The inset:0 from the rule above would otherwise stretch it back to the panel. */
+[data-pw-ui="browser"] .b-page.scaled webview {
+  inset:auto; width:var(--device-w); height:var(--device-h);
+  transform:scale(var(--device-scale)); transform-origin:top left;
+  left:var(--device-left); top:var(--device-top);
+}
 [data-pw-ui="browser"] .b-page webview.file-preview { background:#fff; }
 [data-pw-ui="browser"] .b-home { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; padding:24px 20px; }
 [data-pw-ui="browser"] .b-home[hidden] { display:none; }
@@ -176,6 +193,45 @@ export function contentFitFactor(frameWidth, contentWidth) {
   const factor = Math.floor((frameWidth / contentWidth) * 100) / 100;
   if (factor < MIN_FIT_ZOOM) return null;
   return Math.min(1, factor);
+}
+
+/**
+ * Preview width presets.
+ *
+ * `panel` is the honest default: the page lays out at the panel's own width, so
+ * a responsive site reflows and its text stays readable. The fixed presets ask
+ * the page to lay out at a desktop/tablet/phone width instead, then scale that
+ * whole box down to fit — the page still thinks it is 1440px wide, so
+ * `@media (min-width:1400px)` matches and the desktop layout is what gets
+ * shrunk.
+ *
+ * Driven through CDP (`Emulation.setDeviceMetricsOverride`) rather than page
+ * zoom: zoom has a hard 0.25 floor, so a 307px panel could never present a
+ * 1440px design. The CDP `scale` parameter has no such floor.
+ */
+export const DEVICE_MODES = [
+  { id: "panel", width: 0, height: 0, mobile: false },
+  { id: "desktop", width: 1440, height: 900, mobile: false },
+  { id: "tablet", width: 834, height: 1112, mobile: false },
+  { id: "phone", width: 390, height: 844, mobile: true },
+];
+
+/** The preset a stored mode id resolves to; unknown ids fall back to the panel. */
+export function deviceMode(id) {
+  return DEVICE_MODES.find((mode) => mode.id === id) ?? DEVICE_MODES[0];
+}
+
+/**
+ * Visual scale that presents `designWidth` inside `frameWidth`.
+ *
+ * Unlike zoom this may go arbitrarily small — CDP's emulation scale is a
+ * transform, not a rendering floor — so a 1440px design fits a 300px panel.
+ */
+export function deviceScale(frameWidth, designWidth, designHeight, frameHeight) {
+  if (!(frameWidth > 0) || !(designWidth > 0)) return 1;
+  const byWidth = frameWidth / designWidth;
+  const byHeight = designHeight > 0 && frameHeight > 0 ? frameHeight / designHeight : Infinity;
+  return Math.min(1, byWidth, byHeight);
 }
 
 /** Upper bound for the picker's inverse zoom; matches fitFactor's 25% floor. */
@@ -638,7 +694,14 @@ export function mount(root, api) {
         <button class="b-url-open" data-action="external" title="${t("browser.openExternal")}" aria-label="${t("browser.openExternal")}">${ICONS.external}</button>
       </div>
       <span class="b-cdp" data-role="cdp" title="${t("browser.cdp")}" hidden>CDP</span>
-      <button class="b-nav b-fit" data-action="fit-width" title="${t("browser.fit")}" aria-label="${t("browser.fit")}" aria-pressed="false">${ICONS.fit}</button>
+      <button class="b-nav b-device" data-action="device-menu" data-role="device-button" title="${t("browser.device")}" aria-label="${t("browser.device")}" aria-haspopup="menu" aria-expanded="false">${ICONS.devicePanel}</button>
+      <div class="b-menu b-device-menu" data-role="device-menu" role="menu" hidden>
+        ${DEVICE_MODES.map(
+          (mode) => `<button class="b-menu-item" role="menuitemradio" data-device="${mode.id}" aria-checked="false">${t(
+            `browser.device.${mode.id}`,
+          )}<span class="b-menu-check" data-role="device-check-${mode.id}">${ICONS.check}</span></button>`,
+        ).join("")}
+      </div>
       <button class="b-nav b-menu-btn" data-action="menu" title="${t("browser.pageActions")}" aria-label="${t("browser.pageActions")}" aria-haspopup="menu" aria-expanded="false">${ICONS.menu}</button>
       <div class="b-menu" data-role="menu" role="menu" hidden>
         <div class="b-find">
@@ -685,7 +748,6 @@ export function mount(root, api) {
   const zoomValue = root.querySelector('[data-role="zoom-value"]');
   const fitItem = root.querySelector('[data-action="fit"]');
   const fitCheck = root.querySelector('[data-role="fit-check"]');
-  const fitButton = root.querySelector('[data-action="fit-width"]');
   const menu = root.querySelector('[data-role="menu"]');
   const menuButton = root.querySelector('[data-action="menu"]');
   const findInput = root.querySelector('[data-role="find"]');
@@ -718,7 +780,7 @@ export function mount(root, api) {
     return {
       tabs: visible.map((id) => {
         const tab = tabs.get(id);
-        return { url: tab.url, zoom: tab.zoom, fit: tab.fit };
+        return { url: tab.url, zoom: tab.zoom, device: tab.device };
       }),
       activeIndex: Math.max(0, visible.indexOf(activeId)),
     };
@@ -805,15 +867,29 @@ export function mount(root, api) {
       });
   };
 
+  const deviceButton = root.querySelector('[data-role="device-button"]');
+  const deviceMenu = root.querySelector('[data-role="device-menu"]');
+  const deviceIcons = {
+    panel: ICONS.devicePanel,
+    desktop: ICONS.deviceDesktop,
+    tablet: ICONS.deviceTablet,
+    phone: ICONS.devicePhone,
+  };
+
   const syncZoom = () => {
     const tab = activeTab();
     const zoom = tab?.zoom ?? 1;
     zoomValue.textContent = `${Math.round(zoom * 100)}%`;
-    const fit = tab?.fit === true;
-    fitItem.setAttribute("aria-checked", String(fit));
-    fitCheck.style.visibility = fit ? "visible" : "hidden";
-    fitButton.setAttribute("aria-pressed", String(fit));
-    fitButton.title = `${t("browser.fit")} · ${Math.round(zoom * 100)}%`;
+    const mode = deviceMode(tab?.device);
+    deviceButton.innerHTML = deviceIcons[mode.id] ?? ICONS.devicePanel;
+    deviceButton.classList.toggle("active-mode", mode.id !== "panel");
+    deviceButton.title = t("browser.deviceLabel", { mode: t(`browser.device.${mode.id}`) });
+    for (const entry of DEVICE_MODES) {
+      const check = root.querySelector(`[data-role="device-check-${entry.id}"]`);
+      const item = root.querySelector(`[data-device="${entry.id}"]`);
+      item?.setAttribute("aria-checked", String(mode.id === entry.id));
+      if (check) check.style.visibility = mode.id === entry.id ? "visible" : "hidden";
+    }
   };
 
   /** Runs a snippet in the guest page; a navigation in flight rejects. */
@@ -969,7 +1045,7 @@ export function mount(root, api) {
     tab.view.findInPage(text, { forward, findNext });
   };
 
-  const setZoom = (tab, factor, fit = false) => {
+  const setZoom = (tab, factor) => {
     if (!tab?.view) return;
     const next = Math.min(2, Math.max(0.25, Math.round(factor * 100) / 100));
     try {
@@ -987,83 +1063,113 @@ export function mount(root, api) {
       // The guest throws until it attaches; the requested factor is the guess.
     }
     tab.zoom = Math.round(applied * 100) / 100;
-    tab.fit = fit;
     void syncAnnotateScale(tab);
     if (tab.id === activeId) syncZoom();
   };
 
-  /** Guest layout widths at the current zoom: CSS viewport vs. laid-out content. */
-  const measurePage = (tab) => {
-    if (!tab?.view) return Promise.resolve(undefined);
-    try {
-      return tab.view.executeJavaScript(
-        `(() => ({ inner: window.innerWidth, scroll: document.documentElement.scrollWidth }))()`,
-        true,
-      );
-    } catch {
-      return Promise.resolve(undefined);
-    }
-  };
+  /** Runs one CDP command against the tab's guest; failures are not fatal. */
+  const cdp = (tab, method, params) =>
+    api.services.browser.cdp(method, params, tab.id).catch(() => undefined);
 
-  /** Zoom changes reflow the guest asynchronously; wait for two matching reads. */
-  const settlePage = async (tab) => {
-    let previous;
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      await new Promise((resolve) => window.setTimeout(resolve, 80));
-      if (!tab?.view) return undefined;
-      const metrics = await measurePage(tab);
-      if (!metrics) return undefined;
-      if (
-        previous &&
-        Math.abs(metrics.inner - previous.inner) < 2 &&
-        Math.abs(metrics.scroll - previous.scroll) < 2
-      ) {
-        return metrics;
-      }
-      previous = metrics;
-    }
-    return previous;
+  /** Drops every emulation override so the page returns to the real viewport. */
+  const clearDevice = async (tab) => {
+    await cdp(tab, "Emulation.clearDeviceMetricsOverride", {});
+    await cdp(tab, "Emulation.setTouchEmulationEnabled", { enabled: false });
+    tab.deviceScale = 1;
   };
 
   /**
-   * Opt-in only: the panel width is the page viewport at 100% by default, and
-   * zoom is a per-tab control. When the user asks to fit a fixed-width layout,
-   * measure at the current factor and ratchet down once; never jump back to
-   * 100% first, which made the guest flash on every load and resize.
+   * Applies (or clears) device emulation for one tab through CDP.
+   *
+   * `Emulation.setDeviceMetricsOverride` is the same command Chrome DevTools
+   * device mode uses: it overrides the CSS viewport the page lays out in and
+   * optionally scales the result to fit. Unlike page zoom there is no 0.25
+   * floor on the scale, so a 300px panel can present a 1440px design.
+   *
+   * Clearing matters as much as setting: the guest keeps metrics and touch
+   * emulation around while it lives, so returning to the panel preset must
+   * reset both or the page stays in the old viewport.
    */
-  const applyFit = async (tab) => {
-    if (!tab?.view || !tab.fit) return;
-    const width = tab.view.clientWidth;
-    if (width <= 0) return;
-    if (tab.fitWidth && Math.abs(width - tab.fitWidth) < 1) return;
-    tab.fitWidth = width;
-    let zoom = tab.zoom ?? 1;
-    for (let pass = 0; pass < 4; pass += 1) {
-      const metrics = await settlePage(tab);
-      if (!tab.view || tab.view.clientWidth !== width || !tab.fit) return;
-      if (!metrics || !(metrics.inner > 0) || !(metrics.scroll > 0)) return;
-      const next = contentFitFactor(width, metrics.scroll);
-      if (next === null) {
-        // The page is too wide for this panel even at the smallest zoom
-        // Chromium renders. Say so and leave the zoom alone — applying the
-        // clamped factor drew a blank panel.
-        tab.fit = false;
-        tab.fitWidth = 0;
-        setZoom(tab, 1, false);
-        if (tab.id === activeId) syncZoom();
-        api.ui.toast(
-          t("browser.fitTooWide", { width: metrics.scroll, panel: width }),
-          "warning",
-        );
-        return;
-      }
-      if (next >= zoom - 0.005) return;
-      zoom = next;
-      setZoom(tab, zoom, true);
+  const applyDevice = async (tab) => {
+    if (!tab?.view) return;
+    const mode = deviceMode(tab.device);
+    if (mode.width <= 0) {
+      await clearDevice(tab);
+      return;
     }
+
+    const frameWidth = tab.view.clientWidth || tab.view.getBoundingClientRect().width;
+    const frameHeight = tab.view.clientHeight || tab.view.getBoundingClientRect().height;
+    if (!(frameWidth > 0) || !(frameHeight > 0)) return;
+    const designHeight = mode.height || Math.round(frameHeight);
+    const scale = deviceScale(frameWidth, mode.width, designHeight, frameHeight);
+
+    await cdp(tab, "Emulation.setDeviceMetricsOverride", {
+      width: mode.width,
+      height: designHeight,
+      deviceScaleFactor: 1,
+      mobile: mode.mobile,
+      screenWidth: mode.width,
+      screenHeight: designHeight,
+      ...(scale < 1 ? { scale } : {}),
+    });
+    await cdp(tab, "Emulation.setTouchEmulationEnabled", { enabled: mode.mobile });
+    tab.deviceScale = scale;
+    if (tab.zoom !== 1) {
+      // Zoom and emulation would fight over the viewport; the preset owns it.
+      setZoom(tab, 1);
+    }
+    /**
+     * CDP's `scale` only affects the image DevTools captures — it does not
+     * shrink what the user sees (`visualViewport.scale` stays 1). So the guest
+     * still lays out at 1440px inside a 307px box and only its left edge shows.
+     *
+     * Scaling the `<webview>` element itself fixes that without touching the
+     * page: the host transform is applied after layout, so media queries keep
+     * seeing the emulated 1440px viewport while the painted result is shrunk to
+     * fit the panel.
+     */
+    applyStageScale(tab, mode, scale);
+    if (tab.id === activeId) syncZoom();
+  };
+
+  /**
+   * Pins the guest to its emulated CSS size and scales it into the panel.
+   *
+   * The geometry lives on the page wrapper as CSS variables: the base rule sets
+   * `inset: 0` on the guest, and only a class can beat that without
+   * `!important`.
+   */
+  const applyStageScale = (tab, mode, scale) => {
+    const view = tab.view;
+    const page = tab.root;
+    if (!view || !page) return;
+    if (scale >= 1) {
+      page.classList.remove("scaled");
+      page.style.removeProperty("--device-w");
+      page.style.removeProperty("--device-h");
+      page.style.removeProperty("--device-scale");
+      page.style.removeProperty("--device-left");
+      page.style.removeProperty("--device-top");
+      return;
+    }
+    const frame = page.getBoundingClientRect();
+    const deviceH = mode.height || Math.round((frame.height || 0) / scale);
+    const shownW = mode.width * scale;
+    const shownH = deviceH * scale;
+    page.classList.add("scaled");
+    page.style.setProperty("--device-w", `${mode.width}px`);
+    page.style.setProperty("--device-h", `${deviceH}px`);
+    page.style.setProperty("--device-scale", String(scale));
+    page.style.setProperty("--device-left", `${Math.max(0, Math.round((frame.width - shownW) / 2))}px`);
+    page.style.setProperty("--device-top", `${Math.max(0, Math.round((frame.height - shownH) / 2))}px`);
   };
 
   const fitTimers = new Map();
+  /**
+   * Re-applies the preset after the panel resized: the emulation scale is
+   * derived from the panel width, so a wider panel must recompute it.
+   */
   const scheduleFit = (tab) => {
     if (!tab?.view) return;
     const timer = fitTimers.get(tab.id);
@@ -1072,7 +1178,7 @@ export function mount(root, api) {
       tab.id,
       window.setTimeout(() => {
         fitTimers.delete(tab.id);
-        void applyFit(tab);
+        void applyDevice(tab);
       }, 260),
     );
   };
@@ -1096,7 +1202,7 @@ export function mount(root, api) {
     const tab = tabs.get(id);
     syncFind(tab);
     if (tab?.bound) void api.services.browser.selectTab(id).catch(() => {});
-    if (tab?.fit) scheduleFit(tab);
+    if (tab?.device && tab.device !== "panel") scheduleFit(tab);
     void syncAnnotateScale(tab);
   };
 
@@ -1194,10 +1300,9 @@ export function mount(root, api) {
       loading.hidden = true;
       if (tab.id === activeId) syncNav();
       tab.fitWidth = 0;
-      if (tab.fit) {
-        setZoom(tab, 1, true);
-        void applyFit(tab);
-      }
+      // A navigation resets the guest's emulation overrides, so the preset has
+      // to be re-applied once the new document has laid out.
+      if (tab.device && tab.device !== "panel") void applyDevice(tab);
     });
     view.addEventListener("did-navigate", (event) => {
       tab.url = event.url;
@@ -1290,7 +1395,8 @@ export function mount(root, api) {
       title: "",
       bound: false,
       zoom: 1,
-      fit: false,
+      device: "panel",
+      deviceScale: 1,
       fitWidth: 0,
       findMatches: 0,
       findActive: 0,
@@ -1327,9 +1433,8 @@ export function mount(root, api) {
       if (typeof entry?.url !== "string" || !entry.url) continue;
       const tab = createTab();
       tab.zoom = typeof entry.zoom === "number" ? entry.zoom : 1;
-      // Auto-fit is an opt-in tool, not a restored mode: a stored tab always
-      // starts at its zoom factor so the panel width stays the page viewport.
-      tab.fit = false;
+      // The preset is a deliberate per-tab choice, so it survives a restore.
+      tab.device = deviceMode(entry.device).id;
       void navigate(entry.url, { tab, remember: false });
     }
     const index = Math.max(0, Math.min(entries.length - 1, state.activeIndex ?? 0));
@@ -1431,18 +1536,44 @@ export function mount(root, api) {
     if (!tab) return;
     setZoom(tab, 1, false);
   });
-  const toggleFit = () => {
+  /** Switches the active tab to a preview width preset. */
+  const chooseDevice = (id) => {
     const tab = activeTab();
     if (!tab) return;
-    if (tab.fit) setZoom(tab, 1, false);
-    else {
-      tab.fit = true;
-      tab.fitWidth = 0;
-      void applyFit(tab);
-    }
+    tab.device = deviceMode(id).id;
+    tab.fitWidth = 0;
+    void applyDevice(tab).then(() => rememberSession());
+    syncZoom();
+    setDeviceMenu(false);
   };
-  fitItem.addEventListener("click", toggleFit);
-  fitButton.addEventListener("click", toggleFit);
+
+  const setDeviceMenu = (open) => {
+    deviceMenu.hidden = !open;
+    deviceButton.setAttribute("aria-expanded", String(open));
+  };
+
+  deviceButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setDeviceMenu(deviceMenu.hidden);
+  });
+  deviceMenu.addEventListener("click", (event) => {
+    const item = event.target.closest("[data-device]");
+    if (item) chooseDevice(item.dataset.device);
+  });
+  document.addEventListener("click", (event) => {
+    if (deviceMenu.hidden) return;
+    if (deviceMenu.contains(event.target) || deviceButton.contains(event.target)) return;
+    setDeviceMenu(false);
+  });
+
+  // The page-actions menu keeps a fit entry as a shortcut: it toggles between
+  // the panel preset and fitting the page, which is what the old button did.
+  fitItem.addEventListener("click", () => {
+    const tab = activeTab();
+    if (!tab) return;
+    chooseDevice(tab.device === "panel" ? "desktop" : "panel");
+    setMenu(false);
+  });
   menuButton.addEventListener("click", () => setMenu(menu.hidden));
   root.querySelector('[data-action="print"]').addEventListener("click", () => {
     const view = activeTab()?.view;
@@ -1538,7 +1669,7 @@ export function mount(root, api) {
     typeof ResizeObserver === "function"
       ? new ResizeObserver(() => {
           const tab = activeTab();
-          if (tab?.fit) scheduleFit(tab);
+          if (tab?.device && tab.device !== "panel") scheduleFit(tab);
         })
       : undefined;
   resizeObserver?.observe(frame);
