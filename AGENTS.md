@@ -189,6 +189,10 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `other`；漏了前者，识别为视频但协议拒播。
 - 大文件不能走 data URL：视频几百 MB，读进内存就废了。媒体走 `piw-media://` + Range 请求，
   `readFile` 对媒体在读文件**之前**就返回。
+- 文件树的过滤分两层：`IGNORED_DIRS`（`node_modules` / `dist` / `out` … 无论开关如何都不显示）
+  和 `.gitignore`（用户可关）。加测试时别拿 `dist/` 验证 gitignore，它根本走不到那一层。
+- 文件树只在挂载时读一次磁盘，之后靠 agent 写入的增量同步更新。外部改动（切分支、别的编辑器
+  建文件）要用户点刷新才可见——这是有意的：watch 整个工作区在大型仓库上太贵。
 
 ### 字体与样式
 
