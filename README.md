@@ -2,6 +2,25 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
+> **Wonder. Wander. Ship.**
+
+A workbench for the kind of work that starts without knowing where it ends.
+
+**Wonder** — it asks before you do. An unfamiliar repository, a half-finished idea, a bug that
+only shows up in one file: the agent is expected to go and find out, not wait to be told.
+
+**Wander** — it goes. Reading the tree, following a call chain, opening the thing that broke,
+running the command and looking at what came back. Exploration is work, and it happens in the
+open: every step is a card you can read, collapse or stop.
+
+**Ship** — it lands. A diff you can review, a file that exists, a page you can open, a test that
+passes. The session ends with something in the workspace rather than a paragraph about what
+could be done.
+
+The name is the middle word and the last one: **Wander** and **Pilot** — explore, then steer.
+
+## What it is
+
 WanderPilot is a plugin-first desktop workbench around the Pi coding agent. Electron hosts
 `@earendil-works/pi-coding-agent` in the main process; the UI is a four-column conversation
 workspace (activity rail, session sidebar, transcript, inspector) whose functional surfaces are
@@ -36,7 +55,7 @@ Key highlights:
 ## Quick Start
 
 ```bash
-cd ~/wanderpilot
+git clone <this repo> wanderpilot && cd wanderpilot
 pnpm install
 pnpm rebuild:native   # node-pty against Electron 43 (pnpm package does this too)
 pnpm build
@@ -56,16 +75,16 @@ from `Info.plist`.
 view (no builtin plugins, bundled extensions or runtime plumbing) can be previewed without
 packaging a DMG.
 
-The builtin Models plugin registers an OpenAI-compatible provider named `workbench` with
-`qoder/dfmodel` as the default model. Any model exposed by the gateway can be selected from the
+The builtin Models plugin registers an OpenAI-compatible provider named `magpie`; its model list
+is fetched from the gateway's `/models` endpoint at activation. Any model exposed by the gateway can be selected from the
 composer model picker. The provider ships a literal local key (`magpie`) and URL, so the app also
 works when launched from the Dock with no shell environment. Pi's `unknown/unknown` placeholder is
 filtered out of the picker and never persisted as the preferred model; if the gateway provider is
 disabled the app falls back to the first real model instead of showing `unknown`.
 
-Additional endpoints live in Customize → Providers. They are stored in the plugin store under the
-app data directory, registered at activation, and removed from the live session when disabled or
-deleted.
+More endpoints live in Settings → Providers. Picking one from the preset list fills in the base
+URL, protocol and model ids, so only a key is needed. Entries are stored under the app data
+directory, registered at activation, and removed from the live session when disabled or deleted.
 
 Useful environment variables:
 

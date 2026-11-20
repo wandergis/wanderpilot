@@ -36,7 +36,7 @@ pnpm dev                     # 开发模式；默认网关 http://127.0.0.1:3425
 ```bash
 export OPENAI_BASE_URL=http://127.0.0.1:3425/v1
 export OPENAI_API_KEY=magpie
-# 默认模型 workbench/qoder/dfmodel
+# 内置 provider 名为 magpie，模型列表从网关 /models 拉取
 ```
 
 打包与端到端：

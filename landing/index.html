@@ -311,6 +311,36 @@ h1 .h1-second {
   margin-bottom: 0;
 }
 
+.creed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.5rem;
+  max-width: 68rem;
+  margin: 0 auto;
+}
+.creed-grid h2 {
+  margin: 0 0 .55rem;
+  font-size: .8125rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  font-family: var(--mono, monospace);
+}
+.creed-grid p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .9375rem;
+  line-height: 1.65;
+}
+
+.hero-slogan {
+  margin: 0 0 .9rem;
+  font-family: var(--mono, monospace);
+  font-size: .8125rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent, #0969da);
+}
+
 .hero-sub {
   margin: 0 0 1.55rem;
   max-width: 42ch;
@@ -1274,6 +1304,7 @@ td:first-child {
     <div class="wrap hero-grid">
       <div class="hero-top">
         <div class="hero-copy">
+          <p class="hero-slogan">Wonder. Wander. Ship.</p>
           <h1>
             <span class="en">Not a chat window.<br><span class="h1-second">A workbench.</span></span>
             <span class="zh">不是聊天窗口，<br><span class="h1-second">是工作台。</span></span>
@@ -1291,7 +1322,7 @@ td:first-child {
           </div>
           <p class="hero-meta">
             <span>Electron 43.3.0</span>
-            <span>Pi SDK 1.5.2</span>
+            <span>Pi SDK 1.6.0</span>
             <span>v0.1.0</span>
           </p>
         </div>
@@ -1305,6 +1336,26 @@ td:first-child {
           <img src="../docs/evidence/01-default-theme.png" width="2960" height="1880" alt="WanderPilot with the GitHub Light theme: activity rail, session sidebar, conversation with recent sessions, and overview inspector.">
         </div>
       </figure>
+    </div>
+  </section>
+
+  <section class="section creed" id="creed" aria-label="Wonder. Wander. Ship.">
+    <div class="creed-grid">
+      <article>
+        <h2><span class="en">Wonder</span><span class="zh">Wonder · 先好奇</span></h2>
+        <p class="en">It asks before you do. An unfamiliar repository, a half-finished idea, a bug that only shows up in one file — the agent goes and finds out instead of waiting to be told.</p>
+        <p class="zh">不等你问。陌生的仓库、半成形的想法、只在某个文件里冒头的 bug——它自己去看，而不是等你把问题描述完整。</p>
+      </article>
+      <article>
+        <h2><span class="en">Wander</span><span class="zh">Wander · 走出去</span></h2>
+        <p class="en">It goes. Reading the tree, following a call chain, opening the thing that broke, running the command and looking at what came back. Exploration happens in the open: every step is a card you can read, collapse or stop.</p>
+        <p class="zh">读目录、追调用链、打开坏掉的那一页、把命令跑一遍再看回显。探索发生在明面上：每一步都是一张可以读、可以折叠、可以叫停的卡片。</p>
+      </article>
+      <article>
+        <h2><span class="en">Ship</span><span class="zh">Ship · 交出来</span></h2>
+        <p class="en">It lands. A diff you can review, a file that exists, a page you can open, a test that passes. The session ends with something in the workspace rather than a paragraph about what could be done.</p>
+        <p class="zh">一份能审的 diff、一个真实存在的文件、一个能打开的页面、一个跑通的测试。会话结束时工作区里多了东西，而不是多了一段「可以怎么做」的描述。</p>
+      </article>
     </div>
   </section>
 
@@ -1877,8 +1928,8 @@ td:first-child {
         <span class="s-num">07</span>
         <h2><span class="en">From clone to a real turn.</span><span class="zh">从 clone 到跑通一轮。</span></h2>
         <p class="s-lead">
-          <span class="en">Node and pnpm, Electron 43.3.0, and an OpenAI-compatible gateway. The bundled <code>workbench</code> provider defaults to <code>qoder/dfmodel</code>.</span>
-          <span class="zh">需要 Node 与 pnpm、Electron 43.3.0，以及一个 OpenAI 兼容网关。内置的 <code>workbench</code> provider 默认用 <code>qoder/dfmodel</code>。</span>
+          <span class="en">Node and pnpm, Electron 43.3.0, and an OpenAI-compatible gateway. The bundled <code>magpie</code> provider reads its model list from the gateway.</span>
+          <span class="zh">需要 Node 与 pnpm、Electron 43.3.0，以及一个 OpenAI 兼容网关。内置的 <code>magpie</code> provider 会从网关拉取模型列表。</span>
         </p>
       </header>
 
@@ -1954,7 +2005,7 @@ pnpm dev</code></pre>
     <div class="footer-bottom">
       <span>v0.1.0</span>
       <span>Electron 43.3.0</span>
-      <span>Pi SDK 1.5.2</span>
+      <span>Pi SDK 1.6.0</span>
       <span><span class="en">44 test files, 259 tests</span><span class="zh">44 个测试文件，259 个测试</span></span>
       <span>GitHub Light</span>
       <span>GitHub Dark</span>

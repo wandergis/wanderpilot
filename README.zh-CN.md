@@ -2,6 +2,23 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
+> **Wonder. Wander. Ship.**
+
+给那些「开始时还不知道终点在哪」的工作，做一个工作台。
+
+**Wonder：先好奇。** 陌生的仓库、半成形的想法、只在某个文件里冒头的 bug——期望它自己去看，
+而不是等你把问题描述完整。
+
+**Wander：走出去。** 读目录、追调用链、打开坏掉的那一页、把命令跑一遍再看回显。探索本身就是
+工作，而且发生在明面上：每一步都是一张可以读、可以折叠、可以叫停的卡片。
+
+**Ship：交出来。** 一份能审的 diff、一个真实存在的文件、一个能打开的页面、一个跑通的测试。
+会话结束时工作区里多了东西，而不是多了一段「可以怎么做」的描述。
+
+名字取的是中间和最后两个词：**Wander** 与 **Pilot**——先探索，再掌舵。
+
+## 这是什么
+
 WanderPilot 是一个围绕 Pi 编码智能体构建的插件优先桌面工作台。Electron 在主进程内托管
 `@earendil-works/pi-coding-agent`；界面是四栏对话工作区（活动栏、会话侧边栏、对话流、检查器），
 所有功能界面都由插件在运行时贡献。
@@ -34,7 +51,7 @@ WanderPilot 提供了全面的 AI 辅助编程功能。详细功能描述请参�
 ## 快速开始
 
 ```bash
-cd ~/wanderpilot
+git clone <本仓库> wanderpilot && cd wanderpilot
 pnpm install
 pnpm rebuild:native   # 针对 Electron 43 重建 node-pty（pnpm package 也会做）
 pnpm build
@@ -52,14 +69,14 @@ pnpm dev
 `pnpm dev:hidden` 用 `WANDERPILOT_HIDE_INTERNALS=1` 启动同一份开发构建，不用打 DMG 就能
 预览分发视图（不显示内置插件、随包扩展与运行环境信息）。
 
-内置 Models 插件注册一个名为 `workbench` 的 OpenAI 兼容 provider，默认模型是
-`qoder/dfmodel`。网关暴露的任何模型都可以在输入框的模型选择器中选择。该 provider 内置了
+内置 Models 插件注册一个名为 `magpie` 的 OpenAI 兼容 provider，模型列表在激活时从网关的
+`/models` 端点拉取。网关暴露的任何模型都可以在输入框的模型选择器中选择。该 provider 内置了
 本地字面量 key（`magpie`）与 URL，因此从 Dock 启动、没有 shell 环境时也能工作。Pi 的
 `unknown/unknown` 占位模型会被选择器过滤，且绝不会被持久化为首选模型；如果网关 provider
 被禁用，应用回退到第一个真实模型，而不是显示 `unknown`。
 
-更多端点放在 Customize → Providers。它们保存在应用数据目录下的插件 store 中，激活时注册，
-停用或删除后立即从运行中的会话移除。
+更多端点放在 设置 → 提供商。从预设列表里选一条，地址、协议和模型 id 都会自动填好，只需要
+再填一个 Key。条目保存在应用数据目录下，激活时注册，停用或删除后立即从运行中的会话移除。
 
 常用环境变量：
 
