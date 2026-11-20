@@ -64,7 +64,11 @@ export function handlePluginProtocol(getPlugins: () => PluginSnapshot[]): void {
   });
 }
 
-const MEDIA_MIME: Record<string, string> = {
+/**
+ * The one media extension list. `workbench.ts` derives its classification
+ * sets from this, so a new container only has to be added here.
+ */
+export const MEDIA_MIME: Record<string, string> = {
   ".mp4": "video/mp4",
   ".m4v": "video/mp4",
   ".mov": "video/quicktime",

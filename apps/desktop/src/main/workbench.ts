@@ -134,6 +134,7 @@ import { sanitizeDrafts } from "./drafts";
 import { findConflicts } from "./conflict";
 import { AutomationService } from "./automations";
 import { artifactEntry, mergeArtifactSource } from "./artifacts";
+import { MEDIA_MIME } from "./protocol";
 import { MemoryStore } from "./memory";
 import { discoverProjectScripts } from "./scripts";
 import { createUtilityPluginWorker } from "./plugin-worker-host";
@@ -210,25 +211,14 @@ const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".sv
 /**
  * Media the preview streams through `piw-media` instead of inlining as a data
  * URL: a video can be hundreds of megabytes, and seeking needs Range requests.
+ * Both sets derive from the protocol's MIME table so the two cannot drift.
  */
-const MEDIA_EXTENSIONS = new Set([
-  ".mp4",
-  ".m4v",
-  ".mov",
-  ".webm",
-  ".ogv",
-  ".mkv",
-  ".avi",
-  ".mp3",
-  ".wav",
-  ".m4a",
-  ".aac",
-  ".flac",
-  ".ogg",
-  ".oga",
-  ".opus",
-]);
-const MEDIA_VIDEO_EXTENSIONS = new Set([".mp4", ".m4v", ".mov", ".webm", ".ogv", ".mkv", ".avi"]);
+const MEDIA_EXTENSIONS = new Set(Object.keys(MEDIA_MIME));
+const MEDIA_VIDEO_EXTENSIONS = new Set(
+  Object.entries(MEDIA_MIME)
+    .filter(([, type]) => type.startsWith("video/"))
+    .map(([extension]) => extension),
+);
 const TEXT_EXTENSIONS = new Set([
   ".md",
   ".mdx",
