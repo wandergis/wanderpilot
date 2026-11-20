@@ -163,9 +163,13 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `Types have separate declarations of a private property 'models'`。解：全仓固定同一版本，
   然后 `rm -rf <pkg>/node_modules/@earendil-works` 再 install，最后 `find` 一下确认
   只剩一份。
-- 网关（`builtin.models`）的模型是**异步注册**的，升级后首次启动依然可能只看到内置模型。
-  升级验证不能只看 `model list` 的长度：要 `commands:invoke models.credentials.save`
-  触发一次重注册，再断言目标模型出现。
+- **插件里注册 provider 必须 `await` 到 activate 返回之前完成**（已修，2026-11-21）。
+  engine 在 `bindExtensions` 时把 `getAgentContributions().providers` **只快照一次**，
+  之后再注册的 provider 会被永久丢弃。`builtin.models` 原来写
+  `register().catch(...)`（fire-and-forget），网关的 `/models` fetch 慢一拍，
+  provider 就整场会话都不存在的 —— 表现是"模型列表里没有网关模型，重存一次凭据才好"，
+  而且**不报错**。修法是 `await withDeadline(register(), 4000)`：等它，但别让网关拖死启动。
+  新增插件要注册 provider 时照这个模式写，别用 fire-and-forget。
 - 判断升级是否成功看状态栏的 `Pi x.y.z` 和一次真实 turn（流式回复 + 工具卡片），
   不要只看 `typecheck` 通过。
 

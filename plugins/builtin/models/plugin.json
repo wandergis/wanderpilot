@@ -24,6 +24,12 @@
         "id": "models.compact",
         "title": "%cmd.models.compact%",
         "description": "%cmd.models.compact.desc%"
+      },
+      {
+        "id": "models.refresh",
+        "title": "%cmd.models.refresh%",
+        "description": "%cmd.models.refresh.desc%",
+        "palette": true
       }
     ],
     "ui": [

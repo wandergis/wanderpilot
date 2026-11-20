@@ -11,6 +11,30 @@ const gatewayUrl = () =>
 const envKey = () =>
   (process.env.PI_WORKBENCH_GATEWAY_KEY || process.env.OPENAI_API_KEY || "").trim();
 
+/** A slow gateway may not delay the rest of startup past this. */
+const REGISTER_DEADLINE_MS = 4000;
+
+/**
+ * Resolves with `promise`, or rejects after `ms`. Registration that misses the
+ * deadline is not retried: the provider stays unregistered rather than landing
+ * after the engine's snapshot, where it would be dropped anyway.
+ */
+function withDeadline(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 const isLoopback = (url) => {
   try {
     return LOOPBACK_HOSTS.has(new URL(url).hostname);
@@ -126,8 +150,19 @@ export async function activate(ctx) {
     });
     return { baseUrl, configured, source };
   };
-  // Register provider on startup (async, but we don't block activation)
-  register().catch((error) => {
+  /**
+   * Activation must not return before the provider is registered.
+   *
+   * The engine snapshots `getAgentContributions().providers` once when it binds
+   * extensions, so a provider registered after that snapshot is dropped and
+   * never re-read — the whole gateway silently disappears from the model
+   * list until something calls `models.credentials.save`. That is what the
+   * "gateway models missing after startup" report always was.
+   *
+   * It still must not hang boot on an unreachable gateway, so the wait is
+   * bounded: a timeout registers the provider with whatever models it has.
+   */
+  await withDeadline(register(), REGISTER_DEADLINE_MS).catch((error) => {
     console.error("Failed to register magpie provider:", error);
   });
   let status = publicStatus();

@@ -8,7 +8,9 @@
     "cmd.models.credentials.save.desc": "Store or clear the bundled gateway key",
     "cmd.models.compact": "Compact conversation",
     "cmd.models.compact.desc": "Summarize older turns to free context window space",
-    "ui.models.context": "Context meter"
+    "ui.models.context": "Context meter",
+    "cmd.models.refresh": "Reload gateway models",
+    "cmd.models.refresh.desc": "Re-fetch the model list from the bundled gateway"
   },
   "zh-CN": {
     "name": "网关模型",
@@ -19,6 +21,8 @@
     "cmd.models.credentials.save.desc": "保存或清除内置网关密钥",
     "cmd.models.compact": "压缩对话",
     "cmd.models.compact.desc": "总结较早轮次以释放上下文窗口",
-    "ui.models.context": "上下文用量"
+    "ui.models.context": "上下文用量",
+    "cmd.models.refresh": "重新加载网关模型",
+    "cmd.models.refresh.desc": "从内置网关重新拉取模型列表"
   }
 }
