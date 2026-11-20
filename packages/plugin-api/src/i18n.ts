@@ -486,6 +486,13 @@ export const EN_MESSAGES = {
   "providers.removeHint": "Remove {name}? Its models disappear from the picker immediately.",
   "providers.addTitle": "New provider",
   "providers.editTitle": "Edit provider",
+  "providers.choosePreset": "Add a provider",
+  "providers.choosePresetHint":
+    "Pick a service and paste a key — endpoint, protocol and models are filled in for you.",
+  "providers.customProvider": "Custom provider",
+  "providers.customProviderHint": "Enter a base URL and models yourself.",
+  "providers.presetAdded": "Already added",
+  "providers.getKey": "Get a key",
   "providers.formHint":
     "Only the endpoint and model ids are required. Keys are stored as plain text in the local app data folder.",
   "providers.name": "Name",
@@ -1232,6 +1239,12 @@ export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
   "providers.removeHint": "移除 {name}？它的模型会立即从选择器中消失。",
   "providers.addTitle": "新增模型来源",
   "providers.editTitle": "编辑模型来源",
+  "providers.choosePreset": "添加提供商",
+  "providers.choosePresetHint": "选一个服务、粘贴一个 Key 就行——地址、协议和模型都会自动填好。",
+  "providers.customProvider": "自定义提供商",
+  "providers.customProviderHint": "自己填写地址和模型。",
+  "providers.presetAdded": "已添加",
+  "providers.getKey": "获取 Key",
   "providers.formHint":
     "只需要填写端点与模型 id。密钥以明文保存在本机应用数据目录。",
   "providers.name": "名称",

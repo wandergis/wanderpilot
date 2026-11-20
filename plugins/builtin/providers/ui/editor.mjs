@@ -13,6 +13,7 @@ import {
   matchProviderBrand,
   providerBrandSvg,
 } from "@pi-workbench/plugin-api/provider-brands";
+import { findPreset, presetDraft, presetGroups } from "../presets.mjs";
 
 const EYE =
   '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.2 10S5.6 4.8 10 4.8 17.8 10 17.8 10 14.4 15.2 10 15.2 2.2 10 2.2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>';
@@ -24,6 +25,8 @@ const CLOSE =
   '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 5 10 10M15 5 5 15"/></svg>';
 const REFRESH =
   '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M16 8a6 6 0 1 0-1.2 5.2"/><path d="M16 3.6V8h-4.4"/></svg>';
+const CHECK =
+  '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4.6 10.4 3.4 3.4 7.4-7.6"/></svg>';
 const SEARCH =
   '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.8" cy="8.8" r="4.6"/><path d="m12.2 12.2 3.3 3.3"/></svg>';
 
@@ -39,6 +42,28 @@ const PROTOCOL_ICONS = {
 };
 
 export const EDITOR_CSS = `
+/* Preset picker: one click replaces "know four API details" with "paste a key". */
+.pe-presets { display:flex; flex-direction:column; gap:14px; padding:0 2px; }
+.pe-presets-title { font:600 13px/1.4 var(--font-ui); color:var(--color-text); }
+.pe-presets-sub { font:400 11.5px/1.5 var(--font-ui); color:var(--color-text-muted); margin-top:-9px; }
+.pe-preset-group { display:flex; flex-direction:column; gap:7px; }
+.pe-preset-heading { font:600 10px/1 var(--font-ui); letter-spacing:.08em; text-transform:uppercase; color:var(--color-text-dim); }
+.pe-preset-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:7px; }
+.pe-preset {
+  display:flex; align-items:center; gap:9px; padding:9px 10px; text-align:left;
+  border:1px solid var(--color-border); border-radius:8px; background:var(--color-panel);
+  color:var(--color-text); cursor:pointer; font:inherit; min-width:0;
+}
+.pe-preset:hover:not(:disabled) { border-color:color-mix(in srgb, var(--color-accent) 55%, var(--color-border)); background:color-mix(in srgb, var(--color-accent) 6%, var(--color-panel)); }
+.pe-preset:disabled { cursor:default; opacity:.55; }
+.pe-preset-icon { display:flex; align-items:center; justify-content:center; width:22px; height:22px; flex:none; color:var(--color-text-muted); }
+.pe-preset-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.pe-preset-text strong { font:600 12px/1.3 var(--font-ui); }
+.pe-preset-text small { font:400 10.5px/1.35 var(--font-ui); color:var(--color-text-muted); overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.pe-preset-check { margin-left:auto; color:var(--color-accent); display:flex; flex:none; }
+.pe-preset-custom { grid-column:1/-1; }
+.pe-key-link { margin-left:6px; font:400 11px/1 var(--font-ui); color:var(--color-accent); text-decoration:none; }
+.pe-key-link:hover { text-decoration:underline; }
 .pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); align-self:center; }
 .pe-marks .pe-mark { display:inline-flex; align-items:center; line-height:0; }
 .pe-marks .pe-mark svg { display:block; }
@@ -232,7 +257,75 @@ export function renderLimitRows(models, t) {
     .join("")}`;
 }
 
-export function renderProviderForm({ draft, t, variant = "inline", title, error = "", saving = false }) {
+/**
+ * The picker shown when adding a provider.
+ *
+ * A blank form asks the user to know a base URL, a wire protocol, model ids and
+ * their context windows — four things with silent failure modes. Picking a name
+ * they recognise reduces that to pasting one key.
+ */
+export function renderPresetPicker({ t, taken = [] }) {
+  const groups = presetGroups()
+    .map(
+      (group) => `<div class="pe-preset-group">
+        <div class="pe-preset-heading">${escapeHtml(group.name)}</div>
+        <div class="pe-preset-grid">
+          ${group.presets
+            .map((preset) => {
+              const added = taken.includes(preset.id);
+              return `<button class="pe-preset${added ? " added" : ""}" type="button" data-pe-preset="${preset.id}"${
+                added ? " disabled" : ""
+              }>
+                <span class="pe-preset-icon">${providerIconSvg(preset.icon)}</span>
+                <span class="pe-preset-text">
+                  <strong>${escapeHtml(preset.name)}</strong>
+                  <small>${escapeHtml(added ? t("providers.presetAdded") : preset.note ?? preset.baseUrl)}</small>
+                </span>
+                ${added ? `<span class="pe-preset-check">${CHECK}</span>` : ""}
+              </button>`;
+            })
+            .join("")}
+        </div>
+      </div>`,
+    )
+    .join("");
+
+  return `<div class="pe-presets" data-pe-presets>
+    <div class="pe-presets-title">${escapeHtml(t("providers.choosePreset"))}</div>
+    <div class="pe-presets-sub">${escapeHtml(t("providers.choosePresetHint"))}</div>
+    ${groups}
+    <button class="pe-preset pe-preset-custom" type="button" data-pe-preset="">
+      <span class="pe-preset-icon">${providerIconSvg("generic")}</span>
+      <span class="pe-preset-text">
+        <strong>${escapeHtml(t("providers.customProvider"))}</strong>
+        <small>${escapeHtml(t("providers.customProviderHint"))}</small>
+      </span>
+    </button>
+  </div>`;
+}
+
+export function renderProviderForm({ draft, t, variant = "inline", title, error = "", saving = false, taken = [] }) {
+  // A preset is chosen first; until then the picker stands in for the form.
+  if (draft.mode === "new" && !draft.presetChosen) {
+    return `<form class="pe-form" data-pe-form novalidate>
+  <div class="pe-head">
+    <div class="pe-heading">
+      <div class="pe-title">${escapeHtml(title)}</div>
+      <div class="pe-sub">${escapeHtml(t("providers.formHint"))}</div>
+    </div>
+    ${
+      variant === "panel"
+        ? `<button class="pe-icon-btn" type="button" data-pe-close title="${escapeHtml(t("providers.close"))}" aria-label="${escapeHtml(t("providers.close"))}">${CLOSE}</button>`
+        : ""
+    }
+  </div>
+  <div class="pe-body">${renderPresetPicker({ t, taken })}
+    <div class="pe-foot"><button class="pe-btn" type="button" data-pe-cancel>${escapeHtml(t("providers.cancel"))}</button></div>
+  </div>
+</form>`;
+  }
+
+  const preset = draft.presetChosen ? findPreset(draft.preset) : undefined;
   return `<form class="pe-form" data-pe-form novalidate>
   <div class="pe-head">
     <div class="pe-heading">
@@ -276,7 +369,11 @@ export function renderProviderForm({ draft, t, variant = "inline", title, error 
       <input class="pe-input mono" data-pe-baseurl spellcheck="false" placeholder="${escapeHtml(t("providers.baseUrlPlaceholder"))}" value="${escapeHtml(draft.baseUrl)}" />
     </label>
     <label class="pe-field">
-      <span class="pe-label">${escapeHtml(t("providers.apiKey"))}</span>
+      <span class="pe-label">${escapeHtml(t("providers.apiKey"))}${
+        preset?.keyUrl
+          ? ` <a class="pe-key-link" href="${escapeHtml(preset.keyUrl)}" target="_blank" rel="noreferrer">${escapeHtml(t("providers.getKey"))}</a>`
+          : ""
+      }</span>
       <div class="pe-key-row">
         <input class="pe-input mono" data-pe-apikey type="password" spellcheck="false" autocomplete="off" placeholder="${escapeHtml(draft.storedApiKey ? t("settings.provider.keepKey") : t("providers.apiKeyPlaceholder"))}" value="${escapeHtml(draft.apiKey)}" />
         <button class="pe-icon-btn" type="button" data-pe-reveal title="${escapeHtml(t("providers.showKey"))}" aria-label="${escapeHtml(t("providers.showKey"))}">${EYE}</button>
@@ -381,9 +478,25 @@ const mergeModel = (raw, draft) => {
  */
 export function bindProviderForm(
   form,
-  { draft, t, variant = "inline", probe, onSave, onCancel, onClose },
+  { draft, t, variant = "inline", probe, onSave, onCancel, onClose, onPreset },
 ) {
   const $ = (selector) => form.querySelector(selector);
+
+  // The picker replaces the form on first open, so it has its own tiny binding:
+  // choosing a preset hands a filled-in draft back to the host and re-renders.
+  const presetButton = form.querySelector("[data-pe-preset]");
+  if (presetButton || form.querySelector("[data-pe-presets]")) {
+    form.querySelector("[data-pe-presets]")?.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-pe-preset]");
+      if (!button || button.disabled) return;
+      onPreset?.(button.dataset.pePreset ?? "");
+    });
+    form.querySelector("[data-pe-cancel]")?.addEventListener("click", () => onCancel?.());
+    form.querySelector("[data-pe-close]")?.addEventListener("click", () => onClose?.());
+    // Same shape as the full form's controller: the host calls .destroy().
+    return { read: () => draft, setError() {}, setSaving() {}, destroy() {} };
+  }
+
   const chips = $("[data-pe-chips]");
   const input = $("[data-pe-model-input]");
   const suggest = $("[data-pe-suggest]");

@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+// @ts-expect-error plugin module ships as plain ESM, outside the workspace tsconfig
+import { PRESETS, findPreset, presetDraft, presetGroups, presetTaken } from "./presets.mjs";
+// @ts-expect-error plugin module ships as plain ESM, outside the workspace tsconfig
+import { PROTOCOLS, normalizeProvider } from "./provider-spec.mjs";
+
+describe("provider presets", () => {
+  it("every preset produces a provider the spec accepts", () => {
+    // The preset is only useful if it saves without the user touching a field.
+    for (const preset of PRESETS) {
+      const { errors, provider } = normalizeProvider(presetDraft(preset));
+      expect(errors, `${preset.id}: ${errors.join("; ")}`).toEqual([]);
+      expect(provider.id).toBe(preset.id);
+      expect(provider.baseUrl).toBe(preset.baseUrl);
+      expect(provider.models.length).toBe(preset.models.length);
+    }
+  });
+
+  it("uses a protocol the engine actually speaks", () => {
+    const known = new Set(PROTOCOLS.map((protocol) => protocol.id));
+    for (const preset of PRESETS) {
+      expect(known.has(preset.api), `${preset.id} uses unknown protocol ${preset.api}`).toBe(true);
+    }
+  });
+
+  it("has unique ids and at least one model each", () => {
+    const ids = PRESETS.map((preset) => preset.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const preset of PRESETS) {
+      expect(preset.models.length, `${preset.id} has no models`).toBeGreaterThan(0);
+      const modelIds = preset.models.map((model) => model.id);
+      expect(new Set(modelIds).size, `${preset.id} has duplicate model ids`).toBe(modelIds.length);
+    }
+  });
+
+  /**
+   * Alibaba runs three products behind three base URLs, and their keys are
+   * indistinguishable by prefix (`sk-sp-` covers both subscription plans).
+   * Sharing a URL between presets would silently bill the wrong product.
+   */
+  it("keeps Alibaba's three products on three distinct endpoints", () => {
+    const alibaba = PRESETS.filter((preset) => preset.group === "Alibaba Cloud");
+    expect(alibaba).toHaveLength(3);
+    expect(new Set(alibaba.map((preset) => preset.baseUrl)).size).toBe(3);
+    // All three are OpenAI-compatible, so a shared URL would not fail loudly.
+    expect(new Set(alibaba.map((preset) => preset.api))).toEqual(new Set(["openai-completions"]));
+  });
+
+  it("never ships the retired DeepSeek ids", () => {
+    // deepseek-chat / deepseek-reasoner stopped working in 2026.
+    const retired = new Set(["deepseek-chat", "deepseek-reasoner"]);
+    for (const preset of PRESETS) {
+      for (const model of preset.models) {
+        expect(retired.has(model.id), `${preset.id} ships retired ${model.id}`).toBe(false);
+      }
+    }
+  });
+
+  it("keeps Anthropic base URLs free of a /v1 suffix", () => {
+    // Anthropic SDKs append /v1/messages themselves; a /v1 here yields /v1/v1.
+    for (const preset of PRESETS.filter((item) => item.api === "anthropic-messages")) {
+      expect(preset.baseUrl.endsWith("/v1"), `${preset.id}: ${preset.baseUrl}`).toBe(false);
+    }
+  });
+
+  it("groups presets for the picker without dropping any", () => {
+    const groups = presetGroups();
+    const total = groups.reduce((sum, group) => sum + group.presets.length, 0);
+    expect(total).toBe(PRESETS.length);
+    expect(groups.map((group) => group.name)).toContain("Alibaba Cloud");
+  });
+
+  it("marks a preset as taken once a provider carries its id", () => {
+    const preset = findPreset("deepseek");
+    expect(presetTaken(preset, [])).toBe(false);
+    expect(presetTaken(preset, [{ id: "deepseek" }])).toBe(true);
+    expect(presetTaken(preset, [{ id: "other" }])).toBe(false);
+    expect(presetTaken(undefined, [])).toBe(false);
+  });
+
+  it("resolves only real preset ids", () => {
+    expect(findPreset("deepseek")?.name).toBe("DeepSeek");
+    expect(findPreset("nope")).toBeUndefined();
+    expect(findPreset("__proto__")).toBeUndefined();
+  });
+});

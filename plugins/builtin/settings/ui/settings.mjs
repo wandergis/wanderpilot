@@ -13,6 +13,7 @@ import {
   bindImportPanel,
   renderImportPanel,
 } from "../../providers/ui/import-panel.mjs";
+import { findPreset, presetDraft } from "../../providers/presets.mjs";
 
 const ICONS = {
   copy: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="7" width="8" height="8" rx="1.4"/><path d="M5 12.5V5.4A1.4 1.4 0 0 1 6.4 4h7.1"/></svg>',
@@ -1170,6 +1171,7 @@ export function mount(root, api) {
           : t("providers.editTitle"),
       error: providerError,
       saving: providerSaving,
+      taken: (providers ?? []).map((provider) => provider.id),
     });
 
   /**
@@ -1456,6 +1458,18 @@ export function mount(root, api) {
       variant: "panel",
       probe: (payload) => api.services.commands.invoke("providers.probe", payload),
       onSave: () => void saveProvider(),
+      onPreset: (presetId) => {
+        // An empty id is the "custom provider" row: keep the blank form.
+        providerDraft = presetId
+          ? { ...presetDraft(findPreset(presetId)), mode: "new", presetChosen: true, preset: presetId }
+          : { ...createProviderDraft(undefined, "new"), presetChosen: true };
+        providerError = "";
+        render();
+        // The key is the only thing left to do, so land the caret there.
+        requestAnimationFrame(() => {
+          content.querySelector("[data-pe-apikey]")?.focus();
+        });
+      },
       onCancel: () => {
         providerDraft = undefined;
         providerFocusModel = "";
