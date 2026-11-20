@@ -21,9 +21,9 @@ await writeFile(join(dataDir, "settings.json"), '{"language":"zh-CN"}\n');
 
 const env = { ...process.env };
 delete env.OPENAI_API_KEY;
-delete env.PI_WORKBENCH_GATEWAY_KEY;
+delete env.WANDERPILOT_GATEWAY_KEY;
 // A remote endpoint without a key is the exact state that shows "凭据 缺失".
-env.PI_WORKBENCH_GATEWAY_URL = "https://gateway.example.com/v1";
+env.WANDERPILOT_GATEWAY_URL = "https://gateway.example.com/v1";
 
 const errors = [];
 const app = await electron.launch({
@@ -31,9 +31,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...env,
-    PI_WORKBENCH_DATA_DIR: dataDir,
-    PI_WORKBENCH_CWD: root,
-    PI_WORKBENCH_NATIVE: "off",
+    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_CWD: root,
+    WANDERPILOT_NATIVE: "off",
   },
 });
 

@@ -1,4 +1,4 @@
-import type { DiffHunk, FileDiff } from "@pi-workbench/plugin-api";
+import type { DiffHunk, FileDiff } from "@wanderpilot/plugin-api";
 
 const CONTEXT_LINES = 3;
 const MAX_LCS_CELLS = 4_000_000;

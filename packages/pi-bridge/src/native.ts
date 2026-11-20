@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { piThemeToWorkbench, type WorkbenchTheme } from "@pi-workbench/plugin-api";
+import { piThemeToWorkbench, type WorkbenchTheme } from "@wanderpilot/plugin-api";
 
 export interface NativePiResources {
   agentDir: string;

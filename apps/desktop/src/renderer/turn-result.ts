@@ -1,5 +1,5 @@
-import type { ChatItem, TurnFileSummary } from "@pi-workbench/plugin-api";
-import { referencedArtifacts } from "@pi-workbench/plugin-api/artifact-refs";
+import type { ChatItem, TurnFileSummary } from "@wanderpilot/plugin-api";
+import { referencedArtifacts } from "@wanderpilot/plugin-api/artifact-refs";
 
 export type TurnArtifactKind = "web" | "image" | "video" | "audio" | "document" | "data" | "code";
 

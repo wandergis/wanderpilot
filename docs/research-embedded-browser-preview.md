@@ -1,6 +1,6 @@
 # Embedded browser preview in a narrow panel — research
 
-Research for Pi Workbench (Electron 43.3.0). Empirical measurements were taken on the
+Research for WanderPilot (Electron 43.3.0). Empirical measurements were taken on the
 installed Electron 43.3.0 / macOS (Retina, DPR 2) in a 400×700 BrowserWindow.
 
 ---
@@ -289,7 +289,7 @@ from the products' well-documented breakpoint model, not a fetched quote.)
 
 ---
 
-## 5. Recommendation for Pi Workbench
+## 5. Recommendation for WanderPilot
 
 A preview panel needs **both modes**, because they answer different questions:
 

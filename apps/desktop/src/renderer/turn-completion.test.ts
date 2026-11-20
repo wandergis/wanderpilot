@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChatItem } from "@pi-workbench/plugin-api";
+import type { ChatItem } from "@wanderpilot/plugin-api";
 import { interruptedTurns } from "./turn-completion";
 
 const user = (id: string, extra: Record<string, unknown> = {}): ChatItem => ({

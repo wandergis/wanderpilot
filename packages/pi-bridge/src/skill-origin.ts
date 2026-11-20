@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import type { SkillOrigin } from "@pi-workbench/plugin-api";
+import type { SkillOrigin } from "@wanderpilot/plugin-api";
 
 /**
  * Classifies a skill by the root it was found under. Pi reports every local

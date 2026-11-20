@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PluginToolCall, PluginToolOutcome } from "@pi-workbench/plugin-api";
-import type { PluginToolMiddlewareContribution } from "@pi-workbench/plugin-host";
+import type { PluginToolCall, PluginToolOutcome } from "@wanderpilot/plugin-api";
+import type { PluginToolMiddlewareContribution } from "@wanderpilot/plugin-host";
 import { middlewareMatches, runToolMiddlewareAfter, runToolMiddlewareBefore } from "./tool-middleware";
 
 const call: PluginToolCall = {

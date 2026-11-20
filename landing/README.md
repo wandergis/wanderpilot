@@ -1,6 +1,6 @@
 # Landing page
 
-Single-file marketing page for Pi Workbench, built from `README.md`.
+Single-file marketing page for WanderPilot, built from `README.md`.
 
 ```bash
 open landing/index.html          # works straight from the filesystem

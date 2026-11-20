@@ -1,4 +1,4 @@
-import type { PiCommandInfo } from "@pi-workbench/plugin-api";
+import type { PiCommandInfo } from "@wanderpilot/plugin-api";
 
 /**
  * Pi ships these interactive slash commands, but they are intentionally not

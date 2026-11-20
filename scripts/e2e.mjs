@@ -83,10 +83,10 @@ let app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    PI_WORKBENCH_DATA_DIR: dataDir,
-    PI_WORKBENCH_EXPORT_DIR: join(dataDir, "exports"),
-    PI_WORKBENCH_CWD: root,
-    PI_WORKBENCH_NATIVE: "off",
+    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_EXPORT_DIR: join(dataDir, "exports"),
+    WANDERPILOT_CWD: root,
+    WANDERPILOT_NATIVE: "off",
     OPENAI_BASE_URL: process.env.OPENAI_BASE_URL ?? "http://127.0.0.1:3425/v1",
     OPENAI_API_KEY: process.env.OPENAI_API_KEY ?? "magpie",
   },
@@ -717,7 +717,7 @@ try {
   await page.waitForSelector('[data-pw-ui="files"] .f-md h1', { timeout: 10_000 });
   assert.equal(
     await page.locator('[data-pw-ui="files"] .f-md h1').first().innerText(),
-    "Pi Workbench",
+    "WanderPilot",
     "markdown preview renders the document heading",
   );
   assert(
@@ -1472,7 +1472,7 @@ try {
   const settingsSections = await page
     .locator('[data-pw-ui="settings"] [data-section]')
     .allInnerTexts();
-  // Runtime is only hidden when internals are hidden (`PI_WORKBENCH_HIDE_INTERNALS=1`
+  // Runtime is only hidden when internals are hidden (`WANDERPILOT_HIDE_INTERNALS=1`
   // or a packaged build), which this run is neither.
   assert.equal(settingsSections.length, 7, "settings exposes seven sections in a dev build");
   await screenshot("15-settings-general.png");
@@ -2386,10 +2386,10 @@ try {
     cwd: root,
     env: {
       ...process.env,
-      PI_WORKBENCH_DATA_DIR: dataDir,
-      PI_WORKBENCH_EXPORT_DIR: join(dataDir, "exports"),
-      PI_WORKBENCH_CWD: root,
-      PI_WORKBENCH_NATIVE: "off",
+      WANDERPILOT_DATA_DIR: dataDir,
+      WANDERPILOT_EXPORT_DIR: join(dataDir, "exports"),
+      WANDERPILOT_CWD: root,
+      WANDERPILOT_NATIVE: "off",
       OPENAI_BASE_URL: process.env.OPENAI_BASE_URL ?? "http://127.0.0.1:3425/v1",
       OPENAI_API_KEY: process.env.OPENAI_API_KEY ?? "magpie",
     },

@@ -4,12 +4,12 @@ const LOCAL_DEFAULT_KEY = "magpie";
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "0.0.0.0", "[::1]", "::1"]);
 
 const gatewayUrl = () =>
-  process.env.PI_WORKBENCH_GATEWAY_URL ||
+  process.env.WANDERPILOT_GATEWAY_URL ||
   process.env.OPENAI_BASE_URL ||
   "http://127.0.0.1:3425/v1";
 
 const envKey = () =>
-  (process.env.PI_WORKBENCH_GATEWAY_KEY || process.env.OPENAI_API_KEY || "").trim();
+  (process.env.WANDERPILOT_GATEWAY_KEY || process.env.OPENAI_API_KEY || "").trim();
 
 /** A slow gateway may not delay the rest of startup past this. */
 const REGISTER_DEADLINE_MS = 4000;
@@ -73,7 +73,7 @@ export async function activate(ctx) {
   const bundledGateway = shouldRegisterBundledGateway({
     packaged: process.defaultApp !== true,
     explicitUrl: Boolean(
-      process.env.PI_WORKBENCH_GATEWAY_URL || process.env.OPENAI_BASE_URL,
+      process.env.WANDERPILOT_GATEWAY_URL || process.env.OPENAI_BASE_URL,
     ),
   });
   let saved = "";

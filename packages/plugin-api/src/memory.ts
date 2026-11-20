@@ -107,7 +107,7 @@ export const MEMORY_GLOBAL_MAX_CHARS = 4_000;
 export const MEMORY_PROJECT_MAX_CHARS = 8_000;
 export const MEMORY_MAX_ENTRIES = 200;
 
-const MEMORY_FILE_HEADER = `# Pi Workbench memory
+const MEMORY_FILE_HEADER = `# WanderPilot memory
 <!-- Managed by the Memory plugin. One fact per line; the panel rewrites this file. -->
 `;
 

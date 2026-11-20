@@ -1,9 +1,9 @@
 ---
 name: plugin-development
-description: Build, extend, debug and publish Pi Workbench plugins. Use when the user asks to add or change a workbench capability (command, panel, tool, provider, theme, skill, menu, file/artifact renderer), create a plugin from scratch, fix a plugin that fails to load, or package an extension for others to install.
+description: Build, extend, debug and publish WanderPilot plugins. Use when the user asks to add or change a workbench capability (command, panel, tool, provider, theme, skill, menu, file/artifact renderer), create a plugin from scratch, fix a plugin that fails to load, or package an extension for others to install.
 ---
 
-# Pi Workbench 插件开发
+# WanderPilot 插件开发
 
 工作台的能力通过插件扩展。插件是应用数据目录下的一个独立文件夹，不改应用源码，也不
 依赖应用内部的构建脚本。本技能只讲插件契约与开发流程；字段细节以
@@ -39,7 +39,7 @@ description: Build, extend, debug and publish Pi Workbench plugins. Use when the
 ## 2. 放哪里
 
 安装后的插件位于应用数据目录的 `plugins/<id>/`。macOS 默认是
-`~/Library/Application Support/Pi Workbench/workbench/plugins/<id>/`。
+`~/Library/Application Support/WanderPilot/workbench/plugins/<id>/`。
 
 开发时可以直接把文件夹放进去，也可以走 Customize → Plugins → Add plugin 选择目录。
 启停、安装、卸载都是热插拔，不需要重启应用。插件目录内的入口、主题和技能路径必须是

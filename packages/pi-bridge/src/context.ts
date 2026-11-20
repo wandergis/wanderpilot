@@ -1,4 +1,4 @@
-import type { ContextDocument, PromptImage } from "@pi-workbench/plugin-api";
+import type { ContextDocument, PromptImage } from "@wanderpilot/plugin-api";
 
 const CONTEXT_OPEN = "<workbench-context>";
 const CONTEXT_CLOSE = "</workbench-context>";

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { ChatBlockMatch, ChatBlockModule, ChatItem } from "@pi-workbench/plugin-api";
+import type { ChatBlockMatch, ChatBlockModule, ChatItem } from "@wanderpilot/plugin-api";
 import { loadChatBlock } from "../chat-blocks";
 import type { PluginRuntime } from "../plugin-runtime";
 import { useI18n } from "../i18n";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChatItem, PluginSnapshot } from "@pi-workbench/plugin-api";
+import type { ChatItem, PluginSnapshot } from "@wanderpilot/plugin-api";
 import { groupConversation } from "../chat-grouping";
 
 const plugins: PluginSnapshot[] = [];

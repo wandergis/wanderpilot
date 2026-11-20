@@ -1,4 +1,4 @@
-import type { SubagentRun } from "@pi-workbench/plugin-api";
+import type { SubagentRun } from "@wanderpilot/plugin-api";
 
 const TERMINAL = new Set(["completed", "failed", "stopped"]);
 const MAX_RUNS = 16;

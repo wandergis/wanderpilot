@@ -23,9 +23,9 @@ async function launch(name, env) {
     cwd: root,
     env: {
       ...process.env,
-      PI_WORKBENCH_DATA_DIR: dataDir,
-      PI_WORKBENCH_CWD: root,
-      PI_WORKBENCH_NATIVE: "off",
+      WANDERPILOT_DATA_DIR: dataDir,
+      WANDERPILOT_CWD: root,
+      WANDERPILOT_NATIVE: "off",
       ...env,
     },
   });
@@ -41,7 +41,7 @@ async function launch(name, env) {
   return { app, page, invoke };
 }
 
-const shipped = await launch("distribution-shipped", { PI_WORKBENCH_HIDE_INTERNALS: "1" });
+const shipped = await launch("distribution-shipped", { WANDERPILOT_HIDE_INTERNALS: "1" });
 try {
   const { page, invoke } = shipped;
   const settings = await invoke("settings:get");

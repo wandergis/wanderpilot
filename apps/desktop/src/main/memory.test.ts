@@ -50,7 +50,7 @@ describe("MemoryStore", () => {
   it("persists a readable Markdown file", async () => {
     await store.add({ scope: "project", text: "Keep the UI dense." }, workspaceA, on);
     const file = await readFile(store.projectPath(workspaceA), "utf8");
-    expect(file).toContain("# Pi Workbench memory");
+    expect(file).toContain("# WanderPilot memory");
     expect(file).toContain("- Keep the UI dense. <!-- id: m_");
   });
 

@@ -19,7 +19,7 @@ import { invoke } from "../bridge";
 import { ImageLightbox, type LightboxItem } from "./ImageLightbox";
 import { imageFileActions } from "./image-actions";
 import type { TurnArtifact, TurnResult } from "../turn-result";
-import type { TurnFileSummary } from "@pi-workbench/plugin-api";
+import type { TurnFileSummary } from "@wanderpilot/plugin-api";
 
 const MAX_ROWS = 4;
 

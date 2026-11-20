@@ -1,4 +1,4 @@
-import type { ChatItem } from "@pi-workbench/plugin-api";
+import type { ChatItem } from "@wanderpilot/plugin-api";
 
 export function browserScreenshotPath(item: ChatItem): string | undefined {
   if (item.kind !== "tool" || item.name !== "browser_screenshot") return undefined;

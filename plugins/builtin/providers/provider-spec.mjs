@@ -5,7 +5,7 @@
 import {
   isProviderIcon,
   matchProviderBrand,
-} from "@pi-workbench/plugin-api/provider-brands";
+} from "@wanderpilot/plugin-api/provider-brands";
 
 export const PROTOCOLS = [
   {

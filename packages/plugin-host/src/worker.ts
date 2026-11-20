@@ -6,7 +6,7 @@ import type {
   PluginManifest,
   ProviderContribution,
   Locale,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 
 /** Tool metadata a worker can send without the non-cloneable execute function. */
 export type PluginWorkerTool = Omit<AgentToolDefinition, "execute">;

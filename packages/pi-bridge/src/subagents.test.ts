@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SubagentRun } from "@pi-workbench/plugin-api";
+import type { SubagentRun } from "@wanderpilot/plugin-api";
 import { reduceSubagentEvent, subagentSignature, trimSubagentRuns } from "./subagents";
 
 const created = (now: number): SubagentRun[] =>

@@ -13,7 +13,7 @@ Regenerate with `pnpm icons:app`.
 - **Emotion** — quiet and ready, not cheerful.
 
 `>` is the product's real gesture: the app is a shell around a coding agent, and every session
-starts with a prompt. The name "Pi Workbench" is deliberately absent — Pi is the harness, not the
+starts with a prompt. The name "WanderPilot" is deliberately absent — Pi is the harness, not the
 product identity — so a π glyph was rejected before the first sketch.
 
 ## Construction

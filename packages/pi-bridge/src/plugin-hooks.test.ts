@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PluginHookName } from "@pi-workbench/plugin-api";
-import type { PluginHookContribution } from "@pi-workbench/plugin-host";
+import type { PluginHookName } from "@wanderpilot/plugin-api";
+import type { PluginHookContribution } from "@wanderpilot/plugin-host";
 import {
   collectContextInjections,
   collectProviderHeaders,

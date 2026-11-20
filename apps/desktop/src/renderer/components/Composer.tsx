@@ -27,7 +27,7 @@ import type {
   PluginSnapshot,
   PromptImage,
   WorkbenchSnapshot,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { invoke } from "../bridge";
 import { FileTypeIcon } from "../file-icons";
 import { ProviderBrandMark } from "./ProviderBrandMark";

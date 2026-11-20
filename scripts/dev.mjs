@@ -17,7 +17,7 @@ const electronVersion = JSON.parse(
  */
 function ensureRuntime() {
   const runtimeRoot = join(root, ".workbench", "runtime");
-  const appPath = join(runtimeRoot, "Pi Workbench.app");
+  const appPath = join(runtimeRoot, "WanderPilot.app");
   const stampPath = join(runtimeRoot, "stamp.json");
   const infoPath = join(appPath, "Contents", "Info.plist");
   const stamp = existsSync(stampPath)
@@ -27,7 +27,7 @@ function ensureRuntime() {
   if (!existsSync(appPath) || stamp?.electronVersion !== electronVersion) {
     mkdirSync(runtimeRoot, { recursive: true });
     rmSync(appPath, { recursive: true, force: true });
-    console.log(`[dev] preparing Pi Workbench dev runtime (Electron ${electronVersion})`);
+    console.log(`[dev] preparing WanderPilot dev runtime (Electron ${electronVersion})`);
     const copied = spawnSync(
       "cp",
       ["-cR", join(electronDir, "dist", "Electron.app"), appPath],
@@ -39,7 +39,7 @@ function ensureRuntime() {
       });
     }
     for (const key of ["CFBundleName", "CFBundleDisplayName"]) {
-      spawnSync("/usr/libexec/PlistBuddy", ["-c", `Set :${key} "Pi Workbench"`, infoPath], {
+      spawnSync("/usr/libexec/PlistBuddy", ["-c", `Set :${key} "WanderPilot"`, infoPath], {
         stdio: "inherit",
       });
     }
@@ -59,7 +59,7 @@ function ensureRuntime() {
 }
 
 const electronExecPath = process.platform === "darwin" ? ensureRuntime() : undefined;
-const child = spawn("pnpm", ["--filter", "@pi-workbench/desktop", "dev"], {
+const child = spawn("pnpm", ["--filter", "@wanderpilot/desktop", "dev"], {
   cwd: root,
   stdio: "inherit",
   env: electronExecPath ? { ...process.env, ELECTRON_EXEC_PATH: electronExecPath } : process.env,

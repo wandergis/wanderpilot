@@ -18,7 +18,7 @@ import type {
   SkillMarketInstallInput,
   SkillMarketInstallResult,
   SkillMarketItem,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 
 /**
  * skills.sh publishes an unauthenticated search endpoint used by its own site.
@@ -187,7 +187,7 @@ export async function searchSkillsMarket(query: string, limit = 30): Promise<Ski
   const response = await fetch(
     `${SEARCH_URL}?q=${encodeURIComponent(needle)}&limit=${size}`,
     {
-      headers: { accept: "application/json", "user-agent": "pi-workbench" },
+      headers: { accept: "application/json", "user-agent": "wanderpilot" },
       signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     },
   );
@@ -213,7 +213,7 @@ async function downloadArchive(
   for (const ref of ["HEAD", "main", "master"]) {
     try {
       const response = await fetch(`${CODELOAD_URL}/${owner}/${repo}/tar.gz/${ref}`, {
-        headers: { "user-agent": "pi-workbench" },
+        headers: { "user-agent": "wanderpilot" },
         signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
       });
       if (!response.ok) continue;
@@ -504,7 +504,7 @@ export async function checkSkillMarketUpdates(
     try {
       const response = await fetch(`${CODELOAD_URL}/${source}/tar.gz/HEAD`, {
         method: "HEAD",
-        headers: { "user-agent": "pi-workbench" },
+        headers: { "user-agent": "wanderpilot" },
         signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
       });
       if (!response.ok) {

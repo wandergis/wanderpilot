@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "apiVersion": "1.0",
   "description": "%description%",
-  "author": "Pi Workbench",
+  "author": "WanderPilot",
   "main": "main.mjs",
   "contributes": {
     "ui": [

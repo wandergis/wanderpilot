@@ -15,9 +15,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    PI_WORKBENCH_DATA_DIR: dataDir,
-    PI_WORKBENCH_CWD: root,
-    PI_WORKBENCH_NATIVE: "off",
+    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_CWD: root,
+    WANDERPILOT_NATIVE: "off",
   },
 });
 
@@ -116,7 +116,7 @@ try {
 
   await page.locator('.mw-instr-row[data-scope="project"]').click();
   await page.waitForFunction(
-    () => document.querySelector(".mw-view-text.mono")?.textContent?.includes("Pi Workbench"),
+    () => document.querySelector(".mw-view-text.mono")?.textContent?.includes("WanderPilot"),
     undefined,
     { timeout: 15_000 },
   );

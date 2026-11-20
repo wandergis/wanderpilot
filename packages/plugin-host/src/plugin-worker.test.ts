@@ -7,7 +7,7 @@ import type {
   PluginWorkerFactoryOptions,
   PluginWorkerToolContext,
 } from "./worker";
-import type { AgentToolResult, CommandResult } from "@pi-workbench/plugin-api";
+import type { AgentToolResult, CommandResult } from "@wanderpilot/plugin-api";
 
 const root = resolve(import.meta.dirname, "..", "..", "..");
 const cleanups: Array<() => Promise<void>> = [];

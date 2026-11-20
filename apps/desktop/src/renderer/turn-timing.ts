@@ -1,4 +1,4 @@
-import type { ChatItem, Locale } from "@pi-workbench/plugin-api";
+import type { ChatItem, Locale } from "@wanderpilot/plugin-api";
 
 function isVisibleAssistant(item: ChatItem): boolean {
   return item.kind === "assistant" && Boolean(item.text || item.thinking || item.error);

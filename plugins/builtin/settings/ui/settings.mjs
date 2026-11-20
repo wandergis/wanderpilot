@@ -2155,14 +2155,14 @@ export function mount(root, api) {
       ${head(t("settings.about.title"), t("settings.about.desc"))}
       <div class="set-block">
         <div class="about-author">
-          <img class="about-avatar" src="piw-plugin://builtin.settings/assets/author.jpg" alt="WanderGIS" width="52" height="52" />
+          <img class="about-avatar" src="wander-plugin://builtin.settings/assets/author.jpg" alt="WanderGIS" width="52" height="52" />
           <div class="about-sign">
             <span class="about-name">${escapeHtml(distribution.author)}</span>
             <span class="about-role">${t("settings.author")}</span>
           </div>
         </div>
         <dl class="set-rows">
-          ${row(t("settings.app"), `Pi Workbench ${data.appVersion ?? "0.1.0"}`)}
+          ${row(t("settings.app"), `WanderPilot ${data.appVersion ?? "0.1.0"}`)}
           ${
             internal
               ? ""

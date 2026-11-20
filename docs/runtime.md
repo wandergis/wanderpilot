@@ -1,6 +1,6 @@
 # Runtime Dependencies
 
-Pi Workbench runs the agent in-process, but a few capabilities still shell out to external
+WanderPilot runs the agent in-process, but a few capabilities still shell out to external
 commands. This document explains which ones, what ships with the app, and how the app finds the
 rest.
 
@@ -91,4 +91,4 @@ RUNTIME DEPS PASS
 ```
 
 In the packaged app the same data is available from Settings → Runtime; the bundled directory is
-`Pi Workbench.app/Contents/Resources/runtime/bin`.
+`WanderPilot.app/Contents/Resources/runtime/bin`.

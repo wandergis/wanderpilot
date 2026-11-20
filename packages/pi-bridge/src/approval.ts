@@ -1,4 +1,4 @@
-import type { ApprovalDecision } from "@pi-workbench/plugin-api";
+import type { ApprovalDecision } from "@wanderpilot/plugin-api";
 import { classifyDangerousCommand, type DangerousCommandMatch } from "./dangerous-command";
 
 export interface ApprovalResolution {

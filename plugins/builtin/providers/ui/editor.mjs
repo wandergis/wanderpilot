@@ -12,7 +12,7 @@ import {
   PROVIDER_BRANDS,
   matchProviderBrand,
   providerBrandSvg,
-} from "@pi-workbench/plugin-api/provider-brands";
+} from "@wanderpilot/plugin-api/provider-brands";
 import { findPreset, presetDraft, presetGroups } from "../presets.mjs";
 
 const EYE =

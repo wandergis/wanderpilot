@@ -12,9 +12,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    PI_WORKBENCH_DATA_DIR: join(root, ".workbench", "tooltip-data"),
-    PI_WORKBENCH_CWD: root,
-    PI_WORKBENCH_NATIVE: "off",
+    WANDERPILOT_DATA_DIR: join(root, ".workbench", "tooltip-data"),
+    WANDERPILOT_CWD: root,
+    WANDERPILOT_NATIVE: "off",
   },
 });
 

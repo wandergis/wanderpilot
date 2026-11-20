@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_THEME_ID, parseWorkbenchTheme } from "@pi-workbench/plugin-api";
+import { DEFAULT_THEME_ID, parseWorkbenchTheme } from "@wanderpilot/plugin-api";
 
 const themesDir = join(import.meta.dirname, "themes");
 const curatedDir = join(themesDir, "curated");

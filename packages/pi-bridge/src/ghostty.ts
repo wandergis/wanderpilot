@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { WorkbenchTheme } from "@pi-workbench/plugin-api";
+import type { WorkbenchTheme } from "@wanderpilot/plugin-api";
 
 /**
  * Ghostty theme files are plain `key = value` documents with a 16-color ANSI

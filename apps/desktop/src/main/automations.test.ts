@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Automation } from "@pi-workbench/plugin-api";
+import type { Automation } from "@wanderpilot/plugin-api";
 import {
   AutomationService,
   describeSchedule,

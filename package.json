@@ -1,5 +1,5 @@
 {
-  "name": "pi-bot-buddy",
+  "name": "wanderpilot",
   "private": true,
   "version": "0.1.0",
   "description": "A plugin-first desktop workbench for the Pi coding agent.",
@@ -18,7 +18,7 @@
   },
   "scripts": {
     "dev": "pnpm build:plugins && node scripts/dev.mjs",
-    "dev:hidden": "pnpm build:plugins && PI_WORKBENCH_HIDE_INTERNALS=1 node scripts/dev.mjs",
+    "dev:hidden": "pnpm build:plugins && WANDERPILOT_HIDE_INTERNALS=1 node scripts/dev.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint packages/plugin-api/src packages/plugin-host/src packages/pi-bridge/src apps/desktop/src scripts",
     "test": "vitest run",
@@ -29,10 +29,10 @@
     "build:plugins": "pnpm icons:providers && node scripts/build-plugins.mjs",
     "fetch:tools": "node scripts/fetch-tools.mjs",
     "rebuild:native": "electron-rebuild -f -w node-pty --version 43.3.0",
-    "build": "pnpm typecheck && pnpm build:plugins && pnpm --filter @pi-workbench/desktop build",
+    "build": "pnpm typecheck && pnpm build:plugins && pnpm --filter @wanderpilot/desktop build",
     "package": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/package.mjs",
     "dist": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/obfuscate.mjs && node scripts/dist.mjs",
-    "dist:fast": "PI_WORKBENCH_SKIP_OBFUSCATE=1 pnpm dist",
+    "dist:fast": "WANDERPILOT_SKIP_OBFUSCATE=1 pnpm dist",
     "dist:encrypted": "pnpm dist && node scripts/encrypt-dmg.mjs",
     "headless:pi": "tsx scripts/headless-pi.ts",
     "e2e": "node scripts/e2e.mjs"
@@ -61,7 +61,7 @@
     "@ff-labs/pi-fff": "0.11.0",
     "@juicesharp/rpiv-ask-user-question": "2.15.0",
     "@juicesharp/rpiv-todo": "2.15.0",
-    "@pi-workbench/plugin-api": "workspace:*",
+    "@wanderpilot/plugin-api": "workspace:*",
     "@pierre/diffs": "^1.6.4",
     "@pierre/trees": "^1.0.0",
     "@pierre/words": "0.2.2",
@@ -76,8 +76,8 @@
     "typebox": "1.3.27"
   },
   "build": {
-    "appId": "dev.piworkbench.app",
-    "productName": "Pi Workbench",
+    "appId": "dev.wanderpilot.app",
+    "productName": "WanderPilot",
     "directories": {
       "output": "release"
     },
@@ -126,11 +126,11 @@
     "mac": {
       "category": "public.app-category.developer-tools",
       "icon": "build/icon.icns",
-    "electronLanguages": [
-      "en",
-      "zh_CN",
-      "zh_TW"
-    ],
+      "electronLanguages": [
+        "en",
+        "zh_CN",
+        "zh_TW"
+      ],
       "target": [
         "dir",
         "dmg"

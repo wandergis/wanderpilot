@@ -17,15 +17,15 @@ interface SeedableSettings {
 }
 
 /**
- * Focused test launches always point `PI_WORKBENCH_DATA_DIR` at a throwaway
+ * Focused test launches always point `WANDERPILOT_DATA_DIR` at a throwaway
  * profile, so they must not start a remote MCP connection. Developers can opt
  * in explicitly, and packaged installs have no override at all.
  */
 export function mcpDefaultsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const mode = env.PI_WORKBENCH_MCP_DEFAULTS;
+  const mode = env.WANDERPILOT_MCP_DEFAULTS;
   if (mode === "off") return false;
   if (mode === "force") return true;
-  return !env.PI_WORKBENCH_DATA_DIR;
+  return !env.WANDERPILOT_DATA_DIR;
 }
 
 /**

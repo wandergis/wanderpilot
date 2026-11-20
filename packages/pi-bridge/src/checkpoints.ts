@@ -1,4 +1,4 @@
-import type { ChatItem, TurnFileSummary } from "@pi-workbench/plugin-api";
+import type { ChatItem, TurnFileSummary } from "@wanderpilot/plugin-api";
 import { createFileDiff } from "./diff";
 
 export interface TurnFileSnapshot {

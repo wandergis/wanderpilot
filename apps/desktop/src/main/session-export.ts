@@ -66,7 +66,7 @@ export function renderSessionMarkdown(raw: string, fallbackTitle = "Pi session")
   }
 
   const title = (name || firstUser || fallbackTitle).replaceAll(/\s+/g, " ").trim().slice(0, 80);
-  const header = [`# ${title}`, "", `_Exported ${received} from Pi Workbench._`];
+  const header = [`# ${title}`, "", `_Exported ${received} from WanderPilot._`];
   return {
     title,
     markdown: `${[...header, "", ...blocks].join("\n\n")}\n`,

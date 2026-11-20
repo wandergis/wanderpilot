@@ -50,7 +50,7 @@ await writeFile(sessionFile, `${lines.map((line) => JSON.stringify(line)).join("
 const app = await electron.launch({
   args: [join(root, "apps", "desktop")],
   cwd: root,
-  env: { ...process.env, PI_WORKBENCH_DATA_DIR: dataDir, PI_WORKBENCH_CWD: root, PI_WORKBENCH_NATIVE: "off", OPENAI_API_KEY: "magpie", OPENAI_BASE_URL: "http://127.0.0.1:3425/v1" },
+  env: { ...process.env, WANDERPILOT_DATA_DIR: dataDir, WANDERPILOT_CWD: root, WANDERPILOT_NATIVE: "off", OPENAI_API_KEY: "magpie", OPENAI_BASE_URL: "http://127.0.0.1:3425/v1" },
 });
 
 try {

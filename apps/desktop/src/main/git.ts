@@ -12,7 +12,7 @@ import type {
   SubmoduleInfo,
   WorktreeAddOptions,
   WorktreeInfo,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 
 const exec = promisify(execFile);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChatItem, TokenUsage } from "@pi-workbench/plugin-api";
+import type { ChatItem, TokenUsage } from "@wanderpilot/plugin-api";
 import { isFinalAssistantText, turnUsage } from "./turn-usage";
 
 const usage = (totalTokens: number, input: number, output: number): TokenUsage => ({

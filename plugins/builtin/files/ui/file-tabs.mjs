@@ -5,7 +5,7 @@
  * an unsaved draft. Everything here is DOM-free and unit tested; the UI only
  * maps these records onto buttons and a preview body.
  *
- * @typedef {import("@pi-workbench/plugin-api").FilePreview} FilePreview
+ * @typedef {import("@wanderpilot/plugin-api").FilePreview} FilePreview
  *
  * @typedef {object} FileTab
  * @property {string} id

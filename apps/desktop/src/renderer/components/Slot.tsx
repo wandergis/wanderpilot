@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ListChecks, ListTree, Maximize2, Minimize2, X } from "lucide-react";
-import type { PluginSnapshot } from "@pi-workbench/plugin-api";
+import type { PluginSnapshot } from "@wanderpilot/plugin-api";
 import type { PluginRuntime } from "../plugin-runtime";
 import { useT } from "../i18n";
 
@@ -48,7 +48,7 @@ export function PluginMount({
     element.innerHTML = "";
     setError(undefined);
 
-    const url = `piw-plugin://${plugin.id}/${contribution.entry}?v=${encodeURIComponent(
+    const url = `wander-plugin://${plugin.id}/${contribution.entry}?v=${encodeURIComponent(
       `${plugin.version}-${plugin.dir}`,
     )}`;
 

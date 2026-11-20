@@ -1,4 +1,4 @@
-import type { SessionConflict } from "@pi-workbench/plugin-api";
+import type { SessionConflict } from "@wanderpilot/plugin-api";
 
 export interface ConflictParticipant {
   sessionId: string;

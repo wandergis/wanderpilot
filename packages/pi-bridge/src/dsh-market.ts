@@ -8,7 +8,7 @@ import type {
   DshMarketPage,
   DshMarketQuery,
   DshMarketText,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { inspectDshPackage, type DshImportItem } from "./dsh-import";
 
 /**
@@ -140,7 +140,7 @@ export function isSafeTarballEntry(line: string): boolean {
 
 async function fetchJson(url: string, timeoutMs: number): Promise<unknown> {
   const response = await fetch(url, {
-    headers: { accept: "application/json", "user-agent": "pi-workbench" },
+    headers: { accept: "application/json", "user-agent": "wanderpilot" },
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
@@ -287,7 +287,7 @@ async function ensurePackage(
   const dir = join(slugDir, metadata.version);
   if (existsSync(join(dir, "package.json"))) return dir;
   const response = await fetch(metadata.tarball, {
-    headers: { "user-agent": "pi-workbench" },
+    headers: { "user-agent": "wanderpilot" },
     signal: AbortSignal.timeout(PACKAGE_TIMEOUT_MS),
   });
   if (!response.ok) return undefined;

@@ -44,7 +44,7 @@ import {
   type PluginToolOutcome,
   type ProviderContribution,
   type WorkbenchTheme,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { ThemeRegistry, defaultTheme } from "./theme-registry";
 import type { PluginWorker, PluginWorkerFactory } from "./worker";
 

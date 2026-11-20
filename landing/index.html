@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0d0c">
-<title>Pi Workbench: a plugin-first workbench for the Pi coding agent</title>
-<meta name="description" content="Pi Workbench hosts the Pi coding agent in Electron and surrounds it with reviewable diffs, a file editor, a sandboxed browser, persistent shells and a plugin runtime. Local only.">
+<title>WanderPilot: a plugin-first workbench for the Pi coding agent</title>
+<meta name="description" content="WanderPilot hosts the Pi coding agent in Electron and surrounds it with reviewable diffs, a file editor, a sandboxed browser, persistent shells and a plugin runtime. Local only.">
 <link rel="icon" href="../build/icon.png">
 <style>
 :root {
@@ -1247,13 +1247,13 @@ td:first-child {
 
 <header class="nav">
   <div class="wrap nav-inner">
-    <a class="brand" href="#top" aria-label="Pi Workbench">
+    <a class="brand" href="#top" aria-label="WanderPilot">
       <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="square" aria-hidden="true">
         <path d="M4 4h16v16H4z"/>
         <path class="mark-ember" d="M8 8h8v8H8z" stroke="currentColor"/>
         <path d="M4 12h4M16 12h4M12 4v4M12 16v4"/>
       </svg>
-      <span>Pi Workbench</span>
+      <span>WanderPilot</span>
     </a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#frame"><span class="en">Frame</span><span class="zh">结构</span></a>
@@ -1302,7 +1302,7 @@ td:first-child {
           <span class="cap-id">01-default-theme</span>
         </div>
         <div class="shot shot-cut">
-          <img src="../docs/evidence/01-default-theme.png" width="2960" height="1880" alt="Pi Workbench with the GitHub Light theme: activity rail, session sidebar, conversation with recent sessions, and overview inspector.">
+          <img src="../docs/evidence/01-default-theme.png" width="2960" height="1880" alt="WanderPilot with the GitHub Light theme: activity rail, session sidebar, conversation with recent sessions, and overview inspector.">
         </div>
       </figure>
     </div>
@@ -1904,9 +1904,9 @@ pnpm dev</code></pre>
             <tbody>
               <tr><td>OPENAI_BASE_URL</td><td><span class="en">Gateway base URL</span><span class="zh">网关地址</span></td></tr>
               <tr><td>OPENAI_API_KEY</td><td><span class="en">Gateway key</span><span class="zh">网关密钥</span></td></tr>
-              <tr><td>PI_WORKBENCH_CWD</td><td><span class="en">Workspace shown to Pi</span><span class="zh">交给 Pi 的工作区</span></td></tr>
-              <tr><td>PI_WORKBENCH_DATA_DIR</td><td><span class="en">App-private data directory</span><span class="zh">应用私有数据目录</span></td></tr>
-              <tr><td>PI_WORKBENCH_NATIVE=off</td><td><span class="en">Skip ~/.pi and ~/.agents discovery for isolated tests</span><span class="zh">跳过 ~/.pi 与 ~/.agents 发现，便于隔离测试</span></td></tr>
+              <tr><td>WANDERPILOT_CWD</td><td><span class="en">Workspace shown to Pi</span><span class="zh">交给 Pi 的工作区</span></td></tr>
+              <tr><td>WANDERPILOT_DATA_DIR</td><td><span class="en">App-private data directory</span><span class="zh">应用私有数据目录</span></td></tr>
+              <tr><td>WANDERPILOT_NATIVE=off</td><td><span class="en">Skip ~/.pi and ~/.agents discovery for isolated tests</span><span class="zh">跳过 ~/.pi 与 ~/.agents 发现，便于隔离测试</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -1935,7 +1935,7 @@ pnpm dev</code></pre>
           <path d="M4 12h4M16 12h4M12 4v4M12 16v4"/>
         </svg>
         <div>
-          <strong>Pi Workbench</strong>
+          <strong>WanderPilot</strong>
           <p>
             <span class="en">A plugin-first desktop workbench for the Pi coding agent. Local git only; nothing is pushed to a public host.</span>
             <span class="zh">面向 Pi 编码代理的插件优先桌面工作台。只做本地 git，不往公网托管推送。</span>

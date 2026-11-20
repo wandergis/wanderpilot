@@ -48,9 +48,9 @@ import {
   type PiEngineState,
   type PiUiEvent,
   type PromptInput,
-} from "@pi-workbench/pi-bridge";
-import { referencedArtifacts } from "@pi-workbench/plugin-api/artifact-refs";
-import { PluginHost } from "@pi-workbench/plugin-host";
+} from "@wanderpilot/pi-bridge";
+import { referencedArtifacts } from "@wanderpilot/plugin-api/artifact-refs";
+import { PluginHost } from "@wanderpilot/plugin-host";
 import { inspectRuntimeCached, preparedRuntimePaths } from "./runtime";
 import { ensureMcpFileCredentialStore } from "./mcp-credentials";
 import { createSecretStore, type SecretStore } from "./secrets";
@@ -98,14 +98,14 @@ import type {
   WorktreeAddOptions,
   WorktreeInfo,
   WorktreeResult,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import {
   EMERGENCY_THEME,
   matchGlob,
   PLUGIN_API_VERSION,
   resolveLocale,
   satisfiesVersion,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import type { BootstrapPayload, UiPromptRequest, WorkbenchEvent } from "../shared/ipc";
 import { collectWorkspacePaths } from "./workspace-tree";
 import { buildProjects, type ProjectRow } from "./workspace";
@@ -252,7 +252,7 @@ const TEXT_EXTENSIONS = new Set([
 const IGNORED_DIRS = new Set(["node_modules", ".git", "out", "dist", "release", ".deploy"]);
 /** Idle background engines keep their Pi session warm this long before disposal. */
 const BACKGROUND_ENGINE_TTL = 30 * 60_000;
-const MEMORY_CAPTURE_DELAY = Number(process.env.PI_WORKBENCH_MEMORY_DELAY_MS ?? 15_000);
+const MEMORY_CAPTURE_DELAY = Number(process.env.WANDERPILOT_MEMORY_DELAY_MS ?? 15_000);
 
 export class WorkbenchCore {
   private readonly options: WorkbenchCoreOptions;
@@ -383,7 +383,7 @@ export class WorkbenchCore {
     });
 
     const startup = resolveStartupWorkspace({
-      envCwd: process.env.PI_WORKBENCH_CWD,
+      envCwd: process.env.WANDERPILOT_CWD,
       saved: this.settings.lastWorkspace,
       fallback: this.options.cwd,
     });
@@ -1297,10 +1297,10 @@ export class WorkbenchCore {
     source: "env" | "stored" | "local" | "missing";
   }> {
     const baseUrl =
-      process.env.PI_WORKBENCH_GATEWAY_URL ||
+      process.env.WANDERPILOT_GATEWAY_URL ||
       process.env.OPENAI_BASE_URL ||
       "http://127.0.0.1:3425/v1";
-    const env = (process.env.PI_WORKBENCH_GATEWAY_KEY || process.env.OPENAI_API_KEY || "").trim();
+    const env = (process.env.WANDERPILOT_GATEWAY_KEY || process.env.OPENAI_API_KEY || "").trim();
     let stored = "";
     try {
       stored = ((await this.secrets.read("builtin.models", "apiKey")) ?? "").trim();
@@ -1320,7 +1320,7 @@ export class WorkbenchCore {
    */
   async scanProviderImports(sources?: ProviderImportSource[]) {
     return scanProviderImports({
-      home: process.env.PI_WORKBENCH_IMPORT_HOME?.trim() || homedir(),
+      home: process.env.WANDERPILOT_IMPORT_HOME?.trim() || homedir(),
       profileDir: join(this.options.appDataDir, "agent"),
       cwd: this.options.cwd,
       sources,
@@ -1495,12 +1495,12 @@ export class WorkbenchCore {
 
   /**
    * Export through the native save dialog so the user picks the folder. Returns
-   * an empty string when the dialog is cancelled. `PI_WORKBENCH_EXPORT_DIR`
+   * an empty string when the dialog is cancelled. `WANDERPILOT_EXPORT_DIR`
    * keeps automation deterministic by bypassing the dialog.
    */
   async exportSessionAs(id: string): Promise<string> {
     const { markdown, slug } = await this.sessionMarkdown(id);
-    const fixedDir = process.env.PI_WORKBENCH_EXPORT_DIR;
+    const fixedDir = process.env.WANDERPILOT_EXPORT_DIR;
     if (fixedDir) {
       await mkdir(fixedDir, { recursive: true });
       const file = join(fixedDir, `${slug}-${id.slice(0, 8)}.md`);
@@ -2342,8 +2342,8 @@ export class WorkbenchCore {
    * extension plumbing is hidden unless the env override asks for it.
    */
   private hideInternals(): boolean {
-    if (process.env.PI_WORKBENCH_HIDE_INTERNALS === "1") return true;
-    if (process.env.PI_WORKBENCH_SHOW_INTERNALS === "1") return false;
+    if (process.env.WANDERPILOT_HIDE_INTERNALS === "1") return true;
+    if (process.env.WANDERPILOT_SHOW_INTERNALS === "1") return false;
     return this.options.packaged === true;
   }
 

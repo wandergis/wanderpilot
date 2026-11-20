@@ -12,7 +12,7 @@ export async function activate(ctx) {
 
   // Only nag real installs. Developers and the focused test scripts launch from
   // source with their own gateway, so auto-opening here would block every run.
-  const mode = process.env.PI_WORKBENCH_ONBOARDING;
+  const mode = process.env.WANDERPILOT_ONBOARDING;
   if (mode === "off" || (process.defaultApp === true && mode !== "force")) return;
 
   const state = (await ctx.store.get()) ?? {};

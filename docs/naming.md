@@ -1,6 +1,6 @@
 # Naming
 
-**Status: proposed, not adopted.** The app still ships as Pi Workbench. A rename to Cairn was
+**Status: proposed, not adopted.** The app still ships as WanderPilot. A rename to Cairn was
 applied, then reverted on the same day: two costs surfaced that were invisible when the name was
 chosen, and both hit existing installs rather than new ones. The reasoning is kept because the name
 itself still stands — what changed is the timing, not the argument.
@@ -8,7 +8,7 @@ itself still stands — what changed is the timing, not the argument.
 Read this as a decision record for a rename that will be re-attempted deliberately, not as a
 description of the current build.
 
-## Why not "Pi Workbench"
+## Why not "WanderPilot"
 
 - **`Pi` names the harness, not the product.** Pi is the engine this app embeds. Any tool built on it
   would be called Pi-something, so the name guarantees collisions and reads as a wrapper around
@@ -52,7 +52,7 @@ Concretely, it also holds up:
 Two costs, both paid by people who already have the app installed:
 
 - **Every existing profile appears to lose its data.** `app.getPath("userData")` is derived from the
-  product name, so renaming moves the folder from `Application Support/Pi Workbench` to
+  product name, so renaming moves the folder from `Application Support/WanderPilot` to
   `Application Support/Cairn`. Nothing is deleted, but on first launch the app looks freshly
   installed, and every user has to be told where their sessions went.
 - **The bundle id is a one-way door.** Going from `dev.piworkbench.app` to `dev.cairn.app` makes
@@ -96,7 +96,7 @@ already has data.
 
 ### Deliberately unchanged
 
-- **Workspace package names** (`@pi-workbench/desktop`, `@pi-workbench/plugin-api`). They are internal
+- **Workspace package names** (`@wanderpilot/desktop`, `@wanderpilot/plugin-api`). They are internal
   identifiers that never reach a user, and renaming them would touch every import and pnpm filter for
   no visible gain.
 - **The repository directory** (`pi-bot-buddy`). It is a folder on disk; the product name lives in

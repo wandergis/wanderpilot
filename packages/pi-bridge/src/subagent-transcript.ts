@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { tmpdir } from "node:os";
-import type { ChatItem, TokenUsage } from "@pi-workbench/plugin-api";
+import type { ChatItem, TokenUsage } from "@wanderpilot/plugin-api";
 
 const MAX_TEXT = 8000;
 

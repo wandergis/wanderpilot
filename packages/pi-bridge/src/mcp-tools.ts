@@ -1,4 +1,4 @@
-import type { McpToolInfo } from "@pi-workbench/plugin-api";
+import type { McpToolInfo } from "@wanderpilot/plugin-api";
 
 /** Pi registers MCP tools as `mcp__<server>__<tool>`; the count is per connected server. */
 const mcpPrefix = (server: string) => `mcp__${server}__`;

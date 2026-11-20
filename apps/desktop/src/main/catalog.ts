@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, resolve, sep } from "node:path";
-import { PLUGIN_CAPABILITIES, type Locale } from "@pi-workbench/plugin-api";
+import { PLUGIN_CAPABILITIES, type Locale } from "@wanderpilot/plugin-api";
 
 export interface CatalogEntry {
   id: string;

@@ -75,7 +75,7 @@ describe("provider imports", () => {
     const scan = await scanProviderImports({
       home,
       profileDir,
-      env: { PI_WORKBENCH_IMPORT_SYSTEM_DIR: "off" } as NodeJS.ProcessEnv,
+      env: { WANDERPILOT_IMPORT_SYSTEM_DIR: "off" } as NodeJS.ProcessEnv,
     });
     expect(scan.candidates.map((candidate) => candidate.id)).toEqual(["alpha", "beta"]);
     expect(scan.candidates[0]).toMatchObject({
@@ -156,7 +156,7 @@ describe("provider imports", () => {
       env: {
         ACME_URL: "https://acme.example.com/v1",
         RELAY_URL: "https://relay.example.com/v1",
-        PI_WORKBENCH_IMPORT_SYSTEM_DIR: "off",
+        WANDERPILOT_IMPORT_SYSTEM_DIR: "off",
       } as NodeJS.ProcessEnv,
     });
     expect(scan.candidates.map((candidate) => candidate.id)).toEqual([
@@ -230,7 +230,7 @@ describe("provider imports", () => {
       profileDir,
       cwd,
       sources: ["opencode"],
-      env: { PI_WORKBENCH_IMPORT_SYSTEM_DIR: "off" } as NodeJS.ProcessEnv,
+      env: { WANDERPILOT_IMPORT_SYSTEM_DIR: "off" } as NodeJS.ProcessEnv,
     });
     expect(scan.candidates).toHaveLength(1);
     expect(scan.candidates[0]).toMatchObject({
@@ -285,7 +285,7 @@ describe("provider imports", () => {
       sources: ["opencode"],
       env: {
         ACME_URL: "https://dot-opencode.example.com/v1",
-        PI_WORKBENCH_IMPORT_SYSTEM_DIR: "off",
+        WANDERPILOT_IMPORT_SYSTEM_DIR: "off",
       } as NodeJS.ProcessEnv,
     });
     expect(scan.candidates[0]).toMatchObject({

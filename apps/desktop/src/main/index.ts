@@ -6,7 +6,7 @@ import {
   shell,
   type MenuItemConstructorOptions,
 } from "electron";
-import { createTranslator, resolveLocale, type LocalePreference } from "@pi-workbench/plugin-api";
+import { createTranslator, resolveLocale, type LocalePreference } from "@wanderpilot/plugin-api";
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isPreviewableGuestSrc } from "./browser";
@@ -22,12 +22,15 @@ import {
   writeWindowState,
 } from "./window-state";
 
+/** The product name this app shipped under before it was renamed. */
+export const LEGACY_PRODUCT_NAME = "Pi Workbench";
+
 registerPluginScheme();
 registerMediaScheme();
-app.setName("Pi Workbench");
+app.setName("WanderPilot");
 
-if (/^\d+$/.test(process.env.PI_WORKBENCH_CDP_PORT ?? "")) {
-  app.commandLine.appendSwitch("remote-debugging-port", process.env.PI_WORKBENCH_CDP_PORT!);
+if (/^\d+$/.test(process.env.WANDERPILOT_CDP_PORT ?? "")) {
+  app.commandLine.appendSwitch("remote-debugging-port", process.env.WANDERPILOT_CDP_PORT!);
   app.commandLine.appendSwitch("remote-debugging-address", "127.0.0.1");
 }
 
@@ -101,8 +104,8 @@ function createApplicationMenu(language: LocalePreference | undefined): void {
 }
 
 function resolveProjectRoot(): string {
-  if (process.env.PI_WORKBENCH_PROJECT_ROOT) {
-    return resolve(process.env.PI_WORKBENCH_PROJECT_ROOT);
+  if (process.env.WANDERPILOT_PROJECT_ROOT) {
+    return resolve(process.env.WANDERPILOT_PROJECT_ROOT);
   }
   if (!app.isPackaged) {
     return resolve(app.getAppPath(), "../..");
@@ -114,15 +117,17 @@ function resolveOptions(): WorkbenchCoreOptions {
   const projectRoot = resolveProjectRoot();
   const packaged = app.isPackaged;
   const cwd =
-    process.env.PI_WORKBENCH_CWD ??
-    (packaged ? join(app.getPath("documents"), "Pi Workbench") : projectRoot);
+    process.env.WANDERPILOT_CWD ??
+    (packaged ? join(app.getPath("documents"), "WanderPilot") : projectRoot);
   mkdirSync(cwd, { recursive: true });
+  const forcedDataDir =
+    process.env.WANDERPILOT_DATA_DIR ?? process.env.WANDERPILOT_DATA_DIR;
   return {
     projectRoot,
     cwd,
     packaged,
     appDataDir:
-      process.env.PI_WORKBENCH_DATA_DIR ?? join(app.getPath("userData"), "workbench"),
+      forcedDataDir ?? join(app.getPath("userData"), "workbench"),
     builtinPluginsDir: packaged
       ? join(process.resourcesPath, "plugins", "builtin")
       : join(projectRoot, "plugins", "builtin"),
@@ -130,7 +135,7 @@ function resolveOptions(): WorkbenchCoreOptions {
       ? join(process.resourcesPath, "worker", "plugin-worker.mjs")
       : join(projectRoot, "apps", "desktop", "src", "main", "plugin-worker.mjs"),
     appVersion: app.getVersion(),
-    includeNative: process.env.PI_WORKBENCH_NATIVE !== "off",
+    includeNative: process.env.WANDERPILOT_NATIVE !== "off",
     onLanguageChange: (language) => createApplicationMenu(language),
   };
 }
@@ -231,10 +236,10 @@ app.whenReady().then(async () => {
   }
   // The rename changed app.getPath("userData"), which moves the profile folder. Adopt the folder
   // written under the previous product name so sessions do not disappear.
-  if (!process.env.PI_WORKBENCH_DATA_DIR) {
+  if (!process.env.WANDERPILOT_DATA_DIR) {
     adoptLegacyProfile(
       join(app.getPath("userData"), "workbench"),
-      join(app.getPath("appData"), "Pi Workbench", "workbench"),
+      join(app.getPath("appData"), LEGACY_PRODUCT_NAME, "workbench"),
     );
   }
   const options = resolveOptions();

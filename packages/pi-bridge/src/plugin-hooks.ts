@@ -8,8 +8,8 @@ import type {
   PluginHookName,
   PluginProviderHeadersHookEvent,
   PluginProviderRequestHookEvent,
-} from "@pi-workbench/plugin-api";
-import type { PluginHookContribution } from "@pi-workbench/plugin-host";
+} from "@wanderpilot/plugin-api";
+import type { PluginHookContribution } from "@wanderpilot/plugin-host";
 
 const MAX_INJECTED_MESSAGES = 8;
 const MAX_INJECTED_TEXT = 8000;

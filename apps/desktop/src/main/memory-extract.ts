@@ -4,7 +4,7 @@ import {
   type MemoryCandidate,
   type MemoryCategory,
   type MemorySnapshot,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 
 const MAX_CANDIDATES = 3;
 const MAX_FACT_CHARS = 400;

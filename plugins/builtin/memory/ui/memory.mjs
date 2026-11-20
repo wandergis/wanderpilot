@@ -2,7 +2,7 @@ import {
   MEMORY_GLOBAL_MAX_CHARS,
   MEMORY_PROJECT_MAX_CHARS,
   planMemoryBudget,
-} from "@pi-workbench/plugin-api/memory";
+} from "@wanderpilot/plugin-api/memory";
 import { PAGE_CSS, pageHeader } from "../../shared/page.mjs";
 
 const ICONS = {

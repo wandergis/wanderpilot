@@ -63,9 +63,9 @@ const app = await electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_WORKBENCH_DATA_DIR: dataDir,
-    PI_WORKBENCH_CWD: cwd,
-    PI_WORKBENCH_NATIVE: "on",
+    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_CWD: cwd,
+    WANDERPILOT_NATIVE: "on",
     OPENAI_BASE_URL: process.env.OPENAI_BASE_URL ?? "http://127.0.0.1:3425/v1",
     OPENAI_API_KEY: process.env.OPENAI_API_KEY ?? "magpie",
   },

@@ -7,7 +7,7 @@ import type {
   ProviderImportScan,
   ProviderImportSource,
   ProviderImportSourceInfo,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 
 const PROTOCOLS = new Set([
   "openai-completions",
@@ -220,7 +220,7 @@ function opencodePaths(options: {
   // Electron reserves XDG_CONFIG_HOME for Pi extension state, so read the
   // conventional roots and allow explicit overrides for people who moved them.
   const configHome =
-    asString(options.env.PI_WORKBENCH_IMPORT_CONFIG_HOME) || join(options.home, ".config");
+    asString(options.env.WANDERPILOT_IMPORT_CONFIG_HOME) || join(options.home, ".config");
   const paths = opencodeConfigFiles(join(configHome, "opencode"));
   if (options.cwd) {
     // Direct configs merge farthest → closest, then every `.opencode` config
@@ -229,7 +229,7 @@ function opencodePaths(options: {
     for (const dir of dirs) paths.push(...opencodeConfigFiles(dir));
     for (const dir of dirs) paths.push(...opencodeConfigFiles(join(dir, ".opencode")));
   }
-  const systemOverride = asString(options.env.PI_WORKBENCH_IMPORT_SYSTEM_DIR);
+  const systemOverride = asString(options.env.WANDERPILOT_IMPORT_SYSTEM_DIR);
   if (systemOverride !== "off") {
     const systemDir =
       systemOverride ||
@@ -367,7 +367,7 @@ const opencodeSource: SourceRunner = async ({ home, cwd, env }) => {
   const errors: string[] = [];
   const candidates: RawCandidate[] = [];
   const dataHome =
-    asString(env.PI_WORKBENCH_IMPORT_DATA_HOME) || join(home, ".local", "share");
+    asString(env.WANDERPILOT_IMPORT_DATA_HOME) || join(home, ".local", "share");
   const authRaw = await readJsoncFile(join(dataHome, "opencode", "auth.json"), errors);
   const auth = isRecord(authRaw) ? authRaw : {};
   const providers = await readOpencodeProviders({ home, cwd, env }, files, errors);

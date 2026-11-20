@@ -1,4 +1,4 @@
-import type { PiCommandSource } from "@pi-workbench/plugin-api";
+import type { PiCommandSource } from "@wanderpilot/plugin-api";
 import { Box, Command, FileText, Plug, Sparkle, Terminal } from "lucide-react";
 import type { SlashKind } from "../slash";
 

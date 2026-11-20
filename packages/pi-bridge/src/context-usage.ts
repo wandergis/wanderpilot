@@ -1,4 +1,4 @@
-import type { AgentContextCache, AgentContextPart, AgentContextPartKind } from "@pi-workbench/plugin-api";
+import type { AgentContextCache, AgentContextPart, AgentContextPartKind } from "@wanderpilot/plugin-api";
 
 /**
  * Local estimate of what fills the model's context window. Pi reports the real

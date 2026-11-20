@@ -7,8 +7,8 @@ import {
   type CommandResult,
   type Locale,
   type PluginManifest,
-} from "@pi-workbench/plugin-api";
-import type { PluginWorker, PluginWorkerFactoryOptions } from "@pi-workbench/plugin-host";
+} from "@wanderpilot/plugin-api";
+import type { PluginWorker, PluginWorkerFactoryOptions } from "@wanderpilot/plugin-host";
 
 interface PendingRequest {
   resolve: (value: unknown) => void;
@@ -63,7 +63,7 @@ class UtilityPluginWorker implements PluginWorker {
     this.options = options;
     this.child = utilityProcess.fork(options.workerPath, [], {
       env: { ...process.env } as Record<string, string>,
-      serviceName: `pi-workbench-plugin-${options.plugin.id}`,
+      serviceName: `wanderpilot-plugin-${options.plugin.id}`,
       stdio: "pipe",
     });
     this.child.stdout?.on("data", (chunk: Buffer) => {

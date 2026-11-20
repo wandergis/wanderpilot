@@ -14,7 +14,7 @@ const source = join(
   process.env.HOME,
   "Library",
   "Application Support",
-  "Pi Workbench",
+  "WanderPilot",
   "workbench",
   "sessions",
 );
@@ -43,9 +43,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    PI_WORKBENCH_DATA_DIR: dataDir,
-    PI_WORKBENCH_CWD: projectA,
-    PI_WORKBENCH_NATIVE: "off",
+    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_CWD: projectA,
+    WANDERPILOT_NATIVE: "off",
     OPENAI_BASE_URL: "http://127.0.0.1:3425/v1",
     OPENAI_API_KEY: "magpie",
   },

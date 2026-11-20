@@ -1,4 +1,4 @@
-import type { ChatItem } from "@pi-workbench/plugin-api";
+import type { ChatItem } from "@wanderpilot/plugin-api";
 
 type UserItem = Extract<ChatItem, { kind: "user" }>;
 

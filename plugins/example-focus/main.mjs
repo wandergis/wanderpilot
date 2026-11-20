@@ -68,7 +68,7 @@ export function activate(ctx) {
   });
 
   const baseUrl =
-    process.env.PI_WORKBENCH_GATEWAY_URL ||
+    process.env.WANDERPILOT_GATEWAY_URL ||
     process.env.OPENAI_BASE_URL ||
     "http://127.0.0.1:3425/v1";
 

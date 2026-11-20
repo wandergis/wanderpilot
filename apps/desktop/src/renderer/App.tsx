@@ -9,16 +9,16 @@ import {
   PanelLeft,
   PanelRight,
 } from "lucide-react";
-import { createTranslator, resolveLocale, themeToCssVars } from "@pi-workbench/plugin-api";
+import { createTranslator, resolveLocale, themeToCssVars } from "@wanderpilot/plugin-api";
 import type {
   ChatItem,
   LocalePreference,
   PluginPanelRequest,
   Translator,
   WorkbenchSnapshot,
-} from "@pi-workbench/plugin-api";
-import type { EngineDialogRequest } from "@pi-workbench/pi-bridge";
-import { applyUiEvent } from "@pi-workbench/pi-bridge/events";
+} from "@wanderpilot/plugin-api";
+import type { EngineDialogRequest } from "@wanderpilot/pi-bridge";
+import { applyUiEvent } from "@wanderpilot/pi-bridge/events";
 import type { BootstrapPayload, UiPromptRequest, WorkbenchEvent } from "../shared/ipc";
 import { invoke } from "./bridge";
 import { Composer } from "./components/Composer";
@@ -971,7 +971,7 @@ export function App() {
               <PanelLeft size={15} />
             </button>
           ) : null}
-          <span className="brand-name">Pi Workbench</span>
+          <span className="brand-name">WanderPilot</span>
         </div>
         <div className="titlebar-center">
           <span className="titlebar-session">{title}</span>

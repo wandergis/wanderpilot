@@ -7,7 +7,7 @@ import { _electron as electron } from "playwright";
 /**
  * Guards the session menu export destination and path copy: the export must
  * land in the folder chosen through the save dialog (here forced by
- * `PI_WORKBENCH_EXPORT_DIR`), and "Copy session path" must put the real
+ * `WANDERPILOT_EXPORT_DIR`), and "Copy session path" must put the real
  * transcript path on the clipboard.
  */
 const root = resolve(import.meta.dirname, "..");
@@ -45,10 +45,10 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    PI_WORKBENCH_DATA_DIR: dataDir,
-    PI_WORKBENCH_EXPORT_DIR: exportDir,
-    PI_WORKBENCH_CWD: root,
-    PI_WORKBENCH_NATIVE: "off",
+    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_EXPORT_DIR: exportDir,
+    WANDERPILOT_CWD: root,
+    WANDERPILOT_NATIVE: "off",
     OPENAI_BASE_URL: "http://127.0.0.1:3425/v1",
     OPENAI_API_KEY: "magpie",
   },

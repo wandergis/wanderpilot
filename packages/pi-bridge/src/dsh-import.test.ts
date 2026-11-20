@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseWorkbenchTheme } from "@pi-workbench/plugin-api";
+import { parseWorkbenchTheme } from "@wanderpilot/plugin-api";
 import { mergeDshMcp, scanDsh, stageDshPlugin } from "./dsh-import";
 
 const dirs: string[] = [];
@@ -195,6 +195,6 @@ const DARK = {
     const item = report.items.find((entry) => entry.packageName === "demo-mixed");
     expect(item?.classification).toBe("partial");
     expect(item?.skills).toHaveLength(1);
-    expect(item?.portPrompt).toContain("Pi Workbench");
+    expect(item?.portPrompt).toContain("WanderPilot");
   });
 });

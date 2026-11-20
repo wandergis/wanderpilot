@@ -17,7 +17,7 @@ export const EN = {
 export const ZH_CN = {
   "onboarding.title": "连接一个模型提供商",
   "onboarding.lead":
-    "Pi Workbench 不自带模型账号。添加一个提供商即可开始对话，密钥只存本机。",
+    "WanderPilot 不自带模型账号。添加一个提供商即可开始对话，密钥只存本机。",
   "onboarding.step1": "选择服务商",
   "onboarding.step1Hint": "OpenAI、Anthropic、Gemini，或任意 OpenAI 兼容端点。",
   "onboarding.step2": "粘贴 API Key",

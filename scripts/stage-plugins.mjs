@@ -51,7 +51,7 @@ for (const dir of await readdir(source, { withFileTypes: true })) {
       outfile: join(target, "main.mjs"),
       bundle: true,
       alias: {
-        "@pi-workbench/plugin-api/provider-brands": join(
+        "@wanderpilot/plugin-api/provider-brands": join(
           root,
           "packages",
           "plugin-api",
@@ -81,7 +81,7 @@ for (const dir of await readdir(source, { withFileTypes: true })) {
       outdir: join(target, "build"),
       bundle: true,
       alias: {
-        "@pi-workbench/plugin-api/provider-brands": join(
+        "@wanderpilot/plugin-api/provider-brands": join(
           root,
           "packages",
           "plugin-api",

@@ -1,8 +1,8 @@
-# Pi Workbench
+# WanderPilot
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-Pi Workbench is a plugin-first desktop workbench around the Pi coding agent. Electron hosts
+WanderPilot is a plugin-first desktop workbench around the Pi coding agent. Electron hosts
 `@earendil-works/pi-coding-agent` in the main process; the UI is a four-column conversation
 workspace (activity rail, session sidebar, transcript, inspector) whose functional surfaces are
 contributed by plugins at runtime.
@@ -20,7 +20,7 @@ pushes code to a public host.
 
 ## Features
 
-Pi Workbench provides a comprehensive set of features for AI-assisted coding. For detailed feature descriptions, see **[docs/features.md](docs/features.md)**.
+WanderPilot provides a comprehensive set of features for AI-assisted coding. For detailed feature descriptions, see **[docs/features.md](docs/features.md)**.
 
 Key highlights:
 
@@ -47,12 +47,12 @@ pnpm dev
 ```
 
 `pnpm dev` launches a clonefile copy of the Electron bundle from `.workbench/runtime` with
-`CFBundleName = Pi Workbench`, because macOS takes the application-menu title from the running
-bundle rather than from the menu template. The menu bar therefore reads **Pi Workbench** in
+`CFBundleName = WanderPilot`, because macOS takes the application-menu title from the running
+bundle rather than from the menu template. The menu bar therefore reads **WanderPilot** in
 development too, and the app menu carries **Settings…** (⌘,). The packaged app gets the same name
 from `Info.plist`.
 
-`pnpm dev:hidden` starts the same dev build with `PI_WORKBENCH_HIDE_INTERNALS=1`, so the shipped
+`pnpm dev:hidden` starts the same dev build with `WANDERPILOT_HIDE_INTERNALS=1`, so the shipped
 view (no builtin plugins, bundled extensions or runtime plumbing) can be previewed without
 packaging a DMG.
 
@@ -73,13 +73,13 @@ Useful environment variables:
 | --- | --- |
 | `OPENAI_BASE_URL` | OpenAI-compatible gateway base URL |
 | `OPENAI_API_KEY` | Gateway key |
-| `PI_WORKBENCH_DATA_DIR` | App-private data directory (default: Electron `userData/workbench`) |
-| `PI_WORKBENCH_CWD` | Workspace shown to Pi |
-| `PI_WORKBENCH_NATIVE=off` | Skip `~/.pi` / `~/.agents` native discovery for isolated tests |
-| `PI_WORKBENCH_HIDE_INTERNALS=1` | Force the shipped-build view (hidden builtin plugins / extensions) outside a DMG |
-| `PI_WORKBENCH_SHOW_INTERNALS=1` | Keep builtin plugins and extensions visible in a packaged build |
-| `PI_WORKBENCH_GATEWAY_URL` | Override the provider URL used by the Models plugin |
-| `PI_WORKBENCH_GATEWAY_KEY` | Override the gateway key used by the Models plugin (default `magpie`) |
+| `WANDERPILOT_DATA_DIR` | App-private data directory (default: Electron `userData/workbench`) |
+| `WANDERPILOT_CWD` | Workspace shown to Pi |
+| `WANDERPILOT_NATIVE=off` | Skip `~/.pi` / `~/.agents` native discovery for isolated tests |
+| `WANDERPILOT_HIDE_INTERNALS=1` | Force the shipped-build view (hidden builtin plugins / extensions) outside a DMG |
+| `WANDERPILOT_SHOW_INTERNALS=1` | Keep builtin plugins and extensions visible in a packaged build |
+| `WANDERPILOT_GATEWAY_URL` | Override the provider URL used by the Models plugin |
+| `WANDERPILOT_GATEWAY_KEY` | Override the gateway key used by the Models plugin (default `magpie`) |
 
 If Electron's install script is blocked, download its binary explicitly:
 
@@ -158,7 +158,7 @@ The contract lives in `packages/plugin-api`. A sample manifest:
 | `builtin.palette` | Command palette overlay, `Mod+K` |
 | `builtin.search` | Session + workspace full-text search overlay (`Mod+Shift+F`) with project labels and cross-project open, plus in-conversation find (`Mod+F`) |
 | `builtin.plugins` | `Manage plugins` command that opens Customize → Plugins; no separate visible surface |
-| `builtin.models` | Context meter, reasoning levels and `Compact conversation`; the `workbench` dev gateway provider is registered only from source or when `OPENAI_BASE_URL` / `PI_WORKBENCH_GATEWAY_URL` is set, so packaged installs start provider-free and hand over to onboarding |
+| `builtin.models` | Context meter, reasoning levels and `Compact conversation`; the `workbench` dev gateway provider is registered only from source or when `OPENAI_BASE_URL` / `WANDERPILOT_GATEWAY_URL` is set, so packaged installs start provider-free and hand over to onboarding |
 | `builtin.providers` | Provider engine behind Settings → Providers (and the first-run guide): four supported protocols, imports grouped by Pi / opencode with per-source switches, copy-on-import with provenance (native entries adopt into an editable copy, and an explicit "Sync from source" refreshes it), auto-fetched model chips with vision/reasoning flags, searchable provider glyphs, `128k`/`1m` token limits with preset chips and per-model overrides, and live re-registration; there is no separate provider page to keep in sync |
 | `builtin.onboarding` | First-run three-step provider guide in packaged builds; the primary action opens the provider editor and the first saved provider becomes the default model |
 | `builtin.changes` | Inline diffs, status-bar change chip, keyboard-driven review overlay, `Mod+Shift+G` |
@@ -216,7 +216,7 @@ Summary of test results:
 - ✅ `pnpm lint` - passed (warnings only)
 - ✅ `pnpm test` - 104 files, 701 tests passed
 - ✅ `pnpm build` - main/preload/renderer built successfully
-- ✅ `pnpm package` - unpacked app at `release/mac-arm64/Pi Workbench.app`
+- ✅ `pnpm package` - unpacked app at `release/mac-arm64/WanderPilot.app`
 - ✅ `pnpm e2e` - `E2E PASS` with 106 verification points
 - ✅ `node scripts/smoke-packaged.mjs` - `PACKAGED E2E PASS`, 27/27 builtin plugins verified
 - ✅ i18n - zh-CN ↔ en live switching verified

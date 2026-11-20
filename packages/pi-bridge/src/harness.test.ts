@@ -30,9 +30,9 @@ describe("harness packages", () => {
   });
 
   it("loads packaged harness packages from app.asar.unpacked", () => {
-    const packed = "/Applications/Pi Workbench.app/Contents/Resources/app.asar/node_modules/@ff-labs/pi-fff";
+    const packed = "/Applications/WanderPilot.app/Contents/Resources/app.asar/node_modules/@ff-labs/pi-fff";
     const unpacked =
-      "/Applications/Pi Workbench.app/Contents/Resources/app.asar.unpacked/node_modules/@ff-labs/pi-fff";
+      "/Applications/WanderPilot.app/Contents/Resources/app.asar.unpacked/node_modules/@ff-labs/pi-fff";
     expect(unpackedHarnessPath(packed, (path) => path === unpacked)).toBe(unpacked);
     // Nothing unpacked to fall back to: keep the original path.
     expect(unpackedHarnessPath(packed, () => false)).toBe(packed);

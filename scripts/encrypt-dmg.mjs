@@ -15,18 +15,18 @@ if (!password) {
   console.error("DMG_PASSWORD is required, e.g. DMG_PASSWORD=… pnpm dist:encrypted");
   process.exit(1);
 }
-const app = resolve(root, "release", "mac-arm64", "Pi Workbench.app");
+const app = resolve(root, "release", "mac-arm64", "WanderPilot.app");
 if (!existsSync(app)) {
   console.error(`Missing ${app}. Run \`pnpm dist\` first.`);
   process.exit(1);
 }
-const out = resolve(root, "release", "Pi Workbench-encrypted.dmg");
+const out = resolve(root, "release", "WanderPilot-encrypted.dmg");
 const result = spawnSync(
   "hdiutil",
   [
     "create",
     "-volname",
-    "Pi Workbench",
+    "WanderPilot",
     "-srcfolder",
     app,
     "-fs",

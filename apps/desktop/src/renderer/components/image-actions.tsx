@@ -1,5 +1,5 @@
 import { Download, ExternalLink, FolderOpen } from "lucide-react";
-import type { Translator } from "@pi-workbench/plugin-api";
+import type { Translator } from "@wanderpilot/plugin-api";
 import { invoke } from "../bridge";
 import type { LightboxAction } from "./ImageLightbox";
 

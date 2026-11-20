@@ -16,7 +16,7 @@ import {
   type MemoryScope,
   type MemorySnapshot,
   type MemoryUpdateInput,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 
 const MAX_TEXT = 2_000;
 

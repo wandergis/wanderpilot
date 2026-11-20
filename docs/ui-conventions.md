@@ -173,7 +173,7 @@ root.innerHTML = `
   `@lobehub/icons` / `provider-brands`，不要和 UI chrome 图标混用一套。
 - theSVG（thesvg.org）以品牌图标为主，UI 集与 Lucide 高度重合；它只作为
   `@lobehub/icons` 与 Lucide 都缺位时的单图标后备，不整批混入。具体流程见下。
-- 提供商图标统一走 `@pi-workbench/plugin-api/provider-brands`
+- 提供商图标统一走 `@wanderpilot/plugin-api/provider-brands`
   （`matchProviderBrand` / `providerBrandSvg`），不要在组件或插件里硬编码品牌 SVG；
   未知提供商回退 `generic`。
 

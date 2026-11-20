@@ -1,4 +1,4 @@
-import type { McpServerSummary } from "@pi-workbench/plugin-api";
+import type { McpServerSummary } from "@wanderpilot/plugin-api";
 
 /**
  * Reduces `mcp.json` to display-safe summaries. Server commands, args and

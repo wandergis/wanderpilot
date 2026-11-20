@@ -341,8 +341,8 @@ node scripts/build-plugins.mjs
    禁用。Reload 会禁用再启用，等于重新读盘。错误页的 **Fix with agent** 会带着插件目录、
    错误、堆栈和最近日志新开一个会话，交给 `plugin-development` 技能定位并修复；修完回到
    插件列表点 Reload 复验即可。
-2. **独立数据目录**：设置 `PI_WORKBENCH_DATA_DIR` 指到临时目录，避免污染真实设置。
-3. **确定性测试**：设置 `PI_WORKBENCH_NATIVE=off`，跳过原生资源发现。
+2. **独立数据目录**：设置 `WANDERPILOT_DATA_DIR` 指到临时目录，避免污染真实设置。
+3. **确定性测试**：设置 `WANDERPILOT_NATIVE=off`，跳过原生资源发现。
 4. **冒烟脚本**：参考 `.workbench/plugin-ui-smoke.mjs` 的写法，用 Playwright 打开应用、
    触发命令、断言行内 UI；正式证据脚本放 `scripts/`，临时脚本放 `.workbench/`（已 gitignore）。
 5. **单元测试**：`packages/plugin-host/src/plugin-host.test.ts` 里的 `writePlugin()` 会现场
@@ -404,7 +404,7 @@ Customize Reload 看 Logs → 定向截图 → 补 i18n 与中英文 README → 
 - **跨进程边界**：安装型插件的 `ctx` 调用参数会被结构化克隆，`Date`、`Map` 之外的对象
   建议先转成普通值；函数不能传。
 - **worker 里不要 import 工作台包**：`apps/desktop/src/main/plugin-worker.mjs` 跑在
-  `utilityProcess`，没有打包器处理 `@pi-workbench/plugin-api`；它内部的 glob 逻辑是
+  `utilityProcess`，没有打包器处理 `@wanderpilot/plugin-api`；它内部的 glob 逻辑是
   本地副本，改 `packages/plugin-api/src/glob.ts` 时要同步。
 - **i18n key 必须成对**：`packages/plugin-api/src/i18n.ts` 的 `EN_MESSAGES` 与
   `ZH_CN_MESSAGES` 缺一个都会让 typecheck 失败；插件自带 locales 同理。

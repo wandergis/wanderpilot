@@ -9,8 +9,8 @@ import type {
   TerminalRun,
   TerminalSessionStatus,
   WorkbenchSnapshot,
-} from "@pi-workbench/plugin-api";
-import type { PiEngineState, PiUiEvent } from "@pi-workbench/pi-bridge";
+} from "@wanderpilot/plugin-api";
+import type { PiEngineState, PiUiEvent } from "@wanderpilot/pi-bridge";
 
 export interface UiPromptRequest {
   id: string;
@@ -69,7 +69,7 @@ export type WorkbenchEvent =
   | { type: "agent" }
   | {
       type: "extension-dialog";
-      request: import("@pi-workbench/pi-bridge").EngineDialogRequest;
+      request: import("@wanderpilot/pi-bridge").EngineDialogRequest;
       sessionId?: string;
     }
   | { type: "extension-dialog-resolved"; id: string; sessionId?: string };

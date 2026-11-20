@@ -1,4 +1,4 @@
-import { matchProviderBrand, providerBrandSvg } from "@pi-workbench/plugin-api/provider-brands";
+import { matchProviderBrand, providerBrandSvg } from "@wanderpilot/plugin-api/provider-brands";
 
 /**
  * Paints a provider mark from the generated @lobehub/icons catalog.

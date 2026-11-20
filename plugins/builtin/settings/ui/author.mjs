@@ -11,7 +11,7 @@ const STYLE = `
 export function mount(root, api) {
   root.dataset.pwUi = "author-entry";
   const t = api.i18n.scope({ en: EN, "zh-CN": ZH_CN });
-  root.innerHTML = `<style>${STYLE}</style><button class="au-btn" type="button" title="${t("settings.author.entry")}" aria-label="${t("settings.author.open")}"><img class="au-avatar" src="piw-plugin://builtin.settings/assets/author.jpg" alt="" width="28" height="28" /></button>`;
+  root.innerHTML = `<style>${STYLE}</style><button class="au-btn" type="button" title="${t("settings.author.entry")}" aria-label="${t("settings.author.open")}"><img class="au-avatar" src="wander-plugin://builtin.settings/assets/author.jpg" alt="" width="28" height="28" /></button>`;
   root.querySelector("button").addEventListener("click", () => {
     api.ui.showOverlay("settings", "about");
   });

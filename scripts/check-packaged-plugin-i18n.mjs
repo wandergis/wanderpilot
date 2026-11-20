@@ -20,10 +20,10 @@ const executable = join(
   root,
   "release",
   "mac-arm64",
-  "Pi Workbench.app",
+  "WanderPilot.app",
   "Contents",
   "MacOS",
-  "Pi Workbench",
+  "WanderPilot",
 );
 const port = await new Promise((done) => {
   const server = createServer();
@@ -43,10 +43,10 @@ const child = spawn(
     stdio: "ignore",
     env: {
       ...process.env,
-      PI_WORKBENCH_DATA_DIR: dataDir,
-      PI_WORKBENCH_CWD: root,
-      PI_WORKBENCH_NATIVE: "off",
-      PI_WORKBENCH_SHOW_INTERNALS: "1",
+      WANDERPILOT_DATA_DIR: dataDir,
+      WANDERPILOT_CWD: root,
+      WANDERPILOT_NATIVE: "off",
+      WANDERPILOT_SHOW_INTERNALS: "1",
     },
   },
 );

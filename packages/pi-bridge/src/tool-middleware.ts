@@ -3,8 +3,8 @@ import type {
   PluginToolBeforeResult,
   PluginToolCall,
   PluginToolOutcome,
-} from "@pi-workbench/plugin-api";
-import type { PluginToolMiddlewareContribution } from "@pi-workbench/plugin-host";
+} from "@wanderpilot/plugin-api";
+import type { PluginToolMiddlewareContribution } from "@wanderpilot/plugin-host";
 
 export interface ToolBeforeOutcome {
   block?: boolean;

@@ -6,7 +6,7 @@ import type {
   PromptImage,
   TokenUsage,
   TurnFileSummary,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { stripPromptContext } from "./context";
 
 export type PiUiEvent =

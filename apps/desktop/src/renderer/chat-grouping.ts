@@ -1,4 +1,4 @@
-import { resolveChatBlock, type ChatItem, type PluginSnapshot } from "@pi-workbench/plugin-api";
+import { resolveChatBlock, type ChatItem, type PluginSnapshot } from "@wanderpilot/plugin-api";
 import { interruptedTurns } from "./turn-completion";
 
 export type ToolItem = Extract<ChatItem, { kind: "tool" }>;

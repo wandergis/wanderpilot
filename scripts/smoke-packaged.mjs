@@ -24,10 +24,10 @@ const executable = join(
   root,
   "release",
   "mac-arm64",
-  "Pi Workbench.app",
+  "WanderPilot.app",
   "Contents",
   "MacOS",
-  "Pi Workbench",
+  "WanderPilot",
 );
 
 // Remove the fixture before the app boots so the Pi session records it as a
@@ -54,9 +54,9 @@ const child = spawn(
     stdio: "ignore",
     env: {
       ...process.env,
-      PI_WORKBENCH_DATA_DIR: join(root, ".workbench", "packaged"),
-      PI_WORKBENCH_CWD: root,
-      PI_WORKBENCH_NATIVE: "off",
+      WANDERPILOT_DATA_DIR: join(root, ".workbench", "packaged"),
+      WANDERPILOT_CWD: root,
+      WANDERPILOT_NATIVE: "off",
       OPENAI_BASE_URL: process.env.OPENAI_BASE_URL ?? "http://127.0.0.1:3425/v1",
       OPENAI_API_KEY: process.env.OPENAI_API_KEY ?? "magpie",
     },

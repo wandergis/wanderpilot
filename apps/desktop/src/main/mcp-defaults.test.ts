@@ -10,9 +10,9 @@ import {
 
 describe("mcpDefaultsEnabled", () => {
   it("skips focused test profiles and honours explicit overrides", () => {
-    expect(mcpDefaultsEnabled({ PI_WORKBENCH_DATA_DIR: "/tmp/profile" })).toBe(false);
-    expect(mcpDefaultsEnabled({ PI_WORKBENCH_DATA_DIR: "/tmp/profile", PI_WORKBENCH_MCP_DEFAULTS: "force" })).toBe(true);
-    expect(mcpDefaultsEnabled({ PI_WORKBENCH_MCP_DEFAULTS: "off" })).toBe(false);
+    expect(mcpDefaultsEnabled({ WANDERPILOT_DATA_DIR: "/tmp/profile" })).toBe(false);
+    expect(mcpDefaultsEnabled({ WANDERPILOT_DATA_DIR: "/tmp/profile", WANDERPILOT_MCP_DEFAULTS: "force" })).toBe(true);
+    expect(mcpDefaultsEnabled({ WANDERPILOT_MCP_DEFAULTS: "off" })).toBe(false);
     expect(mcpDefaultsEnabled({})).toBe(true);
   });
 });

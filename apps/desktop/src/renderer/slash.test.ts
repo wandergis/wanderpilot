@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CommandSnapshot, PiCommandInfo } from "@pi-workbench/plugin-api";
+import type { CommandSnapshot, PiCommandInfo } from "@wanderpilot/plugin-api";
 import {
   buildSlashItems,
   findSlash,

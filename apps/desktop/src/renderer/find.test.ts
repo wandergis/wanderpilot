@@ -3,7 +3,9 @@ import { findRanges, stepMatch } from "./find";
 
 describe("findRanges", () => {
   it("matches case-insensitively and ignores surrounding spaces in the query", () => {
-    expect(findRanges("Pi Workbench", "  work ")).toEqual([{ start: 3, end: 7 }]);
+    expect(findRanges("WanderPilot workspace", "  work ")).toEqual([
+      { start: 12, end: 16 },
+    ]);
   });
 
   it("returns every non-overlapping hit in order", () => {

@@ -86,7 +86,7 @@ for (const dir of dirs) {
     outdir: join(pluginDir, "build"),
     bundle: true,
     alias: {
-      "@pi-workbench/plugin-api/provider-brands": join(
+      "@wanderpilot/plugin-api/provider-brands": join(
         root,
         "packages",
         "plugin-api",

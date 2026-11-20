@@ -257,7 +257,7 @@ const fmtSize = (size) => {
 };
 
 /**
- * Absolute path -> `piw-media://` URL.
+ * Absolute path -> `wander-media://` URL.
  *
  * The page is `http://localhost` in dev and `file://` when packaged, so neither
  * an absolute path nor a `file://` URL would load; the main process serves the
@@ -265,7 +265,7 @@ const fmtSize = (size) => {
  * names intact without escaping the separators.
  */
 const mediaUrl = (path) =>
-  `piw-media://local${String(path)
+  `wander-media://local${String(path)
     .split("/")
     .map((part) => encodeURIComponent(part))
     .join("/")}`;

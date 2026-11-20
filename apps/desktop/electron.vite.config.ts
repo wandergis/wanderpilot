@@ -4,31 +4,31 @@ import react from "@vitejs/plugin-react";
 
 const workspaceAliases = [
   {
-    find: "@pi-workbench/plugin-api/artifact-refs",
+    find: "@wanderpilot/plugin-api/artifact-refs",
     replacement: resolve("../../packages/plugin-api/src/artifact-refs.ts"),
   },
   {
-    find: "@pi-workbench/plugin-api/provider-brands",
+    find: "@wanderpilot/plugin-api/provider-brands",
     replacement: resolve("../../packages/plugin-api/src/provider-brands.ts"),
   },
   {
-    find: /^@pi-workbench\/pi-bridge\/events$/,
+    find: /^@wanderpilot\/pi-bridge\/events$/,
     replacement: resolve("../../packages/pi-bridge/src/events.ts"),
   },
   {
-    find: /^@pi-workbench\/pi-bridge\/questionnaire$/,
+    find: /^@wanderpilot\/pi-bridge\/questionnaire$/,
     replacement: resolve("../../packages/pi-bridge/src/questionnaire.ts"),
   },
   {
-    find: "@pi-workbench/plugin-api",
+    find: "@wanderpilot/plugin-api",
     replacement: resolve("../../packages/plugin-api/src/index.ts"),
   },
   {
-    find: "@pi-workbench/plugin-host",
+    find: "@wanderpilot/plugin-host",
     replacement: resolve("../../packages/plugin-host/src/index.ts"),
   },
   {
-    find: "@pi-workbench/pi-bridge",
+    find: "@wanderpilot/pi-bridge",
     replacement: resolve("../../packages/pi-bridge/src/index.ts"),
   },
 ];
@@ -38,9 +38,9 @@ export default defineConfig({
     plugins: [
       externalizeDepsPlugin({
         exclude: [
-          "@pi-workbench/plugin-api",
-          "@pi-workbench/plugin-host",
-          "@pi-workbench/pi-bridge",
+          "@wanderpilot/plugin-api",
+          "@wanderpilot/plugin-host",
+          "@wanderpilot/pi-bridge",
         ],
       }),
     ],

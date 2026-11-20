@@ -1,4 +1,4 @@
-import type { Locale } from "@pi-workbench/plugin-api";
+import type { Locale } from "@wanderpilot/plugin-api";
 
 const INSTRUCTIONS: Record<Locale, string> = {
   en: "Answer the user in English. Keep code, commands, file paths and identifiers as written.",

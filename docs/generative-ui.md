@@ -2,7 +2,7 @@
 
 The conversation can host model-authored interface: charts, diagrams, SVG illustrations, small
 interactive explainers. The model emits a plain HTML fragment through the `show_widget` tool and
-Pi Workbench streams it into the transcript while the tool arguments are still being generated.
+WanderPilot streams it into the transcript while the tool arguments are still being generated.
 There is no schema layer; the fragment is ordinary HTML, CSS and optional JavaScript.
 
 ## Authoring contract

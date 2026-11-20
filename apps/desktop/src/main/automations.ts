@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
-import type { Automation, AutomationInput, AutomationSchedule } from "@pi-workbench/plugin-api";
+import type { Automation, AutomationInput, AutomationSchedule } from "@wanderpilot/plugin-api";
 
 export const MAX_AUTOMATIONS = 50;
 const MAX_TEXT = 2000;

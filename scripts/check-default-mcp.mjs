@@ -14,11 +14,11 @@ const evidence = join(root, "docs", "evidence");
 const mcpFile = join(dataDir, "agent", "mcp.json");
 const env = {
   ...process.env,
-  PI_WORKBENCH_DATA_DIR: dataDir,
-  PI_WORKBENCH_CWD: root,
-  PI_WORKBENCH_NATIVE: "off",
+  WANDERPILOT_DATA_DIR: dataDir,
+  WANDERPILOT_CWD: root,
+  WANDERPILOT_NATIVE: "off",
   // This script uses a throwaway profile, so opt in explicitly.
-  PI_WORKBENCH_MCP_DEFAULTS: "force",
+  WANDERPILOT_MCP_DEFAULTS: "force",
 };
 
 await rm(dataDir, { recursive: true, force: true });

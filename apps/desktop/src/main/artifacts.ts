@@ -1,5 +1,5 @@
 import { basename, dirname, extname, relative } from "node:path";
-import type { ArtifactEntry, ArtifactKind, ArtifactSource } from "@pi-workbench/plugin-api";
+import type { ArtifactEntry, ArtifactKind, ArtifactSource } from "@wanderpilot/plugin-api";
 
 const IMAGE = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".avif"]);
 /** Downloaded or generated media belongs in the gallery, not under "other". */

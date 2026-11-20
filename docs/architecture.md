@@ -286,7 +286,7 @@ only contributes its card.
 `~/.pi` and `~/.agents` are only read. No package install, config mutation or session write targets
 those directories.
 
-Startup resolves two pointers before the window renders: the workspace (`PI_WORKBENCH_CWD`, then
+Startup resolves two pointers before the window renders: the workspace (`WANDERPILOT_CWD`, then
 the saved folder, then the packaged default) and the conversation to reopen. The saved session id
 is captured *before* the first engine boots because Pi creates a fresh session on boot; when the id
 is still listed for the current workspace the workbench boots that engine directly through

@@ -7,7 +7,7 @@ import {
   parseWorkbenchTheme,
   type ThemeTokenName,
   type WorkbenchTheme,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { parseDocument } from "yaml";
 import { assertValidMcpEntry } from "./mcp-json";
 
@@ -661,7 +661,7 @@ function buildPortPrompt(
     ? "Workbench 插件（main.mjs + ui/*.mjs）"
     : "Workbench 插件；若需要 Pi 钩子再补 Pi extension";
   return [
-    `把 dsh 插件 ${item.packageName ?? item.name} 移植到 Pi Workbench，并完成调试。`,
+    `把 dsh 插件 ${item.packageName ?? item.name} 移植到 WanderPilot，并完成调试。`,
     "",
     `- 源目录：${item.path}`,
     `- dsh profile：${item.profile}`,

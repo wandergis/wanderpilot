@@ -121,7 +121,7 @@ multi-select input. No Pi source or private extension API is involved; this is t
 The builtin Models plugin registers:
 
 - Provider id `workbench`
-- Base URL from `PI_WORKBENCH_GATEWAY_URL` or `OPENAI_BASE_URL`
+- Base URL from `WANDERPILOT_GATEWAY_URL` or `OPENAI_BASE_URL`
 - Key reference `$OPENAI_API_KEY`
 - Models `qoder/dfmodel`, `qoder/qmodel_38max`, `qoder/gfmodel`
 
@@ -130,7 +130,7 @@ with `write` and read it back with `read`. The Electron e2e repeats that flow th
 
 ## Isolation Switch
 
-`PI_WORKBENCH_NATIVE=off` skips app-profile extension/skill/theme discovery. It is used only for
+`WANDERPILOT_NATIVE=off` skips app-profile extension/skill/theme discovery. It is used only for
 deterministic tests. Normal app launches use profile discovery by default.
 
 ## Compaction Boundaries

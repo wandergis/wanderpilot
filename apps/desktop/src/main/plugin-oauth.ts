@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { shell } from "electron";
-import type { PluginAuthSession, PluginOAuthOptions } from "@pi-workbench/plugin-api";
+import type { PluginAuthSession, PluginOAuthOptions } from "@wanderpilot/plugin-api";
 
 /** Users get five minutes to finish the consent screen before we give up. */
 const CALLBACK_TIMEOUT = 5 * 60_000;
@@ -25,11 +25,11 @@ interface TokenPayload {
 }
 
 const html = (message: string): string =>
-  `<!doctype html><meta charset="utf-8"><title>Pi Workbench</title>` +
+  `<!doctype html><meta charset="utf-8"><title>WanderPilot</title>` +
   `<style>body{font:14px/1.6 system-ui;margin:0;display:grid;place-items:center;height:100vh;background:#0d1117;color:#e6edf3}` +
   `main{text-align:center;max-width:32rem;padding:2rem}</style>` +
   `<main><h1 style="font-size:1.1rem">${message}</h1>` +
-  `<p style="color:#8b949e">You can close this tab and return to Pi Workbench.</p></main>`;
+  `<p style="color:#8b949e">You can close this tab and return to WanderPilot.</p></main>`;
 
 async function listen(server: Server, ports: number[] | undefined): Promise<number> {
   const candidates = ports?.length ? ports : [0];

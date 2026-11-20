@@ -33,7 +33,7 @@ import {
   type PluginSnapshot,
   type TokenUsage,
   type WorkbenchSnapshot,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { useI18n, useT } from "../i18n";
 import { invoke } from "../bridge";
 import { hasLaterAssistantText, runIntentKind } from "../run-intent";
@@ -59,7 +59,7 @@ import { imageFileActions } from "./image-actions";
 import { Markdown } from "./Markdown";
 import { TurnResultCard } from "./TurnResultCard";
 import { WorkspaceCwdContext } from "../workspace-cwd";
-import { referencedArtifacts } from "@pi-workbench/plugin-api/artifact-refs";
+import { referencedArtifacts } from "@wanderpilot/plugin-api/artifact-refs";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 

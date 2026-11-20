@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { basename } from "node:path";
-import type { TerminalRun, TerminalSessionStatus } from "@pi-workbench/plugin-api";
+import type { TerminalRun, TerminalSessionStatus } from "@wanderpilot/plugin-api";
 
 const OUTPUT_LIMIT = 200_000;
 const HISTORY_LIMIT = 20;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, MessageSquare, Send, X } from "lucide-react";
-import type { EngineDialogRequest } from "@pi-workbench/pi-bridge";
-import { encodeAnswer } from "@pi-workbench/pi-bridge/questionnaire";
+import type { EngineDialogRequest } from "@wanderpilot/pi-bridge";
+import { encodeAnswer } from "@wanderpilot/pi-bridge/questionnaire";
 import { useT } from "../i18n";
 
 const tabLabel = (value: string, length = 22): string =>

@@ -11,7 +11,7 @@ import type {
   MemoryUpdateInput,
   ProviderImportSource,
   SaveTextFileInput,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import type { WorkbenchCore } from "./workbench";
 import type { UiPromptRequest } from "../shared/ipc";
 import { inspectRuntimeCached, preparedRuntimePaths } from "./runtime";

@@ -1,10 +1,10 @@
-import type { ChatBlockMatch, ChatBlockModule, PluginSnapshot } from "@pi-workbench/plugin-api";
+import type { ChatBlockMatch, ChatBlockModule, PluginSnapshot } from "@wanderpilot/plugin-api";
 
 const cache = new Map<string, Promise<ChatBlockModule>>();
 
 export function chatBlockUrl(plugin: PluginSnapshot, entry: string): string {
   const version = encodeURIComponent(`${plugin.version}-${plugin.dir}`);
-  return `piw-plugin://${plugin.id}/${entry}?v=${version}`;
+  return `wander-plugin://${plugin.id}/${entry}?v=${version}`;
 }
 
 /**

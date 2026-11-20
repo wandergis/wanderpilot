@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { open, readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
-import type { PluginSnapshot } from "@pi-workbench/plugin-api";
+import type { PluginSnapshot } from "@wanderpilot/plugin-api";
 
 const MIME: Record<string, string> = {
   ".js": "text/javascript",
@@ -22,10 +22,21 @@ const MIME: Record<string, string> = {
   ".html": "text/html",
 };
 
+/**
+ * Every scheme this app owns, new name first.
+ *
+ * The `piw-` spellings are the pre-rename names. They stay registered as
+ * read-only aliases: a plugin installed before the rename, an artifact
+ * recorded with a `piw-media://` src, or a bookmarked preview all keep working.
+ * Nothing emits the old names any more.
+ */
+export const PLUGIN_SCHEMES = ["wander-plugin", "piw-plugin"] as const;
+export const MEDIA_SCHEMES = ["wander-media", "piw-media"] as const;
+
 export function registerPluginScheme(): void {
-  protocol.registerSchemesAsPrivileged([
-    {
-      scheme: "piw-plugin",
+  protocol.registerSchemesAsPrivileged(
+    PLUGIN_SCHEMES.map((scheme) => ({
+      scheme,
       privileges: {
         standard: true,
         secure: true,
@@ -33,12 +44,19 @@ export function registerPluginScheme(): void {
         corsEnabled: true,
         stream: true,
       },
-    },
-  ]);
+    })),
+  );
 }
 
 export function handlePluginProtocol(getPlugins: () => PluginSnapshot[]): void {
-  protocol.handle("piw-plugin", async (request) => {
+  for (const scheme of PLUGIN_SCHEMES) handlePluginScheme(scheme, getPlugins);
+}
+
+function handlePluginScheme(
+  scheme: string,
+  getPlugins: () => PluginSnapshot[],
+): void {
+  protocol.handle(scheme, async (request) => {
     const url = new URL(request.url);
     const id = url.hostname;
     const plugin = getPlugins().find((item) => item.id === id);
@@ -87,9 +105,9 @@ export const MEDIA_MIME: Record<string, string> = {
 };
 
 export function registerMediaScheme(): void {
-  protocol.registerSchemesAsPrivileged([
-    {
-      scheme: "piw-media",
+  protocol.registerSchemesAsPrivileged(
+    MEDIA_SCHEMES.map((scheme) => ({
+      scheme,
       privileges: {
         standard: true,
         secure: true,
@@ -99,8 +117,8 @@ export function registerMediaScheme(): void {
         // byte window instead of pulling the whole file into memory.
         stream: true,
       },
-    },
-  ]);
+    })),
+  );
 }
 
 /**
@@ -112,7 +130,11 @@ export function registerMediaScheme(): void {
  * see, and answers Range requests so seeking works.
  */
 export function handleMediaProtocol(allowed: (path: string) => boolean): void {
-  protocol.handle("piw-media", async (request) => {
+  for (const scheme of MEDIA_SCHEMES) handleMediaScheme(scheme, allowed);
+}
+
+function handleMediaScheme(scheme: string, allowed: (path: string) => boolean): void {
+  protocol.handle(scheme, async (request) => {
     const url = new URL(request.url);
     const target = resolve(decodeURIComponent(url.pathname.replace(/^\/+/, "/")));
     if (!allowed(target)) return new Response("Not allowed", { status: 403 });

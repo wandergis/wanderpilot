@@ -26,7 +26,7 @@ importers:
       '@juicesharp/rpiv-todo':
         specifier: 2.15.0
         version: 2.15.0(@earendil-works/pi-ai@1.6.0(@aws-sdk/credential-provider-node@3.972.97)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(undici@8.12.4)(ws@8.23.0)(zod@4.6.7))(@earendil-works/pi-coding-agent@1.6.0(@aws-sdk/credential-provider-node@3.972.97)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.0)(zod@4.6.7))(@earendil-works/pi-tui@1.6.0)(typebox@1.3.27)
-      '@pi-workbench/plugin-api':
+      '@wanderpilot/plugin-api':
         specifier: workspace:*
         version: link:packages/plugin-api
       '@pierre/diffs':
@@ -132,13 +132,13 @@ importers:
       '@fontsource/instrument-serif':
         specifier: ^5.3.0
         version: 5.3.0
-      '@pi-workbench/pi-bridge':
+      '@wanderpilot/pi-bridge':
         specifier: workspace:*
         version: link:../../packages/pi-bridge
-      '@pi-workbench/plugin-api':
+      '@wanderpilot/plugin-api':
         specifier: workspace:*
         version: link:../../packages/plugin-api
-      '@pi-workbench/plugin-host':
+      '@wanderpilot/plugin-host':
         specifier: workspace:*
         version: link:../../packages/plugin-host
       '@pierre/highlights':
@@ -184,7 +184,7 @@ importers:
       '@earendil-works/pi-coding-agent':
         specifier: 1.6.0
         version: 1.6.0(@aws-sdk/credential-provider-node@3.972.97)(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.0)(zod@4.6.7)
-      '@pi-workbench/plugin-api':
+      '@wanderpilot/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
       typebox:
@@ -202,7 +202,7 @@ importers:
 
   packages/plugin-host:
     dependencies:
-      '@pi-workbench/plugin-api':
+      '@wanderpilot/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
       typebox:

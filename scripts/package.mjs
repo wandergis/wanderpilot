@@ -10,4 +10,4 @@ const result = spawnSync(
 if (result.status !== 0) {
   process.exit(result.status ?? 1);
 }
-console.log(`Packaged app: ${resolve(root, "release", "mac-arm64", "Pi Workbench.app")}`);
+console.log(`Packaged app: ${resolve(root, "release", "mac-arm64", "WanderPilot.app")}`);

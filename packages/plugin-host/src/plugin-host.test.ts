@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_THEME_ID, EMERGENCY_THEME, THEME_TOKENS } from "@pi-workbench/plugin-api";
+import { DEFAULT_THEME_ID, EMERGENCY_THEME, THEME_TOKENS } from "@wanderpilot/plugin-api";
 import { PluginHost } from "./plugin-host";
 import { ThemeRegistry, defaultTheme } from "./theme-registry";
 

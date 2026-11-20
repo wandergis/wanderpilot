@@ -5,7 +5,7 @@ import type {
   PluginSnapshot,
   SubagentRun,
   WorkbenchSnapshot,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { invoke } from "../bridge";
 import { useT } from "../i18n";
 import type { PluginRuntime } from "../plugin-runtime";

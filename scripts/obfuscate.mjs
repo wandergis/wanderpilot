@@ -16,8 +16,8 @@ import JavaScriptObfuscator from "javascript-obfuscator";
 const root = resolve(import.meta.dirname, "..");
 const cacheDir = join(root, ".workbench", "cache", "obfuscate");
 
-if (process.env.PI_WORKBENCH_SKIP_OBFUSCATE === "1") {
-  console.log("obfuscation skipped (PI_WORKBENCH_SKIP_OBFUSCATE=1)");
+if (process.env.WANDERPILOT_SKIP_OBFUSCATE === "1") {
+  console.log("obfuscation skipped (WANDERPILOT_SKIP_OBFUSCATE=1)");
   process.exit(0);
 }
 

@@ -1,4 +1,4 @@
-import type { DiffHunk } from "@pi-workbench/plugin-api";
+import type { DiffHunk } from "@wanderpilot/plugin-api";
 
 export function splitTextLines(text: string): { lines: string[]; trailing: boolean } {
   const normalized = text.replace(/\r\n/g, "\n");

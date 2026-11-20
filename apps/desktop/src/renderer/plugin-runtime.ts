@@ -17,14 +17,14 @@ import type {
   SessionSummary,
   WorkbenchSnapshot,
   WorkbenchTheme,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import {
   createScopedTranslator,
   evaluateWhen,
   formatAge,
   formatCompactAge,
   translate,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { invoke } from "./bridge";
 
 export type PluginEventName =
@@ -223,7 +223,7 @@ export class PluginRuntime {
     const key = `${plugin.id}:${plugin.dir}:${plugin.version}:${contribution.entry}`;
     const cached = this.contextProviders.get(key);
     if (cached) return cached;
-    const url = `piw-plugin://${plugin.id}/${contribution.entry}?v=${encodeURIComponent(
+    const url = `wander-plugin://${plugin.id}/${contribution.entry}?v=${encodeURIComponent(
       `${plugin.version}-${plugin.dir}`,
     )}`;
     const created = import(/* @vite-ignore */ url).then((module: unknown) => {
@@ -633,7 +633,7 @@ export class PluginRuntime {
             (entry) => entry.id === viewer.pluginId,
           );
           if (!plugin) throw new Error(`Unknown plugin ${viewer.pluginId}`);
-          const url = `piw-plugin://${plugin.id}/${viewer.entry}?v=${encodeURIComponent(
+          const url = `wander-plugin://${plugin.id}/${viewer.entry}?v=${encodeURIComponent(
             `${plugin.version}-${plugin.dir}`,
           )}`;
           const module = (await import(/* @vite-ignore */ url)) as {
@@ -689,7 +689,7 @@ export class PluginRuntime {
             (entry) => entry.id === renderer.pluginId,
           );
           if (!plugin) throw new Error(`Unknown plugin ${renderer.pluginId}`);
-          const url = `piw-plugin://${plugin.id}/${renderer.entry}?v=${encodeURIComponent(
+          const url = `wander-plugin://${plugin.id}/${renderer.entry}?v=${encodeURIComponent(
             `${plugin.version}-${plugin.dir}`,
           )}`;
           const module = (await import(/* @vite-ignore */ url)) as {

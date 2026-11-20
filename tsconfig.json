@@ -16,12 +16,12 @@
     "noEmit": true,
     "types": ["node"],
     "paths": {
-      "@pi-workbench/plugin-api": ["./packages/plugin-api/src/index.ts"],
-      "@pi-workbench/plugin-api/artifact-refs": ["./packages/plugin-api/src/artifact-refs.ts"],
-      "@pi-workbench/plugin-api/provider-brands": ["./packages/plugin-api/src/provider-brands.ts"],
-      "@pi-workbench/plugin-host": ["./packages/plugin-host/src/index.ts"],
-      "@pi-workbench/pi-bridge": ["./packages/pi-bridge/src/index.ts"],
-      "@pi-workbench/pi-bridge/events": ["./packages/pi-bridge/src/events.ts"]
+      "@wanderpilot/plugin-api": ["./packages/plugin-api/src/index.ts"],
+      "@wanderpilot/plugin-api/artifact-refs": ["./packages/plugin-api/src/artifact-refs.ts"],
+      "@wanderpilot/plugin-api/provider-brands": ["./packages/plugin-api/src/provider-brands.ts"],
+      "@wanderpilot/plugin-host": ["./packages/plugin-host/src/index.ts"],
+      "@wanderpilot/pi-bridge": ["./packages/pi-bridge/src/index.ts"],
+      "@wanderpilot/pi-bridge/events": ["./packages/pi-bridge/src/events.ts"]
     }
   },
   "include": [

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ChatItem } from "@pi-workbench/plugin-api";
+import type { ChatItem } from "@wanderpilot/plugin-api";
 import {
   isSubagentOutputPath,
   parseSubagentChat,

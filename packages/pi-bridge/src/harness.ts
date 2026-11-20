@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { DefaultPackageManager, SettingsManager } from "@earendil-works/pi-coding-agent";
-import type { HarnessPackageInfo } from "@pi-workbench/plugin-api";
+import type { HarnessPackageInfo } from "@wanderpilot/plugin-api";
 
 /**
  * Pi ecosystem packages that ship with the workbench. They stay ordinary Pi

@@ -1,4 +1,4 @@
-# Pi Workbench · Agent Guide
+# WanderPilot · Agent Guide
 
 本文件只记录 agent 改动本仓库时必须知道的约束、入口与验证方式。产品能力、截图和
 验证故事以 `README.md` / `README.zh-CN.md` 为准；架构细节见 `docs/`，不要在这里重复。
@@ -146,8 +146,8 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 - 插件 UI 的 `build/*.mjs` 不会被 HMR 重建：改完 `plugins/*/ui/*.mjs` 要重启
   `pnpm dev`（启动时会先跑 `build:plugins`）或单独执行 `pnpm build:plugins`。
   同时 UI 模块的缓存键是 `version + dir`，改了 UI 还要升 `version` 并重启，缺一样都还在用旧卡片。
-- 工作台数据目录由 `PI_WORKBENCH_DATA_DIR` 控制；e2e 用独立目录，避免污染真实设置。
-- 原生发现用 `PI_WORKBENCH_NATIVE=off` 保证测试确定性。
+- 工作台数据目录由 `WANDERPILOT_DATA_DIR` 控制；e2e 用独立目录，避免污染真实设置。
+- 原生发现用 `WANDERPILOT_NATIVE=off` 保证测试确定性。
 - 变更快照只覆盖 `write` / `edit`，且跳过 400 KB 以上文件；不要假设任意工具都可回滚。
 - pnpm 默认跳过 `node-pty` 的安装脚本，回落到 `prebuilds/`，那里 `spawn-helper` 无执行权限，开终端直接
   `posix_spawnp failed`；首次安装后必须跑 `pnpm rebuild:native`。

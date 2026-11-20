@@ -3,7 +3,7 @@ import {
   EMERGENCY_THEME,
   type WorkbenchTheme,
   themeToCssVars,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 
 /** Prefer the product default, then the first registered theme, then the emergency palette. */
 export function defaultTheme(themes: WorkbenchTheme[]): WorkbenchTheme {

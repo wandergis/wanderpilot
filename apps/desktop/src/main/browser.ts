@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { WebContents } from "electron";
-import type { BrowserStatus, BrowserTabStatus } from "@pi-workbench/plugin-api";
+import type { BrowserStatus, BrowserTabStatus } from "@wanderpilot/plugin-api";
 
 interface AxNode {
   nodeId: number;

@@ -1,4 +1,4 @@
-import type { CommandSnapshot, PiCommandInfo } from "@pi-workbench/plugin-api";
+import type { CommandSnapshot, PiCommandInfo } from "@wanderpilot/plugin-api";
 
 export interface SlashToken {
   query: string;

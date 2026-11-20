@@ -1,4 +1,4 @@
-import type { ChatItem, TokenUsage } from "@pi-workbench/plugin-api";
+import type { ChatItem, TokenUsage } from "@wanderpilot/plugin-api";
 
 /**
  * True for the last written assistant reply of a turn. Intermediate replies

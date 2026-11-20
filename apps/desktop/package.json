@@ -1,8 +1,8 @@
 {
-  "name": "@pi-workbench/desktop",
+  "name": "@wanderpilot/desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Pi Workbench desktop application",
+  "description": "WanderPilot desktop application",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
@@ -17,9 +17,9 @@
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
-    "@pi-workbench/pi-bridge": "workspace:*",
-    "@pi-workbench/plugin-api": "workspace:*",
-    "@pi-workbench/plugin-host": "workspace:*",
+    "@wanderpilot/pi-bridge": "workspace:*",
+    "@wanderpilot/plugin-api": "workspace:*",
+    "@wanderpilot/plugin-host": "workspace:*",
     "@pierre/highlights": "0.5.1",
     "@pierre/trees": "^1.0.0",
     "@pierre/words": "0.2.2",

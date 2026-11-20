@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo } from "react";
 import type { ReactNode } from "react";
-import { createTranslator } from "@pi-workbench/plugin-api";
-import type { Locale, Translator } from "@pi-workbench/plugin-api";
+import { createTranslator } from "@wanderpilot/plugin-api";
+import type { Locale, Translator } from "@wanderpilot/plugin-api";
 
 interface I18nValue {
   locale: Locale;

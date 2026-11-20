@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 import { promisify } from "node:util";
-import type { RuntimeReport, RuntimeToolReport } from "@pi-workbench/plugin-api";
+import type { RuntimeReport, RuntimeToolReport } from "@wanderpilot/plugin-api";
 
 const exec = promisify(execFile);
 const PROBE_TIMEOUT_MS = 4_000;

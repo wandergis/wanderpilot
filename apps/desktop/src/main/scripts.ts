@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { ProjectScript, ProjectScriptPackage, ScriptManager } from "@pi-workbench/plugin-api";
+import type { ProjectScript, ProjectScriptPackage, ScriptManager } from "@wanderpilot/plugin-api";
 
 const SKIP_DIRS = new Set([
   "node_modules",

@@ -17,7 +17,7 @@ import {
   isToolCallEventType,
 } from "@earendil-works/pi-coding-agent";
 import { listSessionsCached } from "./session-cache";
-import type { PluginHost } from "@pi-workbench/plugin-host";
+import type { PluginHost } from "@wanderpilot/plugin-host";
 import type {
   AgentContextInfo,
   ApprovalDecision,
@@ -41,7 +41,7 @@ import type {
   SessionSummary,
   SkillSummary,
   SubagentRun,
-} from "@pi-workbench/plugin-api";
+} from "@wanderpilot/plugin-api";
 import { Type } from "typebox";
 import { approvalFor, resolveApproval } from "./approval";
 import { runToolMiddlewareAfter, runToolMiddlewareBefore } from "./tool-middleware";

@@ -213,7 +213,7 @@ description: Plan a focus block. Use when the user asks to start, plan or review
 ## 安装与迭代
 
 1. 把 `focus-studio/` 放到应用数据目录的 `plugins/example.focus/`（macOS 为
-   `~/Library/Application Support/Pi Workbench/workbench/plugins/example.focus/`）。
+   `~/Library/Application Support/WanderPilot/workbench/plugins/example.focus/`）。
 2. Customize → Plugins → Reload；面板出现在 `chat.aside`，命令出现在命令面板和 `/` 菜单。
 3. 改 UI 文件后提升 `version` 再 Reload，避免命中 `version + dir` 的模块缓存。
 4. 失败时打开该插件的错误页看堆栈，或看 Logs；修好后再次 Reload。

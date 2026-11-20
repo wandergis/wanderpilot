@@ -1,8 +1,8 @@
-# Pi Workbench
+# WanderPilot
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-Pi Workbench 是一个围绕 Pi 编码智能体构建的插件优先桌面工作台。Electron 在主进程内托管
+WanderPilot 是一个围绕 Pi 编码智能体构建的插件优先桌面工作台。Electron 在主进程内托管
 `@earendil-works/pi-coding-agent`；界面是四栏对话工作区（活动栏、会话侧边栏、对话流、检查器），
 所有功能界面都由插件在运行时贡献。
 
@@ -18,7 +18,7 @@ Pi Workbench 是一个围绕 Pi 编码智能体构建的插件优先桌面工作
 
 ## 已实现能力
 
-Pi Workbench 提供了全面的 AI 辅助编程功能。详细功能描述请参阅 **[docs/features.md](docs/features.md)**。
+WanderPilot 提供了全面的 AI 辅助编程功能。详细功能描述请参阅 **[docs/features.md](docs/features.md)**。
 
 核心亮点：
 
@@ -45,11 +45,11 @@ pnpm dev
 ```
 
 `pnpm dev` 会从 `.workbench/runtime` 启动一份 clonefile 复制的 Electron bundle，并把
-`CFBundleName` 改为 Pi Workbench——macOS 的应用菜单标题取自运行中的 bundle，而不是菜单模板。
-因此开发态的菜单栏同样显示 **Pi Workbench**，应用菜单里也有 **设置…**（⌘,）。打包产物则
+`CFBundleName` 改为 WanderPilot——macOS 的应用菜单标题取自运行中的 bundle，而不是菜单模板。
+因此开发态的菜单栏同样显示 **WanderPilot**，应用菜单里也有 **设置…**（⌘,）。打包产物则
 由 `Info.plist` 提供同名。
 
-`pnpm dev:hidden` 用 `PI_WORKBENCH_HIDE_INTERNALS=1` 启动同一份开发构建，不用打 DMG 就能
+`pnpm dev:hidden` 用 `WANDERPILOT_HIDE_INTERNALS=1` 启动同一份开发构建，不用打 DMG 就能
 预览分发视图（不显示内置插件、随包扩展与运行环境信息）。
 
 内置 Models 插件注册一个名为 `workbench` 的 OpenAI 兼容 provider，默认模型是
@@ -67,13 +67,13 @@ pnpm dev
 | --- | --- |
 | `OPENAI_BASE_URL` | OpenAI 兼容网关地址 |
 | `OPENAI_API_KEY` | 网关 key |
-| `PI_WORKBENCH_DATA_DIR` | 应用私有数据目录（默认：Electron `userData/workbench`） |
-| `PI_WORKBENCH_CWD` | 展示给 Pi 的工作区 |
-| `PI_WORKBENCH_NATIVE=off` | 跳过 `~/.pi` / `~/.agents` 原生发现，用于隔离测试 |
-| `PI_WORKBENCH_HIDE_INTERNALS=1` | 在非 DMG 环境强制使用分发视图（隐藏内置插件 / 扩展） |
-| `PI_WORKBENCH_SHOW_INTERNALS=1` | 打包版仍显示内置插件与扩展 |
-| `PI_WORKBENCH_GATEWAY_URL` | 覆盖 Models 插件使用的 provider URL |
-| `PI_WORKBENCH_GATEWAY_KEY` | 覆盖 Models 插件使用的网关 key（默认 `magpie`） |
+| `WANDERPILOT_DATA_DIR` | 应用私有数据目录（默认：Electron `userData/workbench`） |
+| `WANDERPILOT_CWD` | 展示给 Pi 的工作区 |
+| `WANDERPILOT_NATIVE=off` | 跳过 `~/.pi` / `~/.agents` 原生发现，用于隔离测试 |
+| `WANDERPILOT_HIDE_INTERNALS=1` | 在非 DMG 环境强制使用分发视图（隐藏内置插件 / 扩展） |
+| `WANDERPILOT_SHOW_INTERNALS=1` | 打包版仍显示内置插件与扩展 |
+| `WANDERPILOT_GATEWAY_URL` | 覆盖 Models 插件使用的 provider URL |
+| `WANDERPILOT_GATEWAY_KEY` | 覆盖 Models 插件使用的网关 key（默认 `magpie`） |
 
 如果 Electron 的安装脚本被网络阻塞，可以显式下载二进制：
 
@@ -152,7 +152,7 @@ Electron renderer
 | `builtin.palette` | 命令面板浮层，`Mod+K` |
 | `builtin.search` | 会话 + 工作区全文搜索浮层（`Mod+Shift+F`），带项目标签与跨项目打开，外加对话内查找（`Mod+F`） |
 | `builtin.plugins` | 打开 Customize → Plugins 的 `Manage plugins` 命令，没有独立可见界面 |
-| `builtin.models` | 上下文计量、思考等级、`Compact conversation`；`workbench` 开发网关只在源码运行或显式设置 `OPENAI_BASE_URL` / `PI_WORKBENCH_GATEWAY_URL` 时注册，打包版从零 provider 起步并交给首次引导 |
+| `builtin.models` | 上下文计量、思考等级、`Compact conversation`；`workbench` 开发网关只在源码运行或显式设置 `OPENAI_BASE_URL` / `WANDERPILOT_GATEWAY_URL` 时注册，打包版从零 provider 起步并交给首次引导 |
 | `builtin.providers` | 设置 → 模型来源（以及首启引导）背后的 Provider 引擎：四种协议、按来源（Pi / opencode）分组且可逐来源勾选导入、导入即复制并保留来源标记（原生项一键接管为可编辑，支持显式「从来源更新」而不是隐式跟随）、自动拉取的模型 chips（视觉/推理标记）、可搜索的来源图标、支持 `128k`/`1m` 写法与预设 chips 的上下文/输出上限（可逐模型覆盖）与实时重新注册；不再有第二个 Provider 页面需要同步 |
 | `builtin.onboarding` | 打包版首次启动的三步提供商引导；主按钮打开 Provider 编辑器，保存的第一个 provider 会成为默认模型 |
 | `builtin.changes` | 内联 diff、状态栏变更 chip、键盘驱动的审查浮层、`Mod+Shift+G` |
@@ -207,7 +207,7 @@ plugins/example-focus/
 - ✅ `pnpm lint` - 通过（仅有警告）
 - ✅ `pnpm test` - 104 个文件，701 个用例通过
 - ✅ `pnpm build` - main/preload/renderer 构建成功
-- ✅ `pnpm package` - 未打包应用位于 `release/mac-arm64/Pi Workbench.app`
+- ✅ `pnpm package` - 未打包应用位于 `release/mac-arm64/WanderPilot.app`
 - ✅ `pnpm e2e` - `E2E PASS`，含 106 个验证点
 - ✅ `node scripts/smoke-packaged.mjs` - `PACKAGED E2E PASS`，27/27 内置插件已验证
 - ✅ i18n - zh-CN ↔ en 实时切换已验证

@@ -15,8 +15,8 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    PI_WORKBENCH_DATA_DIR: dataDir,
-    PI_WORKBENCH_CWD: root,
+    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_CWD: root,
   },
 });
 

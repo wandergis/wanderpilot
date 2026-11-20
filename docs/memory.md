@@ -1,6 +1,6 @@
 # Memory
 
-Pi Workbench has two durable memory scopes: **global** (cross-project preferences) and
+WanderPilot has two durable memory scopes: **global** (cross-project preferences) and
 **project** (facts bound to the current workspace). Session memory is not reimplemented — the Pi
 session already owns the conversation transcript, compaction and replay.
 
@@ -46,11 +46,11 @@ at this scale.
 <workbench data>/memory/projects/<folder>-<path hash>.md
 ```
 
-`PI_WORKBENCH_DATA_DIR` controls the root, so tests and e2e runs never touch user state. The files
+`WANDERPILOT_DATA_DIR` controls the root, so tests and e2e runs never touch user state. The files
 are line-oriented Markdown:
 
 ```md
-# Pi Workbench memory
+# WanderPilot memory
 <!-- Managed by the Memory plugin. One fact per line; the wiki rewrites this file. -->
 
 - Prefers pnpm for installs. <!-- id: m_abc123; created: 1763...; updated: 1763...; title: Package%20manager; category: preference; source: manual -->
@@ -90,7 +90,7 @@ call on a turn the user is still shaping. The extractor:
    an open wiki updates immediately.
 
 One fingerprint per engine records the last assistant item already extracted, so repeated idle
-events are free. `PI_WORKBENCH_MEMORY_DELAY_MS` overrides the idle delay for tests. The automatic
+events are free. `WANDERPILOT_MEMORY_DELAY_MS` overrides the idle delay for tests. The automatic
 switch lives in the wiki header and defaults to on; turning it off stops new extraction without
 deleting existing entries.
 

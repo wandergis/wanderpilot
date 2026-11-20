@@ -44,9 +44,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    PI_WORKBENCH_DATA_DIR: dataDir,
-    PI_WORKBENCH_CWD: projectDir,
-    PI_WORKBENCH_MCP_DEFAULTS: "off",
+    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_CWD: projectDir,
+    WANDERPILOT_MCP_DEFAULTS: "off",
   },
 });
 

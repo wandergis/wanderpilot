@@ -33,9 +33,9 @@ DMG_PASSWORD='…' pnpm dist:encrypted
 Artifacts:
 
 ```text
-release/mac-arm64/Pi Workbench.app
-release/Pi Workbench-0.1.0-arm64.dmg
-release/Pi Workbench-encrypted.dmg        # only with dist:encrypted
+release/mac-arm64/WanderPilot.app
+release/WanderPilot-0.1.0-arm64.dmg
+release/WanderPilot-encrypted.dmg        # only with dist:encrypted
 ```
 
 ## Package Size
@@ -98,15 +98,15 @@ Open, or clear the quarantine attribute themselves.
 
 ### Recipient instructions (unsigned arm64 DMG)
 
-1. Open the DMG and drag `Pi Workbench` into `/Applications`.
+1. Open the DMG and drag `WanderPilot` into `/Applications`.
 2. Do not double-click on first launch. Right-click (Control-click) the app and choose Open, then
    confirm Open in the dialog. Later launches work normally.
 3. If macOS reports "damaged and can't be opened", the bundle carried a quarantine attribute.
    Clear it and open again:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Pi Workbench.app"
-open "/Applications/Pi Workbench.app"
+xattr -dr com.apple.quarantine "/Applications/WanderPilot.app"
+open "/Applications/WanderPilot.app"
 ```
 
 4. On macOS 15 and later, if the dialog has no Open button, launch once, then go to System
@@ -114,13 +114,13 @@ open "/Applications/Pi Workbench.app"
 5. If the app is still killed on launch, ad-hoc sign it (no certificate needed) and retry:
 
 ```bash
-codesign --force --deep --sign - "/Applications/Pi Workbench.app"
-xattr -dr com.apple.quarantine "/Applications/Pi Workbench.app"
+codesign --force --deep --sign - "/Applications/WanderPilot.app"
+xattr -dr com.apple.quarantine "/Applications/WanderPilot.app"
 ```
 
 ### No keychain access
 
-The app never calls Electron `safeStorage`, so macOS never shows the "Pi Workbench Safe Storage"
+The app never calls Electron `safeStorage`, so macOS never shows the "WanderPilot Safe Storage"
 prompt. Plugin secrets (the optional gateway key) live in a `0600` `secrets.json`; provider keys and
 session history are already plain files at the same permission level, so the keychain added a
 prompt without adding a real boundary. The tradeoff is explicit: another process running as the
@@ -154,7 +154,7 @@ the only way to make Gatekeeper accept the app on another Mac without manual con
 
 ## Verification
 
-The packaged app is verified from `release/mac-arm64/Pi Workbench.app`, not from the dev server:
+The packaged app is verified from `release/mac-arm64/WanderPilot.app`, not from the dev server:
 
 ```bash
 node .workbench/verify-dist.mjs
@@ -171,7 +171,7 @@ Settings and writes `docs/evidence/177-dist-app-settings.png`.
 Fuses can be read back from the binary:
 
 ```bash
-npx @electron/fuses read --app "release/mac-arm64/Pi Workbench.app"
+npx @electron/fuses read --app "release/mac-arm64/WanderPilot.app"
 ```
 
 The encrypted DMG is verified by mounting it with a throwaway password and detaching it again; the

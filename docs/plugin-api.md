@@ -835,8 +835,8 @@ the shared `~/.agents/skills` library, so the label cannot come from `source`. A
 with the app (builtin plugin folders and bundled Pi packages) also carries `bundled: true`; a
 packaged DMG filters those out of `agentSkills()` and `WorkbenchSnapshot.skills`, and
 `WorkbenchSnapshot.distribution` reports `{ hideInternals, author }` so plugin surfaces follow the
-same switch and can credit the author. `PI_WORKBENCH_HIDE_INTERNALS=1` /
-`PI_WORKBENCH_SHOW_INTERNALS=1` override the packaged default. `saveMcpServer` takes `name`,
+same switch and can credit the author. `WANDERPILOT_HIDE_INTERNALS=1` /
+`WANDERPILOT_SHOW_INTERNALS=1` override the packaged default. `saveMcpServer` takes `name`,
 `transport` (`stdio` or `http`), an optional `commandLine` (split into `command` +
 `args` with quote support) or `url`, plus `env`, `headers`, `timeout`, `description` and
 `enabled`. `saveMcpServerJson` accepts a full `{ "mcpServers": … }` document, a name map or one
@@ -936,7 +936,7 @@ plus `workspace.switch <path>` / `workspace.open` commands.
 
 `workspace.state()` also reports `recent`, and the shell prunes entries whose directory has
 disappeared before rendering them. The last active folder is stored in app settings so the next
-launch reopens it; `PI_WORKBENCH_CWD` overrides that choice, which keeps automated runs
+launch reopens it; `WANDERPILOT_CWD` overrides that choice, which keeps automated runs
 deterministic. `builtin.workspace` owns the switcher popover and `builtin.sessions` owns the
 project tree, while the empty conversation state deliberately shows recent conversations only,
 so a project is never listed twice in the same context.
@@ -1238,7 +1238,7 @@ capability marks in Settings and the composer picker render.
 ### Provider Brand Icons
 
 Provider tiles and the model picker render real brand marks from
-`@pi-workbench/plugin-api/provider-brands`, a build-time catalog generated from
+`@wanderpilot/plugin-api/provider-brands`, a build-time catalog generated from
 `@lobehub/icons`. The catalog ships as plain SVG data, so neither the main process nor plugin
 bundles load React or the icon package at runtime.
 
@@ -1249,7 +1249,7 @@ import {
   isProviderIcon,
   matchProviderBrand,
   providerBrandSvg
-} from "@pi-workbench/plugin-api/provider-brands";
+} from "@wanderpilot/plugin-api/provider-brands";
 
 matchProviderBrand({ name: "Z.ai", baseUrl: "https://api.z.ai/api/paas/v4" }); // "zhipu"
 providerBrandSvg("deepseek", 14); // inline <svg> string
