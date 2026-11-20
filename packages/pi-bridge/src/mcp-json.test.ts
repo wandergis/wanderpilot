@@ -3,6 +3,7 @@ import {
   assertMcpServerName,
   assertValidMcpEntry,
   parseMcpJsonInput,
+  putMcpServer,
   splitCommandLine,
 } from "./mcp-json";
 
@@ -104,5 +105,49 @@ describe("assertValidMcpEntry", () => {
     expect(() =>
       assertValidMcpEntry("docs", { type: "streamable-http", url: "https://x.dev/mcp" }),
     ).not.toThrow();
+  });
+});
+
+describe("putMcpServer", () => {
+  const existing = { docs: { url: "https://old.dev/mcp" }, keep: { command: "x" } };
+
+  it("adds a new server without touching the others", () => {
+    const next = putMcpServer(existing, "fresh", { command: "npx" });
+    expect(Object.keys(next).sort()).toEqual(["docs", "fresh", "keep"]);
+    expect(next.keep).toBe(existing.keep);
+  });
+
+  it("overwrites an existing server on save", () => {
+    const next = putMcpServer(existing, "docs", { url: "https://new.dev/mcp" });
+    expect(next.docs).toEqual({ url: "https://new.dev/mcp" });
+    expect(Object.keys(next)).toHaveLength(2);
+  });
+
+  /**
+   * Entries are keyed by name, so a rename that only writes the new key leaves
+   * the old one behind and the server shows up twice.
+   */
+  it("drops the old key when a rename is declared", () => {
+    const next = putMcpServer(existing, "renamed", { url: "https://old.dev/mcp" }, "docs");
+    expect(Object.keys(next).sort()).toEqual(["keep", "renamed"]);
+    expect(next.docs).toBeUndefined();
+  });
+
+  it("treats an unchanged name as no rename", () => {
+    const next = putMcpServer(existing, "docs", { url: "https://x.dev" }, "docs");
+    expect(Object.keys(next).sort()).toEqual(["docs", "keep"]);
+  });
+
+  it("refuses to rename away from a server that is not there", () => {
+    // Silently creating "renamed" while claiming to move "ghost" would hide a
+    // stale UI state instead of surfacing it.
+    expect(() =>
+      putMcpServer<Record<string, unknown>>(existing, "renamed", {}, "ghost"),
+    ).toThrow(/ghost/);
+  });
+
+  it("does not mutate the input map", () => {
+    putMcpServer<Record<string, unknown>>(existing, "renamed", {}, "docs");
+    expect(Object.keys(existing).sort()).toEqual(["docs", "keep"]);
   });
 });

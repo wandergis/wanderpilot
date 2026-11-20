@@ -35,6 +35,34 @@ function assertStringMap(value: unknown, field: string): void {
 }
 
 /** Throws the same errors the form and JSON editors surface inline. */
+/**
+ * Stores `entry` under `name`, dropping the previous key when the user renamed
+ * a server.
+ *
+ * Entries are keyed by name, so a rename that only writes the new key leaves
+ * the old one behind and the server silently appears twice. Renaming onto a
+ * name that already exists is allowed on purpose — saving over an existing
+ * server is how the form's "edit" behaves — but renaming from a name that no
+ * longer exists is a bug in the caller, not something to paper over.
+ */
+export function putMcpServer<T>(
+  servers: Record<string, T>,
+  name: string,
+  entry: T,
+  previousName?: string,
+): Record<string, T> {
+  const next = { ...servers };
+  const previous = previousName?.trim();
+  if (previous && previous !== name) {
+    if (!(previous in next)) {
+      throw new Error(`No MCP server named "${previous}".`);
+    }
+    delete next[previous];
+  }
+  next[name] = entry;
+  return next;
+}
+
 export function assertValidMcpEntry(name: string, entry: Record<string, unknown>): void {
   assertMcpServerName(name);
   const declared = typeof entry.type === "string" ? entry.type.toLowerCase() : undefined;

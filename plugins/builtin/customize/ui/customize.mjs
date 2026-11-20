@@ -18,6 +18,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>',
   copy:
     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  pencil:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 16.4h3l9.2-9.2a2.1 2.1 0 0 0-3-3L3.6 13.4z"/><path d="M12.6 5.4l2 2"/></svg>',
   chevron:
     '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 4 4 4-4 4"/></svg>',
 };
@@ -324,6 +326,8 @@ export function mount(root, api) {
   let mcpPoll;
   let mcpMode = "form";
   let mcpJson = "";
+  /** Name of the stored server being edited; empty while creating one. */
+  let mcpEditing = "";
   let mcpDraft = {
     name: "",
     description: "",
@@ -1324,7 +1328,9 @@ export function mount(root, api) {
   const serverForm = () => `
     <div class="cu-form mcp-form">
       <div class="mcp-form-head">
-        <span class="mcp-form-title">${escapeHtml(t("customize.newServer"))}</span>
+        <span class="mcp-form-title">${escapeHtml(
+          mcpEditing ? t("customize.editServer", { name: mcpEditing }) : t("customize.newServer"),
+        )}</span>
         ${mcpModeSwitch()}
       </div>
       <label class="mcp-field">
@@ -1378,6 +1384,11 @@ export function mount(root, api) {
         <span class="mcp-hint">${escapeHtml(t("customize.mcp.timeoutHint"))}</span>
       </label>
       <div class="mcp-form-foot">
+        ${
+          mcpEditing
+            ? `<button class="cu-btn ghost" type="button" data-mcp-cancel>${escapeHtml(t("customize.cancelEdit"))}</button>`
+            : ""
+        }
         <button class="cu-btn" type="button" data-mcp-save="form">${escapeHtml(t("customize.saveServer"))}</button>
       </div>
     </div>
@@ -1386,7 +1397,9 @@ export function mount(root, api) {
   const jsonForm = () => `
     <div class="cu-form mcp-form">
       <div class="mcp-form-head">
-        <span class="mcp-form-title">${escapeHtml(t("customize.newServer"))}</span>
+        <span class="mcp-form-title">${escapeHtml(
+          mcpEditing ? t("customize.editServer", { name: mcpEditing }) : t("customize.newServer"),
+        )}</span>
         ${mcpModeSwitch()}
       </div>
       <textarea class="cu-input mcp-json" data-field="mcp-json" rows="10" spellcheck="false" placeholder='{
@@ -1488,6 +1501,7 @@ export function mount(root, api) {
             ${toolsBlock(server)}
           </div>
           <div class="cu-actions">
+            <button class="cu-icon-btn" type="button" data-mcp-edit="${escapeHtml(server.name)}" title="${escapeHtml(t("customize.editServerAction"))}" aria-label="${escapeHtml(t("customize.editServerAction"))}">${ICONS.pencil}</button>
             <button class="cu-switch" type="button" role="switch" aria-checked="${server.enabled}" data-mcp-toggle="${escapeHtml(server.name)}" aria-label="${escapeHtml(t("customize.toggle", { name: server.name }))}"><span></span></button>
             <button class="cu-remove${pendingRemove === `mcp:${server.name}` ? " confirm" : ""}" type="button" data-mcp-remove="${escapeHtml(server.name)}">${pendingRemove === `mcp:${server.name}` ? escapeHtml(t("customize.confirm")) : escapeHtml(t("customize.remove"))}</button>
           </div>
@@ -1842,6 +1856,11 @@ export function mount(root, api) {
     body
       .querySelector("[data-mcp-save]")
       ?.addEventListener("click", (event) => void saveServer(event.currentTarget.dataset.mcpSave));
+    body.querySelector("[data-mcp-cancel]")?.addEventListener("click", () => {
+      formOpen = false;
+      resetMcpDraft();
+      paint();
+    });
 
     for (const toggle of body.querySelectorAll("[data-extension] [data-extension-toggle]")) {
       toggle.addEventListener("click", async () => {
@@ -2087,6 +2106,11 @@ export function mount(root, api) {
             url: server.url,
             args: (server.args ?? []).join(" "),
             description: server.description,
+            // Carrying these through matters: saveMcpServer rewrites the whole
+            // entry, so omitting them erased env/headers/timeout on every toggle.
+            ...(server.env ? { env: server.env } : {}),
+            ...(server.headers ? { headers: server.headers } : {}),
+            ...(typeof server.timeout === "number" ? { timeout: server.timeout } : {}),
             enabled: !server.enabled,
           });
           paint();
@@ -2094,6 +2118,31 @@ export function mount(root, api) {
           toggle.disabled = false;
           api.ui.toast(error instanceof Error ? error.message : String(error), "error");
         }
+      });
+    }
+    for (const button of body.querySelectorAll("[data-mcp-edit]")) {
+      button.addEventListener("click", () => {
+        const server = servers.find((entry) => entry.name === button.dataset.mcpEdit);
+        if (!server) return;
+        const stdio = server.transport !== "http";
+        mcpEditing = server.name;
+        mcpDraft = {
+          name: server.name,
+          description: server.description ?? "",
+          transport: stdio ? "stdio" : "http",
+          commandLine: stdio
+            ? [server.command, ...(server.args ?? [])].filter(Boolean).join(" ")
+            : "",
+          url: stdio ? "" : server.url ?? "",
+          timeout: typeof server.timeout === "number" ? String(server.timeout) : "",
+          env: toRows(server.env),
+          headers: toRows(server.headers),
+        };
+        mcpMode = "form";
+        formOpen = true;
+        paint();
+        // Bring the form into view rather than leaving the user to find it.
+        body.querySelector(".mcp-form")?.scrollIntoView({ block: "nearest" });
       });
     }
     for (const button of body.querySelectorAll("[data-mcp-remove]")) {
@@ -2157,7 +2206,14 @@ export function mount(root, api) {
     if (body.querySelector("[data-headers-row]")) mcpDraft.headers = rows("headers");
   };
 
+  /** Stored env/header maps become rows; keep one empty row to type into. */
+  const toRows = (map) => {
+    const rows = Object.entries(map ?? {}).map(([key, value]) => ({ key, value: String(value) }));
+    return rows.length > 0 ? rows : [{ key: "", value: "" }];
+  };
+
   const resetMcpDraft = () => {
+    mcpEditing = "";
     mcpDraft = {
       name: "",
       description: "",
@@ -2185,6 +2241,7 @@ export function mount(root, api) {
         const timeout = mcpDraft.timeout.trim() ? Number(mcpDraft.timeout) : undefined;
         servers = await api.services.agent.saveMcpServer({
           name: mcpDraft.name.trim(),
+          ...(mcpEditing && mcpEditing !== mcpDraft.name.trim() ? { previousName: mcpEditing } : {}),
           transport: mcpDraft.transport,
           commandLine: mcpDraft.transport === "stdio" ? mcpDraft.commandLine : undefined,
           url: mcpDraft.transport === "http" ? mcpDraft.url.trim() : undefined,

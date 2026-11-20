@@ -798,6 +798,15 @@ export interface McpServerDetail extends McpServerSummary {
   url?: string;
   args?: string[];
   /**
+   * Stored env/header maps and timeout.
+   *
+   * Reported so the edit form can repopulate them: saving rewrites the whole
+   * entry, so a form that cannot see these fields erases them on save.
+   */
+  env?: Record<string, string>;
+  headers?: Record<string, string>;
+  timeout?: number;
+  /**
    * Tools Pi registered from this server in the active session, so the app can
    * show that a server actually connected. `undefined` before the session
    * exists; an empty list means the server offers none (or failed to connect).
@@ -812,6 +821,12 @@ export interface McpToolInfo {
 
 export interface McpServerInput {
   name: string;
+  /**
+   * The name this server was stored under before the user renamed it. Without
+   * it a rename would write the new entry and leave the old one behind as an
+   * orphan, since entries are keyed by name.
+   */
+  previousName?: string;
   transport: "stdio" | "http" | "sse";
   command?: string;
   /** Terminal-style command line; split into command + args by the host. */

@@ -65,6 +65,7 @@ import {
   assertMcpServerName,
   assertValidMcpEntry,
   parseMcpJsonInput,
+  putMcpServer,
   splitCommandLine,
 } from "./mcp-json";
 import {
@@ -1107,6 +1108,11 @@ export class PiEngine {
         args: Array.isArray(entry.args)
           ? entry.args.filter((arg): arg is string => typeof arg === "string")
           : undefined,
+        // The edit form repopulates from this; omitting them made saving an
+        // edited server silently drop its env, headers and timeout.
+        env: stringMap(entry.env),
+        headers: stringMap(entry.headers),
+        timeout: typeof entry.timeout === "number" ? entry.timeout : undefined,
         tools: liveTools ? mcpToolsFor(name, liveTools) : undefined,
       });
     }
@@ -1149,8 +1155,10 @@ export class PiEngine {
     if (server.description?.trim()) entry.description = server.description.trim();
     if (server.timeout !== undefined) entry.timeout = server.timeout;
     assertValidMcpEntry(name, entry);
-    servers[name] = entry;
-    await this.writeMcpConfig(path, { ...config, mcpServers: servers });
+    // A rename has to drop the old key: entries are keyed by name, so writing
+    // the new one alone would duplicate the server under both names.
+    const nextServers = putMcpServer(servers, name, entry, server.previousName);
+    await this.writeMcpConfig(path, { ...config, mcpServers: nextServers });
     return this.listMcpServers();
   }
 
@@ -2501,6 +2509,16 @@ async function readJsonFile(path: string): Promise<Record<string, unknown> | und
   } catch {
     return undefined;
   }
+}
+
+/** Keeps only string-valued entries, which is what env/headers must hold. */
+function stringMap(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (typeof item === "string") out[key] = item;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
