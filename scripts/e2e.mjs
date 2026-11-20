@@ -990,10 +990,21 @@ try {
     1,
     "in-progress step is marked",
   );
-  await page.locator('[data-testid="floating-toggle"]').click();
+  // Creating a plan opens the dock by itself; no click needed. The label also
+  // stops being the generic workspace one once there is something inside.
   await page.waitForSelector('[data-testid="floating-panel"] [data-testid="plan-panel"] .pp-step', {
     timeout: 15_000,
   });
+  assert.equal(
+    await page.locator('[data-testid="floating-toggle"]').getAttribute("aria-expanded"),
+    "true",
+    "a new plan opens the floating dock on its own",
+  );
+  assert.equal(
+    await page.locator('[data-testid="floating-toggle"]').getAttribute("data-has-content"),
+    "true",
+    "the dock button switches to the plan label once there is one",
+  );
   const pinnedPlan = (await page.locator('[data-testid="plan-panel"]').innerText()).replace(
     /\s+/g,
     " ",
