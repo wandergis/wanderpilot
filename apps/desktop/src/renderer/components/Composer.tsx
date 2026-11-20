@@ -799,12 +799,31 @@ export function Composer({
     <div className="composer-wrap">
       {queued.length > 0 ? (
         <div className="composer-stack" data-testid="composer-queue">
-          {queued.map((item, index) => (
+          <div className="composer-stack-list">
+          {queued.map((item, index) => {
+            const dragging = dragId === item.id;
+            const from = dragId ? queued.findIndex((entry) => entry.id === dragId) : -1;
+            /**
+             * Live displacement while dragging.
+             *
+             * Rows slide by one slot toward the gap the dragged row would leave,
+             * so the drop position is visible before releasing instead of the
+             * list jumping after it. Without this the only feedback was a 2px
+             * accent line, which read as "nothing happened" until the reorder
+             * landed and the rows appeared to overlap.
+             */
+            let shift = 0;
+            if (from !== -1 && !dragging && dropIndex !== undefined && dropIndex !== from) {
+              if (from < dropIndex && index > from && index <= dropIndex) shift = -1;
+              else if (from > dropIndex && index >= dropIndex && index < from) shift = 1;
+            }
+            return (
             <div
-              className={`composer-stack-row${dragId === item.id ? " dragging" : ""}${
-                dropIndex === index && dragId && dragId !== item.id ? " drop-target" : ""
-              }`}
+              className={`composer-stack-row${dragging ? " dragging" : ""}`}
+              style={shift ? { transform: `translateY(${shift * 100}%)` } : undefined}
+              data-shifting={shift || undefined}
               data-testid="queued-message"
+              data-id={item.id}
               key={item.id}
               onDragOver={(event) => {
                 if (!dragId) return;
@@ -815,7 +834,15 @@ export function Composer({
               onDrop={(event) => {
                 if (!dragId) return;
                 event.preventDefault();
-                void invoke("agent:reorderQueued", dragId, index);
+                /**
+                 * `queue.move` removes the row before inserting it, so an
+                 * insertion index taken from the on-screen order is one too
+                 * high once the row came from above the target. Dropping the
+                 * top row onto the third must land at 2, not 3.
+                 */
+                const from = queued.findIndex((entry) => entry.id === dragId);
+                const target = from !== -1 && from < index ? index - 1 : index;
+                void invoke("agent:reorderQueued", dragId, target);
                 setDragId(undefined);
                 setDropIndex(undefined);
               }}
@@ -906,7 +933,9 @@ export function Composer({
                 </div>
               ) : null}
             </div>
-          ))}
+            );
+          })}
+          </div>
         </div>
       ) : null}
       <div

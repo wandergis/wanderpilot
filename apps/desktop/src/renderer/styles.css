@@ -4144,6 +4144,13 @@ kbd {
 /* Queued prompts stack onto the composer like a paper tray: they wait here
    instead of parking in the transcript, so a bubble only appears when the
    prompt is actually sent. */
+/*
+ * The queue sits above the composer as a rounded tray. It must not be the
+ * scrolling box: a row's "more" menu is absolutely positioned inside it, and
+ * `overflow: auto` would clip the menu to the tray and add a scrollbar the
+ * moment the menu opens. The tray keeps `overflow: visible` and the inner
+ * list scrolls instead.
+ */
 .composer-stack {
   position: relative;
   z-index: 0;
@@ -4154,8 +4161,12 @@ kbd {
   border-bottom: 0;
   border-radius: 16px 16px 0 0;
   background: color-mix(in srgb, var(--color-panel) 82%, var(--color-bg));
+}
+
+.composer-stack-list {
   max-height: 236px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 
@@ -4167,6 +4178,9 @@ kbd {
   min-height: 34px;
   padding: 3px 8px;
   border-radius: 8px;
+  /* Rows slide into the gap a dragged row would leave; the transition is what
+     turns the reorder from a jump into a movement. */
+  transition: transform 0.14s ease;
 }
 
 .composer-stack-row + .composer-stack-row {
@@ -4203,12 +4217,11 @@ kbd {
 }
 
 .composer-stack-row.dragging {
-  opacity: 0.5;
+  opacity: 0.4;
 }
 
-.composer-stack-row.drop-target {
-  box-shadow: inset 0 2px 0 var(--color-accent);
-}
+/* The dragged row keeps its slot; the others move around it, so it must not
+   itself be transformed by the shift calculation. */
 
 .composer-stack-thumb {
   flex: none;
