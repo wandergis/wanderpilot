@@ -157,6 +157,18 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `apps/desktop/src/main/plugin-worker-host.ts`，worker 入口
   `apps/desktop/src/main/plugin-worker.mjs` 通过 `extraResources` 复制到包内。改消息协议要同时改
   两端，并保证工具结果/Provider 数据可结构化克隆；内置插件仍走进程内 `activateMain`。
+- **升级 `@earendil-works/pi-*` 时四个包的版本必须完全一致**，且各 workspace 包之间
+  不能用 `^` 范围。`packages/pi-bridge` 曾写 `^1.5.2`（根上是固定 `1.5.2`），pnpm 于是
+  装了两份副本；`ModelRuntime` 这类带私有成员的类在副本之间不兼容，表现为
+  `Types have separate declarations of a private property 'models'`。解：全仓固定同一版本，
+  然后 `rm -rf <pkg>/node_modules/@earendil-works` 再 install，最后 `find` 一下确认
+  只剩一份。
+- 网关（`builtin.models`）的模型是**异步注册**的，升级后首次启动依然可能只看到内置模型。
+  升级验证不能只看 `model list` 的长度：要 `commands:invoke models.credentials.save`
+  触发一次重注册，再断言目标模型出现。
+- 判断升级是否成功看状态栏的 `Pi x.y.z` 和一次真实 turn（流式回复 + 工具卡片），
+  不要只看 `typecheck` 通过。
+
 - `asarUnpack` 除了 `.node`/`.dylib`，还要覆盖从 `app.asar.unpacked` 加载的包的裸依赖：
   `@ff-labs/pi-fff → @ff-labs/fff-node → ffi-rs` 这条链缺了 `node_modules/ffi-rs/**` 会
   静默退回 `@ff-labs/fff-bun`，报 `Cannot find module 'bun:ffi'`。不需要因此内置 Bun。
