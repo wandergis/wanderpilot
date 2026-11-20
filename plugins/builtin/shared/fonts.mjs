@@ -19,6 +19,9 @@ export const TERMINAL_FONT_NAMES = {
   jetbrains: "JetBrains Mono",
 };
 
+/** The preset used when nothing is configured. Matches the main-process default. */
+export const DEFAULT_TERMINAL_FONT = "menlo";
+
 /**
  * Stored values may be a preset key, a bare family name, or a full CSS stack.
  * A bare name keeps the Nerd Font fallbacks so powerline glyphs still render.
@@ -30,5 +33,5 @@ export function resolveTerminalFont(value) {
   if (raw) {
     return `"${raw}", "Symbols Nerd Font Mono", "Symbols Nerd Font", Menlo, monospace`;
   }
-  return TERMINAL_FONTS.nerd;
+  return TERMINAL_FONTS[DEFAULT_TERMINAL_FONT];
 }

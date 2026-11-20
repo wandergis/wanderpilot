@@ -177,8 +177,8 @@ try {
   const bootSettings = await invoke("settings:get");
   assert.equal(
     bootSettings.terminal?.fontFamily,
-    "nerd",
-    "the terminal defaults to the Nerd Font chain",
+    "menlo",
+    "the terminal defaults to Menlo",
   );
   assert.equal(initial.snapshot.status, "idle", "engine is idle after boot");
   await screenshot("01-default-theme.png");
@@ -434,9 +434,13 @@ try {
     contextPillBox && contextPillBox.height <= 26,
     "context pill stays on a single line",
   );
+  // The window total comes from the active model, so assert against the value
+  // the engine reported rather than a hard-coded label: a model swap changes
+  // the number legitimately. formatTokens() rounds to whole "k" above 100k.
+  const expectedWindow = `${Math.round(contextInfo.contextWindow / 1000)}k`;
   assert(
-    contextPillText.includes("/") && contextPillText.includes("205k"),
-    "context pill shows used and window tokens",
+    contextPillText.includes("/") && contextPillText.includes(expectedWindow),
+    `context pill shows used and window tokens (${expectedWindow})`,
   );
   assert.equal(
     await page.locator('[data-pw-ui="models-context"] .cx-window').count(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TERMINAL_FONTS, resolveTerminalFont } from "./fonts.mjs";
+import { DEFAULT_TERMINAL_FONT, TERMINAL_FONTS, resolveTerminalFont } from "./fonts.mjs";
 
 describe("terminal font stack", () => {
   it("returns presets verbatim, ignoring surrounding whitespace", () => {
@@ -17,8 +17,12 @@ describe("terminal font stack", () => {
     expect(resolveTerminalFont('"Foo", monospace')).toBe('"Foo", monospace');
   });
 
-  it("falls back to the Nerd preset", () => {
-    expect(resolveTerminalFont("")).toBe(TERMINAL_FONTS.nerd);
-    expect(resolveTerminalFont(undefined)).toBe(TERMINAL_FONTS.nerd);
+  it("falls back to the default preset, not the Nerd chain", () => {
+    // An unset font must not resurrect the Nerd chain: machines without those
+    // families render an ugly monospace fallback. Menlo ships with macOS.
+    expect(DEFAULT_TERMINAL_FONT).toBe("menlo");
+    expect(resolveTerminalFont("")).toBe(TERMINAL_FONTS.menlo);
+    expect(resolveTerminalFont(undefined)).toBe(TERMINAL_FONTS.menlo);
+    expect(resolveTerminalFont("   ")).toBe(TERMINAL_FONTS.menlo);
   });
 });

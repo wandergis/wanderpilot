@@ -1,5 +1,5 @@
 import { PAGE_CSS, pageHeader, sectionHeader } from "../../shared/page.mjs";
-import { TERMINAL_FONT_NAMES } from "../../shared/fonts.mjs";
+import { DEFAULT_TERMINAL_FONT, TERMINAL_FONT_NAMES } from "../../shared/fonts.mjs";
 import {
   EDITOR_CSS,
   bindProviderForm as bindProviderEditor,
@@ -553,8 +553,11 @@ export function mount(root, api) {
   /** Stored values may be preset keys, a family name or a full CSS stack. */
   const terminalFontName = (value) => {
     const raw = typeof value === "string" ? value.trim() : "";
-    return TERMINAL_FONT_NAMES[raw] ?? (raw || TERMINAL_FONT_NAMES.nerd);
+    return TERMINAL_FONT_NAMES[raw] ?? (raw || TERMINAL_FONT_NAMES[DEFAULT_TERMINAL_FONT]);
   };
+
+  /** Placeholder / cleared value while the terminal font has no override. */
+  const terminalFontFallback = TERMINAL_FONT_NAMES[DEFAULT_TERMINAL_FONT];
 
   const fontComboMarkup = (role, value, placeholder) => `
     <div class="font-combo">
@@ -957,7 +960,7 @@ export function mount(root, api) {
           ${fontComboMarkup(
             "terminal-font",
             terminalFontName(data.terminal?.fontFamily),
-            TERMINAL_FONT_NAMES.nerd,
+            terminalFontFallback,
           )}
         </div>
         <p class="set-note">${t("settings.terminalNote")}</p>
@@ -1071,8 +1074,8 @@ export function mount(root, api) {
       bindFontCombo({
         role: "terminal-font",
         families: () => systemFonts?.mono ?? [],
-        onSelect: (value) => void saveTerminal({ fontFamily: value || "nerd" }),
-        onSubmit: (value) => void saveTerminal({ fontFamily: value || "nerd" }),
+        onSelect: (value) => void saveTerminal({ fontFamily: value || DEFAULT_TERMINAL_FONT }),
+        onSubmit: (value) => void saveTerminal({ fontFamily: value || DEFAULT_TERMINAL_FONT }),
       }),
     ];
     refreshOpenCombos = () => comboRefreshers.forEach((refresh) => refresh());

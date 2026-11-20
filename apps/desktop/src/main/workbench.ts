@@ -2364,7 +2364,9 @@ export class WorkbenchCore {
       gateway,
       native: state.native,
       model: state.model,
-      terminal: this.settings.terminal ?? { fontFamily: "nerd", fontSize: 11 },
+      // Kept in step with DEFAULT_TERMINAL_FONT in plugins/builtin/shared/fonts.mjs:
+      // the settings picker and the terminal resolve an empty value the same way.
+      terminal: this.settings.terminal ?? { fontFamily: "menlo", fontSize: 11 },
       disabledSkills: this.settings.disabledSkills ?? [],
       notifications: {
         enabled: this.settings.notifications?.enabled !== false,
