@@ -203,6 +203,24 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 - `--font-display` 是 Latin 展示字体，没有 CJK 字形。用在含中文的地方必须挂中文黑体回退，
   否则掉到宋体。
 
+### 内置浏览器的预览宽度
+
+- 面板实测只有 **307px**（侧栏 + 聊天区都展开时）。桌面网页 1440px，差 4.8 倍，
+  横向滚动是必然的。想把桌面布局「等比缩进面板」，当前实现做不到。
+- **`<webview>` 没有 `enableDeviceEmulation`**（只有 `webContents` 有）。所以只能靠
+  `setZoomFactor`，而 zoom 有 **0.25 硬下限**：`307 / 0.25 = 1228px`，1440 装不进去。
+- 更坑的是 `getZoomFactor()` **会骗人**：请求 0.10 它返回 0.10，实际静默截到 0.25。
+  要验证真实因子必须读页面的 `window.innerWidth`。
+- **CSS `transform: scale()` / `zoom` 是陷阱**：看起来能缩，但媒体查询仍按面板宽度算，
+  桌面设计会静默渲染成移动布局。看起来对，实际错。只有 `setZoomFactor` 和
+  emulation 的 `viewSize` 能真正改变 CSS 视口。
+- zoom 是**同源共享**的：两个预览 tab 指向同一 origin 会互相污染缩放。
+  `setZoomMode('isolated')` 在 Electron 43 不存在。
+- 要彻底解决（1440 等比缩进面板）只能换 `WebContentsView` + `enableDeviceEmulation`
+  （`scale` 没有下限）。成本是手动同步 bounds、改造 CDP 桥和截图。
+- 详细实测数据：`docs/research-embedded-browser-preview.md`；
+  失败方案复盘：`docs/plan-browser-preview-modes.md`。
+
 ### 测试与断言
 
 - **别在断言里写死会变的值**：模型名、上下文窗口（`205k` → `1.0m`）、插件数量、设置分区
