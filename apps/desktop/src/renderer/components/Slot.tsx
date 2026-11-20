@@ -135,12 +135,15 @@ export function FloatingDock({
   runtime,
   title,
   subtitle,
+  planTitle,
   planActive = false,
 }: {
   plugins: PluginSnapshot[];
   runtime: PluginRuntime;
   title: string;
   subtitle: string;
+  /** Shown under the plan heading: the workspace the plan applies to. */
+  planTitle?: string;
   /** The session has a plan with at least one live step right now. */
   planActive?: boolean;
 }) {
@@ -193,7 +196,11 @@ export function FloatingDock({
               <span className="floating-title">
                 {hasContent ? t("app.floatingPlanTitle") : title}
               </span>
-              <span className="floating-subtitle">{subtitle}</span>
+              {/* Under "Task plan" the useful context is what the plan touches,
+                  not the prompt that happened to open the session. */}
+              <span className="floating-subtitle">
+                {hasContent ? (planTitle ?? subtitle) : subtitle}
+              </span>
             </div>
             <button
               type="button"

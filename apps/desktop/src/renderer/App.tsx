@@ -860,6 +860,7 @@ export function App() {
   const plugins = snapshot.plugins;
   const activeSession = snapshot.sessions.find((session) => session.active);
   const title = activeSession?.name || activeSession?.firstMessage || t("app.untitled");
+  const workspaceName = shortPath(snapshot.cwd).split("/").pop() ?? t("app.workspace");
   const draftKey = snapshot.activeSessionId ?? "unsaved";
   const sidebarEmpty =
     slotContributions(plugins, "sidebar.header").length +
@@ -1063,8 +1064,9 @@ export function App() {
               <FloatingDock
                 plugins={plugins}
                 runtime={runtime}
-                title={shortPath(snapshot.cwd).split("/").pop() ?? t("app.workspace")}
+                title={workspaceName}
                 subtitle={title}
+                planTitle={workspaceName}
                 planActive={planActive}
               />
             ) : null}
