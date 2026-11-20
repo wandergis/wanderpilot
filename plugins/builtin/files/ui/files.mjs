@@ -39,6 +39,12 @@ const ICONS = {
   wrap: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4.5h14M3 10h9.5M3 15.5h14"/><path d="M15.5 7.6a2.4 2.4 0 0 1 0 4.8H12"/><path d="m13.4 10.6 1.8 1.8-1.8 1.8"/></svg>',
   trash:
     '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4.5 6.5h11M8 4h4M6.2 6.5l.7 9.2h6.2l.7-9.2"/></svg>',
+  refresh:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.4v3.2h-3.2"/></svg>',
+  eye:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.2 10S4.8 5.2 10 5.2 17.8 10 17.8 10 15.2 14.8 10 14.8 2.2 10 2.2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>',
+  filter:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.2 5h13.6l-5.2 5.6v5.2l-3.2-1.6v-3.6z"/></svg>',
   copy: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="7" width="8.5" height="8.5" rx="1.4"/><path d="M12.5 7V4.8A1.3 1.3 0 0 0 11.2 3.5H4.8A1.3 1.3 0 0 0 3.5 4.8v6.4a1.3 1.3 0 0 0 1.3 1.3H7"/></svg>',
   download:
     '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 3.5v8"/><path d="m6.8 8.6 3.2 3.2 3.2-3.2"/><path d="M4 14.8h12"/></svg>',
@@ -80,6 +86,12 @@ const STYLE = `
 [data-pw-ui="files"] .f-ftab-close { flex:none; width:17px; height:17px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="files"] .f-ftab-close:hover { background:var(--color-panel); color:var(--color-text); }
 [data-pw-ui="files"] .f-toolbar { display:flex; align-items:center; gap:6px; padding:7px 4px 8px; color:var(--color-text-dim); font:11px var(--font-mono); }
+[data-pw-ui="files"] .f-tree-toolbar { flex:none; display:flex; align-items:center; gap:2px; padding:2px 0 6px; border-bottom:1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+[data-pw-ui="files"] .f-tree-btn { display:grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; transition:background .12s ease, color .12s ease; }
+[data-pw-ui="files"] .f-tree-btn:hover { background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="files"] .f-tree-btn.active { color:var(--color-accent); }
+[data-pw-ui="files"] .f-tree-btn.spinning svg { animation:f-tree-spin .7s linear infinite; }
+@keyframes f-tree-spin { to { transform:rotate(360deg); } }
 [data-pw-ui="files"] .f-path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
 [data-pw-ui="files"] .f-tree { flex:1; min-height:0; height:auto; display:block; width:100%; padding-top:4px;
   color-scheme: dark;
@@ -289,6 +301,12 @@ export function mount(root, api) {
   `;
   const body = root.querySelector('[data-role="body"]');
   let tab = "artifacts";
+  /**
+   * Explorer view options. The defaults match the main process: dotfiles are
+   * hidden and `.gitignore` is honoured, so a fresh install shows the same tree
+   * the walk produces.
+   */
+  let fileTreeOptions = { showHidden: false, respectGitignore: true };
   /** @type {Array<Record<string, any>>} */
   let artifacts = [];
   let artifactFilter = "outputs";
@@ -1296,7 +1314,68 @@ export function mount(root, api) {
     if (operations.length > 0) tree.batch(operations);
   };
 
+  /** Persists a view option, then rebuilds the tree so it takes effect at once. */
+  const setFileTreeOption = async (key, value) => {
+    if (fileTreeOptions[key] === value) return;
+    fileTreeOptions = { ...fileTreeOptions, [key]: value };
+    render();
+    await api.services.settings.set({ fileTree: { [key]: value } }).catch(() => {});
+    await reload();
+  };
+
+  /**
+   * Refresh / show-hidden / gitignore controls above the tree.
+   *
+   * The tree only re-reads the disk when it is rebuilt, so without an explicit
+   * refresh a branch switch or an edit made in another editor never shows up.
+   * The two switches are persisted because they are workspace preferences, not
+   * one-off view state.
+   */
+  const renderTreeToolbar = () => {
+    const bar = document.createElement("div");
+    bar.className = "f-tree-toolbar";
+    bar.dataset.testid = "tree-toolbar";
+
+    const button = (role, icon, label, active, onClick) => {
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = `f-tree-btn${active ? " active" : ""}`;
+      node.dataset.action = role;
+      node.title = label;
+      node.setAttribute("aria-label", label);
+      if (active !== undefined) node.setAttribute("aria-pressed", String(Boolean(active)));
+      node.innerHTML = icon;
+      node.addEventListener("click", onClick);
+      return node;
+    };
+
+    const refresh = button("refresh", ICONS.refresh, t("files.action.refresh"), undefined, () => {
+      refresh.classList.add("spinning");
+      void reload().finally(() => refresh.classList.remove("spinning"));
+    });
+
+    const hidden = button(
+      "show-hidden",
+      ICONS.eye,
+      t("files.action.showHiddenTip"),
+      fileTreeOptions.showHidden,
+      () => void setFileTreeOption("showHidden", !fileTreeOptions.showHidden),
+    );
+
+    const ignored = button(
+      "respect-gitignore",
+      ICONS.filter,
+      t("files.action.respectGitignoreTip"),
+      fileTreeOptions.respectGitignore,
+      () => void setFileTreeOption("respectGitignore", !fileTreeOptions.respectGitignore),
+    );
+
+    bar.append(refresh, hidden, ignored);
+    body.appendChild(bar);
+  };
+
   const renderFiles = () => {
+    renderTreeToolbar();
     if (!treeHost) treeHost = document.createElement("div");
     treeHost.className = "f-tree";
     body.appendChild(treeHost);
@@ -1974,6 +2053,17 @@ export function mount(root, api) {
   };
   const offSettings = api.events.on("settings", (payload) => applyTerminalFont(payload));
   void api.services.settings.get().then(applyTerminalFont).catch(() => {});
+  const applyTreeOptions = (settings) => {
+    const next = settings?.fileTree;
+    if (!next || typeof next !== "object") return;
+    fileTreeOptions = {
+      showHidden: next.showHidden === true,
+      respectGitignore: next.respectGitignore !== false,
+    };
+    // Another window may have changed these; rebuild rather than trust the DOM.
+    if (tree) void reload();
+  };
+  void api.services.settings.get().then(applyTreeOptions).catch(() => {});
   const refreshListener = () => void refresh();
   window.addEventListener("workbench:files-refresh", refreshListener);
   const restoredListener = (event) => {

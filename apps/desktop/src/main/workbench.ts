@@ -154,6 +154,8 @@ interface AppSettings {
   themeId?: string;
   /** User-picked interface font family; empty means the theme's own stack. */
   uiFont?: string;
+  /** Explorer tree: show dot-entries and honour .gitignore. */
+  fileTree?: { showHidden?: boolean; respectGitignore?: boolean };
   model?: { provider: string; id: string };
   terminal?: { fontFamily?: string; fontSize?: number };
   disabledSkills?: string[];
@@ -2372,6 +2374,7 @@ export class WorkbenchCore {
       piVersion: this.engine.piVersion,
       themeId: this.host.themes.getActiveId(),
       uiFont: this.settings.uiFont ?? "",
+      fileTree: this.settings.fileTree ?? {},
       pluginCount: this.host.list().filter((plugin) => plugin.status === "active").length,
       gateway,
       native: state.native,
@@ -2425,6 +2428,27 @@ export class WorkbenchCore {
         await this.writeSettings();
         this.send({ type: "settings", settings: { uiFont: next } });
         this.scheduleState();
+      }
+    }
+    if (patch.fileTree && typeof patch.fileTree === "object") {
+      const tree = patch.fileTree as { showHidden?: unknown; respectGitignore?: unknown };
+      const next = { ...this.settings.fileTree };
+      let changed = false;
+      if (typeof tree.showHidden === "boolean" && tree.showHidden !== next.showHidden) {
+        next.showHidden = tree.showHidden;
+        changed = true;
+      }
+      if (
+        typeof tree.respectGitignore === "boolean" &&
+        tree.respectGitignore !== next.respectGitignore
+      ) {
+        next.respectGitignore = tree.respectGitignore;
+        changed = true;
+      }
+      if (changed) {
+        this.settings.fileTree = next;
+        await this.writeSettings();
+        this.send({ type: "settings", settings: { fileTree: next } });
       }
     }
     if (patch.model && typeof patch.model === "object") {
@@ -2573,7 +2597,10 @@ export class WorkbenchCore {
   }
 
   async listTree(): Promise<string[]> {
-    return collectWorkspacePaths(this.options.cwd);
+    return collectWorkspacePaths(this.options.cwd, {
+      showHidden: this.settings.fileTree?.showHidden === true,
+      respectGitignore: this.settings.fileTree?.respectGitignore !== false,
+    });
   }
 
   /**
