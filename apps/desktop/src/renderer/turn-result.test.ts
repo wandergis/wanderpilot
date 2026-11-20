@@ -165,4 +165,43 @@ describe("turn outcomes", () => {
     );
     expect(outcomes[0].result.artifacts).toHaveLength(1);
   });
+
+  it("drops a cited path when the file does not exist yet", () => {
+    // "shall I generate index.html?" is a question, not a deliverable. Only a
+    // path the caller can confirm on disk becomes a row.
+    const outcomes = turnOutcomes(
+      [
+        prompt("u1", [{ relativePath: "landing/hero.html", additions: 4, deletions: 0 }]),
+        reply("a1", "要我帮你生成 `index.html` 吗？页面在 `hero.html`。"),
+      ],
+      "/repo",
+      (path) => path === "/repo/landing/hero.html",
+    );
+    expect(outcomes).toHaveLength(1);
+    expect(outcomes[0].result.artifacts.map((artifact) => artifact.path)).toEqual([
+      "/repo/landing/hero.html",
+    ]);
+  });
+
+  it("keeps a cited file once it exists", () => {
+    const outcomes = turnOutcomes(
+      [prompt("u1"), reply("a1", "已生成 `index.html`。")],
+      "/repo",
+      (path) => path === "/repo/index.html",
+    );
+    expect(outcomes[0].result.artifacts).toMatchObject([
+      { path: "/repo/index.html", kind: "web" },
+    ]);
+  });
+
+  it("does not row a file the turn wrote but the caller reports missing", () => {
+    // A write that was reverted mid-turn leaves nothing behind; the reply
+    // naming it must not resurrect a dead row.
+    const outcomes = turnOutcomes(
+      [prompt("u1"), reply("a1", "写了 `chart.png`。")],
+      "/repo",
+      () => false,
+    );
+    expect(outcomes).toHaveLength(0);
+  });
 });

@@ -59,6 +59,7 @@ import { imageFileActions } from "./image-actions";
 import { Markdown } from "./Markdown";
 import { TurnResultCard } from "./TurnResultCard";
 import { WorkspaceCwdContext } from "../workspace-cwd";
+import { referencedArtifacts } from "@pi-workbench/plugin-api/artifact-refs";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
 
@@ -1194,6 +1195,15 @@ function MessageStreamView({
     src: string;
   } | null>(null);
   const sessionId = snapshot.activeSessionId;
+  /**
+   * Cited paths whose existence the main process has confirmed, plus the ones
+   * it already answered for. A reply can name a file it only proposes ("shall
+   * I generate index.html?"), and a row pointing at nothing is a dead link.
+   * Both sets keep the verification to one IPC call per path.
+   */
+  const knownPaths = useRef(new Set<string>());
+  const checkedPaths = useRef(new Set<string>());
+  const [, bumpKnown] = useState(0);
   const restoredFor = useRef<string | undefined>(undefined);
   const lastRecord = useRef(0);
   const lastPrompt = [...items].reverse().find((item) => item.kind === "user");
@@ -1203,7 +1213,37 @@ function MessageStreamView({
       item.kind === "user" && !item.pending,
   );
   const duplicateShots = duplicatedScreenshotPaths(items);
-  const outcomes = turnOutcomes(items, snapshot.cwd);
+
+  // Any path a reply cites is a candidate; only the ones the main process can
+  // confirm get promoted to artifacts (see `turnOutcomes(..., known)`).
+  const citedPaths = new Set<string>();
+  for (const item of items) {
+    if (item.kind !== "assistant" || !item.text || item.streaming) continue;
+    for (const reference of referencedArtifacts(item.text, snapshot.cwd)) {
+      if (!checkedPaths.current.has(reference.path)) citedPaths.add(reference.path);
+    }
+  }
+  const pendingPaths = [...citedPaths].sort().join("\n");
+  useEffect(() => {
+    if (!pendingPaths) return undefined;
+    let active = true;
+    void invoke<string[]>("files:existing", pendingPaths.split("\n"))
+      .then((existing) => {
+        if (!active || !Array.isArray(existing)) return;
+        const requested = pendingPaths.split("\n");
+        for (const path of requested) checkedPaths.current.add(path);
+        for (const path of existing) knownPaths.current.add(path);
+        // Re-render either way: a path that turned out to be missing also
+        // changes the outcome (its row must disappear).
+        bumpKnown((value) => value + 1);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pendingPaths]);
+
+  const outcomes = turnOutcomes(items, snapshot.cwd, (path) => knownPaths.current.has(path));
   const outcomeByAssistant = new Map<string, TurnOutcome>();
   for (const outcome of outcomes) {
     if (outcome.assistantId) outcomeByAssistant.set(outcome.assistantId, outcome);

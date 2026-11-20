@@ -58,14 +58,25 @@ export interface TurnOutcome {
   result: TurnResult;
 }
 
+/** Files the session knows exist; anything else a reply names is only talk. */
+export type KnownPaths = (path: string) => boolean;
+
 /**
  * Splits the transcript into turns and derives the end-of-turn summary: files
  * with diff stats, plus the web pages and images that deserve their own row.
  * Artifacts are the files the turn wrote or edited plus the local files its
  * final reply cites, which covers images produced by build scripts. Browser
  * captures and tool reads are working frames, never deliverables.
+ *
+ * `known` decides whether a path a reply merely mentions exists on disk. The
+ * model routinely offers "shall I generate index.html?" long before that file
+ * exists, and an artifact row pointing at nothing is worse than no row.
  */
-export function turnOutcomes(items: ChatItem[], cwd: string): TurnOutcome[] {
+export function turnOutcomes(
+  items: ChatItem[],
+  cwd: string,
+  known?: KnownPaths,
+): TurnOutcome[] {
   const outcomes: TurnOutcome[] = [];
   let current: TurnOutcome | undefined;
   let seen = new Set<string>();
@@ -96,6 +107,9 @@ export function turnOutcomes(items: ChatItem[], cwd: string): TurnOutcome[] {
         // Markdown images render in the message body; the card must not repeat them.
         if (reference.inlineImage) continue;
         if (seen.has(reference.path)) continue;
+        // A cited path only becomes an artifact when the file is actually there:
+        // "shall I create index.html?" must not produce a row for index.html.
+        if (known && !known(reference.path)) continue;
         seen.add(reference.path);
         current.result.artifacts.push({
           path: reference.path,
