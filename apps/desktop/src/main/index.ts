@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { isPreviewableGuestSrc } from "./browser";
 import { adoptLegacyProfile } from "./legacy-profile";
 import { registerIpc } from "./ipc";
-import { handlePluginProtocol, registerPluginScheme } from "./protocol";
+import { handleMediaProtocol, handlePluginProtocol, registerMediaScheme, registerPluginScheme } from "./protocol";
 import { WorkbenchCore, type WorkbenchCoreOptions } from "./workbench";
 import { prepareRuntimePaths } from "./runtime";
 import {
@@ -23,6 +23,7 @@ import {
 } from "./window-state";
 
 registerPluginScheme();
+registerMediaScheme();
 app.setName("Pi Workbench");
 
 if (/^\d+$/.test(process.env.PI_WORKBENCH_CDP_PORT ?? "")) {
@@ -240,6 +241,7 @@ app.whenReady().then(async () => {
   await prepareRuntimePaths({ projectRoot: options.projectRoot, packaged: app.isPackaged });
   core = new WorkbenchCore(options);
   handlePluginProtocol(() => core?.pluginSnapshots() ?? []);
+  handleMediaProtocol((path) => core?.isMediaPath(path) ?? false);
   registerIpc(core);
   await core.initialize().catch((error: unknown) => {
     console.error("[workbench] initialization failed", error);

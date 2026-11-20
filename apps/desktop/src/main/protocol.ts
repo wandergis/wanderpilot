@@ -1,7 +1,8 @@
 import { protocol } from "electron";
 import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { open, readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
+import { Readable } from "node:stream";
 import type { PluginSnapshot } from "@pi-workbench/plugin-api";
 
 const MIME: Record<string, string> = {
@@ -60,5 +61,105 @@ export function handlePluginProtocol(getPlugins: () => PluginSnapshot[]): void {
         "cache-control": "no-cache",
       },
     });
+  });
+}
+
+const MEDIA_MIME: Record<string, string> = {
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".ogv": "video/ogg",
+  ".mkv": "video/x-matroska",
+  ".avi": "video/x-msvideo",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".flac": "audio/flac",
+  ".ogg": "audio/ogg",
+  ".oga": "audio/ogg",
+  ".opus": "audio/opus",
+};
+
+export function registerMediaScheme(): void {
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: "piw-media",
+      privileges: {
+        standard: true,
+        secure: true,
+        supportFetchAPI: true,
+        corsEnabled: true,
+        // Range requests are what make a video seekable: the element asks for a
+        // byte window instead of pulling the whole file into memory.
+        stream: true,
+      },
+    },
+  ]);
+}
+
+/**
+ * Serves local video and audio to the renderer.
+ *
+ * The page itself is `http://localhost` in dev and `file://` in a packaged
+ * build, so it cannot point an element at an arbitrary absolute path. This
+ * scheme resolves a path only when it is a media file the caller can already
+ * see, and answers Range requests so seeking works.
+ */
+export function handleMediaProtocol(allowed: (path: string) => boolean): void {
+  protocol.handle("piw-media", async (request) => {
+    const url = new URL(request.url);
+    const target = resolve(decodeURIComponent(url.pathname.replace(/^\/+/, "/")));
+    if (!allowed(target)) return new Response("Not allowed", { status: 403 });
+    let info;
+    try {
+      info = await stat(target);
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
+    if (!info.isFile()) return new Response("Not a file", { status: 404 });
+    const type = MEDIA_MIME[extname(target).toLowerCase()];
+    if (!type) return new Response("Not a media file", { status: 415 });
+
+    const headers: Record<string, string> = {
+      "content-type": type,
+      "accept-ranges": "bytes",
+      "access-control-allow-origin": "*",
+      "cache-control": "no-cache",
+    };
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "");
+    if (!range) {
+      headers["content-length"] = String(info.size);
+      const body = await readFile(target);
+      return new Response(body, { status: 200, headers });
+    }
+
+    // `bytes=N-` (open ended) is by far the common case; a suffix range
+    // (`-N`, last N bytes) is only used by players probing the container.
+    const [, rawStart, rawEnd] = range;
+    let start: number;
+    let end: number;
+    if (rawStart === "") {
+      const suffix = Number(rawEnd || 0);
+      start = Math.max(0, info.size - suffix);
+      end = info.size - 1;
+    } else {
+      start = Number(rawStart);
+      end = rawEnd ? Math.min(Number(rawEnd), info.size - 1) : info.size - 1;
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= info.size) {
+      return new Response("Range not satisfiable", {
+        status: 416,
+        headers: { "content-range": `bytes */${info.size}` },
+      });
+    }
+    const length = end - start + 1;
+    headers["content-length"] = String(length);
+    headers["content-range"] = `bytes ${start}-${end}/${info.size}`;
+    // The read stream owns the descriptor: it closes on end, error or cancel.
+    const handle = await open(target, "r");
+    const body = handle.createReadStream({ start, end });
+    return new Response(Readable.toWeb(body) as ReadableStream, { status: 206, headers });
   });
 }

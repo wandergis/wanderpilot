@@ -207,6 +207,28 @@ export interface WorkbenchCoreOptions {
 }
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]);
+/**
+ * Media the preview streams through `piw-media` instead of inlining as a data
+ * URL: a video can be hundreds of megabytes, and seeking needs Range requests.
+ */
+const MEDIA_EXTENSIONS = new Set([
+  ".mp4",
+  ".m4v",
+  ".mov",
+  ".webm",
+  ".ogv",
+  ".mkv",
+  ".avi",
+  ".mp3",
+  ".wav",
+  ".m4a",
+  ".aac",
+  ".flac",
+  ".ogg",
+  ".oga",
+  ".opus",
+]);
+const MEDIA_VIDEO_EXTENSIONS = new Set([".mp4", ".m4v", ".mov", ".webm", ".ogv", ".mkv", ".avi"]);
 const TEXT_EXTENSIONS = new Set([
   ".md",
   ".mdx",
@@ -2564,6 +2586,20 @@ export class WorkbenchCore {
     return collectWorkspacePaths(this.options.cwd);
   }
 
+  /**
+   * Gate for `piw-media`: only a real media file on disk is servable. Keeping
+   * the check here means the protocol has no path-escaping logic of its own —
+   * the same `resolveFile` rules that govern every other file read apply.
+   */
+  isMediaPath(path: string): boolean {
+    if (!MEDIA_EXTENSIONS.has(extname(path).toLowerCase())) return false;
+    try {
+      return existsSync(this.resolveFile(path));
+    } catch {
+      return false;
+    }
+  }
+
   async readFile(path: string): Promise<FilePreview> {
     const target = this.resolveFile(path);
     const info = await stat(target);
@@ -2576,6 +2612,14 @@ export class WorkbenchCore {
       modified: info.mtime.toISOString(),
     };
     if (info.isDirectory()) return { ...base, kind: "directory" };
+    // Media never gets buffered: a video can be hundreds of megabytes, and the
+    // renderer streams it through `piw-media` instead. Answer before reading.
+    if (MEDIA_EXTENSIONS.has(extension)) {
+      return {
+        ...base,
+        kind: MEDIA_VIDEO_EXTENSIONS.has(extension) ? "video" : "audio",
+      };
+    }
     const buffer = await readFile(target);
     if (IMAGE_EXTENSIONS.has(extension) && buffer.length < 8 * 1024 * 1024) {
       const mime =
