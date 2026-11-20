@@ -139,10 +139,13 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 
 ## 已知坑
 
+### 环境与构建
+
 - `@pierre/diffs` 的 Shiki 目录在构建时被裁剪；新界面必须保持
   `preferredHighlighter: "highlights"`，否则没有语法定义。
 - 插件 UI 的 `build/*.mjs` 不会被 HMR 重建：改完 `plugins/*/ui/*.mjs` 要重启
-  `pnpm dev`（启动时会先跑 `build:plugins`）或单独执行 `pnpm build:plugins`，否则应用还在用旧卡片。
+  `pnpm dev`（启动时会先跑 `build:plugins`）或单独执行 `pnpm build:plugins`。
+  同时 UI 模块的缓存键是 `version + dir`，改了 UI 还要升 `version` 并重启，缺一样都还在用旧卡片。
 - 工作台数据目录由 `PI_WORKBENCH_DATA_DIR` 控制；e2e 用独立目录，避免污染真实设置。
 - 原生发现用 `PI_WORKBENCH_NATIVE=off` 保证测试确定性。
 - 变更快照只覆盖 `write` / `edit`，且跳过 400 KB 以上文件；不要假设任意工具都可回滚。
@@ -157,3 +160,55 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 - `asarUnpack` 除了 `.node`/`.dylib`，还要覆盖从 `app.asar.unpacked` 加载的包的裸依赖：
   `@ff-labs/pi-fff → @ff-labs/fff-node → ffi-rs` 这条链缺了 `node_modules/ffi-rs/**` 会
   静默退回 `@ff-labs/fff-bun`，报 `Cannot find module 'bun:ffi'`。不需要因此内置 Bun。
+
+### 插件与浮层
+
+- **`chat.floating` / `right.panel` 里的插件在容器关闭时根本没挂载**。指望插件自己
+  `dispatchEvent` 通知外层“我该被展开”是行不通的：没有代码在运行。要判断“里面有没有
+  值得展示的内容”，把判断放在宿主侧（React 层读 transcript / snapshot），别塞进插件。
+- 浮层打开状态归宿主所有（`FloatingDock` 的 `open`），插件只负责画自己的内容。
+  手动关闭后不要被后续状态更新重新弹开，否则用户每关一次就被骚扰一次。
+- 插件清单（`plugin.json`）在进程启动时只读一次；改 `slot` / `id` / `entry` / `version`
+  必须重启应用，改 `main.mjs` 代码 reload 就够。
+- 清单字段有硬约束，写错会 fallback 成 `invalid:<dir> · v0.0.0` 且 `contributes` 全丢
+  （表现为“有日志、有工具数，但没有面板”）。命令 id / UI id 必须全小写点分隔：
+  `todo.clear-done` ✅，`todo.clearDone` ❌。详见
+  `plugins/builtin/plugin-dev/skills/plugin-development/SKILL.md`。
+
+### 产物与文件
+
+- `referencedArtifacts()` 只做路径规范化，**不检查文件是否存在**。模型说“要不要我生成
+  `index.html`？”时那句里就有 `index.html`，直接信它会产生指向空文件的产物行。
+  任何从回复文本提取路径的地方都要过一层存在性检查；主进程侧用 `existsSync`，
+  渲染侧用 `files:existing` 批量确认（带路径逃逸防护）。
+- 产物列表按 session 存（`artifactsBySession`）。`listArtifacts()` 会过滤磁盘上已不存在的
+  条目，`recentArtifacts()` **不会**——别以为过滤过一次就到处都干净。
+- 媒体扩展名有**两个**入口，别只改一个：`protocol.ts` 的 `MEDIA_MIME`（决定能否播放，
+  `MEDIA_EXTENSIONS` / `MEDIA_VIDEO_EXTENSIONS` 都从它派生）和 `artifacts.ts` 的
+  `VIDEO` / `AUDIO` 集合（决定在产物列表里归到哪一类）。漏了后者，文件能播但显示成
+  `other`；漏了前者，识别为视频但协议拒播。
+- 大文件不能走 data URL：视频几百 MB，读进内存就废了。媒体走 `piw-media://` + Range 请求，
+  `readFile` 对媒体在读文件**之前**就返回。
+
+### 字体与样式
+
+- `--font-terminal` 会覆盖 `--font-mono`（终端/代码区读前者）。排查“改了字体没生效”
+  先 grep 这两个变量。
+- 代码字号只有一个来源：根上的 `--reader-code-size` / `--reader-code-line`。插件里另外
+  定义一份会跟根上的打架，chat / Markdown 预览 / 编辑器就又不一致了。
+- `--font-display` 是 Latin 展示字体，没有 CJK 字形。用在含中文的地方必须挂中文黑体回退，
+  否则掉到宋体。
+
+### 测试与断言
+
+- **别在断言里写死会变的值**：模型名、上下文窗口（`205k` → `1.0m`）、插件数量、设置分区
+  数量都变过。按实际来源算：窗口用和 `formatTokens` 相同的分支格式化，插件数用
+  `plugins:list` 实时读。
+- React 重渲染和 CSS transition 是异步的：双击重置宽度、hover 淡入、主题变量写入 —— 都要
+  `waitFor` 等状态落地再读值，不能 `click()` 完立刻 `evaluate()`。
+- Markdown 文件默认打开预览模式（`.f-md`），针对源码模式的断言要认这两种容器。
+- 选择器要认准结构：customize 页标题是 `.pw-page-title`（不是 `data-role="title"`）；
+  `.cu-row` 同时用于已安装插件和市场条目，计数要加 `[data-plugin]`。
+- 网关模型由 `builtin.models` 异步注册，Pi 读 provider 列表时可能还没注册完；新建会话还会
+  丢掉当前模型回落到运行时第一个（真 OpenAI，假 key 401）。e2e 里缺了就重存凭据触发注册，
+  新会话后显式 `agent:setModel` 重新 pin。
