@@ -20,6 +20,7 @@ async function fixture(): Promise<string> {
   await writeFile(join(root, ".workbench", "check", "sessions", "run.jsonl"), "{}\n", "utf8");
   await writeFile(join(root, ".pi", "settings.json"), "{}\n", "utf8");
   await writeFile(join(root, ".secret"), "hidden\n", "utf8");
+  await writeFile(join(root, ".gitignore"), "", "utf8");
   return root;
 }
 
@@ -76,5 +77,58 @@ describe("collectWorkspacePaths", () => {
     expect(paths.filter((path) => path.startsWith("src/file-"))).toHaveLength(2);
     expect(paths).toContain("src/ui/");
     expect(paths).toContain("src/ui/view.tsx");
+  });
+});
+
+describe("workspace tree view options", () => {
+  afterEach(async () => {
+    await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+  });
+
+  it("hides dot-entries by default but keeps the allowlisted config files", async () => {
+    const root = await fixture();
+    const paths = await collectWorkspacePaths(root);
+    expect(paths).toContain(".pi/settings.json");
+    expect(paths).toContain(".gitignore");
+    expect(paths).not.toContain(".secret");
+  });
+
+  it("shows dot-entries when asked", async () => {
+    const root = await fixture();
+    const paths = await collectWorkspacePaths(root, { showHidden: true });
+    expect(paths).toContain(".secret");
+    expect(paths).toContain(".pi/");
+  });
+
+  it("honours .gitignore, including a negation", async () => {
+    const root = await fixture();
+    await writeFile(join(root, ".gitignore"), "coverage/\n*.log\n!keep.log\n", "utf8");
+    await mkdir(join(root, "coverage"), { recursive: true });
+    await writeFile(join(root, "coverage", "report.html"), "", "utf8");
+    await writeFile(join(root, "app.log"), "", "utf8");
+    await writeFile(join(root, "keep.log"), "", "utf8");
+
+    const hidden = await collectWorkspacePaths(root);
+    expect(hidden).not.toContain("coverage/");
+    expect(hidden).not.toContain("app.log");
+    // A later negation wins, exactly like git.
+    expect(hidden).toContain("keep.log");
+
+    const shown = await collectWorkspacePaths(root, { respectGitignore: false });
+    expect(shown).toContain("coverage/");
+    expect(shown).toContain("app.log");
+  });
+
+  it("applies a nested .gitignore only below its own folder", async () => {
+    const root = await fixture();
+    await writeFile(join(root, ".gitignore"), "", "utf8");
+    await mkdir(join(root, "packages", "app", "coverage"), { recursive: true });
+    await writeFile(join(root, "packages", "app", ".gitignore"), "coverage\n", "utf8");
+    await mkdir(join(root, "coverage"), { recursive: true });
+
+    const paths = await collectWorkspacePaths(root);
+    expect(paths).not.toContain("packages/app/coverage/");
+    // The root `coverage/` is not covered by that nested rule.
+    expect(paths).toContain("coverage/");
   });
 });
