@@ -326,6 +326,9 @@ export function registerIpc(core: WorkbenchCore): void {
   ipcMain.handle("workbench:commands:list", () => core.commands());
 
   ipcMain.handle("workbench:files:list", (_event, path?: string) => core.listFiles(path));
+  ipcMain.handle("workbench:files:existing", (_event, paths: string[]) =>
+    core.existingPaths(Array.isArray(paths) ? paths : []),
+  );
   ipcMain.handle("workbench:files:tree", () => core.listTree());
   ipcMain.handle("workbench:files:read", (_event, path: string) => core.readFile(path));
   ipcMain.handle(

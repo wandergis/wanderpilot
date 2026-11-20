@@ -2577,6 +2577,26 @@ export class WorkbenchCore {
   }
 
   /**
+   * Which of `paths` exist on disk.
+   *
+   * The renderer asks this before turning a path a reply merely mentions into
+   * an artifact row: a model offering "shall I generate index.html?" has not
+   * created anything, and a row pointing at a missing file is worse than none.
+   * Paths outside the workspace or with a `..` segment never resolve, so the
+   * answer cannot leak arbitrary filesystem existence.
+   */
+  async existingPaths(paths: string[]): Promise<string[]> {
+    const root = resolve(this.options.cwd);
+    return paths.filter((path) => {
+      const target = resolve(path.startsWith("/") ? path : `${root}/${path}`);
+      if (target !== root && !target.startsWith(root.endsWith("/") ? root : `${root}/`)) {
+        return false;
+      }
+      return existsSync(target);
+    });
+  }
+
+  /**
    * Gate for `piw-media`: only a real media file on disk is servable. Keeping
    * the check here means the protocol has no path-escaping logic of its own —
    * the same `resolveFile` rules that govern every other file read apply.
@@ -3242,7 +3262,12 @@ export class WorkbenchCore {
     }
     if (event.type === "assistant-end") {
       const cwd = engine.getState().cwd || this.options.cwd;
-      const cited = referencedArtifacts(event.text, cwd);
+      // Only a file that is really there counts as a deliverable: a reply that
+      // offers "shall I generate index.html?" names a path with nothing behind
+      // it, and remembering that would plant a dead entry in the artifact list.
+      const cited = referencedArtifacts(event.text, cwd).filter((reference) =>
+        existsSync(reference.path),
+      );
       for (const reference of cited) this.rememberArtifact(reference.path, "output", engine);
       if (cited.length > 0 && engine === this.engine) this.send({ type: "agent" });
     }
