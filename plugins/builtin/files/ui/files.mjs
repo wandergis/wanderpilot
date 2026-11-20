@@ -54,6 +54,10 @@ const ICONS = {
     '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.2 3.2h6.2L15 6.8v10H5.2z"/><path d="M11.2 3.4v3.6H15M7.6 10h4.8M7.6 12.6h4.8M7.6 15.2h3"/></svg>',
   data:
     '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7.5 3.5c-2 0-2.3 1-2.3 2.6v1.6c0 1.4-.6 2.3-1.7 2.3 1.1 0 1.7.9 1.7 2.3v1.6c0 1.6.3 2.6 2.3 2.6M12.5 3.5c2 0 2.3 1 2.3 2.6v1.6c0 1.4.6 2.3 1.7 2.3-1.1 0-1.7.9-1.7 2.3v1.6c0 1.6-.3 2.6-2.3 2.6"/></svg>',
+  video:
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.6" y="4.6" width="14.8" height="10.8" rx="1.8"/><path d="m8.6 8 4 2-4 2z"/></svg>',
+  audio:
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7.6 14.4V5.6l7-1.4v8.8"/><circle cx="5.9" cy="14.7" r="1.7"/><circle cx="12.9" cy="13.3" r="1.7"/></svg>',
   file:
     '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.2 3.2h6.2L15 6.8v10H5.2z"/><path d="M11.2 3.4v3.6H15"/></svg>',
   send: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 10 16.5 4l-4.2 12-3-4.6z"/><path d="m9.3 11.4 7.2-7.4"/></svg>',
@@ -122,6 +126,7 @@ const STYLE = `
 [data-pw-ui="files"] .f-output.missing { opacity:.55; }
 [data-pw-ui="files"] .f-output-thumb { flex:none; display:grid; place-items:center; width:38px; height:38px; overflow:hidden; border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); }
 [data-pw-ui="files"] .f-output-thumb img { width:100%; height:100%; object-fit:cover; }
+[data-pw-ui="files"] .f-output-thumb .f-output-frame { width:100%; height:100%; object-fit:cover; background:#000; pointer-events:none; }
 [data-pw-ui="files"] .f-output-kind { display:grid; place-items:center; color:var(--color-text-muted); }
 [data-pw-ui="files"] .f-output-kind svg { display:block; }
 [data-pw-ui="files"] .f-output-main { flex:1; min-width:0; }
@@ -192,6 +197,12 @@ html[data-appearance="light"] [data-pw-ui="files"] .f-code, html[data-appearance
 [data-pw-ui="files"] .f-image-wrap img { max-width:100%; border-radius:6px; border:1px solid var(--color-border); background:var(--color-panel); cursor:zoom-in; }
 [data-pw-ui="files"] .f-image-wrap.actual { place-items:start; }
 [data-pw-ui="files"] .f-image-wrap.actual img { max-width:none; cursor:zoom-out; }
+[data-pw-ui="files"] .f-media-wrap { flex:1; min-height:0; display:flex; flex-direction:column; gap:8px; align-items:center; justify-content:center; padding:16px 12px; }
+[data-pw-ui="files"] .f-media { width:100%; max-width:100%; max-height:100%; border-radius:6px; border:1px solid var(--color-border); background:#000; }
+[data-pw-ui="files"] .f-media-wrap audio.f-media { background:transparent; border:0; height:38px; }
+[data-pw-ui="files"] .f-media-meta { font:10.5px var(--font-mono); color:var(--color-text-dim); text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+[data-pw-ui="files"] .f-media-wrap.failed .f-media { display:none; }
+[data-pw-ui="files"] .f-media-wrap.failed .f-media-meta { color:var(--color-danger); }
 [data-pw-ui="files"] .f-binary { padding:30px 16px; text-align:center; color:var(--color-text-muted); font-size:12px; }
 [data-pw-ui="files"] .f-binary p { margin:0 0 12px; }
 [data-pw-ui="files"] .f-binary-action { padding:5px 11px; border:1px solid var(--color-border-strong); border-radius:6px; background:var(--color-panel-raised); color:var(--color-text); font:600 11px var(--font-ui); cursor:pointer; }
@@ -232,6 +243,20 @@ const fmtSize = (size) => {
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
   return `${(size / 1024 / 1024).toFixed(1)} MB`;
 };
+
+/**
+ * Absolute path -> `piw-media://` URL.
+ *
+ * The page is `http://localhost` in dev and `file://` when packaged, so neither
+ * an absolute path nor a `file://` URL would load; the main process serves the
+ * file on its own scheme instead. Encoding each segment keeps spaces and CJK
+ * names intact without escaping the separators.
+ */
+const mediaUrl = (path) =>
+  `piw-media://local${String(path)
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/")}`;
 
 /** Plain text rows keep the line number gutter stable while tokens load. */
 const plainCodeLines = (content) => {
@@ -285,6 +310,8 @@ export function mount(root, api) {
   const artifactKindIcon = (entry) =>
     ({
       image: ICONS.image,
+      video: ICONS.video,
+      audio: ICONS.audio,
       document: ICONS.document,
       web: ICONS.globe,
       data: ICONS.data,
@@ -819,7 +846,15 @@ export function mount(root, api) {
 
   const artifactKindLabel = (entry) => {
     if (entry.extension) return entry.extension.toUpperCase().slice(0, 4);
-    return { image: "IMG", document: "DOC", web: "HTML", data: "DATA", code: "CODE" }[entry.kind] ?? "FILE";
+    return {
+      image: "IMG",
+      video: "VIDEO",
+      audio: "AUDIO",
+      document: "DOC",
+      web: "HTML",
+      data: "DATA",
+      code: "CODE",
+    }[entry.kind] ?? "FILE";
   };
 
   const artifactSourceLabel = (entry) => {
@@ -947,6 +982,16 @@ export function mount(root, api) {
       image.loading = "lazy";
       thumb.append(image);
       watchThumbnail(entry, image);
+    } else if (entry.kind === "video" && entry.exists) {
+      // The browser paints the poster frame for us; seeking to 0 makes it
+      // deterministic instead of "first frame or black" depending on the codec.
+      const frame = document.createElement("video");
+      frame.className = "f-output-frame";
+      frame.src = `${mediaUrl(entry.path)}#t=0.1`;
+      frame.preload = "metadata";
+      frame.muted = true;
+      frame.playsInline = true;
+      thumb.append(frame);
     } else {
       const kind = document.createElement("span");
       kind.className = "f-output-kind";
@@ -1304,6 +1349,39 @@ export function mount(root, api) {
     teardownEditor();
     tabs = patchTab(tabs, id, { editing: false, dirty: false, draft: record.content ?? "" });
     render();
+  };
+
+  /**
+   * Video and audio preview.
+   *
+   * The element streams from `piw-media` so the main process can answer Range
+   * requests — that is what makes scrubbing a long video work without loading
+   * it into memory first. `controls` gives play/seek/volume for free, and
+   * `playsinline` keeps macOS from going fullscreen on its own.
+   */
+  const mediaPreview = (record) => {
+    const shell = document.createElement("div");
+    shell.className = "f-media-wrap";
+    const element = document.createElement(record.kind === "video" ? "video" : "audio");
+    element.className = "f-media";
+    element.src = mediaUrl(record.path);
+    element.controls = true;
+    element.preload = "metadata";
+    element.playsInline = true;
+    element.title = record.name;
+    element.setAttribute("aria-label", record.name);
+    shell.appendChild(element);
+
+    const meta = document.createElement("div");
+    meta.className = "f-media-meta";
+    meta.textContent = `${record.name} · ${fmtSize(record.size)}`;
+    shell.appendChild(meta);
+
+    element.addEventListener("error", () => {
+      shell.classList.add("failed");
+      meta.textContent = t("files.media.unsupported", { name: record.name });
+    });
+    return shell;
   };
 
   const renderEditor = (record, wrap) => {
@@ -1691,6 +1769,8 @@ export function mount(root, api) {
         imageWrap.classList.toggle("actual", !actual);
       });
       wrap.appendChild(imageWrap);
+    } else if (record.kind === "video" || record.kind === "audio") {
+      wrap.appendChild(mediaPreview(record));
     } else if (record.kind === "text") {
       if (editingText) {
         renderEditor(record, wrap);

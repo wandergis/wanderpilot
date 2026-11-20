@@ -8,8 +8,10 @@ import {
   Image as ImageIcon,
   Loader2,
   Maximize2,
+  Music,
   Sparkles,
   Undo2,
+  Video,
   X,
 } from "lucide-react";
 import { useT } from "../i18n";
@@ -80,11 +82,17 @@ function ArtifactThumb({ artifact }: { artifact: TurnArtifact }) {
   }, [artifact.kind, artifact.path]);
 
   if (src) return <img className="turn-result-thumb" src={src} alt="" />;
-  return (
-    <span className="turn-result-thumb">
-      {artifact.kind === "web" ? <Globe size={14} /> : <ImageIcon size={14} />}
-    </span>
-  );
+  const icon =
+    artifact.kind === "web" ? (
+      <Globe size={14} />
+    ) : artifact.kind === "video" ? (
+      <Video size={14} />
+    ) : artifact.kind === "audio" ? (
+      <Music size={14} />
+    ) : (
+      <ImageIcon size={14} />
+    );
+  return <span className="turn-result-thumb">{icon}</span>;
 }
 
 function Stats({ additions, deletions }: { additions: number; deletions: number }) {
@@ -363,7 +371,13 @@ export function TurnResultCard({ result, running }: { result: TurnResult; runnin
           <span className="turn-result-artifact-main">
             <span className="turn-result-name">{artifact.name}</span>
             <span className="turn-result-meta">
-              {artifact.kind === "web" ? t("chat.turnResult.web") : t("chat.turnResult.image")}
+              {artifact.kind === "web"
+                ? t("chat.turnResult.web")
+                : artifact.kind === "video"
+                  ? t("chat.turnResult.video")
+                  : artifact.kind === "audio"
+                    ? t("chat.turnResult.audio")
+                    : t("chat.turnResult.image")}
             </span>
           </span>
           {artifact.additions !== undefined && artifact.deletions !== undefined ? (
