@@ -56,10 +56,20 @@ const M = (id, name, contextWindow, maxTokens, extra = {}) => ({
 });
 
 // ---------------------------------------------------------------------------
-// Alibaba Cloud (Bailian / Model Studio)
+// Alibaba Cloud 百炼 / Model Studio
 //
-// Three products, three base URLs, three model sets. Mixing the key and the
-// URL across them is the single most common cause of billing surprises here.
+// One platform, three ways to pay — and the payment method decides the base
+// URL, which is why it looks like three products in this list:
+//
+//   pay-as-you-go   metered per token      dashscope.aliyuncs.com
+//   Coding Plan     fixed monthly quota    coding.dashscope.aliyuncs.com
+//   Token Plan      monthly credits        token-plan.…maas.aliyuncs.com
+//
+// `dashscope` in those hosts is the old API service name (灵积/DashScope); the
+// product itself has been called 百炼 (Model Studio) since the two merged, and
+// the env var is still DASHSCOPE_API_KEY. So "Model Studio" is the platform,
+// never one of its plans — a preset named after it would read as a fourth
+// product. Each entry is named for its payment method instead.
 // ---------------------------------------------------------------------------
 
 const ALIBABA_KEY_PAGE = "https://bailian.console.aliyun.com/";
@@ -111,15 +121,15 @@ export const PRESETS = [
     ],
   },
   {
-    id: "alibaba-dashscope",
-    name: "Alibaba Model Studio",
+    id: "alibaba-payg",
+    name: "Alibaba Pay-as-you-go",
     icon: "alibaba",
     group: "Alibaba Cloud",
     api: "openai-completions",
     baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
     apiKeyHint: "sk-…",
     keyUrl: ALIBABA_KEY_PAGE,
-    note: "Pay-as-you-go. Its key does not work on either of the subscription endpoints above.",
+    note: "Metered per token — the default. Its key does not work on the two subscription endpoints above.",
     models: [
       M("qwen4-max", "Qwen4 Max", 1_000_000, 262_144),
       M("qwen3.8-max", "Qwen3.8 Max", 1_000_000, 131_072),

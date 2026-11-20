@@ -34,16 +34,30 @@ describe("provider presets", () => {
   });
 
   /**
-   * Alibaba runs three products behind three base URLs, and their keys are
-   * indistinguishable by prefix (`sk-sp-` covers both subscription plans).
-   * Sharing a URL between presets would silently bill the wrong product.
+   * 百炼 / Model Studio is one platform with three payment methods, and each
+   * one has its own base URL. The keys cannot tell them apart (`sk-sp-` covers
+   * both subscription plans), so a shared URL would silently bill the wrong
+   * method.
    */
-  it("keeps Alibaba's three products on three distinct endpoints", () => {
+  it("keeps Alibaba's three payment methods on three distinct endpoints", () => {
     const alibaba = PRESETS.filter((preset) => preset.group === "Alibaba Cloud");
     expect(alibaba).toHaveLength(3);
     expect(new Set(alibaba.map((preset) => preset.baseUrl)).size).toBe(3);
     // All three are OpenAI-compatible, so a shared URL would not fail loudly.
     expect(new Set(alibaba.map((preset) => preset.api))).toEqual(new Set(["openai-completions"]));
+  });
+
+  /**
+   * "Model Studio" is the platform's name, not one of its plans. A preset named
+   * after it reads as a fourth product, so guard against it coming back.
+   */
+  it("names Alibaba presets after payment methods, not the platform", () => {
+    for (const preset of PRESETS.filter((item) => item.group === "Alibaba Cloud")) {
+      expect(preset.name.toLowerCase(), preset.name).not.toContain("model studio");
+    }
+    expect(findPreset("alibaba-payg")?.baseUrl).toBe(
+      "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    );
   });
 
   it("never ships the retired DeepSeek ids", () => {

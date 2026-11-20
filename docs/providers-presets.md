@@ -4,18 +4,40 @@ Ready-made provider entries, so adding one is "pick a service, paste a key"
 instead of "know a base URL, a wire protocol, model ids and their context
 windows". The catalog lives in `plugins/builtin/providers/presets.mjs`.
 
-## Why one preset per endpoint, not one per vendor
+## What the names actually mean
 
-**Alibaba Cloud runs three products that share nothing but a logo.** Each has
-its own base URL, its own model set, and its own billing. Worse, the keys are
-indistinguishable by prefix — both subscription plans issue `sk-sp-…` — so the
-base URL is the only thing separating them:
+Getting these wrong once already produced a preset called "Alibaba Model
+Studio", which read as a fourth product. The real layering is:
+
+```
+Alibaba Cloud
+└── 百炼 / Model Studio        ← the platform (English name is the same product)
+    ├── pay-as-you-go          metered per token, the default
+    ├── Coding Plan            fixed monthly call quota
+    └── Token Plan             monthly credits
+```
+
+`dashscope` in the host names (`dashscope.aliyuncs.com`) is the older API
+service brand, DashScope / 灵积, which merged into 百炼. The env var is still
+`DASHSCOPE_API_KEY`. So the hosts keep a name the product no longer uses — that
+is a legacy artifact, not a separate product.
+
+Which means: **"Model Studio" is the platform, never one of its plans.** Each
+preset below is named after its payment method, because that is the thing that
+decides the base URL.
+
+## Why one preset per endpoint, not one per product
+
+The three payment methods share a platform, a console and a model catalog, yet
+each has its own base URL and its own key scope. The keys are indistinguishable
+by prefix — both subscription plans issue `sk-sp-…` — so the base URL is the
+only thing separating them:
 
 | Preset | Base URL | Key |
 |---|---|---|
 | `alibaba-coding-plan` | `https://coding.dashscope.aliyuncs.com/v1` | `sk-sp-…` |
 | `alibaba-token-plan` | `https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1` | `sk-sp-…` |
-| `alibaba-dashscope` | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `sk-…` |
+| `alibaba-payg` | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `sk-…` |
 
 A dropdown inside one preset would let a user pair the wrong key with the wrong
 URL and get an opaque 401 — or, worse, silently bill pay-as-you-go. Three
@@ -67,7 +89,7 @@ test suite enforces the invariants that matter:
   key filled in),
 - `api` is one of `PROTOCOLS`,
 - ids are unique, each preset has models, model ids are not duplicated,
-- Alibaba's three products stay on three distinct URLs,
+- Alibaba's three payment methods stay on three distinct URLs,
 - no retired DeepSeek ids, no `/v1` on Anthropic base URLs.
 
 ## Sources
