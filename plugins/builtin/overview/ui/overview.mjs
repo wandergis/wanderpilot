@@ -1,25 +1,25 @@
 import { EN, ZH_CN } from "./locales.mjs";
 const ICONS = {
   chevron:
-    '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 4 4 4-4 4"/></svg>',
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 6 4 4-4 4"/></svg>',
   session:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 4h12v9H8l-4 3z"/></svg>',
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h12v9H8l-4 3z"/></svg>',
   changes:
     // Split diff: added lines on the left, removed on the right. A plain file
     // glyph reads as "document", which is not what this section lists.
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="3.5" y="4.5" width="13" height="11" rx="1.6"/><path d="M10 4.5v11"/><path d="M5.9 8h2.2M7 6.9v2.2"/><path d="M11.9 8h2.2"/></svg>',
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3.5" y="4.5" width="13" height="11" rx="1.6"/><path d="M10 4.5v11"/><path d="M5.9 8h2.2M7 6.9v2.2"/><path d="M11.9 8h2.2"/></svg>',
   repo:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="15" r="2"/><circle cx="14" cy="8" r="2"/><path d="M6 7v6M8 6.6c3 0 6 .4 6 1.4"/></svg>',
+    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="15" r="2"/><circle cx="14" cy="8" r="2"/><path d="M6 7v6M8 6.6c3 0 6 .4 6 1.4"/></svg>',
   artifacts:
     // Lucide square-sparkles: a sheet with generated content, which reads as
     // "artifact" better than a plain file or package box at 16px.
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15H7"/><path d="M15.41 2.49a.6.6 0 0 1 1.18 0l.63 3.334a1.2 1.2 0 0 0 .956.955l3.334.631a.6.6 0 0 1 0 1.18l-3.334.63a1.2 1.2 0 0 0-.955.956l-.631 3.334a.6.6 0 0 1-1.18 0l-.63-3.334a1.2 1.2 0 0 0-.956-.955L10.49 8.59a.6.6 0 0 1 0-1.18l3.334-.63a1.2 1.2 0 0 0 .955-.956z"/><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="M9 13v4"/></svg>',
+    '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 15H7"/><path d="M15.41 2.49a.6.6 0 0 1 1.18 0l.63 3.334a1.2 1.2 0 0 0 .956.955l3.334.631a.6.6 0 0 1 0 1.18l-3.334.63a1.2 1.2 0 0 0-.955.956l-.631 3.334a.6.6 0 0 1-1.18 0l-.63-3.334a1.2 1.2 0 0 0-.956-.955L10.49 8.59a.6.6 0 0 1 0-1.18l3.334-.63a1.2 1.2 0 0 0 .955-.956z"/><path d="M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"/><path d="M9 13v4"/></svg>',
   terminal:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="4.5" width="13" height="11" rx="1.5"/><path d="m7 9 2 1.7-2 1.8M11 12.5h2.4"/></svg>',
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="4.5" width="13" height="11" rx="1.5"/><path d="m7 9 2 1.7-2 1.8M11 12.5h2.4"/></svg>',
   usage:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 14a6 6 0 1 1 12 0"/><path d="m10 11 3.4-3"/></svg>',
+    '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.6 14.4a6.6 6.6 0 1 1 12.8 0"/><path d="m10 10.6 3.6-3.2"/></svg>',
   reveal:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M11 4h5v5M16 4l-6 6"/><path d="M14 12v4H4V6h4"/></svg>',
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 4h5v5M16 4l-6 6"/><path d="M14 12v4H4V6h4"/></svg>',
 };
 
 const THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh"]);
@@ -38,9 +38,10 @@ const STYLE = `
 [data-pw-ui="overview"] .ov-head svg { flex:none; color:var(--color-text-dim); }
 /* Fixed slots keep the chevron and section glyph on the same optical centre as
    the label; without them the 11px/13px boxes land on half pixels. */
-[data-pw-ui="overview"] .ov-chevron { display:grid; place-items:center; width:16px; height:16px; }
-[data-pw-ui="overview"] .ov-icon { display:grid; place-items:center; width:16px; height:16px; color:var(--color-text-dim); }
-[data-pw-ui="overview"] .ov-icon svg { width:16px; height:16px; }
+[data-pw-ui="overview"] .ov-chevron { display:grid; place-items:center; width:14px; height:14px; }
+[data-pw-ui="overview"] .ov-chevron svg { display:block; width:14px; height:14px; }
+[data-pw-ui="overview"] .ov-icon { display:grid; place-items:center; width:14px; height:14px; color:var(--color-text-dim); }
+[data-pw-ui="overview"] .ov-icon svg { display:block; width:14px; height:14px; }
 [data-pw-ui="overview"] .ov-chevron { transition:transform .15s ease; }
 [data-pw-ui="overview"] .ov-sec.open .ov-chevron { transform:rotate(90deg); }
 [data-pw-ui="overview"] .ov-title { font:600 10.5px/16px var(--font-ui); letter-spacing:.07em; text-transform:uppercase; color:inherit; }
