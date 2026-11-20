@@ -176,11 +176,10 @@ html[data-appearance="light"] [data-pw-ui="files"] .f-code, html[data-appearance
 [data-pw-ui="files"] .f-line.f-line-target { background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 2px 0 0 var(--color-accent); }
 [data-pw-ui="files"] .f-ln { color:var(--color-text-dim); min-width:28px; text-align:right; user-select:none; opacity:.65; }
 /* The preview is the chat stylesheet: same family, size and rhythm. Only the
-   code family differs — file code follows the terminal font. */
+   code family differs — file code follows the terminal font. Code size comes
+   from the root --reader-code-size so a snippet here, in chat and in the editor
+   all match. */
 [data-pw-ui="files"] .f-md { flex:1; min-height:0; overflow:auto; margin:8px -9px 0; padding:4px 13px 30px; font-family:var(--font-ui); font-size:var(--reader-size); line-height:var(--reader-line); color:var(--color-text);
-  /* Code sits one step below the prose, like chat; the panel widens it a touch
-     because there is no surrounding message column to shrink against. */
-  --reader-code-size: 13px;
   --md-code-font: var(--font-terminal, var(--font-mono)); }
 [data-pw-ui="files"] .f-md > :first-child { margin-top:8px; }
 [data-pw-ui="files"] .f-md.wrapped pre, [data-pw-ui="files"] .f-md.wrapped pre code { white-space:pre-wrap; overflow-wrap:anywhere; }
