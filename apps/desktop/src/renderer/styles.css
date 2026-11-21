@@ -3353,6 +3353,37 @@ button.approval-head:hover {
 }
 
 /*
+ * Chinese needs its own metrics.
+ *
+ * The Latin sizes are tuned for a high-contrast serif with narrow sidebearings:
+ * 36px reads as elegant. The same number on PingFang SC reads airy and loose,
+ * and the negative tracking that tightens "Wonder." collides CJK glyphs. So the
+ * zh-CN block drops the size, zeroes the tracking and opens the leading.
+ */
+:lang(zh-CN) .welcome-kicker {
+  font-size: 31px;
+  letter-spacing: 0.01em;
+  line-height: 1.22;
+  /* The leading word here is Latin, so it lands on the serif; the Chinese
+     below it lands on PingFang, which has no serif weight to match it. A step
+     up keeps the pair from looking like two different typefaces arguing. */
+  font-weight: 500;
+}
+
+:lang(zh-CN) .welcome h1 {
+  font-size: 19px;
+  letter-spacing: 0.005em;
+  line-height: 1.5;
+  margin: 12px 0 14px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+:lang(zh-CN) .welcome p {
+  line-height: 1.85;
+}
+
+/*
  * The second line is a commitment, not a caption. At 19px muted it read as a
  * subtitle for the quote above it and stopped carrying any weight; at 22px in
  * body ink it is the sentence you actually read while the three words set the

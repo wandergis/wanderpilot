@@ -172,9 +172,9 @@ export const EN_MESSAGES = {
   "widget.preview": "Widget preview",
   "widget.untitled": "Widget",
   "chat.welcome.kicker": "Wonder. Wander. Ship.",
-  "chat.welcome.title": "Start somewhere unclear.",
+  "chat.welcome.title": "Say it roughly. Get back something that runs.",
   "chat.welcome.body":
-    "Describe a change, a diagnosis or a file. It goes and reads the code, runs the command, opens the page — every step lands in a card you can collapse or stop, and what it produces stays one click away.",
+    "Type what you want in plain words. It works in your repo and shows each step, so you can stop it whenever.",
   "chat.welcome.browse": "Browse workspace",
   "chat.welcome.settings": "Open settings",
   "chat.welcome.commands": "All commands",
@@ -185,7 +185,7 @@ export const EN_MESSAGES = {
   "chat.shortcut.newSession": "new session",
   "chat.shortcut.settings": "settings",
 
-  "composer.placeholder": "Describe what you want built, explained or fixed…  @ files · / commands",
+  "composer.placeholder": "What do you want to change, or know?  @ files · / commands",
   "composer.add": "Add images, files or context",
   "composer.attach.images": "Images",
   "composer.attach.imagesHint": "PNG · JPEG · GIF · WebP",
@@ -935,9 +935,8 @@ export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
   "widget.preview": "组件预览",
   "widget.untitled": "组件",
   "chat.welcome.kicker": "Wonder. Wander. Ship.",
-  "chat.welcome.title": "从一个还不清楚的地方开始。",
-  "chat.welcome.body":
-    "说一个改动、一次诊断，或者一个文件。它会去读代码、跑命令、打开页面——每一步都落在一张可以折叠、可以叫停的卡片里，产出的东西始终一个点击之外。",
+  "chat.welcome.title": "说个大概，拿到能跑的东西。",
+  "chat.welcome.body": "用大白话讲讲你想改什么。它在你的仓库里动手，每一步都摆出来，随时能叫停。",
   "chat.welcome.browse": "浏览工作区",
   "chat.welcome.settings": "打开设置",
   "chat.welcome.commands": "全部命令",
@@ -948,7 +947,7 @@ export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
   "chat.shortcut.newSession": "新建会话",
   "chat.shortcut.settings": "设置",
 
-  "composer.placeholder": "说说你想构建、解释或修好什么…  @ 文件 · / 命令",
+  "composer.placeholder": "要改什么，或者想问什么？  @ 文件 · / 命令",
   "composer.add": "添加图片、文件或上下文",
   "composer.attach.images": "图片",
   "composer.attach.imagesHint": "PNG · JPEG · GIF · WebP",
