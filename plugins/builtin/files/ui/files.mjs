@@ -71,29 +71,29 @@ const ICONS = {
 
 const STYLE = `
 [data-pw-ui="files"] { display:flex; flex-direction:column; height:100%; min-height:0; }
-[data-pw-ui="files"] .f-tabs { display:flex; align-items:center; gap:3px; margin-left:-8px; padding:0 0 8px; border-bottom:1px solid var(--color-border); }
-[data-pw-ui="files"] .f-tab { border:0; background:transparent; color:var(--color-text-muted); font:600 11px var(--font-ui); letter-spacing:.04em; text-transform:uppercase; padding:5px 8px; border-radius:5px; cursor:pointer; }
+[data-pw-ui="files"] .f-tabs { display:flex; align-items:center; gap:3px; margin-left:-6px; padding:0 0 5px; border-bottom:1px solid var(--color-border); }
+[data-pw-ui="files"] .f-tab { border:0; background:transparent; color:var(--color-text-dim); font:var(--panel-subtab-weight) var(--panel-subtab-size) var(--font-ui); letter-spacing:var(--panel-subtab-tracking); text-transform:uppercase; padding:var(--panel-subtab-pad); border-radius:4px; cursor:pointer; }
 [data-pw-ui="files"] .f-tab.active { background:var(--color-selection); color:var(--color-text); }
-[data-pw-ui="files"] .f-tab-count { font:10px var(--font-mono); opacity:.6; margin-left:4px; }
-[data-pw-ui="files"] .f-body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; padding:9px 8px 14px; }
-[data-pw-ui="files"] .f-filetabs { flex:none; display:flex; align-items:center; gap:3px; min-height:27px; overflow-x:auto; overflow-y:hidden; padding:0 1px 6px; }
+[data-pw-ui="files"] .f-tab-count { font:9.5px var(--font-mono); opacity:.6; margin-left:3px; }
+[data-pw-ui="files"] .f-body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; padding:4px 3px 8px; }
+[data-pw-ui="files"] .f-filetabs { flex:none; display:flex; align-items:center; gap:3px; min-height:24px; overflow-x:auto; overflow-y:hidden; padding:0 0 3px; }
 [data-pw-ui="files"] .f-filetabs::-webkit-scrollbar { height:3px; }
-[data-pw-ui="files"] .f-ftab { flex:none; display:flex; align-items:center; gap:4px; height:25px; max-width:168px; padding:0 3px 0 9px; border:1px solid transparent; border-radius:6px; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
+[data-pw-ui="files"] .f-ftab { flex:none; display:flex; align-items:center; gap:3px; height:var(--panel-row-h); max-width:168px; padding:0 2px 0 7px; border:0; border-radius:5px; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
 [data-pw-ui="files"] .f-ftab:hover { background:var(--color-selection); color:var(--color-text); }
-[data-pw-ui="files"] .f-ftab.active { background:var(--color-panel-raised); border-color:var(--color-border-strong); color:var(--color-text); }
+[data-pw-ui="files"] .f-ftab.active { background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="files"] .f-ftab:focus-visible { outline:1px solid var(--color-accent); outline-offset:-1px; }
 [data-pw-ui="files"] .f-ftab-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-pw-ui="files"] .f-ftab-close { flex:none; width:17px; height:17px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+[data-pw-ui="files"] .f-ftab-close { flex:none; width:14px; height:14px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="files"] .f-ftab-close:hover { background:var(--color-panel); color:var(--color-text); }
 [data-pw-ui="files"] .f-toolbar { display:flex; align-items:center; gap:6px; padding:7px 4px 8px; color:var(--color-text-dim); font:11px var(--font-mono); }
-[data-pw-ui="files"] .f-tree-toolbar { flex:none; display:flex; align-items:center; gap:2px; padding:2px 0 6px; border-bottom:1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
-[data-pw-ui="files"] .f-tree-btn { display:grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; transition:background .12s ease, color .12s ease; }
+[data-pw-ui="files"] .f-tree-toolbar { flex:none; display:flex; align-items:center; gap:2px; padding:0 0 4px; border-bottom:1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
+[data-pw-ui="files"] .f-tree-btn { display:grid; place-items:center; width:var(--panel-control-size); height:var(--panel-control-size); padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; transition:background .12s ease, color .12s ease; }
 [data-pw-ui="files"] .f-tree-btn:hover { background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="files"] .f-tree-btn.active { color:var(--color-accent); }
 [data-pw-ui="files"] .f-tree-btn.spinning svg { animation:f-tree-spin .7s linear infinite; }
 @keyframes f-tree-spin { to { transform:rotate(360deg); } }
 [data-pw-ui="files"] .f-path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
-[data-pw-ui="files"] .f-tree { flex:1; min-height:0; height:auto; display:block; width:100%; padding-top:4px;
+[data-pw-ui="files"] .f-tree { flex:1; min-height:0; height:auto; display:block; width:100%; padding-top:2px;
   color-scheme: dark;
   /* The tree declares the computed --trees-* values inside its shadow root, so
      only the documented *-override hooks reach it from the outside. */
@@ -153,7 +153,7 @@ const STYLE = `
 [data-pw-ui="files"] .f-artifact-empty strong { display:block; margin-bottom:4px; color:var(--color-text-muted); font:600 12px var(--font-ui); }
 [data-pw-ui="files"] .f-artifact-empty p { max-width:230px; margin:0 auto; font:11px/1.6 var(--font-ui); }
 [data-pw-ui="files"] .f-artifact-empty button { margin-top:10px; padding:4px 10px; border:1px solid var(--color-border); border-radius:5px; background:var(--color-panel-raised); color:var(--color-text); font:11px var(--font-ui); cursor:pointer; }
-[data-pw-ui="files"] .f-mini { display:grid; place-items:center; flex:none; width:24px; height:24px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-muted); cursor:pointer; line-height:0; }
+[data-pw-ui="files"] .f-mini { display:grid; place-items:center; flex:none; width:var(--panel-control-size); height:var(--panel-control-size); padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-muted); cursor:pointer; line-height:0; }
 [data-pw-ui="files"] .f-mini svg { display:block; }
 [data-pw-ui="files"] .f-mini:hover { background:var(--color-panel); color:var(--color-text); }
 [data-pw-ui="files"] .f-mini.danger:hover { color:var(--color-danger); }
@@ -162,8 +162,8 @@ const STYLE = `
 [data-pw-ui="files"] .f-output-plugin { padding:0; background:transparent; }
 [data-pw-ui="files"] .f-output-renderer { flex:1; min-width:0; }
 [data-pw-ui="files"] .f-viewer-host { flex:1; min-height:0; overflow:auto; margin-top:8px; }
-[data-pw-ui="files"] .f-preview-head { display:flex; align-items:flex-start; gap:8px; padding:2px 4px 9px; border-bottom:1px solid var(--color-border); }
-[data-pw-ui="files"] .f-preview-head .f-actions { display:flex; align-items:center; gap:2px; flex:none; }
+[data-pw-ui="files"] .f-preview-head { display:flex; align-items:flex-start; gap:5px; padding:1px 2px 5px; border-bottom:1px solid var(--color-border); }
+[data-pw-ui="files"] .f-preview-head .f-actions { display:flex; align-items:center; gap:0; flex:none; }
 [data-pw-ui="files"] .f-preview-title { flex:1; min-width:0; }
 [data-pw-ui="files"] .f-preview-name { font:600 12.5px var(--font-ui); color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:text; }
 [data-pw-ui="files"] .f-preview:focus { outline:none; }
@@ -181,22 +181,22 @@ const STYLE = `
   --diffs-token-constant:#d3a271; --diffs-token-keyword:#dd8a5c; --diffs-token-parameter:#c8b18f;
   --diffs-token-function:#e2b183; --diffs-token-punctuation:#a49b8c; --diffs-token-link:#7fa3c0;
   --diffs-token-inserted:#7fa463; --diffs-token-deleted:#c9705f; }
-[data-pw-ui="files"] .f-code { flex:1; min-height:0; overflow:auto; margin:8px -9px 0; padding:10px 10px 20px; background:var(--color-code-bg); font:14px/1.5 var(--font-terminal, var(--font-mono)); color:var(--color-text); }
+[data-pw-ui="files"] .f-code { flex:1; min-height:0; overflow:auto; margin:4px -3px 0; padding:6px 6px 12px; background:var(--color-code-bg); font:var(--panel-code-size)/var(--panel-code-line) var(--font-terminal, var(--font-mono)); color:var(--color-text); }
 html[data-appearance="light"] [data-pw-ui="files"] .f-code, html[data-appearance="light"] [data-pw-ui="files"] .f-editor {
   --diffs-token-comment:#6f7a68; --diffs-token-string:#4f6b3a; --diffs-token-string-expression:#4f6b3a;
   --diffs-token-constant:#94631f; --diffs-token-keyword:#a3502a; --diffs-token-parameter:#7a5b33;
   --diffs-token-function:#8a5a2b; --diffs-token-punctuation:#5f6a5b; --diffs-token-link:#37647f;
   --diffs-token-inserted:#3f6b3a; --diffs-token-deleted:#9c4038; }
-[data-pw-ui="files"] .f-line { display:flex; gap:10px; white-space:pre; }
+[data-pw-ui="files"] .f-line { display:flex; gap:8px; white-space:pre; }
 [data-pw-ui="files"] .f-code.wrapped .f-line { white-space:pre-wrap; overflow-wrap:anywhere; }
 [data-pw-ui="files"] .f-code.wrapped .f-line > span:last-child { min-width:0; }
 [data-pw-ui="files"] .f-line.f-line-target { background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 2px 0 0 var(--color-accent); }
-[data-pw-ui="files"] .f-ln { color:var(--color-text-dim); min-width:28px; text-align:right; user-select:none; opacity:.65; }
+[data-pw-ui="files"] .f-ln { color:var(--color-text-dim); min-width:24px; text-align:right; user-select:none; opacity:.65; }
 /* The preview is the chat stylesheet: same family, size and rhythm. Only the
    code family differs — file code follows the terminal font. Code size comes
    from the root --reader-code-size so a snippet here, in chat and in the editor
    all match. */
-[data-pw-ui="files"] .f-md { flex:1; min-height:0; overflow:auto; margin:8px -9px 0; padding:4px 13px 30px; font-family:var(--font-ui); font-size:var(--reader-size); line-height:var(--reader-line); color:var(--color-text);
+[data-pw-ui="files"] .f-md { flex:1; min-height:0; overflow:auto; margin:4px -3px 0; padding:4px 10px 24px; font-family:var(--font-ui); font-size:var(--reader-size); line-height:var(--reader-line); color:var(--color-text);
   --md-code-font: var(--font-terminal, var(--font-mono)); }
 [data-pw-ui="files"] .f-md > :first-child { margin-top:8px; }
 [data-pw-ui="files"] .f-md.wrapped pre, [data-pw-ui="files"] .f-md.wrapped pre code { white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -1433,7 +1433,7 @@ export function mount(root, api) {
   /**
    * Video and audio preview.
    *
-   * The element streams from `piw-media` so the main process can answer Range
+   * The element streams from `wander-media` so the main process can answer Range
    * requests — that is what makes scrubbing a long video work without loading
    * it into memory first. `controls` gives play/seek/volume for free, and
    * `playsinline` keeps macOS from going fullscreen on its own.

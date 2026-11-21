@@ -21,7 +21,7 @@ const STYLE = `
 [data-pw-ui="scripts"] .sc-title { font-weight:600; color:var(--color-text); white-space:nowrap; }
 [data-pw-ui="scripts"] .sc-summary { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   font:10px var(--font-mono); color:var(--color-text-dim); }
-[data-pw-ui="scripts"] .sc-icon-btn { display:grid; place-items:center; width:24px; height:24px; border:1px solid transparent;
+[data-pw-ui="scripts"] .sc-icon-btn { display:grid; place-items:center; width:var(--panel-control-size); height:var(--panel-control-size); border:1px solid transparent;
   border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="scripts"] .sc-icon-btn:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="scripts"] .sc-body { border-top:1px solid var(--color-border); max-height:214px; overflow:auto; padding:2px 0 4px; }

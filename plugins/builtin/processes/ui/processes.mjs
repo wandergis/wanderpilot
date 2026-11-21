@@ -24,7 +24,7 @@ const STYLE = `
   font:10px var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="processes"] .pa-live { width:5px; height:5px; border-radius:50%; background:var(--color-success);
   box-shadow:0 0 0 3px color-mix(in srgb, var(--color-success) 16%, transparent); }
-[data-pw-ui="processes"] .pa-icon-btn { display:grid; place-items:center; width:24px; height:24px; border:1px solid transparent;
+[data-pw-ui="processes"] .pa-icon-btn { display:grid; place-items:center; width:var(--panel-control-size); height:var(--panel-control-size); border:1px solid transparent;
   border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="processes"] .pa-icon-btn:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="processes"] .pa-body { border-top:1px solid var(--color-border); }

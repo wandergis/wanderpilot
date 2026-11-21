@@ -60,34 +60,34 @@ html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover {
 `;
 
 const STYLE = `
-[data-pw-ui="browser"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:6px; }
-[data-pw-ui="browser"] .b-tabs { display:flex; align-items:center; gap:3px; min-height:26px; }
-[data-pw-ui="browser"] .b-tablist { display:flex; align-items:center; gap:2px; flex:1; min-width:0; overflow-x:auto; overflow-y:hidden; padding-bottom:2px; }
+[data-pw-ui="browser"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:3px; }
+[data-pw-ui="browser"] .b-tabs { display:flex; align-items:center; gap:2px; min-height:var(--panel-control-size); }
+[data-pw-ui="browser"] .b-tablist { display:flex; align-items:center; gap:2px; flex:1; min-width:0; overflow-x:auto; overflow-y:hidden; }
 [data-pw-ui="browser"] .b-tablist::-webkit-scrollbar { height:3px; }
-[data-pw-ui="browser"] .b-tab { flex:none; display:flex; align-items:center; gap:3px; height:24px; max-width:132px; padding:0 3px 0 8px; border:1px solid transparent; border-radius:6px; color:var(--color-text-muted); font:10.5px var(--font-ui); cursor:pointer; }
+[data-pw-ui="browser"] .b-tab { flex:none; display:flex; align-items:center; gap:2px; height:var(--panel-row-h); max-width:132px; padding:0 2px 0 6px; border:0; border-radius:4px; color:var(--color-text-muted); font:10.5px var(--font-ui); cursor:pointer; }
 [data-pw-ui="browser"] .b-tab:hover { background:var(--color-selection); color:var(--color-text); }
-[data-pw-ui="browser"] .b-tab.active { background:var(--color-panel-raised); border-color:var(--color-border-strong); color:var(--color-text); }
+[data-pw-ui="browser"] .b-tab.active { background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="browser"] .b-tab-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-pw-ui="browser"] .b-tab-close { flex:none; width:16px; height:16px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+[data-pw-ui="browser"] .b-tab-close { flex:none; width:14px; height:14px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="browser"] .b-tab-close:hover { background:var(--color-panel); color:var(--color-text); }
-[data-pw-ui="browser"] .b-tab-new { flex:none; width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
+[data-pw-ui="browser"] .b-tab-new { flex:none; width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
 [data-pw-ui="browser"] .b-tab-new:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
-[data-pw-ui="browser"] .b-bar { position:relative; display:flex; align-items:center; gap:4px; padding-bottom:8px; border-bottom:1px solid var(--color-border); }
+[data-pw-ui="browser"] .b-bar { position:relative; display:flex; align-items:center; gap:2px; min-height:var(--panel-control-size); padding-bottom:3px; border-bottom:1px solid var(--color-border); }
 [data-pw-ui="browser"] .b-navgroup { display:flex; align-items:center; gap:1px; }
-[data-pw-ui="browser"] .b-nav { width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; background:transparent; color:var(--color-text-muted); border-radius:6px; cursor:pointer; flex:none; }
+[data-pw-ui="browser"] .b-nav { width:var(--panel-control-size); height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; background:transparent; color:var(--color-text-muted); border-radius:6px; cursor:pointer; flex:none; }
 [data-pw-ui="browser"] .b-nav:hover:not(:disabled) { border-color:var(--color-border); color:var(--color-text); background:var(--color-selection); }
 [data-pw-ui="browser"] .b-nav:disabled { opacity:.35; cursor:default; }
 [data-pw-ui="browser"] .b-device.active-mode { color:var(--color-accent); border-color:color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); background:color-mix(in srgb, var(--color-accent) 12%, transparent); }
 [data-pw-ui="browser"] .b-device-menu { min-width:168px; }
 [data-pw-ui="browser"] .b-fit[aria-pressed="true"] { color:var(--color-accent); border-color:color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); background:color-mix(in srgb, var(--color-accent) 12%, transparent); }
-[data-pw-ui="browser"] .b-annotate { flex:none; width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
+[data-pw-ui="browser"] .b-annotate { flex:none; width:var(--panel-control-size); height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
 [data-pw-ui="browser"] .b-annotate:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="browser"] .b-annotate.active { color:var(--color-accent); border-color:color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); background:color-mix(in srgb, var(--color-accent) 12%, transparent); }
-[data-pw-ui="browser"] .b-url { position:relative; flex:1; min-width:0; display:flex; align-items:center; gap:6px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); padding:4px 24px 4px 9px; }
+[data-pw-ui="browser"] .b-url { position:relative; flex:1; min-width:0; display:flex; align-items:center; gap:4px; height:var(--panel-control-size); border:1px solid var(--color-border); border-radius:5px; background:var(--color-code-bg); padding:0 20px 0 6px; }
 [data-pw-ui="browser"] .b-url:focus-within { border-color:var(--color-accent); }
 [data-pw-ui="browser"] .b-url input { flex:1; min-width:0; border:0; outline:none; background:transparent; color:var(--color-text); font:11px var(--font-mono); }
 [data-pw-ui="browser"] .b-url input::placeholder { color:var(--color-text-dim); }
-[data-pw-ui="browser"] .b-url-open { position:absolute; right:3px; top:50%; transform:translateY(-50%); width:18px; height:18px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+[data-pw-ui="browser"] .b-url-open { position:absolute; right:2px; top:50%; transform:translateY(-50%); width:16px; height:16px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="browser"] .b-url-open:hover { color:var(--color-text); background:var(--color-selection); }
 [data-pw-ui="browser"] .b-menu { position:absolute; top:calc(100% + 6px); right:0; z-index:20; width:238px; padding:6px; display:flex; flex-direction:column; gap:2px; border:1px solid var(--color-border-strong); border-radius:10px; background:var(--color-panel-raised); box-shadow:0 18px 40px rgba(0,0,0,.45); }
 [data-pw-ui="browser"] .b-menu[hidden] { display:none; }
@@ -113,7 +113,7 @@ const STYLE = `
 [data-pw-ui="browser"] .b-annotate-bar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:4; display:flex; align-items:center; gap:5px; padding:5px 6px 5px 12px; border-radius:10px; background:rgba(22,22,22,.95); color:#f2f2f2; box-shadow:0 14px 34px rgba(0,0,0,.45); font:11px var(--font-ui); }
 [data-pw-ui="browser"] .b-annotate-bar[hidden] { display:none; }
 [data-pw-ui="browser"] .b-annotate-count { min-width:0; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d6d6d6; }
-[data-pw-ui="browser"] .b-annotate-btn { flex:none; width:24px; height:24px; display:grid; place-items:center; padding:0; border:0; border-radius:6px; background:transparent; color:#bdbdbd; cursor:pointer; }
+[data-pw-ui="browser"] .b-annotate-btn { flex:none; width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; padding:0; border:0; border-radius:5px; background:transparent; color:#bdbdbd; cursor:pointer; }
 [data-pw-ui="browser"] .b-annotate-btn:hover { background:rgba(255,255,255,.12); color:#fff; }
 [data-pw-ui="browser"] .b-annotate-send { flex:none; height:24px; padding:0 10px; border:0; border-radius:6px; background:var(--color-accent); color:#fff; font:600 11px var(--font-ui); cursor:pointer; }
 [data-pw-ui="browser"] .b-annotate-send:hover { filter:brightness(1.08); }
@@ -284,7 +284,7 @@ function isLocalPage(url) {
  */
 const annotateScript = (commentPlaceholder) => String.raw`
 (() => {
-  if (window.__piwAnnotate) return "ready";
+  if (window.__wanderAnnotate) return "ready";
 
   // The picker lives inside the guest page so page coordinates, zoom and
   // scrolling all line up without any host-side conversion.
@@ -342,8 +342,8 @@ const annotateScript = (commentPlaceholder) => String.raw`
   submit.type = "button";
   card.append(input, submit);
   layer.append(box, label, card);
-  label.dataset.piwLabel = "1";
-  card.dataset.piwCard = "1";
+  label.dataset.wanderLabel = "1";
+  card.dataset.wanderCard = "1";
 
   const markers = make(
     "div",
@@ -526,7 +526,7 @@ const annotateScript = (commentPlaceholder) => String.raw`
         String(annotations.length + 1),
       );
       styleMarker(marker);
-      marker.dataset.piwMarker = "1";
+      marker.dataset.wanderMarker = "1";
       const item = { el: editing.el, info, comment, marker };
       marker.addEventListener("click", (event) => {
         event.preventDefault();
@@ -668,7 +668,7 @@ const annotateScript = (commentPlaceholder) => String.raw`
     },
   };
 
-  window.__piwAnnotate = api;
+  window.__wanderAnnotate = api;
   return "ready";
 })()`;
 
@@ -911,7 +911,7 @@ export function mount(root, api) {
     if (!tab?.annotateInjected || !tab.view) return Promise.resolve(undefined);
     return tab.view
       .executeJavaScript(
-        `window.__piwAnnotate && window.__piwAnnotate.setScale(${tab.zoom ?? 1}); true`,
+        `window.__wanderAnnotate && window.__wanderAnnotate.setScale(${tab.zoom ?? 1}); true`,
         true,
       )
       .catch(() => undefined);
@@ -935,7 +935,7 @@ export function mount(root, api) {
   const exitAnnotate = async (tab = activeTab()) => {
     if (tab) {
       tab.annotateOn = false;
-      await runAnnotation(tab, "window.__piwAnnotate && window.__piwAnnotate.disable(); true");
+      await runAnnotation(tab, "window.__wanderAnnotate && window.__wanderAnnotate.disable(); true");
       tab.annotateCount = 0;
     }
     syncAnnotate();
@@ -962,7 +962,7 @@ export function mount(root, api) {
     await syncAnnotateScale(tab);
     const started = await runAnnotation(
       tab,
-      "window.__piwAnnotate.enable(); window.__piwAnnotate.snapshot()",
+      "window.__wanderAnnotate.enable(); window.__wanderAnnotate.snapshot()",
     );
     if (!started?.active) {
       api.ui.toast(t("browser.blocked"), "error");
@@ -976,7 +976,7 @@ export function mount(root, api) {
   const clearAnnotations = async () => {
     const tab = activeTab();
     if (!tab?.annotateOn) return;
-    await runAnnotation(tab, "window.__piwAnnotate && window.__piwAnnotate.clear(); true");
+    await runAnnotation(tab, "window.__wanderAnnotate && window.__wanderAnnotate.clear(); true");
     tab.annotateCount = 0;
     syncAnnotate();
   };
@@ -986,7 +986,7 @@ export function mount(root, api) {
     if (!tab?.annotateOn) return;
     const items = await runAnnotation(
       tab,
-      "window.__piwAnnotate ? window.__piwAnnotate.exportJSON() : []",
+      "window.__wanderAnnotate ? window.__wanderAnnotate.exportJSON() : []",
     );
     if (!Array.isArray(items) || items.length === 0) {
       api.ui.toast(t("browser.noComment"), "error");
@@ -1002,7 +1002,7 @@ export function mount(root, api) {
       // The prompt resolves when the whole run finishes, so hand it off and
       // release the picker right away instead of blocking the panel.
       const pending = api.services.agent.prompt(annotationPrompt(tab.url, items, shot?.path));
-      await runAnnotation(tab, "window.__piwAnnotate && window.__piwAnnotate.clear(); true");
+      await runAnnotation(tab, "window.__wanderAnnotate && window.__wanderAnnotate.clear(); true");
       await exitAnnotate(tab);
       api.ui.toast(
         items.length === 1
@@ -1767,7 +1767,7 @@ export function mount(root, api) {
     if (!tab?.annotateOn) return;
     void runAnnotation(
       tab,
-      "window.__piwAnnotate ? window.__piwAnnotate.snapshot() : null",
+      "window.__wanderAnnotate ? window.__wanderAnnotate.snapshot() : null",
     ).then((snapshot) => {
       if (!snapshot || tab.id !== activeId) return;
       tab.annotateCount = snapshot.count ?? 0;

@@ -27,7 +27,7 @@ const ICONS = {
 
 const STYLE = `
 [data-pw-ui="terminal"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:6px; }
-[data-pw-ui="terminal"] .t-head { display:flex; align-items:center; gap:6px; min-height:32px; padding:0 0 8px; border-bottom:1px solid var(--color-border); }
+[data-pw-ui="terminal"] .t-head { display:flex; align-items:center; gap:5px; min-height:var(--panel-head-h); padding:0 0 5px; border-bottom:1px solid var(--color-border); }
 [data-pw-ui="terminal"] .t-cwd { display:inline-flex; align-items:center; gap:6px; min-width:0; color:var(--color-text-muted); }
 [data-pw-ui="terminal"] .t-cwd svg { flex:none; color:var(--color-accent); }
 [data-pw-ui="terminal"] .t-cwd-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:10.5px var(--font-mono); }
@@ -36,13 +36,13 @@ const STYLE = `
 [data-pw-ui="terminal"] .t-state .dot { width:6px; height:6px; border-radius:50%; background:var(--color-text-dim); }
 [data-pw-ui="terminal"] .t-state.running .dot { background:var(--color-accent); animation:t-pulse 1.1s ease-in-out infinite; }
 @keyframes t-pulse { 50% { opacity:.35; } }
-[data-pw-ui="terminal"] .t-icon-btn { flex:none; width:24px; height:24px; display:grid; place-items:center; padding:0; border:1px solid transparent; background:transparent; color:var(--color-text-muted); border-radius:5px; cursor:pointer; }
+[data-pw-ui="terminal"] .t-icon-btn { flex:none; width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; padding:0; border:1px solid transparent; background:transparent; color:var(--color-text-muted); border-radius:5px; cursor:pointer; }
 [data-pw-ui="terminal"] .t-icon-btn:hover { border-color:var(--color-border); color:var(--color-text); background:var(--color-selection); }
-[data-pw-ui="terminal"] .t-tabs { display:flex; align-items:center; gap:3px; min-height:26px; overflow-x:auto; overflow-y:hidden; padding:0 1px 2px; }
+[data-pw-ui="terminal"] .t-tabs { display:flex; align-items:center; gap:3px; min-height:24px; overflow-x:auto; overflow-y:hidden; padding:0 1px; }
 [data-pw-ui="terminal"] .t-tabs::-webkit-scrollbar { height:3px; }
-[data-pw-ui="terminal"] .t-tab { flex:none; display:flex; align-items:center; gap:3px; height:25px; max-width:150px; padding:0 3px 0 9px; border:1px solid transparent; border-radius:6px; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
+[data-pw-ui="terminal"] .t-tab { flex:none; display:flex; align-items:center; gap:2px; height:var(--panel-row-h); max-width:150px; padding:0 2px 0 7px; border:0; border-radius:5px; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
 [data-pw-ui="terminal"] .t-tab:hover { background:var(--color-selection); color:var(--color-text); }
-[data-pw-ui="terminal"] .t-tab.active { background:var(--color-panel-raised); border-color:var(--color-border-strong); color:var(--color-text); }
+[data-pw-ui="terminal"] .t-tab.active { background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="terminal"] .t-tab-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-pw-ui="terminal"] .t-tab-ro { flex:none; padding:0 3px; border:1px solid var(--color-warning); border-radius:3px; color:var(--color-warning); font:8.5px/1.4 var(--font-mono); text-transform:uppercase; }
 [data-pw-ui="terminal"] .t-tab-close { flex:none; width:17px; height:17px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }

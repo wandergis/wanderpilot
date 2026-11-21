@@ -75,10 +75,30 @@ Workspace, appearance…    ← 副标题：11.5px / 1.6 / text-muted / max-widt
 
 ## 检查器面板（Panel）
 
-右侧 Files / Git / Browser / Terminal 等面板是**工具面板**，不是页面：
+右侧 Files / Git / Browser / Terminal 等面板是**工具面板**，不是页面。
 
-- 保持 32px 高的紧凑头部，标题与操作同一基线。
-- 面板内文字 11–12px，操作按钮 24×24；不要套用 26px 衬线页头。
+### Chrome 阶梯（唯一来源）
+
+面板的头部、标签、控件和代码字号全部来自 `styles.css` 里的一组 token。
+不要在任何插件里写死这些值——`pnpm lint` 会跑 `scripts/check-panel-tokens.mjs`
+把它抓出来。
+
+| token | 值 | 用在哪 |
+| --- | --- | --- |
+| `--panel-head-h` | 26px | 面板头部 / 工具栏 / 标签条的行高 |
+| `--panel-bar-pad` | 4px 8px 0 | 外壳面板条内边距 |
+| `--panel-tab-size` / `-weight` / `-pad` | 10.5px / 600 / 3px 8px 4px | 面板名（Overview、Explorer…） |
+| `--panel-subtab-size` / `-weight` / `-pad` | 10px / 500 / 3px 7px | 面板内子视图（ARTIFACTS / FILES） |
+| `--panel-subtab-tracking` | .07em | 子标签字距 |
+| `--panel-control-size` | 20px | 方形图标按钮、地址栏、标签块 |
+| `--panel-row-h` | 22px | 文件/终端标签块 |
+| `--panel-code-size` / `-line` | 12.5px / 1.55 | 面板内代码预览 |
+
+**两级标签必须是两级**：父（面板名）10.5px/600，子（页内子视图）10px/500。
+只缩小字号、不降字重，读起来仍然像第二个同级标题——这是实际踩过的坑。
+
+- 标题与操作同一基线；不要套用 26px 衬线页头。
+- 面板内文字 10–12px，方形按钮 20×20（可用 `--panel-control-size`）。
 - 面板内的 tab、按钮与列表左边缘对齐到 pane + 10px。
 - 活动栏（rail）按钮是「当前视图」的唯一指示：任何插件贡献的 rail 按钮在对应 overlay 打开
   时必须带 `.active`（raised 底 + 左侧 2px accent 条）并同步 `aria-pressed`，关闭后清除；
