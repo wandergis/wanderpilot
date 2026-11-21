@@ -3348,16 +3348,22 @@ button.approval-head:hover {
  */
 .welcome-kicker {
   color: var(--color-text);
-  font: 400 34px/1.06 var(--font-display);
-  letter-spacing: -0.02em;
+  font: 400 36px/1.05 var(--font-display);
+  letter-spacing: -0.022em;
 }
 
+/*
+ * The second line is a commitment, not a caption. At 19px muted it read as a
+ * subtitle for the quote above it and stopped carrying any weight; at 22px in
+ * body ink it is the sentence you actually read while the three words set the
+ * tone. The paragraph below stays faded so the eye has somewhere to land.
+ */
 .welcome h1 {
   max-width: 560px;
-  margin: 10px 0 14px;
-  font: 400 19px/1.35 var(--font-ui);
-  letter-spacing: -0.005em;
-  color: var(--color-text-muted);
+  margin: 14px 0 16px;
+  font: 400 22px/1.3 var(--font-display);
+  letter-spacing: -0.01em;
+  color: color-mix(in srgb, var(--color-text) 82%, transparent);
 }
 
 .welcome p {
