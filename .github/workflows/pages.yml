@@ -49,7 +49,12 @@ jobs:
           # `_`. Nothing here relies on it.
           touch _site/.nojekyll
 
+      # `enablement: true` lets the action create the Pages site if the repo has
+      # none yet. Without it the step fails with "Get Pages site failed" on a
+      # repository where Settings → Pages has never been opened.
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

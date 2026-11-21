@@ -1,100 +1,88 @@
 # WanderPilot
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [landing](https://wandergis.github.io/wanderpilot/)
+[English](README.md) · [简体中文](README.zh-CN.md) · [Website](https://wandergis.github.io/wanderpilot/)
 
-> **Wonder. Wander. Ship.**
-
-A workbench for the kind of work that starts without knowing where it ends.
-
-**Wonder** — it asks before you do. An unfamiliar repository, a half-finished idea, a bug that
-only shows up in one file: the agent is expected to go and find out, not wait to be told.
-
-**Wander** — it goes. Reading the tree, following a call chain, opening the thing that broke,
-running the command and looking at what came back. Exploration is work, and it happens in the
-open: every step is a card you can read, collapse or stop.
-
-**Ship** — it lands. A diff you can review, a file that exists, a page you can open, a test that
-passes. The session ends with something in the workspace rather than a paragraph about what
-could be done.
-
-The name is the middle word and the last one: **Wander** and **Pilot** — explore, then steer.
-
-## What it is
-
-WanderPilot is a plugin-first desktop workbench around the Pi coding agent. Electron hosts
-`@earendil-works/pi-coding-agent` in the main process; the UI is a four-column conversation
-workspace (activity rail, session sidebar, transcript, inspector) whose functional surfaces are
-contributed by plugins at runtime.
-
-The first version is intentionally local-only: no backend, accounts, cloud sync, sandbox,
-container or VM. It keeps one Pi profile under the app data directory, never writes the user's
-`~/.pi` or `~/.agents` (the shared `~/.agents/skills` library is loaded read-only), and never
-pushes code to a public host.
+A desktop workbench for the Pi coding agent. Not a chat window that happens to edit
+files — a workspace where the agent reads, runs, and ships, with every step visible
+and every surface replaceable.
 
 ![WanderPilot](docs/screenshots/01-welcome-en.png)
 
-| Chinese interface | File tree and editor |
-| --- | --- |
-| ![Chinese interface](docs/screenshots/02-welcome-zh.png) | ![File tree](docs/screenshots/03-file-tree.png) |
+## Why
 
-| A real turn | Change review, hunk by hunk |
-| --- | --- |
-| ![Conversation](docs/screenshots/04-conversation.png) | ![Change review](docs/screenshots/07-hunk-revert.png) |
+Most agent UIs are a transcript with a text box. WanderPilot treats the transcript as
+one surface among several: there is a file tree that the agent navigates, a terminal it
+drives, a browser it inspects, a diff you review hunk by hunk, and pages that appear
+while the answer is still streaming.
 
-| Usage and cost | Provider presets |
-| --- | --- |
-| ![Usage](docs/screenshots/11-usage.png) | ![Providers](docs/screenshots/12-providers.png) |
+Three ideas hold it together:
+
+- **Plugins all the way down.** The activity rail, session list, file inspector, settings
+  and themes are all plugins. There are no privileged first-party surfaces to imitate —
+  the public API is the one the builtin plugins use.
+- **Generative UI.** A model can render HTML or SVG inline, streaming, sandboxed. A
+  comparison, a chart, a tiny tool — it appears in the conversation instead of being
+  described in prose.
+- **Built on Pi, not a fork of it.** WanderPilot drives `@earendil-works/pi-coding-agent`
+  through its public SDK. Your existing `~/.pi` and `~/.agents/skills` keep working
+  unchanged, read-only.
 
 ## Features
 
-WanderPilot provides a comprehensive set of features for AI-assisted coding. For detailed feature descriptions, see **[docs/features.md](docs/features.md)**.
+- **Generative UI** — HTML/SVG cards that render while the answer streams, sized to fit what they actually draw, and exportable as standalone files
+- **Plugins** — UI slots, commands, keybindings, themes, agent tools, providers, skills; install and toggle at runtime without restarting
+- **Subagents** — a fleet strip above the composer with task, elapsed time, tokens and child transcripts
+- **Plans and steering** — a collapsed plan card driven by todos, plus a floating dock you can steer mid-run
+- **Memory** — global and project scopes, captured automatically, injected at send time
+- **Change review** — inline diffs, a keyboard-driven review overlay, per-hunk revert
+- **Real tools** — a browser with CDP access, multiple PTYs, Git staging and commits
+- **Usage** — tokens, cost, throughput and cache hit rate read from Pi's own session files, with no instrumentation
+- **Bilingual** — English and Simplified Chinese, switchable live; the reply language is independent of the interface language
 
-Key highlights:
+Full list in [docs/features.md](docs/features.md). Builtin plugins are documented in
+[docs/plugins.md](docs/plugins.md).
 
-- **Internationalization**: English and Simplified Chinese with live switching; reply language independent of interface language
-- **Generative UI**: Models can render HTML/SVG widgets inline with streaming support
-- **Parallel Sessions**: Multiple conversations running concurrently with background task support
-- **Cross-Project Switching**: Fast switching between projects while preserving running engines
-- **File Operations**: Inline unified diffs, syntax highlighting, and multi-file change review
-- **Integrated Tools**: Built-in browser with DevTools Protocol, terminal with multiple PTYs, Git integration
-- **Plugin System**: Full plugin API with UI slots, commands, themes, agent tools, and runtime installation
-- **Memory System**: Project-scoped memory with automatic extraction from conversations
+## Quick start
 
-## Quick Start
+Requires **Node 24** and **pnpm 10**. Electron 43 runs Node 24, so the tests and the app
+share one runtime instead of drifting apart on API availability. `.nvmrc` pins the Node
+version; `package.json` → `packageManager` pins pnpm, which `corepack enable` reads.
 
 ```bash
-git clone <this repo> wanderpilot && cd wanderpilot
+git clone git@github.com:wandergis/wanderpilot.git
+cd wanderpilot
 pnpm install
-pnpm rebuild:native   # node-pty against Electron 43 (pnpm package does this too)
-pnpm build
-
-export OPENAI_BASE_URL=http://127.0.0.1:3425/v1
-export OPENAI_API_KEY=magpie
+pnpm rebuild:native   # node-pty against Electron's ABI — required once
 pnpm dev
 ```
 
-`pnpm dev` launches a clonefile copy of the Electron bundle from `.workbench/runtime` with
-`CFBundleName = WanderPilot`, because macOS takes the application-menu title from the running
-bundle rather than from the menu template. The menu bar therefore reads **WanderPilot** in
-development too, and the app menu carries **Settings…** (⌘,). The packaged app gets the same name
-from `Info.plist`.
+`pnpm dev` launches a copy of the Electron bundle from `.workbench/runtime` with
+`CFBundleName = WanderPilot`. macOS takes the application menu title from the running
+bundle rather than the menu template, so the menu bar reads **WanderPilot** in development
+too and carries **Settings…** (⌘,).
 
-`pnpm dev:hidden` starts the same dev build with `WANDERPILOT_HIDE_INTERNALS=1`, so the shipped
-view (no builtin plugins, bundled extensions or runtime plumbing) can be previewed without
-packaging a DMG.
+To preview the shipped view without packaging a DMG:
 
-The builtin Models plugin registers an OpenAI-compatible provider named `magpie`; its model list
-is fetched from the gateway's `/models` endpoint at activation. Any model exposed by the gateway can be selected from the
-composer model picker. The provider ships a literal local key (`magpie`) and URL, so the app also
-works when launched from the Dock with no shell environment. Pi's `unknown/unknown` placeholder is
-filtered out of the picker and never persisted as the preferred model; if the gateway provider is
-disabled the app falls back to the first real model instead of showing `unknown`.
+```bash
+pnpm dev:hidden   # WANDERPILOT_HIDE_INTERNALS=1 — no builtin plugins, extensions or runtime plumbing
+```
 
-More endpoints live in Settings → Providers. Picking one from the preset list fills in the base
-URL, protocol and model ids, so only a key is needed. Entries are stored under the app data
-directory, registered at activation, and removed from the live session when disabled or deleted.
+### Models
 
-Useful environment variables:
+The builtin Models plugin registers an OpenAI-compatible provider named `magpie`. Its
+model list is fetched from the gateway's `/models` endpoint at activation, and any model
+the gateway exposes can be picked from the composer.
+
+The provider ships a literal local key and URL, so the app works when launched from the
+Dock with no shell environment. To point it at a different gateway, set
+`WANDERPILOT_GATEWAY_URL` / `WANDERPILOT_GATEWAY_KEY`, or use Settings → Providers.
+
+Other endpoints live in Settings → Providers: pick a preset and the base URL, protocol
+and model ids fill in, leaving only the key. Pi's `unknown/unknown` placeholder is
+filtered out of the picker and never persisted; if the gateway provider is disabled the
+app falls back to the first real model rather than showing `unknown`.
+
+### Environment variables
 
 | Variable | Meaning |
 | --- | --- |
@@ -102,20 +90,49 @@ Useful environment variables:
 | `OPENAI_API_KEY` | Gateway key |
 | `WANDERPILOT_DATA_DIR` | App-private data directory (default: Electron `userData/workbench`) |
 | `WANDERPILOT_CWD` | Workspace shown to Pi |
-| `WANDERPILOT_NATIVE=off` | Skip `~/.pi` / `~/.agents` native discovery for isolated tests |
-| `WANDERPILOT_HIDE_INTERNALS=1` | Force the shipped-build view (hidden builtin plugins / extensions) outside a DMG |
+| `WANDERPILOT_NATIVE=off` | Skip `~/.pi` / `~/.agents` discovery, for isolated tests |
+| `WANDERPILOT_HIDE_INTERNALS=1` | Force the shipped-build view outside a DMG |
 | `WANDERPILOT_SHOW_INTERNALS=1` | Keep builtin plugins and extensions visible in a packaged build |
 | `WANDERPILOT_GATEWAY_URL` | Override the provider URL used by the Models plugin |
-| `WANDERPILOT_GATEWAY_KEY` | Override the gateway key used by the Models plugin (default `magpie`) |
+| `WANDERPILOT_GATEWAY_KEY` | Override the gateway key (default `magpie`) |
 
-If Electron's install script is blocked, download its binary explicitly:
+If Electron's install script is blocked, fetch its binary explicitly:
 
 ```bash
 ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ node node_modules/electron/install.js
 ```
 
-`pnpm package` uses the same downloader. On a network where `github.com` release assets time
-out, prefix it with the mirror too: `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ pnpm package`.
+`pnpm package` uses the same downloader, so the mirror prefix applies there too.
+
+## Writing a plugin
+
+A manifest is the whole contract:
+
+```json
+{
+  "id": "example.focus",
+  "name": "Focus Studio",
+  "version": "0.3.0",
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [{ "id": "focus.start", "title": "Start focus", "keybinding": "Mod+Alt+F" }],
+    "ui": [{ "slot": "chat.aside", "entry": "ui/hud.mjs" }]
+  }
+}
+```
+
+`plugins/example-focus/` exercises every contribution class at once — manifest and UI
+localization, a settings schema, commands, UI slots, file-tree menus, a theme, a skill and
+agent tools. Install it from Customize → Plugins → Registry, or point the Local install
+form at that directory.
+
+Plugin UI is an ES module loaded over `wander-plugin://` and mounted with
+`mount(root, api)`; the returned function is called on unmount. A broken plugin renders an
+inline fallback instead of taking down the workbench.
+
+- [Plugin API reference](docs/plugin-api.md)
+- [Plugin development guide](docs/plugin-development-guide.md)
+- [UI conventions](docs/ui-conventions.md) — the size ladder every panel shares
 
 ## Architecture
 
@@ -132,162 +149,54 @@ Electron renderer
   Slot host     ── imports wander-plugin://<plugin>/<entry>, calls mount(root, api)
 ```
 
-The main process exposes a `wander-plugin://` privileged protocol with path containment. Plugin UI
-is loaded as an ES module and mounted into the named slot. Unloading calls the disposer returned
-by `mount` and clears the DOM. A broken plugin renders an inline fallback instead of taking down
-the workbench.
+The renderer loads plugin entries as plain ESM through a privileged protocol with path
+containment. Entries that import npm packages declare `build/<name>.mjs` and are bundled
+by `scripts/build-plugins.mjs` (esbuild, code splitting) — that is how `@pierre/diffs`
+powers change cards and `@pierre/trees` powers the workspace browser.
 
-Because that protocol serves plain ESM, plugin entries that import npm packages declare
-`build/<name>.mjs` and are bundled by `scripts/build-plugins.mjs` (esbuild, code splitting). The
-two rendering libraries live behind that convention: `@pierre/diffs` for change cards and review,
-`@pierre/trees` for the workspace browser.
+- [Architecture](docs/architecture.md)
+- [Pi integration](docs/pi-integration.md)
 
-See [docs/architecture.md](docs/architecture.md) and [docs/pi-integration.md](docs/pi-integration.md).
-Full-workspace pages share one visual contract (header, gutters, sections, buttons) in
-[docs/ui-conventions.md](docs/ui-conventions.md); new pages reuse
-`plugins/builtin/shared/page.mjs` instead of copying header CSS.
-
-## Plugin API
-
-The contract lives in `packages/plugin-api`. A sample manifest:
-
-```json
-{
-  "id": "example.focus",
-  "name": "Focus Studio",
-  "version": "0.3.0",
-  "main": "main.mjs",
-  "contributes": {
-    "commands": [{ "id": "focus.start", "title": "Start focus", "keybinding": "Mod+Alt+F" }],
-    "ui": [{ "slot": "chat.aside", "entry": "ui/hud.mjs" }]
-  }
-}
-```
-
-**Plugin types:** builtin (in-process), installed (utilityProcess). Both get commands, themes, UI slots, agent tools, providers, skills, MCP.
-
-> 详细文档：[plugin-api.md](docs/plugin-api.md) · [开发指南](docs/plugin-development-guide.md)
-
-### Builtin plugins
-
-| Plugin | Contribution |
-| --- | --- |
-| `builtin.rail` | Leftmost activity rail: conversations, search, plus plugins/skills/MCP that each open their settings section |
-| `builtin.sessions` | New-session row, project-first conversation tree (click a project to switch, chevron to disclose, cross-project open), create/rename/delete, remove a project from the list without touching disk or transcripts, a cross-project switcher with running/attention markers and fuzzy search, history overlay with rewind/fork, `Mod+N`, `Mod+Shift+H`, `Mod+Shift+O` |
-| `builtin.workspace` | `Projects` header: project count and a single add-folder button; project switching lives in the session tree, `workspace.switch` / `workspace.open` / `workspace.worktree` |
-| `builtin.files` | Artifact trail, workspace browser (`@` context provider), file preview with wrap, quick open (`Mod+P`), right panel |
-| `builtin.git` | Branch tracking, staging, per-file diffs, commits, and recent commits that expand into author, file stats and the patch |
-| `builtin.browser` | Sandboxed webview tabs, per-tab CDP tools, DevTools, screenshots |
-| `builtin.terminal` | Multiple persistent PTY tabs (xterm.js), new/switch/close, Restart/Clear, font settings |
-| `builtin.settings` | Rail footer entry plus an author avatar shortcut + seven settings sections: general, appearance, providers (the single provider surface: add/import/adopt native entries/edit/test/enable/remove plus grouped, searchable model catalogs and model rows that jump to their limits), tools, runtime, shortcuts, about (credits the author); `Mod+,` |
-| `builtin.customize` | Full-window Customize page: plugins, skills, extensions and MCP with counts, search, enable/remove, a Form/JSON MCP editor and install forms, a plugin list whose primary label is the English manifest name with the localized name as a subtitle, a categorized Registry with one-click install and the same enable switch on installed entries, and a plugin error page whose Fix with agent action opens a repair session; `customize.plugins` / `customize.skills` / `customize.extensions` / `customize.mcp` |
-| `builtin.themes` | 23 themes (GitHub Light/Dark, Carbon Ember, Paper Ink, Tidepool plus 18 curated Ghostty palettes) and a searchable status-bar theme switcher spanning built-in, plugin and Ghostty catalogs |
-| `builtin.palette` | Command palette overlay, `Mod+K` |
-| `builtin.search` | Session + workspace full-text search overlay (`Mod+Shift+F`) with project labels and cross-project open, plus in-conversation find (`Mod+F`) |
-| `builtin.plugins` | `Manage plugins` command that opens Customize → Plugins; no separate visible surface |
-| `builtin.models` | Context meter, reasoning levels and `Compact conversation`; the `workbench` dev gateway provider is registered only from source or when `OPENAI_BASE_URL` / `WANDERPILOT_GATEWAY_URL` is set, so packaged installs start provider-free and hand over to onboarding |
-| `builtin.providers` | Provider engine behind Settings → Providers (and the first-run guide): four supported protocols, imports grouped by Pi / opencode with per-source switches, copy-on-import with provenance (native entries adopt into an editable copy, and an explicit "Sync from source" refreshes it), auto-fetched model chips with vision/reasoning flags, searchable provider glyphs, `128k`/`1m` token limits with preset chips and per-model overrides, and live re-registration; there is no separate provider page to keep in sync |
-| `builtin.onboarding` | First-run three-step provider guide in packaged builds; the primary action opens the provider editor and the first saved provider becomes the default model |
-| `builtin.changes` | Inline diffs, status-bar change chip, keyboard-driven review overlay, `Mod+Shift+G` |
-| `builtin.plan` | Todo-driven collapsed plan card and the top-right floating plan dock |
-| `builtin.delegate` | `Agent` conversation card for the bundled subagents package |
-| `builtin.agents` | Subagent fleet strip above the composer (task, elapsed, tokens, tools, child transcript drawer) |
-| `builtin.harness` | Bundled Pi packages (Subagents / Ask / Todo / MCP / Processes / Fast search) and compact Ask / Process / Search / MCP cards |
-| `builtin.processes` | Always-visible activity strip above the composer for the `process` tool: live list, combined output, start/stop/clear, bound to the active session; same width as the composer, with stdout and stderr sharing one colour so ordinary access logs do not read as errors |
-| `builtin.scripts` | Scripts card above the composer: scans `package.json` in the workspace root plus `workspaces` / `pnpm-workspace.yaml` packages, infers pnpm / npm / yarn / bun, and runs a script through the processes strip in that package's folder |
-| `builtin.widgets` | `show_widget` agent tool: streamed HTML/SVG cards in a sandboxed iframe, painted-bounds sizing, 760×440 inline preview, maximize, clipboard screenshot and standalone-HTML export |
-| `builtin.overview` | Overview environment rail: Session, Changes, Repository, Artifacts, Local servers, Usage |
-| `builtin.usage` | Full-page usage dashboard read from Pi's own session files (no instrumentation): tokens, cost, throughput and cache hit rate across five ranges, a year-long heatmap, per-model speed, and breakdowns by model / provider / project / thinking level; a status-bar chip shows today's tokens; `usage.open` |
-| `builtin.memory` | Persistent memory injected into the prompt envelope at send time: global and project scopes, automatic capture, a wiki-style card, and an in-app page without a modal; `memory.open`, `memory.add` |
-| `builtin.automations` | Scheduled prompts that run unattended in their own Pi session, with run-now, inline results and an in-app page; `automations.open` / `.run` / `.create` |
-| `builtin.plugin-dev` | Skill-only plugin that ships the `plugin-development` skill, so the agent can extend the workbench with new plugins (bootstrap development) |
-
-## Example Plugins
-
-`plugins/example-focus` is a third-party-style plugin covering the full current contract:
-manifest/UI localization, a settings schema, commands, UI, file-tree menus, themes, skills and
-agent contributions:
-
-```text
-plugins/example-focus/
-├── plugin.json                 # manifest: engines, capabilities, activation, config, contributions
-├── plugin.nls.json             # English + zh-CN manifest strings
-├── main.mjs                    # commands (ctx.settings + ctx.i18n), focus_note tool, focus-lab provider
-├── themes/botanical.json       # custom light theme
-├── skills/focus-coach/SKILL.md # Pi skill
-└── ui/
-    ├── hud.mjs                 # chat.aside slot
-    ├── chip.mjs                # statusbar.left slot
-    ├── composer.mjs            # composer.actions slot
-    ├── locales.mjs             # shared EN / zh-CN dictionaries
-    └── shared.mjs
-```
-
-Install it from Customize → Plugins → Registry (`Focus Studio`) or point the Local
-install form at `plugins/example-focus`. It contributes:
-
-- UI: a focus HUD in `chat.aside`, a status chip and a composer action.
-- Commands: `focus.start` (`Mod+Alt+F`) and `focus.reset`.
-- Menus: `Start a focus block with this file` (Markdown only) and `Reset focus block` in the
-  file tree context menu.
-- Theme: Botanical Study.
-- Agent: `focus_note` tool, `focus-lab` provider and `focus-coach` skill.
-- Settings: `duration` (1–180 minutes), `label` and `notify`, rendered by Customize.
-- Localization: manifest placeholders, UI dictionaries, main-module notifications and the
-  registry `nls` override all follow the active locale.
-
-## Verification
-
-All functionality has been verified through comprehensive testing. Every check listed below is runnable from a clean checkout; the scripts live in `scripts/`.
-
-Summary of test results:
-
-- ✅ `pnpm typecheck` - passed
-- ✅ `pnpm lint` - passed (warnings only)
-- ✅ `pnpm test` - 114 files, 834 tests passed
-- ✅ `pnpm build` - main/preload/renderer built successfully
-- ✅ `pnpm package` - unpacked app at `release/mac-arm64/WanderPilot.app`
-- ✅ `pnpm e2e` - `E2E PASS` with 106 verification points
-- ✅ `node scripts/smoke-packaged.mjs` - `PACKAGED E2E PASS`, every builtin plugin active
-- ✅ i18n - zh-CN ↔ en live switching verified
-- ✅ Performance - Session switching 16–33 ms (warm), ~80 ms (cold cross-project)
-
-## Distribution
+## Building a distributable
 
 ```bash
-pnpm dist                                   # .app + DMG under release/
-pnpm dist:fast                              # same, skipping obfuscation (local testing)
-DMG_PASSWORD='…' pnpm dist:encrypted        # AES-256 encrypted DMG
+pnpm dist                        # .app + DMG under release/
+pnpm dist:fast                   # same, skipping obfuscation
+DMG_PASSWORD='…' pnpm dist:encrypted   # AES-256 encrypted DMG
 ```
 
-The pipeline bundles the builtin plugins, obfuscates the main / preload / renderer bundles and every
-plugin `main.mjs`, then packs with Electron fuses (no `ELECTRON_RUN_AS_NODE`, no `NODE_OPTIONS`, no
-`--inspect`, ASAR integrity, asar-only loading). The app is currently unsigned; Gatekeeper needs a
-manual Open. The full layer-by-layer explanation, the verified reason V8 bytecode is not viable
-here, and the signing / notarization environment variables are in `docs/distribution.md`.
-Obfuscation caches by content hash under `.workbench/cache/obfuscate`, so rebuilds only pay for the
-files that actually changed; `dist:fast` skips the pass entirely.
-How bundled `rg`/`fd`, the login-shell `PATH` merge and the Settings → Runtime probe fit together
-is in `docs/runtime.md`.
+The pipeline bundles builtin plugins, obfuscates the main / preload / renderer bundles and
+every plugin `main.mjs`, then packs with Electron fuses (no `ELECTRON_RUN_AS_NODE`, no
+`NODE_OPTIONS`, no `--inspect`, ASAR integrity, asar-only loading).
 
-## 已知限制
+**The app is unsigned.** Gatekeeper needs a manual Open on first launch. Because Squirrel
+compares code signatures, in-app auto-update is not available either — the menu reports a
+newer version and opens the download page instead.
 
-- **Electron 版本固定**：锁定 `43.3.0`。Electron 45 在 macOS 上启动时会被终止，Electron 43 正常运行。
-- **未签名应用**：macOS 应用未签名也未公证，Gatekeeper 可能需要手动确认。这是本地版，非公开发布。
-- **无沙箱设计**：插件代码运行在渲染器中拥有完整应用权限。只安装你信任的插件。
+- [Distribution and signing](docs/distribution.md)
+- [Runtime and bundled tools](docs/runtime.md)
 
-> 更多设计限制详见 [docs/features.md](docs/features.md#limitations)
+## Development
 
-## Repository Layout
-
-```text
-apps/desktop          Electron main, preload and React renderer
-build                 App icon source (SVG) plus the generated icns/png used by packaging
-packages/plugin-api   Public contracts, manifest validation, theme tokens
-packages/plugin-host  Plugin lifecycle, theme registry, contribution registries
-packages/pi-bridge    Pi SDK engine, event mapping, native resource discovery
-plugins/builtin       Workbench's own feature plugins
-plugins/example-focus Third-party example with all contribution classes
-scripts               headless Pi, plugin bundling, e2e, packaged smoke, packaging
-docs                  architecture, Pi integration, plugin API, evidence
+```bash
+pnpm typecheck    # tsc --noEmit
+pnpm lint         # oxlint + the panel chrome token check
+pnpm test         # vitest — 114 files, 834 tests
+pnpm build:plugins
 ```
+
+`pnpm e2e` drives the real app against a real model and captures screenshots; it takes
+about five minutes, so it is for cross-module changes and releases rather than every
+edit. See [CONTRIBUTING.md](CONTRIBUTING.md) for the verification ladder and
+[AGENTS.md](AGENTS.md) for the constraints an agent must respect in this repository.
+
+## Limitations
+
+- **Electron is pinned to 43.3.0** — 45 terminates on launch under macOS; 43 is the verified version
+- **Unsigned** — Gatekeeper needs a manual confirmation on first launch
+- **No sandbox for plugins** — plugin code runs in the renderer with full app privileges, so install only what you trust
+- **Local only** — no backend, accounts, cloud sync, containers or VMs
+
+## License
+
+[MIT](LICENSE)
