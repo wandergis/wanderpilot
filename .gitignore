@@ -30,3 +30,6 @@ docs/evidence/99-failure.png
 docs/evidence/*.png
 docs/evidence/**/*.png
 bun.lock
+
+# Per-machine editor config; the skill links point into .agents/, which is ignored.
+.claude/
