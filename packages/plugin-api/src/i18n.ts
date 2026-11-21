@@ -172,9 +172,9 @@ export const EN_MESSAGES = {
   "widget.preview": "Widget preview",
   "widget.untitled": "Widget",
   "chat.welcome.kicker": "Wonder. Wander. Ship.",
-  "chat.welcome.title": "It does not pretend to know.",
+  "chat.welcome.title": "It looks. It tries. It ships.",
   "chat.welcome.body":
-    "It goes and looks instead of guessing, tells you what it thinks — including when it disagrees — and comes back with something you can actually ship.",
+    "The starting point does not need to be clear — wanting to do something is enough. It goes and tries, then puts the finished thing in front of you, usable today.",
   "chat.welcome.browse": "Browse workspace",
   "chat.welcome.settings": "Open settings",
   "chat.welcome.commands": "All commands",
@@ -935,9 +935,9 @@ export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
   "widget.preview": "组件预览",
   "widget.untitled": "组件",
   "chat.welcome.kicker": "Wonder. Wander. Ship.",
-  "chat.welcome.title": "它不装懂。",
+  "chat.welcome.title": "去看看。试一试。做出来。",
   "chat.welcome.body":
-    "不猜，跑去看；有想法就说，不同意也直说；回来的时候，带着能发出去的东西。",
+    "起点不用清楚。想做点什么就行。它去试，试完把成品摆在你面前——今天就能用。",
   "chat.welcome.browse": "浏览工作区",
   "chat.welcome.settings": "打开设置",
   "chat.welcome.commands": "全部命令",
