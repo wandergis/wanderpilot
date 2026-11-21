@@ -42,7 +42,7 @@
     "e2e": "node scripts/e2e.mjs",
     "check:native-arch": "node scripts/check-native-arch.mjs",
     "release:local": "node scripts/release-local.mjs",
-    "release:upload": "node scripts/release-local.mjs --upload"
+    "release:upload": "node scripts/release-local.mjs --upload --prerelease"
   },
   "devDependencies": {
     "@lobehub/icons": "^6.16.0",

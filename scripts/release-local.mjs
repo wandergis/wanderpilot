@@ -21,7 +21,18 @@ import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const releaseDir = resolve(root, "release");
-const upload = process.argv.includes("--upload");
+const argv = process.argv.slice(2);
+const known = new Set(["--upload", "--prerelease"]);
+const unknownFlag = argv.find((a) => !known.has(a));
+if (unknownFlag) {
+  console.error(`unknown flag: ${unknownFlag}`);
+  console.error("usage: node scripts/release-local.mjs [--upload] [--prerelease]");
+  process.exit(1);
+}
+const upload = argv.includes("--upload");
+// A pre-release keeps "Latest release" on the previous version, so an early
+// build does not become what every visitor is pointed at.
+const prerelease = argv.includes("--prerelease");
 
 const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const version = pkg.version;
@@ -106,7 +117,7 @@ for (const { dmg, name } of built) {
 console.log(`  SHA256SUMS.txt`);
 
 if (!upload) {
-  console.log(`\nNext: gh release create ${tag} release/*.dmg release/SHA256SUMS.txt --title "${tag}" --notes-file <file>`);
+  console.log(`\nNext: gh release create ${tag} release/*.dmg release/SHA256SUMS.txt --title "${tag}"${prerelease ? " --prerelease" : ""} --notes-file <file>`);
   process.exit(0);
 }
 
@@ -122,7 +133,7 @@ try {
 
 const notesFile = resolve(releaseDir, "release-notes.md");
 const notes = [
-  `WanderPilot ${version}`,
+  `WanderPilot ${version}${prerelease ? " (pre-release)" : ""}`,
   "",
   "Unsigned macOS builds. On first launch, right-click the app and choose Open —",
   "or clear the quarantine attribute:",
@@ -146,6 +157,7 @@ try {
       sumsFile,
       "--title", `WanderPilot ${version}`,
       "--notes-file", notesFile,
+      ...(prerelease ? ["--prerelease"] : []),
     ],
     { cwd: root, stdio: "inherit" },
   );
