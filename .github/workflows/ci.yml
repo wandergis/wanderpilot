@@ -1,17 +1,28 @@
 name: CI
 
+# Manual only.
+#
+# This repository is private, and Actions minutes on a private repo are metered
+# in Linux-equivalent minutes with a 10x multiplier for macOS. A full three-OS
+# check costs far more than it looks, so it runs when asked, not on every push.
+# Push a branch locally, then run this from the Actions tab (or `gh workflow run`).
 on:
-  push:
-    branches: [main, master]
-  pull_request:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Also run the macOS packaging check (slow, ~10x the minutes)"
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Everything here is a pure Node suite: no Electron, no window, no gateway.
+  # Linux minutes are the cheapest, so this is where the ordinary gate lives.
   check:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -28,10 +39,9 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # `pnpm test` is a pure Node suite: no Electron, no window, no gateway.
       # The e2e suite is deliberately not here — it drives a real model turn,
       # needs a live gateway and takes minutes, which is a maintainer's job
-      # before a release rather than a gate on every pull request.
+      # before a release rather than a gate on every change.
       - name: Typecheck
         run: pnpm typecheck
 
@@ -43,3 +53,36 @@ jobs:
 
       - name: Build plugins
         run: pnpm build:plugins
+
+  # The one thing that genuinely needs macOS: producing a .app and proving the
+  # native module inside it is built for the right architecture. Opt-in, because
+  # this job alone can cost as much as ten Linux runs.
+  package:
+    if: inputs.full
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # node-pty is compiled against Electron's ABI, not the system Node's.
+      # pnpm install fetches the Node build; this replaces it.
+      - name: Rebuild native modules
+        run: pnpm rebuild:native
+
+      - name: Build
+        run: pnpm build
+
+      # packages, stages plugins, then asserts the native module architecture.
+      - name: Package
+        run: node scripts/package.mjs

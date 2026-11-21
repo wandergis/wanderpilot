@@ -11,16 +11,13 @@
       "electron",
       "node-pty",
       "esbuild"
-    ],
-    "overrides": {
-      "@pierre/highlights": "0.5.1"
-    }
+    ]
   },
   "scripts": {
     "dev": "pnpm build:plugins && node scripts/dev.mjs",
     "dev:hidden": "pnpm build:plugins && WANDERPILOT_HIDE_INTERNALS=1 node scripts/dev.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "oxlint packages/plugin-api/src packages/plugin-host/src packages/pi-bridge/src apps/desktop/src scripts",
+    "lint": "oxlint packages/plugin-api/src packages/plugin-host/src packages/pi-bridge/src apps/desktop/src scripts && node scripts/check-panel-tokens.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "bench:boot": "tsx scripts/bench-engine-boot.ts",
@@ -28,14 +25,15 @@
     "icons:app": "node scripts/build-app-icon.mjs",
     "build:plugins": "pnpm icons:providers && node scripts/build-plugins.mjs",
     "fetch:tools": "node scripts/fetch-tools.mjs",
-    "rebuild:native": "electron-rebuild -f -w node-pty --version 43.3.0",
+    "rebuild:native": "node scripts/rebuild-native.mjs",
     "build": "pnpm typecheck && pnpm build:plugins && pnpm --filter @wanderpilot/desktop build",
     "package": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/package.mjs",
     "dist": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/obfuscate.mjs && node scripts/dist.mjs",
     "dist:fast": "WANDERPILOT_SKIP_OBFUSCATE=1 pnpm dist",
     "dist:encrypted": "pnpm dist && node scripts/encrypt-dmg.mjs",
     "headless:pi": "tsx scripts/headless-pi.ts",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "check:native-arch": "node scripts/check-native-arch.mjs"
   },
   "devDependencies": {
     "@lobehub/icons": "^6.16.0",
@@ -126,6 +124,7 @@
     "mac": {
       "category": "public.app-category.developer-tools",
       "icon": "build/icon.icns",
+      "identity": null,
       "electronLanguages": [
         "en",
         "zh_CN",
@@ -133,7 +132,8 @@
       ],
       "target": [
         "dir",
-        "dmg"
+        "dmg",
+        "zip"
       ]
     },
     "electronFuses": {
@@ -144,6 +144,31 @@
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true,
       "resetAdHocDarwinSignature": true
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "dir",
+        "nsis",
+        "zip"
+      ]
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Development",
+      "synopsis": "A workbench for the Pi coding agent",
+      "target": [
+        "dir",
+        "AppImage",
+        "deb"
+      ]
     }
-  }
+  },
+  "overrides": {
+    "@pierre/highlights": "0.5.1"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

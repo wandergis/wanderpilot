@@ -90,6 +90,31 @@ We verified that path (CJS main + `build.bytecode`, producing `index.cjs` + `ind
 reverted it. Bytecode would require modifying or forking the Pi package, which the project
 explicitly forbids. The renderer is Chromium JavaScript and has no bytecode path at all.
 
+## Targets
+
+The release workflow builds **one artifact: macOS arm64**. Everything else is
+configured but deliberately not run in CI, because this repository is private and
+runner minutes are metered (macOS bills at 10x the Linux rate).
+
+| Target | In CI | Config | Build locally |
+| --- | --- | --- | --- |
+| macOS arm64 | yes (`macos-latest`) | `build.mac` | `node scripts/dist.mjs` |
+| macOS x64 | no | same block | needs a `macos-13` runner or an Intel Mac |
+| Windows | no | `build.win` | `WANDERPILOT_TARGET=win node scripts/dist.mjs` on Windows |
+| Linux | no | `build.linux` | `WANDERPILOT_TARGET=linux node scripts/dist.mjs` on Linux |
+
+Adding a platform back to CI is two edits in `.github/workflows/release.yml`: a
+matrix entry (`os`, `target`, `arch`, `artifact`) and its file globs under the
+upload step. Nothing in the build scripts needs to change — they read
+`WANDERPILOT_TARGET` and `WANDERPILOT_ARCH`.
+
+**Cross-compiling does not work.** `node-pty` and the other native modules in
+`asarUnpack` compile for the host, so each platform's artifact must be produced
+on that platform. `scripts/check-native-arch.mjs` runs after packaging and fails
+the build when a `.node` file does not match the target architecture — without
+it, electron-builder's rebuild failure is only a warning and the app ships
+broken.
+
 ## Signing And Notarization
 
 The current build is unsigned. `electron-builder` logs `skipped macOS application code signing`
@@ -161,7 +186,7 @@ node .workbench/verify-dist.mjs
 ```
 
 The check launches the packaged binary with a dedicated data directory, waits for `app-ready`,
-asserts every plugin is active, fetches every contributed UI entry over `piw-plugin://`, opens
+asserts every plugin is active, fetches every contributed UI entry over `wander-plugin://`, opens
 Settings and writes `docs/evidence/177-dist-app-settings.png`.
 
 `scripts/smoke-packaged.mjs` drives the release build over the renderer CDP endpoint
