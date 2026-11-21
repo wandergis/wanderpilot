@@ -10,26 +10,64 @@ and every surface replaceable.
 
 ## Why
 
-Most agent UIs are a transcript with a text box. WanderPilot treats the transcript as
-one surface among several: there is a file tree that the agent navigates, a terminal it
+Most agent UIs are a transcript with a text box bolted on. WanderPilot treats the
+transcript as one surface among several: a file tree the agent navigates, a terminal it
 drives, a browser it inspects, a diff you review hunk by hunk, and pages that appear
-while the answer is still streaming.
+before the answer has finished streaming.
 
-Three ideas hold it together:
+### The shell is almost empty
 
-- **Plugins all the way down.** The activity rail, session list, file inspector, settings
-  and themes are all plugins. There are no privileged first-party surfaces to imitate —
-  the public API is the one the builtin plugins use.
-- **Generative UI.** A model can render HTML or SVG inline, streaming, sandboxed. A
-  comparison, a chart, a tiny tool — it appears in the conversation instead of being
-  described in prose.
-- **Built on Pi, not a fork of it.** WanderPilot drives `@earendil-works/pi-coding-agent`
-  through its public SDK. Your existing `~/.pi` and `~/.agents/skills` keep working
-  unchanged, read-only.
+Not "supports plugins" — the interface **is** plugins. Every panel, the settings page, the
+command palette, the status bar. The shell draws a window and gets out of the way.
+
+Turn the activity rail off and its icons disappear, but the settings gear stays, because
+it belongs to a different plugin. The column gets emptier, not broken — there is no line
+of host code named after the rail that needs unwinding. Anything a builtin plugin claims,
+a third-party plugin can claim too: a panel, a chat card, a command, a keybinding, a
+theme, an agent tool, a model provider, a skill, an MCP server. Install one while the app
+is running and it takes effect; remove it and its contributions are retracted cleanly.
+
+The contract is a package rather than a wiki page: manifest schema, UI slots, i18n
+catalogs and theme tokens live in `packages/plugin-api`, and the host imports that same
+module to validate what a plugin declares. A plugin written in this workspace is
+type-checked against the definition it will be judged by.
+
+### Generative UI without a schema layer
+
+Most "generative UI" means the model fills in a schema. This is the plainer article: the
+model writes HTML, and it appears before the model has finished writing it.
+
+- **No schema layer.** A fragment of HTML, CSS and optional JS — not a form the model
+  fills in.
+- **Streamed mid-argument.** The card renders while the tool call is still arriving, so a
+  chart draws itself instead of appearing after a pause.
+- **Patched, not re-rendered.** Each new chunk updates the frame in place, so scroll
+  position, focus and chart state survive every update.
+
+### It stands on Pi without touching your Pi
+
+WanderPilot drives `@earendil-works/pi-coding-agent` through its public SDK. Your existing
+extensions, skills, MCP servers and themes keep working, and nothing rewrites `~/.pi` or
+`~/.agents`.
+
+Point it at a machine where you already use Pi and everything you configured is simply
+there — no import step, no migration dialog, no second copy to keep in sync.
+
+### Long turns stay legible
+
+Long turns are where assistants usually fall apart: you lose the thread, you cannot
+correct course, and you end up reading a summary and hoping.
+
+- **Subagents** get their own context window and session file. Nested delegation is
+  depth-capped from the main session, and every child's steps fold into one card.
+- **Steering** — type a correction while it runs. The message waits for the current tool
+  call to finish rather than aborting the turn and throwing the work away.
+- **A visible plan** — the agent keeps its own checklist, collapsed inline and pinned in a
+  corner dock, so you can tell how far along it is without asking.
 
 ## Features
 
-- **Generative UI** — HTML/SVG cards that render while the answer streams, sized to fit what they actually draw, and exportable as standalone files
+- **Generative UI** — HTML/SVG cards that render while the answer streams, sized to fit what they actually draw, exportable as standalone files
 - **Plugins** — UI slots, commands, keybindings, themes, agent tools, providers, skills; install and toggle at runtime without restarting
 - **Subagents** — a fleet strip above the composer with task, elapsed time, tokens and child transcripts
 - **Plans and steering** — a collapsed plan card driven by todos, plus a floating dock you can steer mid-run
