@@ -206,6 +206,36 @@ function breakdownRows(rows, t, dimension) {
 }
 
 /**
+ * The models behind the chart, beside it.
+ *
+ * A short bar series leaves most of the card empty; this fills that space with
+ * the answer the chart raises ("which model is all this"). Capped at five rows
+ * plus an "others" line, so a long tail cannot push the chart's own height.
+ */
+function modelRail(rows, t) {
+  if (!rows.length) return "";
+  const total = rows.reduce((sum, row) => sum + row.cost, 0);
+  const top = rows.slice(0, 5);
+  const rest = rows.length - top.length;
+  const swatches = ["v1", "v2", "v3", "v4", "v5"];
+  return `<aside class="u-rail">
+    <div class="u-rail-head">${escapeHtml(t("usage.railTitle"))}</div>
+    ${top
+      .map((row, index) => {
+        const share = total > 0 ? Math.round((row.cost / total) * 100) : 0;
+        return `<div class="u-rail-row">
+        <span class="u-swatch ${swatches[index]}"></span>
+        <span class="u-rail-name" title="${escapeHtml(row.key)}">${escapeHtml(row.key)}</span>
+        <span class="u-rail-val">${escapeHtml(formatCost(row.cost))}</span>
+        <span class="u-rail-sub">${share}% · ${row.outputPerSecond > 0 ? `${row.outputPerSecond} tok/s` : formatTokens(row.tokens)}</span>
+      </div>`;
+      })
+      .join("")}
+    ${rest > 0 ? `<div class="u-rail-more">${escapeHtml(t("usage.railMore", { count: rest }))}</div>` : ""}
+  </aside>`;
+}
+
+/**
  * Model speed, sorted by throughput.
  *
  * Worth its own table rather than a column in the breakdown: speed is the
@@ -357,10 +387,28 @@ ${PAGE_CSS}
 .u-tab { padding:3px 9px; border:0; border-radius:4px; background:transparent; color:var(--color-text-muted); font:500 10.5px var(--font-ui); cursor:pointer; }
 .u-tab:hover { color:var(--color-text); }
 .u-tab.on { background:var(--color-panel-raised); color:var(--color-text); box-shadow:0 1px 2px var(--color-shadow); }
+.u-chart-card { display:flex; gap:16px; align-items:stretch; }
+.u-chart-main { flex:1; min-width:0; }
 .u-chart-body { display:flex; gap:8px; height:196px; }
+
+/* Right rail: which models the chart is made of. */
+.u-rail { width:250px; flex:none; border-left:1px solid var(--color-border); padding-left:14px; display:flex; flex-direction:column; gap:9px; }
+@media (max-width: 1000px) { .u-rail { display:none; } }
+.u-rail-head { font:600 9px var(--font-ui); letter-spacing:.12em; text-transform:uppercase; color:var(--color-text-dim); margin-bottom:2px; }
+.u-rail-row { display:grid; grid-template-columns:8px 1fr auto; grid-template-areas:"dot name val" ". sub sub"; gap:2px 6px; min-width:0; }
+.u-rail-row .u-swatch { grid-area:dot; width:8px; height:8px; border-radius:2px; margin-top:3px; background:var(--color-accent); }
+.u-swatch.v1 { opacity:1; }
+.u-swatch.v2 { opacity:.72; }
+.u-swatch.v3 { opacity:.54; }
+.u-swatch.v4 { opacity:.38; }
+.u-swatch.v5 { opacity:.26; }
+.u-rail-name { grid-area:name; font:500 11px var(--font-ui); color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.u-rail-val { grid-area:val; font:600 11px var(--font-ui); color:var(--color-text); font-variant-numeric:tabular-nums; }
+.u-rail-sub { grid-area:sub; font:400 9.5px var(--font-ui); color:var(--color-text-muted); font-variant-numeric:tabular-nums; }
+.u-rail-more { font:400 9.5px var(--font-ui); color:var(--color-text-dim); }
 .u-chart-y { display:flex; flex-direction:column; justify-content:space-between; font:400 9px var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:30px; }
-.u-bars { flex:1; display:flex; align-items:flex-end; gap:1px; border-bottom:1px solid var(--color-border); }
-.u-bar { flex:1; min-height:1px; border-radius:1px 1px 0 0; background:color-mix(in srgb, var(--color-border) 70%, transparent); transition:opacity .12s ease; }
+.u-bars { flex:1; display:flex; align-items:flex-end; justify-content:space-around; gap:2px; border-bottom:1px solid var(--color-border); }
+.u-bar { flex:1; max-width:28px; min-height:1px; border-radius:2px 2px 0 0; background:color-mix(in srgb, var(--color-border) 70%, transparent); transition:opacity .12s ease; }
 .u-bar.has { background:var(--color-accent); opacity:.62; }
 .u-bar:hover { opacity:1; }
 .u-chart-x { display:flex; justify-content:space-between; margin:4px 0 0 38px; font:400 9px var(--font-ui); color:var(--color-text-dim); }
@@ -393,10 +441,10 @@ ${PAGE_CSS}
 .u-heat-body > .u-heat { align-self:stretch; }
 .u-heat-days { display:flex; flex-direction:column; gap:2px; font:400 8.5px/var(--cell) var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:22px; }
 .u-heat { flex:1; display:grid; grid-template-rows:repeat(7, var(--cell)); grid-auto-columns:var(--cell); gap:3px; min-width:0; justify-content:space-between; }
-.u-cell { width:100%; height:var(--cell); border-radius:2px; background:color-mix(in srgb, var(--color-border) 50%, transparent); }
-.u-cell.l1 { background:color-mix(in srgb, var(--color-accent) 22%, transparent); }
-.u-cell.l2 { background:color-mix(in srgb, var(--color-accent) 42%, transparent); }
-.u-cell.l3 { background:color-mix(in srgb, var(--color-accent) 66%, transparent); }
+.u-cell { width:100%; height:var(--cell); border-radius:2px; background:color-mix(in srgb, var(--color-border) 30%, transparent); }
+.u-cell.l1 { background:color-mix(in srgb, var(--color-accent) 30%, transparent); }
+.u-cell.l2 { background:color-mix(in srgb, var(--color-accent) 52%, transparent); }
+.u-cell.l3 { background:color-mix(in srgb, var(--color-accent) 76%, transparent); }
 .u-cell.l4 { background:var(--color-accent); }
 .u-heat-legend { display:flex; align-items:center; gap:3px; justify-content:flex-end; font:400 9.5px var(--font-ui); color:var(--color-text-dim); }
 .u-heat-legend .u-cell { width:10px; height:10px; }
@@ -446,19 +494,22 @@ function renderBody(stats, t, view, dimension) {
       })}
     </div>
 
-    <section class="u-card">
-      <div class="u-card-head">
-        <div class="u-tabs" role="tablist">
-          ${["tokens", "cost", "calls"]
-            .map(
-              (key) =>
-                `<button class="u-tab${metricName === key ? " on" : ""}" type="button" role="tab" aria-selected="${metricName === key}" data-metric="${key}">${escapeHtml(t(`usage.view.${key}`))}</button>`,
-            )
-            .join("")}
+    <section class="u-card u-chart-card">
+      <div class="u-chart-main">
+        <div class="u-card-head">
+          <div class="u-tabs" role="tablist">
+            ${["tokens", "cost", "calls"]
+              .map(
+                (key) =>
+                  `<button class="u-tab${metricName === key ? " on" : ""}" type="button" role="tab" aria-selected="${metricName === key}" data-metric="${key}">${escapeHtml(t(`usage.view.${key}`))}</button>`,
+              )
+              .join("")}
+          </div>
+          <span class="u-section-note">${escapeHtml(t(`usage.bucket.${bucket}`))}</span>
         </div>
-        <span class="u-section-note">${escapeHtml(t(`usage.bucket.${bucket}`))}</span>
+        ${chart(buckets, metricName, t, bucket)}
       </div>
-      ${chart(buckets, metricName, t, bucket)}
+      ${modelRail(byModel, t)}
     </section>
 
     ${speedTable(byModel, t)}
