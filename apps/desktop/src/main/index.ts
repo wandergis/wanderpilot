@@ -10,7 +10,6 @@ import { createTranslator, resolveLocale, type LocalePreference } from "@wanderp
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isPreviewableGuestSrc } from "./browser";
-import { adoptLegacyProfile } from "./legacy-profile";
 import { registerIpc } from "./ipc";
 import { handleMediaProtocol, handlePluginProtocol, registerMediaScheme, registerPluginScheme } from "./protocol";
 import { WorkbenchCore, type WorkbenchCoreOptions } from "./workbench";
@@ -21,9 +20,6 @@ import {
   sanitizeWindowState,
   writeWindowState,
 } from "./window-state";
-
-/** The product name this app shipped under before it was renamed. */
-export const LEGACY_PRODUCT_NAME = "Pi Workbench";
 
 registerPluginScheme();
 registerMediaScheme();
@@ -36,6 +32,49 @@ if (/^\d+$/.test(process.env.WANDERPILOT_CDP_PORT ?? "")) {
 
 let core: WorkbenchCore | undefined;
 let shuttingDown = false;
+
+/**
+ * Update check for an unsigned build.
+ *
+ * There is no in-app install: Squirrel refuses an update when either the running
+ * app or the download has no code signature. So the menu reports the finding and
+ * opens the release page; the user installs it themselves.
+ */
+async function checkForUpdates(): Promise<void> {
+  if (!core) return;
+  const status = await core.checkForUpdate().catch(() => undefined);
+  const { dialog } = await import("electron");
+  if (!status || status.error) {
+    await dialog.showMessageBox({
+      type: "warning",
+      message: app.name,
+      detail:
+        status?.error === "http"
+          ? "No release has been published yet."
+          : "Could not reach the release server. Check your connection and try again.",
+      buttons: ["OK"],
+    });
+    return;
+  }
+  if (!status.available || !status.latest) {
+    await dialog.showMessageBox({
+      type: "info",
+      message: app.name,
+      detail: `You are on the newest version (${status.current}).`,
+      buttons: ["OK"],
+    });
+    return;
+  }
+  const { response } = await dialog.showMessageBox({
+    type: "info",
+    message: `Version ${status.latest.version} is available`,
+    detail: `You have ${status.current}. Opening the release page lets you download the new build.`,
+    buttons: ["Open release page", "Later"],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0) void shell.openExternal(status.latest.url);
+}
 
 function openSettings(): void {
   if (!core) return;
@@ -59,6 +98,7 @@ function createApplicationMenu(language: LocalePreference | undefined): void {
       label: app.name,
       submenu: [
         { role: "about" },
+        { label: t("menu.checkUpdates"), click: () => void checkForUpdates() },
         { type: "separator" },
         { label: t("menu.settings"), accelerator: "Command+,", click: openSettings },
         { type: "separator" },
@@ -233,14 +273,6 @@ app.whenReady().then(async () => {
   if (!app.isPackaged && process.platform === "darwin") {
     // Squircle asset, not the square one: setIcon skips the OS icon pipeline.
     app.dock?.setIcon(join(resolveProjectRoot(), "build", "icon-mac.png"));
-  }
-  // The rename changed app.getPath("userData"), which moves the profile folder. Adopt the folder
-  // written under the previous product name so sessions do not disappear.
-  if (!process.env.WANDERPILOT_DATA_DIR) {
-    adoptLegacyProfile(
-      join(app.getPath("userData"), "workbench"),
-      join(app.getPath("appData"), LEGACY_PRODUCT_NAME, "workbench"),
-    );
   }
   const options = resolveOptions();
   await prepareRuntimePaths({ projectRoot: options.projectRoot, packaged: app.isPackaged });

@@ -1,4 +1,4 @@
-import { ipcMain } from "electron";
+import { ipcMain, shell } from "electron";
 import type {
   AutomationInput,
   CaptureRect,
@@ -369,6 +369,16 @@ export function registerIpc(core: WorkbenchCore): void {
   ipcMain.handle("workbench:files:open-external", (_event, path: string) =>
     core.openFileExternal(path),
   );
+
+  // Manual update check. The app does not self-update (unsigned builds cannot
+  // clear Squirrel's signature comparison), so this returns a version + link and
+  // the renderer decides how to present it.
+  ipcMain.handle("workbench:updates:check", () => core.checkForUpdate());
+  ipcMain.handle("workbench:updates:open", (_event, url: string) => {
+    if (!/^https?:\/\//i.test(url)) return false;
+    shell.openExternal(url);
+    return true;
+  });
 
   ipcMain.handle("workbench:changes:list", () => core.listChanges());
 

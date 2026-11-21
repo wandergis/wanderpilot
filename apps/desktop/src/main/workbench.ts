@@ -26,6 +26,7 @@ import {
   installHarnessPackage,
   installSkillFromMarket,
   isPlaceholderModel,
+  startupModel,
   listInstalledMarketSkills,
   loadDshMarketIndex,
   PiEngine,
@@ -109,6 +110,7 @@ import {
 import type { BootstrapPayload, UiPromptRequest, WorkbenchEvent } from "../shared/ipc";
 import { collectWorkspacePaths } from "./workspace-tree";
 import { buildProjects, type ProjectRow } from "./workspace";
+import { checkForUpdate, type UpdateStatus } from "./updates";
 import { scanProviderImports } from "./provider-import";
 import { catalogEntryPath, readCatalog, verifyCatalogChecksums } from "./catalog";
 import { GitService } from "./git";
@@ -212,7 +214,7 @@ export interface WorkbenchCoreOptions {
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]);
 /**
- * Media the preview streams through `piw-media` instead of inlining as a data
+ * Media the preview streams through `wander-media` instead of inlining as a data
  * URL: a video can be hundreds of megabytes, and seeking needs Range requests.
  * Both sets derive from the protocol's MIME table so the two cannot drift.
  */
@@ -297,6 +299,8 @@ export class WorkbenchCore {
   private stateTimer?: NodeJS.Timeout;
   private initializing = true;
   private initError?: string;
+  /** Last update check, reused for a minute so repeated calls share one request. */
+  private updateStatus?: UpdateStatus;
   private readonly pendingApprovals = new Map<
     string,
     (decision: ApprovalDecision) => void
@@ -773,7 +777,10 @@ export class WorkbenchCore {
       initialSessionId,
       lazyRestore,
       disabledSkills: this.settings.disabledSkills,
-      defaultModel: undefined,
+      // The model the user last picked is the only honest default: passing
+      // `undefined` makes the engine fall back to the first catalog entry, which
+      // is whatever provider sorts first, not what this machine uses.
+      defaultModel: startupModel(this.settings.model),
       onUiEvent: (event) => this.handleUiEvent(engine, event),
       onState: (state) => this.handleEngineState(engine, state),
       onSessionsChanged: () => {
@@ -2637,7 +2644,7 @@ export class WorkbenchCore {
   }
 
   /**
-   * Gate for `piw-media`: only a real media file on disk is servable. Keeping
+   * Gate for `wander-media`: only a real media file on disk is servable. Keeping
    * the check here means the protocol has no path-escaping logic of its own —
    * the same `resolveFile` rules that govern every other file read apply.
    */
@@ -2663,7 +2670,7 @@ export class WorkbenchCore {
     };
     if (info.isDirectory()) return { ...base, kind: "directory" };
     // Media never gets buffered: a video can be hundreds of megabytes, and the
-    // renderer streams it through `piw-media` instead. Answer before reading.
+    // renderer streams it through `wander-media` instead. Answer before reading.
     if (MEDIA_EXTENSIONS.has(extension)) {
       return {
         ...base,
@@ -2854,6 +2861,21 @@ export class WorkbenchCore {
     return { dataUrl: resized.toDataURL(), width: output.width, height: output.height };
   }
 
+  /**
+   * Version check against the release host.
+   *
+   * Cached per run: the menu item and the automatic check share one request, and
+   * a user hammering "Check for updates" cannot turn into a request loop.
+   */
+  async checkForUpdate(): Promise<UpdateStatus> {
+    const current = this.options.appVersion;
+    if (this.updateStatus && Date.now() - (this.updateStatus.checkedAt ?? 0) < 60_000) {
+      return this.updateStatus;
+    }
+    this.updateStatus = await checkForUpdate({ current });
+    return this.updateStatus;
+  }
+
   async search(query: string): Promise<SearchResults> {
     const needle = query.trim();
     if (needle.length < 2) return { sessions: [], files: [] };
@@ -2961,7 +2983,7 @@ export class WorkbenchCore {
     const width = Math.min(1600, Math.max(280, Math.round(input.width ?? 720)));
     const file = join(
       app.getPath("temp"),
-      `piw-document-shot-${Date.now()}-${Math.random().toString(36).slice(2)}.html`,
+      `wander-document-shot-${Date.now()}-${Math.random().toString(36).slice(2)}.html`,
     );
     await writeFile(file, input.document, "utf8");
     const win = new BrowserWindow({
