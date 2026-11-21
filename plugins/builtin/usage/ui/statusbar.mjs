@@ -1,11 +1,10 @@
 /**
- * Today's spend in the status bar.
+ * Today's token total in the status bar.
  *
- * The token counter already lives here, so the money goes next to it rather
- * than getting an entrance of its own: seeing today's cost without asking is
- * the point, and it is the only place the number is guaranteed to be in view.
- *
- * Clicking opens the usage page.
+ * Tokens, not money: this strip already carries technical readouts (models,
+ * engine version, theme), and a figure in tokens belongs beside them. Cost is
+ * a number that needs context — which model, which price — so it stays on the
+ * usage page and the chip just opens the way there.
  */
 
 /**
@@ -40,41 +39,53 @@ const STYLE = `
 [data-pw-ui="usage-statusbar"] .usb-btn:hover .usb-icon { color:var(--color-accent); }
 [data-pw-ui="usage-statusbar"] .usb-btn:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="usage-statusbar"] .usb-btn:focus-visible { outline:none; border-color:var(--color-accent); color:var(--color-text); }
-[data-pw-ui="usage-statusbar"] .usb-cost { color:var(--color-text); font-weight:600; }
+/* One step brighter than the words around it — enough to separate the number
+   from "today", not enough to look like a different kind of control. */
+[data-pw-ui="usage-statusbar"] .usb-value { font-weight:400; color:var(--color-text); opacity:.82; }
+/* Only a hair heavier than the label: a bold, near-black number in a row of
+   9.5px muted text reads as a different kind of control rather than a readout. */
 [data-pw-ui="usage-statusbar"] .usb-label { color:var(--color-text-dim); }
+[data-pw-ui="usage-statusbar"] .usb-unit { color:var(--color-text-dim); }
 `;
 
 /**
- * Compact money for a status-bar chip.
+ * Compact token count for a status-bar chip.
  *
- * Wider ranges than the page's formatter, because this line competes for space
- * with the model count and the version.
+ * Terser than the page's formatter — the row also holds the model count and
+ * the version — and it never shows a bare "0" for real usage: anything under a
+ * thousand still reads as a number, but the chip hides entirely at zero.
  */
-export function formatChipCost(value) {
+export function formatChipTokens(value) {
   const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) return "$0";
-  if (n < 0.01) return "<$0.01";
-  if (n < 100) return `$${n.toFixed(2)}`;
-  if (n < 1000) return `$${Math.round(n)}`;
-  return `$${(n / 1000).toFixed(1)}k`;
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n >= 1_000_000) {
+    const m = n / 1_000_000;
+    return `${m >= 10 ? Math.round(m) : m.toFixed(1)}M`;
+  }
+  if (n >= 1000) {
+    const k = n / 1000;
+    return `${k >= 100 ? Math.round(k) : k.toFixed(k < 10 ? 1 : 0)}k`;
+  }
+  return String(Math.round(n));
 }
 
 export async function mount(root, api) {
   const t = api.i18n.scope({
-    en: { "usage.chip": "today", "usage.chip.title": "Open usage" },
-    "zh-CN": { "usage.chip": "今日", "usage.chip.title": "打开用量" },
+    en: { "usage.chip": "today", "usage.chip.unit": "tok", "usage.chip.title": "Today's tokens · open usage" },
+    "zh-CN": { "usage.chip": "今日", "usage.chip.unit": "tok", "usage.chip.title": "今日 token · 打开用量" },
   });
 
   root.dataset.pwUi = "usage-statusbar";
   root.innerHTML = `<style>${STYLE}</style>
     <button class="usb-btn" type="button" data-role="chip" hidden>
       <span class="usb-icon">${GAUGE}</span>
-      <span class="usb-cost" data-role="cost"></span>
       <span class="usb-label">${t("usage.chip")}</span>
+      <span class="usb-value" data-role="value"></span>
+      <span class="usb-unit">${t("usage.chip.unit")}</span>
     </button>`;
 
   const chip = root.querySelector('[data-role="chip"]');
-  const cost = root.querySelector('[data-role="cost"]');
+  const value = root.querySelector('[data-role="value"]');
   chip.title = t("usage.chip.title");
   chip.addEventListener("click", () => {
     void api.services.commands.invoke("usage.open").catch(() => {});
@@ -87,12 +98,12 @@ export async function mount(root, api) {
     try {
       const stats = await api.services.agent.usage();
       if (disposed) return;
-      const today = stats?.windows?.today?.cost ?? 0;
-      // Hidden until there is something to show: a permanent "$0 today" is
-      // noise on a fresh install.
-      const worthShowing = (stats?.windows?.all?.calls ?? 0) > 0;
+      const today = stats?.windows?.today?.tokens ?? 0;
+      // Hidden until there is something to show: a permanent "0 tok" is noise
+      // on a fresh install, and this row is already dense.
+      const worthShowing = today > 0;
       chip.hidden = !worthShowing;
-      if (worthShowing) cost.textContent = formatChipCost(today);
+      if (worthShowing) value.textContent = formatChipTokens(today);
     } catch {
       // A failed read leaves the last number in place rather than blanking it.
     }
