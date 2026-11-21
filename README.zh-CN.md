@@ -1,6 +1,6 @@
 # WanderPilot
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [官网](https://wandergis.github.io/wanderpilot/)
+[English](README.md) · [简体中文](README.zh-CN.md)
 
 建在 Pi 编码代理之上的桌面工作台。不是「一个恰好能改文件的聊天窗口」，而是代理能读、
 能跑、能交付的工作区——每一步都看得见，每一块界面都可以替换。

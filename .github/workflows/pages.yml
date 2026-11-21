@@ -1,5 +1,12 @@
 # Publishes landing/ to GitHub Pages.
 #
+# Requires a repository that can actually host Pages. On a personal account that
+# means the repository must be public: GitHub only serves Pages from a private
+# repository under an organization on Enterprise Cloud. While this repository is
+# private the job is skipped — `configure-pages` would otherwise fail with
+# "Resource not accessible by integration", because GITHUB_TOKEN cannot change
+# repository settings and `enablement` cannot help.
+#
 # The page is written to be openable from disk: it reaches README and the
 # screenshots through `../`, which is correct when landing/ sits one level below
 # the repo root. Pages serves exactly one directory and has no parent, so the
@@ -31,6 +38,11 @@ concurrency:
 
 jobs:
   build:
+    # A skipped run is honest; a red X on every push is not. This condition needs
+    # no edit when the repository goes public — it reads the repository's own
+    # visibility. It exists because Pages cannot be served from a private
+    # repository on a personal account.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,12 +61,11 @@ jobs:
           # `_`. Nothing here relies on it.
           touch _site/.nojekyll
 
-      # `enablement: true` lets the action create the Pages site if the repo has
-      # none yet. Without it the step fails with "Get Pages site failed" on a
-      # repository where Settings → Pages has never been opened.
+      # `enablement: true` is deliberately absent: creating a Pages site needs
+      # admin scope, which GITHUB_TOKEN does not have. The site must exist
+      # already — Settings → Pages → Source: GitHub Actions — which is a one-time
+      # manual step on any repository that can host Pages at all.
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

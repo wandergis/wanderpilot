@@ -54,15 +54,34 @@ any width, in either language.
 ## Link previews
 
 `og:*` and `twitter:*` tags point at `docs/screenshots/01-welcome-en.png`. Update
-them if the hero screenshot is recaptured. Both the `og:image` and `canonical`
-values are absolute and carry the deployed origin
-(`https://wandergis.github.io/wanderpilot`) — crawlers fetch the image from their
-own servers, so a relative path simply yields no preview.
+them if the hero screenshot is recaptured.
+
+`og:image` is currently relative, which is enough to open the file locally but
+does not produce a link preview: crawlers fetch the image from their own servers,
+so it needs an absolute URL. `canonical` points at the repository for the same
+reason — there is no deployed origin yet. See Deployment below for when to change
+both.
 
 ## Deployment
 
 `.github/workflows/pages.yml` publishes this page to GitHub Pages on every push
 that touches `landing/`, the screenshots, the icons or the READMEs.
+
+**It does nothing while the repository is private.** GitHub serves Pages from a
+private repository only under an organization on Enterprise Cloud; a private
+repository on a personal account cannot host Pages at all. The workflow guards on
+`github.event.repository.private` and skips rather than failing, because the
+alternative is a red check on every push that no code change can fix.
+
+Two things to do when the repository becomes public:
+
+1. Settings → Pages → Source: **GitHub Actions**. This is a one-time manual step —
+   `GITHUB_TOKEN` has no admin scope, so `configure-pages` cannot create the site
+   itself (`enablement: true` fails with "Resource not accessible by
+   integration").
+2. Make `canonical` and the `og:image` / `twitter:image` tags absolute again,
+   pointing at the deployed origin. They are relative right now: fine for local
+   preview, but crawlers fetch the image from their own servers.
 
 The page is authored to open from disk, reaching README and the screenshots
 through `../` because `landing/` sits one level below the repo root. Pages serves

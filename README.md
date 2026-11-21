@@ -1,6 +1,6 @@
 # WanderPilot
 
-[English](README.md) · [简体中文](README.zh-CN.md) · [Website](https://wandergis.github.io/wanderpilot/)
+[English](README.md) · [简体中文](README.zh-CN.md)
 
 A desktop workbench for the Pi coding agent. Not a chat window that happens to edit
 files — a workspace where the agent reads, runs, and ships, with every step visible
