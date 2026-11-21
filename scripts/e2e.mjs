@@ -2214,15 +2214,17 @@ try {
   // Expand the inactive project that actually holds conversations — the one this
   // run just switched away from. Selecting "the first inactive project" picks up
   // the freshly created workspace, which has no sessions by construction.
-  const foreignProject = page
-    .locator('[data-pw-ui="sessions"] .s-project:not(.active)')
-    .filter({ hasText: "pi-bot-buddy" });
+  // Identified by position, not by name: the checkout folder is the user's
+  // choice and renaming it must not break the suite.
+  const foreignProject = page.locator('[data-pw-ui="sessions"] .s-project:not(.active)').first();
+  const foreignName = (await foreignProject.locator(".s-project-name").innerText().catch(() => ""))
+    .trim();
   const toggle = foreignProject.locator('[data-action="toggle"]');
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await page.waitForFunction(
     () => {
       const row = [...document.querySelectorAll('[data-pw-ui="sessions"] .s-project')].find(
-        (node) => !node.classList.contains("active") && /pi-bot-buddy/.test(node.textContent ?? ""),
+        (node) => !node.classList.contains("active"),
       );
       return Boolean(row?.getAttribute("data-open") === "true");
     },
@@ -2235,7 +2237,7 @@ try {
   await foreignRows.first().waitFor({ timeout: 15_000 });
   const foreignSessions = await foreignRows.count();
   assert(foreignSessions >= 1, "expanding a project reveals its conversations");
-  log("foreign project expanded", { sessions: foreignSessions });
+  log("foreign project expanded", { project: foreignName, sessions: foreignSessions });
   await page.locator('.panel-tab[data-panel="files.inspector"]').click();
   await page.locator('.f-tab[data-tab="files"]').click();
   await page.waitForFunction(

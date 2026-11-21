@@ -46,12 +46,12 @@ describe("turn-end notifications", () => {
     const note = turnEndNotification({
       status: "idle",
       sessionName: "Refactor",
-      projectName: "pi-bot-buddy",
+      projectName: "sample-project",
       excerpt: "  Done.\n\nAll tests pass.  ",
     });
     expect(note).toEqual({
       title: "Pi finished",
-      body: "Refactor · pi-bot-buddy: Done. All tests pass.",
+      body: "Refactor · sample-project: Done. All tests pass.",
     });
     expect(turnEndNotification({ status: "error" }).title).toBe("Pi hit an error");
   });
