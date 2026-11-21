@@ -9,7 +9,7 @@ function line(value: unknown): string {
 }
 
 async function makeDir(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "piw-search-"));
+  return mkdtemp(join(tmpdir(), "wander-search-"));
 }
 
 describe("searchSessions", () => {

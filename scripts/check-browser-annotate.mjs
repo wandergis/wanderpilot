@@ -70,7 +70,7 @@ console.log("guest", await invoke("browser:evaluate", "document.querySelector('#
 
 await page.click('[data-pw-ui="browser"] [data-action="annotate"]');
 await page.waitForTimeout(600);
-console.log("mode", await invoke("browser:evaluate", "window.__piwAnnotate.snapshot()"));
+console.log("mode", await invoke("browser:evaluate", "window.__wanderAnnotate.snapshot()"));
 
 console.log(
   "hover",
@@ -87,7 +87,7 @@ console.log(
 await page.waitForTimeout(300);
 const label = await invoke(
   "browser:evaluate",
-  "document.querySelector('[data-piw-label]').textContent",
+  "document.querySelector('[data-wander-label]').textContent",
 );
 console.log("label", label);
 assert(String(label).includes("h1"), "hover label should describe the heading");
@@ -101,7 +101,7 @@ const cardState = await invoke(
   `(() => {
       const el = document.querySelector("#hero");
       el.click();
-      const card = document.querySelector('[data-piw-card]');
+      const card = document.querySelector('[data-wander-card]');
       return card ? getComputedStyle(card).display : "missing";
     })()`,
 );
@@ -110,16 +110,16 @@ assert(cardState === "flex", "clicking an element should open the comment capsul
 const picked = await invoke(
   "browser:evaluate",
   `(() => {
-      const input = document.querySelector('[data-piw-card] input');
+      const input = document.querySelector('[data-wander-card] input');
       input.value = "Make the heading smaller and tighter";
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      return window.__piwAnnotate.snapshot();
+      return window.__wanderAnnotate.snapshot();
     })()`,
 );
 console.log("pick", picked);
 assert(picked.count === 1, "committing a comment should add one annotation");
 await page.waitForTimeout(500);
-const exported = await invoke("browser:evaluate", "window.__piwAnnotate.exportJSON()");
+const exported = await invoke("browser:evaluate", "window.__wanderAnnotate.exportJSON()");
 console.log("export", exported);
 assert(
   Array.isArray(exported) && exported.length === 1 && exported[0].selector === "h1#hero",
@@ -136,7 +136,7 @@ const messages = await page.locator('[data-testid="user-message"]').allInnerText
 const landed = messages.some((text) => text.includes("annotated elements"));
 console.log("prompt landed", landed);
 assert(landed, "the annotation prompt should reach the conversation");
-const afterSend = await invoke("browser:evaluate", "window.__piwAnnotate.snapshot()");
+const afterSend = await invoke("browser:evaluate", "window.__wanderAnnotate.snapshot()");
 console.log("mode after send", afterSend);
 assert(afterSend.active === false && afterSend.count === 0, "sending should clear and exit");
 const barAfterSend = await page.locator('[data-role="annotate-bar"]').isVisible();

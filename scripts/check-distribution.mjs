@@ -74,7 +74,7 @@ try {
   const logoWidth = await about
     .locator(".about-avatar")
     .evaluate((image) => image.complete && image.naturalWidth);
-  assert.ok(logoWidth > 0, "the author logo loads through piw-plugin://");
+  assert.ok(logoWidth > 0, "the author logo loads through wander-plugin://");
   const aboutLabels = await about.locator(".set-row dt").allInnerTexts();
   assert.deepEqual(aboutLabels, ["应用"], "About keeps only the app row next to the author card");
   await page.screenshot({ path: join(evidence, "272-about-author.png") });

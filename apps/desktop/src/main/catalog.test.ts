@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { catalogEntryPath, readCatalog, verifyCatalogChecksums } from "./catalog";
 
 const withRegistry = async (plugins: unknown) => {
-  const root = await mkdtemp(join(tmpdir(), "piw-catalog-"));
+  const root = await mkdtemp(join(tmpdir(), "wander-catalog-"));
   await mkdir(join(root, "plugins"), { recursive: true });
   await writeFile(join(root, "plugins", "registry.json"), JSON.stringify({ version: 1, plugins }));
   return root;
@@ -65,7 +65,7 @@ describe("catalog", () => {
   });
 
   it("returns an empty catalog when no registry is packaged", async () => {
-    const root = await mkdtemp(join(tmpdir(), "piw-catalog-empty-"));
+    const root = await mkdtemp(join(tmpdir(), "wander-catalog-empty-"));
     const { entries, notes } = await readCatalog(root);
     expect(entries).toEqual([]);
     expect(notes[0]).toMatch(/No registry/);
@@ -99,7 +99,7 @@ describe("catalog", () => {
   });
 
   it("verifies declared checksums before install", async () => {
-    const root = await mkdtemp(join(tmpdir(), "piw-catalog-hash-"));
+    const root = await mkdtemp(join(tmpdir(), "wander-catalog-hash-"));
     const dir = join(root, "plugins", "trusted");
     await mkdir(dir, { recursive: true });
     const content = "{}";

@@ -75,7 +75,7 @@ export const STYLE = `
 .dc-spinner { width:10px; height:10px; border:1.5px solid var(--color-border-strong); border-top-color:var(--color-accent); border-radius:50%; animation:dc-spin .8s linear infinite; }
 @keyframes dc-spin { to { transform:rotate(360deg); } }
 .dc-body { margin:3px 0 3px 22px; border:0; border-radius:6px; overflow:hidden; }
-.piw-diff-host {
+.wander-diff-host {
   background: var(--color-code-bg);
   border-radius: 6px;
   max-height: 340px;
@@ -92,7 +92,7 @@ export const STYLE = `
   --diffs-addition-color-override: var(--color-success);
   --diffs-deletion-color-override: var(--color-danger);
 }
-html[data-appearance="light"] .piw-diff-host {
+html[data-appearance="light"] .wander-diff-host {
   --diffs-token-comment: #7d8577;
   --diffs-token-string: #47704f;
   --diffs-token-constant: #8a5a2c;

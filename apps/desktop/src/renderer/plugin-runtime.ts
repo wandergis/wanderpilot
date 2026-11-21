@@ -64,7 +64,7 @@ type Listener = (payload: unknown) => void;
 
 function pluginIdFromStack(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length === 0) return undefined;
-  return /piw-plugin:\/\/([^/]+)\//.exec(value)?.[1];
+  return /wander-plugin:\/\/([^/]+)\//.exec(value)?.[1];
 }
 
 export interface PluginRuntimeOptions {

@@ -104,7 +104,7 @@ try {
         document
           .querySelector('[data-testid="widget-card"] iframe')
           ?.contentWindow?.postMessage(
-            { type: "piw-widget-render", html: code + extra, done: true },
+            { type: "wander-widget-render", html: code + extra, done: true },
             "*",
           );
       },

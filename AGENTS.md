@@ -202,7 +202,7 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `MEDIA_EXTENSIONS` / `MEDIA_VIDEO_EXTENSIONS` 都从它派生）和 `artifacts.ts` 的
   `VIDEO` / `AUDIO` 集合（决定在产物列表里归到哪一类）。漏了后者，文件能播但显示成
   `other`；漏了前者，识别为视频但协议拒播。
-- 大文件不能走 data URL：视频几百 MB，读进内存就废了。媒体走 `piw-media://` + Range 请求，
+- 大文件不能走 data URL：视频几百 MB，读进内存就废了。媒体走 `wander-media://` + Range 请求，
   `readFile` 对媒体在读文件**之前**就返回。
 - 文件树的过滤分两层：`IGNORED_DIRS`（`node_modules` / `dist` / `out` … 无论开关如何都不显示）
   和 `.gitignore`（用户可关）。加测试时别拿 `dist/` 验证 gitignore，它根本走不到那一层。

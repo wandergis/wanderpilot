@@ -121,7 +121,7 @@ describe("AutomationService", () => {
   let file: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), "piw-automations-"));
+    dir = await mkdtemp(join(tmpdir(), "wander-automations-"));
     file = join(dir, "automations.json");
   });
 

@@ -218,7 +218,7 @@ describe("annotateSubmoduleTree", () => {
 
 describe("GitService.addWorktree", () => {
   it("creates a linked worktree on a fresh branch", async () => {
-    const root = await mkdtemp(join(tmpdir(), "piw-worktree-"));
+    const root = await mkdtemp(join(tmpdir(), "wander-worktree-"));
     const parent = join(root, "trees");
     await mkdir(parent, { recursive: true });
     await writeFile(join(root, "file.txt"), "hello\n", "utf8");
@@ -250,7 +250,7 @@ describe("GitService.addWorktree", () => {
   });
 
   it("checks out an existing branch in a separate folder", async () => {
-    const root = await mkdtemp(join(tmpdir(), "piw-worktree-branch-"));
+    const root = await mkdtemp(join(tmpdir(), "wander-worktree-branch-"));
     const parent = join(root, "trees");
     await mkdir(parent, { recursive: true });
     await writeFile(join(root, "file.txt"), "hello\n", "utf8");
@@ -279,13 +279,13 @@ describe("GitService.addWorktree", () => {
 
 describe("GitService submodules", () => {
   it("adds, deinitializes and re-initializes a local submodule", async () => {
-    const lib = await mkdtemp(join(tmpdir(), "piw-sub-lib-"));
+    const lib = await mkdtemp(join(tmpdir(), "wander-sub-lib-"));
     await writeFile(join(lib, "lib.txt"), "lib\n", "utf8");
     await git(lib, "init", "-q");
     await git(lib, "add", "-A");
     await git(lib, "commit", "-q", "-m", "init");
 
-    const root = await mkdtemp(join(tmpdir(), "piw-sub-root-"));
+    const root = await mkdtemp(join(tmpdir(), "wander-sub-root-"));
     await writeFile(join(root, "app.txt"), "app\n", "utf8");
     await git(root, "init", "-q");
     await git(root, "add", "-A");
@@ -327,13 +327,13 @@ describe("GitService submodules", () => {
   });
 
   it("moves the checkout to the remote branch tip with update --remote", async () => {
-    const lib = await mkdtemp(join(tmpdir(), "piw-sub-remote-lib-"));
+    const lib = await mkdtemp(join(tmpdir(), "wander-sub-remote-lib-"));
     await writeFile(join(lib, "lib.txt"), "one\n", "utf8");
     await git(lib, "init", "-q");
     await git(lib, "add", "-A");
     await git(lib, "commit", "-q", "-m", "init");
 
-    const root = await mkdtemp(join(tmpdir(), "piw-sub-remote-root-"));
+    const root = await mkdtemp(join(tmpdir(), "wander-sub-remote-root-"));
     await writeFile(join(root, "app.txt"), "app\n", "utf8");
     await git(root, "init", "-q");
     await git(root, "add", "-A");
@@ -373,7 +373,7 @@ describe("GitService submodules", () => {
 
 describe("GitService.commitDetail", () => {
   it("returns metadata, per-file stats and the patch", async () => {
-    const root = await mkdtemp(join(tmpdir(), "piw-commit-"));
+    const root = await mkdtemp(join(tmpdir(), "wander-commit-"));
     await writeFile(join(root, "a.txt"), "one\n", "utf8");
     await git(root, "init", "-q");
     await git(root, "add", "-A");

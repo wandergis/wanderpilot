@@ -66,7 +66,7 @@ const probe = async () => {
   const guest = await invoke(
     "browser:evaluate",
     `(() => {
-      const card = document.querySelector('[data-piw-card]');
+      const card = document.querySelector('[data-wander-card]');
       const input = card?.querySelector('input');
       const rect = card?.getBoundingClientRect();
       const inputRect = input?.getBoundingClientRect();

@@ -145,6 +145,48 @@ export function mount(root, api) {
 - `api.store`、`api.settings`、`api.secrets`（只有 `has/set/delete/keys`）是插件作用域。
 - `api.rpc` 打通主模块与 UI；`api.events.on` 订阅主题、会话、插件状态等变化。
 
+### UI 尺寸：只能用 chrome 阶梯
+
+面板里的高度和字号**不要写死 px**，用宿主注入的 CSS 变量。这组变量是契约的一部分，
+宿主自己也在用；擅自写死会让你的面板和内置面板差半像素、差 4px，看起来就是"不对劲"。
+
+| 变量 | 值 | 用在哪 |
+| --- | --- | --- |
+| `--panel-head-h` | 26px | 面板头部 / 工具栏 / 标签条的行高 |
+| `--panel-tab-size` + `--panel-tab-weight` | 10.5px / 600 | 面板名（和 Inspector 顶部那排同级） |
+| `--panel-subtab-size` + `--panel-subtab-weight` | 10px / 500 | 面板内子视图（如 `ARTIFACTS / FILES`） |
+| `--panel-subtab-pad` / `--panel-subtab-tracking` | 3px 7px / .07em | 子标签内边距与字距 |
+| `--panel-control-size` | 20px | 方形图标按钮、地址栏、小标签块 |
+| `--panel-row-h` | 22px | 列表/标签行的行高 |
+| `--panel-code-size` + `--panel-code-line` | 12.5px / 1.55 | 面板内代码预览 |
+
+```css
+/* 对 */
+.my-tab { font: var(--panel-subtab-weight) var(--panel-subtab-size) var(--font-ui); }
+.my-icon-btn { width: var(--panel-control-size); height: var(--panel-control-size); }
+
+/* 错：值看着对，但它不跟着宿主走，下次宿主调整你就掉队了 */
+.my-tab { font: 500 10px var(--font-ui); }
+.my-icon-btn { width: 24px; height: 24px; }
+```
+
+- **两级标签必须同时降字号和字重**（父 10.5/600，子 10/500）。只缩字号不降字重，
+  读起来仍是两个同级标题 —— 这是实测过的。
+- 方形按钮的 `width` 和 `height` 都要用 `--panel-control-size`，只改一边就不方了。
+- 图标建议 13–14px，放进 20px 按钮；图标再大就没有呼吸空间，再小则点不中。
+- 活动态用纯底色（`var(--color-selection)`），**不要加边框**；边框会和面板标签的同款
+  状态打架，看起来像两个不同的控件体系。
+- 面板根节点不要自己加左右 padding：宿主已经在 `.panel-pane` 上给了 6px。
+  层层叠加（6 + 5 + 1 + 8）会在 320px 宽的面板里吃掉 20px。
+
+这些变量定义在文档根元素上（`:root`），插件 UI 挂载在普通 DOM 里，所以直接继承得到，
+不需要自己声明，也不需要 `@import` 任何东西。第三方插件同样能读到。
+
+宿主只对自己内置的插件做静态检查；外部插件没有这层检查，得自己保证。
+
+面板之外的容器（整页、模态浮层）各有自己的头部尺寸，不要拿面板的阶梯去套：
+整页标题 20px/600，浮层沿用页面标题。真正的分界是——面板是工具，页面是文档。
+
 ## 6. 开发循环与热更新
 
 ### 热更新语义
@@ -187,6 +229,8 @@ UI 模块缓存键 = `version + dir`。改了 UI 文件但没升 `version`，缓
 2. **真实加载一次** — 确认 Customize → Plugins 卡片上的版本号 == `plugin.json` 里的
    `version`。如果显示 `invalid:xxx · v0.0.0`，清单校验挂了。
 3. **禁用测试** — 禁用插件后，确认命令、面板、工具、Provider、主题全部消失。
+4. **没写死尺寸** — `grep` 一遍自己的 UI 样式，确认面板里的高度、字号都来自
+   `--panel-*` 变量，而不是 `24px` / `10px` 这样的字面量。
 
 ### 症状 → 原因对照
 
@@ -220,6 +264,10 @@ i18n/events/ui.toast），在浏览器里 `mount(root, api)`，样式和交互�
 - 只补一种语言的清单文案，或 UI 文案硬编码。
 - 把 `capabilities` 当成权限系统来做方案。
 - 命令 id 用了 camelCase（如 `todo.clearDone`），校验失败导致整个 contributes 丢失。
+- 面板里的高度字号写死 px。宿主下次调整 chrome 阶梯时，你的面板会成为唯一没跟上的那个。
+- 子标签只缩字号不降字重，结果和面板名读起来是同级标题。
+- 活动态加边框（`border: 1px solid ...`）。内置面板用纯底色，混在一起像两套控件体系。
+- 面板根节点自己再加一圈左右 padding。宿主已给 6px，层层叠加会吃掉窄面板的宽度。
 
 ## 8. 分发
 

@@ -22,21 +22,12 @@ const MIME: Record<string, string> = {
   ".html": "text/html",
 };
 
-/**
- * Every scheme this app owns, new name first.
- *
- * The `piw-` spellings are the pre-rename names. They stay registered as
- * read-only aliases: a plugin installed before the rename, an artifact
- * recorded with a `piw-media://` src, or a bookmarked preview all keep working.
- * Nothing emits the old names any more.
- */
-export const PLUGIN_SCHEMES = ["wander-plugin", "piw-plugin"] as const;
-export const MEDIA_SCHEMES = ["wander-media", "piw-media"] as const;
+export const PLUGIN_SCHEME = "wander-plugin";
 
 export function registerPluginScheme(): void {
-  protocol.registerSchemesAsPrivileged(
-    PLUGIN_SCHEMES.map((scheme) => ({
-      scheme,
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: PLUGIN_SCHEME,
       privileges: {
         standard: true,
         secure: true,
@@ -44,19 +35,16 @@ export function registerPluginScheme(): void {
         corsEnabled: true,
         stream: true,
       },
-    })),
-  );
+    },
+  ]);
 }
 
 export function handlePluginProtocol(getPlugins: () => PluginSnapshot[]): void {
-  for (const scheme of PLUGIN_SCHEMES) handlePluginScheme(scheme, getPlugins);
+  handlePluginScheme(getPlugins);
 }
 
-function handlePluginScheme(
-  scheme: string,
-  getPlugins: () => PluginSnapshot[],
-): void {
-  protocol.handle(scheme, async (request) => {
+function handlePluginScheme(getPlugins: () => PluginSnapshot[]): void {
+  protocol.handle(PLUGIN_SCHEME, async (request) => {
     const url = new URL(request.url);
     const id = url.hostname;
     const plugin = getPlugins().find((item) => item.id === id);
@@ -82,6 +70,8 @@ function handlePluginScheme(
   });
 }
 
+export const MEDIA_SCHEME = "wander-media";
+
 /**
  * The one media extension list. `workbench.ts` derives its classification
  * sets from this, so a new container only has to be added here.
@@ -105,9 +95,9 @@ export const MEDIA_MIME: Record<string, string> = {
 };
 
 export function registerMediaScheme(): void {
-  protocol.registerSchemesAsPrivileged(
-    MEDIA_SCHEMES.map((scheme) => ({
-      scheme,
+  protocol.registerSchemesAsPrivileged([
+    {
+      scheme: MEDIA_SCHEME,
       privileges: {
         standard: true,
         secure: true,
@@ -117,8 +107,8 @@ export function registerMediaScheme(): void {
         // byte window instead of pulling the whole file into memory.
         stream: true,
       },
-    })),
-  );
+    },
+  ]);
 }
 
 /**
@@ -130,11 +120,7 @@ export function registerMediaScheme(): void {
  * see, and answers Range requests so seeking works.
  */
 export function handleMediaProtocol(allowed: (path: string) => boolean): void {
-  for (const scheme of MEDIA_SCHEMES) handleMediaScheme(scheme, allowed);
-}
-
-function handleMediaScheme(scheme: string, allowed: (path: string) => boolean): void {
-  protocol.handle(scheme, async (request) => {
+  protocol.handle(MEDIA_SCHEME, async (request) => {
     const url = new URL(request.url);
     const target = resolve(decodeURIComponent(url.pathname.replace(/^\/+/, "/")));
     if (!allowed(target)) return new Response("Not allowed", { status: 403 });

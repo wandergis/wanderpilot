@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 /**
  * Bundles plugin UI entries that declare a `build/` entry in plugin.json.
  *
- * Plugin UI is served as plain ES modules over `piw-plugin://`, so an entry
+ * Plugin UI is served as plain ES modules over `wander-plugin://`, so an entry
  * that imports npm packages needs a self-contained bundle. The convention is
  * simple: a manifest entry of `build/foo.mjs` is bundled from `ui/foo.mjs`.
  * Splitting stays on so language/theme chunks load on demand.

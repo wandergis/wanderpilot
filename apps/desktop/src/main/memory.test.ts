@@ -13,7 +13,7 @@ describe("MemoryStore", () => {
   let store: MemoryStore;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "piw-memory-"));
+    root = await mkdtemp(join(tmpdir(), "wander-memory-"));
     store = new MemoryStore(join(root, "memory"));
   });
 

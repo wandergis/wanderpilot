@@ -7,12 +7,12 @@ function appearance() {
 
 /**
  * Renders one file diff with @pierre/diffs. Colors come from `--diffs-*`
- * variables declared on `.piw-diff-host`, so the surface follows the active
+ * variables declared on `.wander-diff-host`, so the surface follows the active
  * workbench theme without re-registering a theme per switch.
  */
 export function mountDiff(host, diff, options = {}) {
   ensureSyntaxTheme();
-  host.classList.add("piw-diff-host");
+  host.classList.add("wander-diff-host");
   if (diff.binary || diff.truncated || (!diff.after && !diff.before)) {
     const note = document.createElement("div");
     note.className = "dc-note";

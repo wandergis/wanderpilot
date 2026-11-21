@@ -31,6 +31,25 @@
      in chat, in the Markdown preview and in the editor. */
   --reader-code-size: 14px;
   --reader-code-line: 1.5;
+  /* ---- panel chrome scale ----
+     One ladder for everything that sits inside an inspector panel, so a plugin
+     cannot invent a fourth size. Two levels of tab: the panel name (parent) and
+     the sub-view inside it (child). The child is deliberately smaller AND
+     lighter — making it merely smaller still read as a second heading. */
+  --panel-head-h: 26px;
+  --panel-bar-pad: 4px 8px 0;
+  --panel-tab-size: 10.5px;
+  --panel-tab-weight: 600;
+  --panel-tab-pad: 3px 8px 4px;
+  --panel-subtab-size: 10px;
+  --panel-subtab-weight: 500;
+  --panel-subtab-pad: 3px 7px;
+  --panel-subtab-tracking: 0.07em;
+  --panel-control-size: 20px;
+  --panel-row-h: 22px;
+  --panel-code-size: 12.5px;
+  --panel-code-line: 1.55;
+
   --sidebar-w: 268px;
   --inspector-w: 330px;
   --titlebar-h: 46px;
@@ -815,7 +834,8 @@ body.resizing-inspector {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 8px 10px 0;
+  min-height: var(--panel-head-h);
+  padding: var(--panel-bar-pad);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -845,9 +865,9 @@ body.resizing-inspector {
   border: 0;
   background: transparent;
   color: var(--color-text-muted);
-  font: 600 11px var(--font-ui);
+  font: var(--panel-tab-weight) var(--panel-tab-size) var(--font-ui);
   letter-spacing: 0.03em;
-  padding: 6px 9px 8px;
+  padding: var(--panel-tab-pad);
   border-radius: 5px 5px 0 0;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -866,10 +886,10 @@ body.resizing-inspector {
 
 .panel-expand {
   flex: none;
-  margin-left: 6px;
-  margin-bottom: 6px;
+  margin-left: 4px;
+  margin-bottom: 4px;
   width: 22px;
-  height: 20px;
+  height: var(--panel-control-size);
   display: grid;
   place-items: center;
   padding: 0;
@@ -899,7 +919,9 @@ body.resizing-inspector {
 .panel-pane {
   height: 100%;
   min-height: 0;
-  padding: 10px 10px 0;
+  /* The tab bar above already owns its own bottom rule; 10px of air under it
+     pushed every panel's first row down for no reason. */
+  padding: 3px 6px 0;
 }
 
 .panel-pane[hidden] {

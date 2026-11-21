@@ -7,7 +7,7 @@ import { collectWorkspacePaths } from "./workspace-tree";
 const roots: string[] = [];
 
 async function fixture(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "piw-tree-"));
+  const root = await mkdtemp(join(tmpdir(), "wander-tree-"));
   roots.push(root);
   await mkdir(join(root, "src", "ui"), { recursive: true });
   await mkdir(join(root, "node_modules", "dep"), { recursive: true });

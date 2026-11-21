@@ -1034,7 +1034,7 @@ try {
   if (!(await diffCard.locator(".dc-body").isVisible())) {
     await diffCard.locator(".dc-head").click();
   }
-  const diffHost = diffCard.locator(".piw-diff-host");
+  const diffHost = diffCard.locator(".wander-diff-host");
   await diffHost.waitFor({ timeout: 15_000 });
   // @pierre/diffs renders into a shadow root, so innerText cannot see the lines.
   const renderedDiff = await diffHost.evaluate((node) => {
@@ -1050,7 +1050,7 @@ try {
     "diff card renders the added line through @pierre/diffs",
   );
   const diffSurface = await diffCard.evaluate((card) => {
-    const container = card.querySelector(".piw-diff-host diffs-container");
+    const container = card.querySelector(".wander-diff-host diffs-container");
     const line = container?.shadowRoot?.querySelector('[data-line-type="change-addition"]');
     return {
       adopted: container?.shadowRoot?.adoptedStyleSheets.length ?? 0,

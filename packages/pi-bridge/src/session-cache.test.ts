@@ -11,7 +11,7 @@ import {
 let dir: string;
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "piw-session-cache-"));
+  dir = await mkdtemp(join(tmpdir(), "wander-session-cache-"));
   resetSessionListCacheForTest();
 });
 

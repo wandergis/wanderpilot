@@ -139,7 +139,7 @@
 | `statusbar.left` / `statusbar.right` | 状态栏 |
 | `overlay` | 标题栏下的整页/浮层；贡献 id 即 overlay id |
 
-按 `order` 升序排列。UI 入口通过 `piw-plugin://<pluginId>/<entry>` 加载，是普通 ES 模块，
+按 `order` 升序排列。UI 入口通过 `wander-plugin://<pluginId>/<entry>` 加载，是普通 ES 模块，
 没有打包器；需要 npm 依赖时自行打包成单文件，并把 `entry` 指向打包结果。
 
 ### chatBlocks
@@ -249,6 +249,15 @@ close();
 ```
 
 token 映射为 `--color-*`，字体映射为 `--font-*`；坏主题会回落到内置应急主题。
+
+主题只负责颜色和字体族。**尺寸不在主题里。**
+
+面板的高度、标签字号、控件尺寸由宿主以 `--panel-*` 变量提供（`--panel-head-h`、
+`--panel-control-size`、`--panel-tab-size` 等，完整清单在 SKILL.md 的「UI 尺寸」
+一节）。这些变量定义在文档根元素上，插件 UI 直接继承得到。
+
+不要在插件里另定义一套尺寸变量，也不要把它们写进主题的 `tokens` 里：换主题时你的
+面板会比内置面板差几个像素。
 
 ### skills
 

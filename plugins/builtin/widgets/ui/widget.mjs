@@ -119,7 +119,7 @@ const FRAME_BOOTSTRAP = `
 
   function post(message) { parent.postMessage(message, "*"); }
   function reportError(detail) {
-    post({ type: "piw-widget-error", detail: String(detail || "Widget script failed") });
+    post({ type: "wander-widget-error", detail: String(detail || "Widget script failed") });
   }
 
   function ensureRoot() {
@@ -225,7 +225,7 @@ const FRAME_BOOTSTRAP = `
     document.documentElement.style.overflowY = height > window.innerHeight + 2 ? "auto" : "hidden";
     if (height === reported) return;
     reported = height;
-    post({ type: "piw-widget-height", height: height });
+    post({ type: "wander-widget-height", height: height });
   }
 
   function nearBottom() {
@@ -257,7 +257,7 @@ const FRAME_BOOTSTRAP = `
       for (var i = 0; i < scripts.length; i++) {
         var old = scripts[i];
         var replacement = document.createElement("script");
-        replacement.setAttribute("data-piw-widget-script", "");
+        replacement.setAttribute("data-wander-widget-script", "");
         for (var j = 0; j < old.attributes.length; j++) {
           replacement.setAttribute(old.attributes[j].name, old.attributes[j].value);
         }
@@ -290,7 +290,7 @@ const FRAME_BOOTSTRAP = `
       var ink = inkBounds(current);
       if (Number.isFinite(ink.left) && ink.bottom - ink.top >= 8) {
         painted = true;
-        requestAnimationFrame(function () { post({ type: "piw-widget-painted" }); });
+        requestAnimationFrame(function () { post({ type: "wander-widget-painted" }); });
       }
     }
     if (done && !finished) {
@@ -310,11 +310,11 @@ const FRAME_BOOTSTRAP = `
 
   window.addEventListener("message", function (event) {
     var data = event.data || {};
-    if (data.type === "piw-widget-theme") {
+    if (data.type === "wander-widget-theme") {
       adoptTheme(data.vars);
       return;
     }
-    if (data.type !== "piw-widget-render") return;
+    if (data.type !== "wander-widget-render") return;
     pending = data;
     if (scheduled) return;
     scheduled = requestAnimationFrame(flush);
@@ -344,7 +344,7 @@ const FRAME_BOOTSTRAP = `
   new ResizeObserver(function () {
     requestAnimationFrame(function () { measure(); followBottom(); });
   }).observe(document.documentElement);
-  post({ type: "piw-widget-ready" });
+  post({ type: "wander-widget-ready" });
 })();
 `;
 
@@ -530,7 +530,7 @@ export function mount(root, { item, api }) {
       // scrollbar gutter from the image.
       const width = Math.min(720, Math.max(280, Math.round(frame.clientWidth || rect.width)));
       const script = `window.postMessage(${JSON.stringify({
-        type: "piw-widget-render",
+        type: "wander-widget-render",
         html: state.code,
         done: true,
       })}, "*")`;
@@ -602,7 +602,7 @@ export function mount(root, { item, api }) {
   const send = () => {
     if (!state.ready) return;
     frame.contentWindow?.postMessage(
-      { type: "piw-widget-render", html: state.code, done: state.done },
+      { type: "wander-widget-render", html: state.code, done: state.done },
       "*",
     );
   };
@@ -635,30 +635,30 @@ export function mount(root, { item, api }) {
   const onMessage = (event) => {
     if (event.source !== frame.contentWindow) return;
     const data = event.data ?? {};
-    if (data.type === "piw-widget-ready") {
+    if (data.type === "wander-widget-ready") {
       state.ready = true;
       send();
       return;
     }
-    if (data.type === "piw-widget-height" && typeof data.height === "number") {
+    if (data.type === "wander-widget-height" && typeof data.height === "number") {
       state.contentHeight = data.height;
       applyHeight();
       paintSkeleton();
       return;
     }
-    if (data.type === "piw-widget-painted") {
+    if (data.type === "wander-widget-painted") {
       state.painted = true;
       paintSkeleton();
       return;
     }
-    if (data.type === "piw-widget-error" && typeof data.detail === "string") {
+    if (data.type === "wander-widget-error" && typeof data.detail === "string") {
       console.error("[widget] script error:", data.detail);
     }
   };
 
   const themeObserver = new MutationObserver(() => {
     frame.contentWindow?.postMessage(
-      { type: "piw-widget-theme", vars: readTokens(root) },
+      { type: "wander-widget-theme", vars: readTokens(root) },
       "*",
     );
   });
@@ -677,7 +677,7 @@ export function mount(root, { item, api }) {
   window.addEventListener("resize", applyHeight);
 
   sync();
-  root.__piwWidgetSync = (item) => {
+  root.__wanderWidgetSync = (item) => {
     state.item = item;
     sync();
   };
@@ -689,11 +689,11 @@ export function mount(root, { item, api }) {
     window.removeEventListener("resize", applyHeight);
     if (state.maximized) document.body.classList.remove("widget-overlay-open");
     backdrop.remove();
-    delete root.__piwWidgetSync;
+    delete root.__wanderWidgetSync;
   };
 }
 
 export function update(root, { item }) {
   // Mount owns the DOM and installs a sync hook on the host element.
-  root.__piwWidgetSync?.(item);
+  root.__wanderWidgetSync?.(item);
 }
