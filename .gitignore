@@ -29,3 +29,4 @@ docs/evidence/99-failure.png
 # README images live in docs/screenshots/ and are tracked.
 docs/evidence/*.png
 docs/evidence/**/*.png
+bun.lock
