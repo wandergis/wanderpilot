@@ -5,9 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0d0c">
-<title>WanderPilot: a plugin-first workbench for the Pi coding agent</title>
-<meta name="description" content="WanderPilot hosts the Pi coding agent in Electron and surrounds it with reviewable diffs, a file editor, a sandboxed browser, persistent shells and a plugin runtime. Local only.">
+<title>WanderPilot — a workbench built on the Pi coding agent</title>
+<meta name="description" content="A desktop workbench built on the Pi coding agent. The interface is plugins all the way down, answers can build themselves while they stream, and your existing Pi setup keeps working untouched. Local only: no account, no cloud.">
+<link rel="canonical" href="https://wanderpilot.dev/">
 <link rel="icon" href="../build/icon.png">
+<link rel="apple-touch-icon" href="../build/icon-mac.png">
+
+<!-- Link previews. The image is the same hero shot the page opens with. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WanderPilot">
+<meta property="og:title" content="WanderPilot — not a chat window, a workbench">
+<meta property="og:description" content="Built on the Pi coding agent. Plugins all the way down, generative interfaces that stream, and your existing Pi setup left untouched.">
+<meta property="og:image" content="../docs/screenshots/01-welcome-en.png">
+<meta property="og:image:alt" content="The WanderPilot window: activity rail, session sidebar, conversation and file inspector.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="WanderPilot — not a chat window, a workbench">
+<meta name="twitter:description" content="Built on the Pi coding agent. Plugins all the way down, generative interfaces that stream, and your existing Pi setup left untouched.">
+<meta name="twitter:image" content="../docs/screenshots/01-welcome-en.png">
 <style>
 :root {
   --canvas: #0b0d0c;
@@ -28,49 +42,25 @@
   --code-bg: #0d0f0e;
   --selection: rgba(232, 228, 220, 0.12);
   --mask-ink: #000;
-  --ui: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  --mono: "IBM Plex Mono", "SFMono-Regular", ui-monospace, monospace;
-  --display: "Instrument Serif", "Songti SC", Georgia, serif;
+  /* UI text: the platform's own grotesque, with the CJK faces each OS ships. */
+  --ui: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  /* Headings: Georgia is on macOS and Windows both. It is a screen-reading face,
+     low stroke contrast, so it reads as a document rather than a masthead. The
+     CJK fallback stays serif, which is how Chinese headlines normally pair. */
+  --display: Georgia, "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+  --mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas,
+    "Liberation Mono", monospace;
   --max: 1240px;
   --r: 10px;
 }
 
-@font-face {
-  font-family: "IBM Plex Sans";
-  src: url("fonts/ibm-plex-sans-400.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  src: url("fonts/ibm-plex-sans-500.woff2") format("woff2");
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Sans";
-  src: url("fonts/ibm-plex-sans-600.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  src: url("fonts/ibm-plex-mono-400.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  src: url("fonts/ibm-plex-mono-500.woff2") format("woff2");
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("fonts/instrument-serif-400.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
+/*
+  No @font-face and no downloaded files: the page uses the system stacks below.
+  Everything here ships with macOS, Windows and most Linux desktops, so there is
+  no font request, no FOUT and no licence to carry. The previous build shipped
+  six woff2 files (~117 KB) that nobody had installed locally.
+*/
 
 *,
 *::before,
@@ -134,7 +124,7 @@ a {
 
 main > section[id],
 #main {
-  scroll-margin-top: 76px;
+  scroll-margin-top: 88px;
 }
 
 .skip {
@@ -218,6 +208,37 @@ main > section[id],
   color: var(--text);
 }
 
+/* The active section gets a quiet underline that also exists on hover, so the
+   marker is a position cue rather than a second kind of button. */
+.nav-links a {
+  position: relative;
+  padding-block: 0.35rem;
+}
+
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.nav-links a:hover::after,
+.nav-links a[aria-current="true"]::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.nav-links a[aria-current="true"] {
+  color: var(--text);
+}
+
 .lang {
   display: flex;
   gap: 2px;
@@ -226,6 +247,8 @@ main > section[id],
   border-radius: 999px;
 }
 
+/* Touch targets: 44px is the smallest reliable finger target, and the pill
+   buttons are otherwise 21px tall. */
 .lang button {
   border: 0;
   padding: 4px 8px;
@@ -506,49 +529,12 @@ figcaption .cap-id {
 
 /* ---------- facts ---------- */
 
-.facts {
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
 
-.fact-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
 
-.fact {
-  padding: 1.6rem 1.5rem 1.7rem 0;
-  min-width: 0;
-}
 
-.fact + .fact {
-  padding-left: 1.5rem;
-  border-left: 1px solid var(--line);
-}
 
-.fact b {
-  display: block;
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: clamp(1.9rem, 2.6vw, 2.5rem);
-  line-height: 1;
-  color: var(--accent);
-}
 
-.fact .fact-label {
-  display: block;
-  margin-top: 0.5rem;
-  font-size: 0.8125rem;
-  color: var(--text);
-}
 
-.fact .fact-note {
-  display: block;
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  color: var(--dim);
-}
 
 /* ---------- sections ---------- */
 
@@ -599,68 +585,13 @@ h2 {
 
 /* ---------- columns diagram ---------- */
 
-.columns {
-  display: grid;
-  grid-template-columns: 118px 1.15fr 1.9fr 1.25fr;
-  min-height: 244px;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  overflow: hidden;
-  background: linear-gradient(180deg, var(--panel), var(--canvas));
-}
 
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 1rem 0.95rem;
-  border-left: 1px solid var(--line);
-  min-width: 0;
-}
 
-.col:first-child {
-  border-left: 0;
-  background: var(--canvas-deep);
-  color: var(--text);
-}
 
-.col-name {
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  line-height: 1.4;
-  color: var(--muted);
-}
 
-.col-measure {
-  font-family: var(--display);
-  font-size: 1.5rem;
-  line-height: 1;
-  color: var(--text);
-}
 
-.col-owner {
-  margin-top: auto;
-  font-family: var(--mono);
-  font-size: 0.625rem;
-  line-height: 1.4;
-  color: var(--dim);
-  overflow-wrap: anywhere;
-}
 
-.columns-note {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 2.5rem;
-  justify-content: space-between;
-  margin: 1.1rem 0 0;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
 
-.columns-note p {
-  margin: 0;
-  max-width: 52ch;
-}
 
 .section-shot {
   margin-top: clamp(1.75rem, 3.5vw, 3rem);
@@ -668,48 +599,11 @@ h2 {
 
 /* ---------- ledger ---------- */
 
-.ledger {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 clamp(2rem, 4vw, 4rem);
-}
 
-.item {
-  padding: 1.15rem 0 1.35rem;
-  border-top: 1px solid var(--line);
-  min-width: 0;
-}
 
-.item-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.35rem;
-}
 
-.item h3 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--text);
-}
 
-.item-id {
-  font-family: var(--mono);
-  font-size: 0.625rem;
-  line-height: 1.4;
-  color: var(--dim);
-  white-space: nowrap;
-}
 
-.item p {
-  margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.65;
-  color: var(--muted);
-}
 
 .item code,
 .lead code {
@@ -730,6 +624,10 @@ kbd {
   line-height: 1.5;
   white-space: nowrap;
 }
+
+/* A paragraph that carries the items that would otherwise be three more rows
+   of the ledger. Same size as the items, half the visual weight. */
+
 
 .duo {
   display: grid;
@@ -810,179 +708,35 @@ kbd {
   align-items: start;
 }
 
-.code {
-  margin: 0;
-  padding: 1.15rem 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--code-bg);
-  overflow-x: auto;
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  line-height: 1.85;
-  color: var(--muted);
-  tab-size: 2;
-}
 
-.code .ck {
-  color: var(--accent);
-}
 
-.code .cs {
-  color: var(--ok);
-}
 
-.code .cd {
-  color: var(--dim);
-}
 
-.code-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.55rem;
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  color: var(--dim);
-}
 
-.slots-title {
-  margin: 0 0 0.6rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text);
-}
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0 0 1.35rem;
-  padding: 0;
-  list-style: none;
-}
 
-.chips li {
-  padding: 0.35rem 0.45rem;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--panel);
-  font-family: var(--mono);
-  font-size: 0.6875rem;
-  line-height: 1.3;
-  color: var(--muted);
-}
 
-.plugin-note {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.65;
-  color: var(--muted);
-}
 
 .table-wrap {
   margin-top: clamp(2rem, 4vw, 3rem);
   overflow-x: auto;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9375rem;
-}
 
-th {
-  padding: 0 1rem 0.55rem 0;
-  border-bottom: 1px solid var(--line-strong);
-  font-family: var(--ui);
-  font-size: 0.75rem;
-  font-weight: 500;
-  text-align: left;
-  color: var(--dim);
-}
 
-td {
-  padding: 0.7rem 1rem 0.7rem 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  vertical-align: top;
-  font-size: 0.875rem;
-}
 
-td:first-child {
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  color: var(--text);
-  white-space: nowrap;
-}
 
-.also {
-  margin: 1rem 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.7;
-  color: var(--dim);
-}
 
-.also code {
-  font-family: var(--mono);
-  font-size: 0.95em;
-  color: var(--muted);
-}
 
-.example {
-  margin-top: clamp(2rem, 4vw, 3rem);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(2rem, 4vw, 4rem);
-  align-items: start;
-}
 
-.example h3 {
-  margin: 0 0 0.6rem;
-  font-size: 1rem;
-  font-weight: 500;
-}
 
-.example p {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.65;
-  color: var(--muted);
-}
 
 /* ---------- keys ---------- */
 
-.keys {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 clamp(2rem, 4vw, 4rem);
-}
 
-.keys dl {
-  margin: 0;
-}
 
-.key-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.62rem 0;
-  border-top: 1px solid var(--line);
-}
 
-.key-row dt {
-  display: flex;
-  gap: 0.25rem;
-  flex: none;
-}
 
-.key-row dd {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--muted);
-  text-align: right;
-}
 
 .keys-note {
   margin: 1.4rem 0 0;
@@ -992,62 +746,302 @@ td:first-child {
 
 /* ---------- start ---------- */
 
-.start-grid {
+
+
+
+
+
+
+
+
+/* ---------- numbered proofs ---------- */
+
+.proof {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: clamp(2rem, 4vw, 4rem);
-  align-items: start;
-}
-
-.env-table td:first-child {
-  white-space: normal;
-  font-size: 0.6875rem;
-  color: var(--dim);
-}
-
-.env-table td:last-child {
-  padding-right: 0;
-  font-size: 0.8125rem;
-}
-
-.limits {
-  margin-top: clamp(2rem, 4vw, 3rem);
-  padding-top: 1.25rem;
+  gap: 0;
   border-top: 1px solid var(--line-strong);
 }
 
-.limits h3 {
-  margin: 0 0 0.9rem;
-  font-size: 0.9375rem;
-  font-weight: 500;
+.proof-item {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 0 1.5rem;
+  padding: 1.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.proof-num {
+  font-family: var(--mono, monospace);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+  padding-top: 0.3rem;
+}
+
+.proof-item h3 {
+  margin: 0 0 0.45rem;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(1.2rem, 1.7vw, 1.45rem);
+  line-height: 1.25;
   color: var(--text);
 }
 
-.limits ul {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem clamp(2rem, 4vw, 4rem);
+.proof-item p {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.limits li {
-  position: relative;
-  padding-left: 1.1rem;
-  font-size: 0.875rem;
-  line-height: 1.6;
+  max-width: 62ch;
+  font-size: 0.9375rem;
+  line-height: 1.68;
   color: var(--muted);
 }
 
-.limits li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.62em;
-  width: 6px;
-  height: 1px;
-  background: var(--ember);
+.proof-item code,
+.gen-points code,
+.kernel-item code,
+.aside code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: var(--accent);
+}
+
+/* ---------- generative UI split ---------- */
+
+.gen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(1.5rem, 3.5vw, 3rem);
+  align-items: start;
+}
+
+.gen-points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 1.15rem;
+}
+
+.gen-points li {
+  margin: 0;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--line-strong);
+  font-size: 0.9375rem;
+  line-height: 1.68;
+  color: var(--muted);
+}
+
+.gen-points b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.gen-shot {
+  margin: 0;
+}
+
+.gen-shot .shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.gen-shot figcaption {
+  margin-top: 0.75rem;
+}
+
+/* ---------- built on pi ---------- */
+
+.kernel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(1.5rem, 3vw, 2.5rem);
+  border-top: 1px solid var(--line-strong);
+  padding-top: 1.75rem;
+}
+
+.kernel-item h3 {
+  margin: 0 0 0.5rem;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
+  line-height: 1.28;
+  color: var(--text);
+}
+
+.kernel-item p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.68;
+  color: var(--muted);
+}
+
+.aside {
+  margin-top: clamp(1.75rem, 3.5vw, 2.75rem);
+  padding: clamp(1.1rem, 2vw, 1.5rem) clamp(1.2rem, 2.2vw, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.aside-kicker {
+  margin: 0 0 0.5rem;
+  font-family: var(--mono, monospace);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.aside p {
+  margin: 0;
+  max-width: 82ch;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+/* ---------- six-up capability grid ---------- */
+
+.grid6 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.g-item {
+  padding: 1.5rem 1.6rem 1.7rem 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.g-item:not(:nth-child(3n + 1)) {
+  padding-left: 1.6rem;
+  border-left: 1px solid var(--line);
+}
+
+.g-item h3 {
+  margin: 0 0 0.45rem;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.g-item p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.68;
+  color: var(--muted);
+}
+
+/* ---------- download ---------- *//* ---------- download ---------- */
+
+.cta {
+  text-align: center;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 5vw, 3.5rem) 0 0;
+}
+
+.cta-kicker {
+  margin: 0 0 1rem;
+  font-family: var(--mono, monospace);
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.cta h2 {
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+.cta-lead {
+  margin: 0 auto;
+  max-width: 34rem;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 2rem 0 1.5rem;
+}
+
+.dl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+
+.dl-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dl-label {
+  font-weight: 500;
+}
+
+.dl-note {
+  font-size: 0.75rem;
+  color: var(--dim);
+}
+
+/* Downloads are not live yet; the control says so rather than pretending. */
+.dl-btn.is-soon {
+  cursor: default;
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.cta-alt {
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.cta-fine {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--dim);
+}
+
+/* ---------- nav CTA ---------- */
+
+.nav-links a.nav-cta {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--text);
+}
+
+.nav-links a.nav-cta::after {
+  display: none;
+}
+
+.nav-links a.nav-cta:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ---------- footer ---------- */
@@ -1126,14 +1120,26 @@ td:first-child {
 
 /* ---------- responsive ---------- */
 
+@media (max-width: 1180px) {
+  /* Three columns of body copy get cramped before the 1080 breakpoint. */
+  .kernel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.6rem 2rem;
+  }
+}
+
 @media (max-width: 1080px) {
-  .hero-top,
-  .plugin-grid,
-  .start-grid,
-  .example {
+  .hero-top {
     grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
   }
 
+  .hero-side {
+    max-width: 40rem;
+  }
+
+  /* Three columns (number / title / lead) become two: the number keeps its
+     gutter and the title and lead stack in the second track. */
   .s-head {
     grid-template-columns: 2.75rem minmax(0, 1fr);
   }
@@ -1143,131 +1149,121 @@ td:first-child {
     margin-top: 0.9rem;
   }
 
-  .fact-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .gen {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .fact:nth-child(4) {
-    padding-left: 0;
-    border-left: 0;
+  .kernel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem 0;
   }
 
-  .fact:nth-child(n + 4) {
-    border-top: 1px solid var(--line);
-  }
-
-  .surfaces {
+  .grid6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .surface:nth-child(odd) {
+  .g-item:nth-child(n) {
     padding-left: 0;
     border-left: 0;
   }
 
-  .surface:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
-  }
-
-  .surface:nth-child(even) {
-    padding-left: 1.35rem;
+  .g-item:nth-child(even) {
+    padding-left: 1.4rem;
     border-left: 1px solid var(--line);
   }
 }
 
 @media (max-width: 820px) {
+  /* Four section links plus a download button crowd the brand below this. */
   .nav-links {
     display: none;
+  }
+
+  /* Below this width the number gutter costs more than it earns: the title gets
+     ~300px instead of ~240px, which is the difference between a two-line
+     heading and a truncated one. The number sits above as a small label. */
+  .s-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .s-num {
+    margin-bottom: 0.75rem;
+  }
+
+  .s-lead {
+    grid-column: 1;
+    margin-top: 0.85rem;
   }
 
   .lang {
     margin-left: auto;
   }
 
-  .columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .col {
-    min-height: 108px;
-    border-top: 1px solid var(--line);
-  }
-
-  .col:nth-child(odd) {
-    border-left: 0;
-  }
-
-  .col:nth-child(-n + 2) {
-    border-top: 0;
-  }
-
-  .ledger,
-  .duo,
-  .keys,
-  .limits ul {
+  .creed-grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
   }
 
-  .duo .shot img {
-    aspect-ratio: 2960 / 1880;
-  }
-}
-
-@media (max-width: 620px) {
-  .fact-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .fact:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .fact:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
-  }
-
-  .surfaces {
+  /* On a phone the number gutter squeezes 15px prose into a narrow column;
+     the ordinal moves above the heading as a small label instead. */
+  .proof-item {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 1.35rem 0;
   }
 
-  .surface {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .surface + .surface {
-    padding-left: 0;
-    border-top: 1px solid var(--line);
-  }
-
-  .hero-meta span + span {
-    padding-left: 0;
-    border-left: 0;
+  .proof-num {
+    padding-top: 0;
+    margin-bottom: 0.4rem;
   }
 
   .footer-bottom {
     justify-content: flex-start;
-    gap: 0.35rem 1.25rem;
   }
 
   .footer-links {
-    grid-template-columns: auto;
-    gap: 0.45rem;
+    gap: 1rem 1.5rem;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+@media (max-width: 820px) {
+  .lang button {
+    min-width: 44px;
+    min-height: 36px;
   }
 
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+  .footer-links a {
+    display: inline-block;
+    padding-block: 0.55rem;
+  }
+
+  .brand {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 560px) {
+  .grid6 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .g-item:nth-child(even) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .hero-meta span + span {
+    margin-left: 0;
+  }
+
+  .dl-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dl-btn {
+    justify-content: center;
   }
 }
 </style>
@@ -1286,11 +1282,11 @@ td:first-child {
       <span>WanderPilot</span>
     </a>
     <nav class="nav-links" aria-label="Sections">
-      <a href="#frame"><span class="en">Frame</span><span class="zh">结构</span></a>
-      <a href="#conversation"><span class="en">Conversation</span><span class="zh">对话</span></a>
-      <a href="#review"><span class="en">Review</span><span class="zh">审查</span></a>
-      <a href="#plugins"><span class="en">Plugins</span><span class="zh">插件</span></a>
-      <a href="#start"><span class="en">Start</span><span class="zh">开始</span></a>
+      <a href="#kernel"><span class="en">Plugins</span><span class="zh">插件</span></a>
+      <a href="#generative"><span class="en">Generative UI</span><span class="zh">生成式界面</span></a>
+      <a href="#pi"><span class="en">Built on Pi</span><span class="zh">基于 Pi</span></a>
+      <a href="#working"><span class="en">How it works</span><span class="zh">工作方式</span></a>
+      <a href="#download" class="nav-cta"><span class="en">Download</span><span class="zh">下载</span></a>
     </nav>
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
@@ -1312,28 +1308,25 @@ td:first-child {
         </div>
         <div class="hero-side">
           <p class="hero-sub">
-            <span class="en">Pi runs natively in Electron. Every panel around it is a plugin you can switch off mid-session.</span>
-            <span class="zh">Pi 原生跑在 Electron 里。它周围的每一个面板都是插件，运行中也能随手关掉。</span>
+            <span class="en">A desktop workbench built on the Pi coding agent. The interface is plugins all the way down, answers can build themselves while they stream, and your existing Pi setup keeps working untouched.</span>
+            <span class="zh">一个建在 Pi 编码代理之上的桌面工作台。界面从里到外都是插件，回答可以边流边自己长出来，而你原有的 Pi 配置继续照常工作、不被改动。</span>
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#conversation"><span class="en">See what it does</span><span class="zh">看看它能做什么</span></a>
-            <a class="btn" href="#start"><span class="en">Quick start</span><span class="zh">快速开始</span></a>
-            <a class="btn btn-text" href="../README.md"><span class="en">Read the README</span><span class="zh">读 README</span></a>
+            <a class="btn btn-primary" href="#download"><span class="en">Download</span><span class="zh">下载</span></a>
+            <a class="btn btn-text" href="#kernel"><span class="en">Why it is different</span><span class="zh">它有什么不同</span></a>
           </div>
           <p class="hero-meta">
-            <span>Electron 43.3.0</span>
-            <span>Pi SDK 1.6.0</span>
-            <span>v0.1.0</span>
+            <span class="en">macOS · Windows · Linux</span>
+            <span class="zh">macOS · Windows · Linux</span>
           </p>
         </div>
       </div>
       <figure class="plate">
         <div class="plate-head">
-          <span><span class="en">GitHub Light, the default theme. The empty state lists recent conversations.</span><span class="zh">GitHub Light，默认主题。空状态列出最近的会话。</span></span>
-          <span class="cap-id">01-default-theme</span>
+          <span><span class="en">Start from an empty session or pick up where you left off.</span><span class="zh">从新会话开始，或者接着上次的进度。</span></span>
         </div>
         <div class="shot shot-cut">
-          <img src="../docs/evidence/01-default-theme.png" width="2960" height="1880" alt="WanderPilot with the GitHub Light theme: activity rail, session sidebar, conversation with recent sessions, and overview inspector.">
+          <img src="../docs/screenshots/01-welcome-en.png" width="2960" height="1880" alt="WanderPilot with the GitHub Light theme: activity rail, session sidebar, conversation with recent sessions, and overview inspector."">
         </div>
       </figure>
     </div>
@@ -1359,618 +1352,236 @@ td:first-child {
     </div>
   </section>
 
-  <section class="facts" aria-label="At a glance">
-    <div class="wrap fact-grid">
-      <div class="fact">
-        <b>20</b>
-        <span class="fact-label"><span class="en">builtin plugins</span><span class="zh">内置插件</span></span>
-        <span class="fact-note"><span class="en">Settings and the command palette are plugins too.</span><span class="zh">设置与命令面板本身也是插件。</span></span>
-      </div>
-      <div class="fact">
-        <b>14</b>
-        <span class="fact-label"><span class="en">named UI slots</span><span class="zh">具名插槽</span></span>
-        <span class="fact-note"><span class="en">A plugin entry mounts into a slot and unmounts with its disposer.</span><span class="zh">插件入口挂到插槽，卸载时调用自己的 disposer。</span></span>
-      </div>
-      <div class="fact">
-        <b>5</b>
-        <span class="fact-label"><span class="en">themes</span><span class="zh">主题</span></span>
-        <span class="fact-note"><span class="en">GitHub Light/Dark, Carbon Ember, Paper &amp; Ink, Tidepool. Applied live.</span><span class="zh">GitHub Light/Dark、Carbon Ember、Paper &amp; Ink、Tidepool，即时生效。</span></span>
-      </div>
-      <div class="fact">
-        <b>2</b>
-        <span class="fact-label"><span class="en">languages</span><span class="zh">语言</span></span>
-        <span class="fact-note"><span class="en">English and 简体中文 switch without a restart.</span><span class="zh">英文与简体中文可即时切换，无需重启。</span></span>
-      </div>
-      <div class="fact">
-        <b>0</b>
-        <span class="fact-label"><span class="en">backend services</span><span class="zh">后端服务</span></span>
-        <span class="fact-note"><span class="en">No accounts, no cloud sync. ~/.pi and ~/.agents stay read-only.</span><span class="zh">没有账号，没有云同步。~/.pi 与 ~/.agents 只读。</span></span>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="frame">
+  <section class="section" id="kernel">
     <div class="wrap">
       <header class="s-head">
         <span class="s-num">01</span>
-        <h2><span class="en">Four columns, none of them hardcoded.</span><span class="zh">四列布局，没有一列是硬编码的。</span></h2>
+        <h2><span class="en">The shell is almost empty.</span><span class="zh">外壳几乎是空的。</span></h2>
         <p class="s-lead">
-          <span class="en">The shell draws the titlebar, the columns and the status bar. What sits inside a column is a contribution mounted into a named slot. Disable it and the column gets emptier, not broken.</span>
-          <span class="zh">外壳只画标题栏、列和状态栏。列里装的是挂到具名插槽上的贡献；关掉插件，列会变空，但不会坏。</span>
+          <span class="en">Not "supports plugins" — the interface is plugins. Every panel, the settings page, the command palette, the status bar. The shell draws a window and gets out of the way.</span>
+          <span class="zh">它说的不是“支持插件”，而是“界面本身就是插件”。每个面板、设置页、命令面板、状态栏都是。外壳只画一个窗口，然后让开。</span>
         </p>
       </header>
 
-      <div class="columns" role="img" aria-label="Four columns: activity rail 54 px from builtin.rail, session tree 268 px from builtin.sessions, fluid transcript owned by the shell, inspector 330 px from builtin.files.">
-        <div class="col">
-          <span class="col-name"><span class="en">activity rail</span><span class="zh">活动栏</span></span>
-          <span class="col-measure">54 px</span>
-          <span class="col-owner">builtin.rail</span>
+      <div class="proof">
+        <div class="proof-item">
+          <span class="proof-num">01</span>
+          <div>
+            <h3><span class="en">Turn a panel off and nothing breaks.</span><span class="zh">关掉一个面板，什么都不会坏。</span></h3>
+            <p>
+              <span class="en">Disable the activity rail and its icons disappear; the settings gear stays, because it is a different plugin. The column gets emptier, not broken. There is no host code for "rail" to tear out.</span>
+              <span class="zh">关掉活动栏，图标消失，设置齿轮还在——因为它是另一个插件。那一列变空，但不会坏。宿主里没有任何一行“活动栏”的代码需要拆。</span>
+            </p>
+          </div>
         </div>
-        <div class="col">
-          <span class="col-name"><span class="en">session tree</span><span class="zh">会话树</span></span>
-          <span class="col-measure">268 px</span>
-          <span class="col-owner">builtin.sessions</span>
+        <div class="proof-item">
+          <span class="proof-num">02</span>
+          <div>
+            <h3><span class="en">A plugin can claim any surface, at runtime.</span><span class="zh">插件能在运行时占住任何一处界面。</span></h3>
+            <p>
+              <span class="en">Panels, chat cards, commands, keybindings, themes, agent tools, model providers, skills, MCP servers. Install one while the app is running and it is live; uninstall it and its contributions are withdrawn cleanly.</span>
+              <span class="zh">面板、对话卡片、命令、快捷键、主题、代理工具、模型来源、技能、MCP 服务。应用运行中装上就立即生效，卸掉时它的贡献会被干净地撤回。</span>
+            </p>
+          </div>
         </div>
-        <div class="col">
-          <span class="col-name"><span class="en">transcript</span><span class="zh">对话流</span></span>
-          <span class="col-measure"><span class="en">fluid</span><span class="zh">自适应</span></span>
-          <span class="col-owner"><span class="en">shell</span><span class="zh">shell 负责</span></span>
-        </div>
-        <div class="col">
-          <span class="col-name"><span class="en">inspector</span><span class="zh">检查器</span></span>
-          <span class="col-measure">330 px</span>
-          <span class="col-owner">builtin.files</span>
+        <div class="proof-item">
+          <span class="proof-num">03</span>
+          <div>
+            <h3><span class="en">The plugin contract is a package, not a wiki page.</span><span class="zh">插件契约是一个包，不是一页文档。</span></h3>
+            <p>
+              <span class="en">Manifest schema, UI slots, i18n catalogs and theme tokens ship as <code>@wanderpilot/plugin-api</code>. A third-party plugin gets checked by the same validator the built-in ones use, so it cannot quietly sit outside the contract.</span>
+              <span class="zh">清单 schema、UI 插槽、i18n 词表和主题 token 都作为 <code>@wanderpilot/plugin-api</code> 发布。第三方插件由和内置插件同一个校验器检查，绕不开契约。</span>
+            </p>
+          </div>
         </div>
       </div>
-
-      <div class="columns-note">
-        <p>
-          <span class="en">The sidebar drags between 200 and 420 px; the inspector between 280 px and 62% of the window. Both widths, the active tab and the collapsed rail state come back after a relaunch.</span>
-          <span class="zh">侧栏可在 200 到 420 px 之间拖，检查器从 280 px 到窗口的 62%。两侧宽度、当前标签页与折叠状态在重启后都还在。</span>
-        </p>
-        <p>
-          <span class="en">Turning off builtin.rail removes its navigation buttons and leaves the settings gear, without touching the shell.</span>
-          <span class="zh">关掉 builtin.rail，导航按钮消失、设置齿轮还在，外壳代码一行不改。</span>
-        </p>
-      </div>
-
-      <figure class="section-shot">
-        <div class="shot">
-          <img loading="lazy" decoding="async" src="../docs/evidence/09-file-tree.png" width="2960" height="1880" alt="Workspace file tree in the inspector with an opened file preview.">
-        </div>
-        <figcaption>
-          <span><span class="en">The inspector is a tab dock: files, git, browser, terminal and overview.</span><span class="zh">检查器是一个标签坞：文件、Git、浏览器、终端、概览。</span></span>
-          <span class="cap-id">09-file-tree</span>
-        </figcaption>
-      </figure>
     </div>
   </section>
 
-  <section class="section" id="conversation">
+  <section class="section" id="generative">
     <div class="wrap">
       <header class="s-head">
         <span class="s-num">02</span>
-        <h2><span class="en">A turn you can steer, not just send.</span><span class="zh">发出去之后，还能转向。</span></h2>
+        <h2><span class="en">Answers that build themselves as they stream.</span><span class="zh">回答在流式过程中自己长出来。</span></h2>
         <p class="s-lead">
-          <span class="en">Streaming is the baseline. These are the controls you miss the moment a turn runs longer than a minute.</span>
-          <span class="zh">流式输出只是起点。一轮跑超过一分钟之后你会缺的那些控制，都在这里。</span>
+          <span class="en">Most "generative UI" means a schema the model fills in. This is the plain article: the model writes HTML, and it appears before the model has finished writing it.</span>
+          <span class="zh">多数所谓“生成式界面”是让模型去填一个 schema。这里是更直接的做法：模型写 HTML，而它在模型还没写完的时候就已经出现在屏幕上了。</span>
         </p>
       </header>
 
-      <div class="ledger">
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Live steps</span><span class="zh">正在跑的步骤</span></h3>
-            <span class="item-id">transcript</span>
-          </div>
-          <p>
-            <span class="en">Consecutive thinking and tool calls fold into one <code>Ran N steps</code> group. Collapse it mid-run and the header still says <code>Running bash</code>, with the spinner, the elapsed time and the last output line.</span>
-            <span class="zh">连续的思考与工具调用合成一个 <code>Ran N steps</code> 组。运行中折叠它，标题仍显示 <code>Running bash</code>，带计时和最后一行输出。</span>
-          </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Queue, then steer</span><span class="zh">先排队，再转向</span></h3>
-            <span class="item-id">composer</span>
-          </div>
-          <p>
-            <span class="en">A prompt typed mid-turn waits as a dashed card with its own dismiss button. <kbd>⌘</kbd><kbd>↵</kbd> hands it to the model after the current tool calls instead of aborting the run; <kbd>Esc</kbd> stops and drops the queue.</span>
-            <span class="zh">运行中输入的提示词排成虚线卡片，各自的 × 只删自己。<kbd>⌘</kbd><kbd>↵</kbd> 等当前工具调用结束后把消息交给模型，不打断这一轮；<kbd>Esc</kbd> 停止并清空队列。</span>
-          </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Delegation</span><span class="zh">委派</span></h3>
-            <span class="item-id">builtin.delegate</span>
-          </div>
-          <p>
-            <span class="en"><code>Agent</code> opens a child Pi session with its own context window, its own conversation file and the same workspace. It cannot delegate again, and its steps fold into one card with the report a click away.</span>
-            <span class="zh"><code>Agent</code> 开一个子会话：独立上下文、独立会话文件、同一个工作区。子会话不能再委派，它的步骤收进一张卡片，报告点一下才展开。</span>
-          </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">A plan that stays visible</span><span class="zh">一直看得见的计划</span></h3>
-            <span class="item-id">builtin.plan</span>
-          </div>
-          <p>
-            <span class="en"><code>todo</code> drives one collapsed plan row, and the floating dock pins the full checklist in the corner of the conversation.</span>
-            <span class="zh"><code>todo</code> 驱动一行折叠计划，右上角的浮动面板钉住完整清单。</span>
-          </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Generative UI</span><span class="zh">生成式界面</span></h3>
-            <span class="item-id">builtin.widgets</span>
-          </div>
-          <p>
-            <span class="en"><code>show_widget</code> streams an HTML or SVG fragment into a sandboxed card while its arguments are still arriving. morphdom patches the iframe in place, so charts keep their DOM and scroll position between chunks.</span>
-            <span class="zh"><code>show_widget</code> 在参数还没传完时就把 HTML 或 SVG 片段流进沙箱卡片。morphdom 原地 patch iframe，图表的 DOM 与滚动位置在分块之间不会丢。</span>
-          </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Drafts and attachments</span><span class="zh">草稿与附件</span></h3>
-            <span class="item-id">composer</span>
-          </div>
-          <p>
-            <span class="en">Every session keeps its own draft, written on a short debounce and restored after a relaunch. <code>@</code> turns workspace files into context chips; up to four images can be pasted, dropped or attached.</span>
-            <span class="zh">每个会话有自己的草稿，短防抖写入，重启后还在。<code>@</code> 把工作区文件挂成上下文，最多四张图片可以粘贴、拖入或选择。</span>
-          </p>
-        </article>
-      </div>
-
-      <div class="duo">
-        <figure>
+      <div class="gen">
+        <div class="gen-copy">
+          <ul class="gen-points">
+            <li>
+              <span class="en"><b>No schema layer.</b> A fragment of HTML, CSS and optional JS — not a form the model fills in.</span>
+              <span class="zh"><b>没有 schema 层。</b>就是一段 HTML、CSS 和可选 JS，不是让模型填的表单。</span>
+            </li>
+            <li>
+              <span class="en"><b>Streamed mid-argument.</b> The card renders while the tool call is still arriving, so a chart draws itself instead of appearing after a pause.</span>
+              <span class="zh"><b>参数还没传完就开始渲染。</b>工具调用的参数还在传输时卡片已经在画了，图表是一点点长出来的，不是等半天然后一次性出现。</span>
+            </li>
+            <li>
+              <span class="en"><b>Patched, not re-rendered.</b> Each new chunk updates the frame in place, so scroll position, focus and chart state survive every update.</span>
+              <span class="zh"><b>原地 patch，不重绘。</b>每一块新内容都就地更新，滚动位置、焦点和图表状态在每次更新后都还在。</span>
+            </li>
+            <li>
+              <span class="en"><b>Wrong code is fixed, not shown.</b> A broken script becomes a tool error with a line frame, so the agent repairs it inside the same turn. You never see the failure.</span>
+              <span class="zh"><b>写错的代码由模型自己修，不给你看。</b>脚本有语法错误就变成带行号的工具错误，模型在同一轮里改好重试，用户看不到失败。</span>
+            </li>
+          </ul>
+        </div>
+        <figure class="gen-shot">
           <div class="shot">
-            <img loading="lazy" decoding="async" src="../docs/evidence/02-real-session-tools-artifact.png" width="2960" height="1880" alt="A real Pi turn: a write and a read folded into one step group, an image attachment, token totals and an artifact preview.">
+            <img loading="lazy" decoding="async" src="../docs/screenshots/05-widget.png" width="2960" height="1880" alt="A generated interface inside the conversation: a cost breakdown with a bar per model, built by the model as the turn ran.">
           </div>
           <figcaption>
-            <span><span class="en">A real turn: write, read, attachment, token totals, artifact.</span><span class="zh">真实一轮：write、read、图片附件、token 统计、产物预览。</span></span>
-            <span class="cap-id">builtin.changes</span>
-          </figcaption>
-        </figure>
-        <figure>
-          <div class="shot">
-            <img loading="lazy" decoding="async" src="../docs/evidence/widget-conversation.png" width="2960" height="1880" alt="A generative UI widget card streamed into the conversation and finished.">
-          </div>
-          <figcaption>
-            <span><span class="en">A widget, streamed and finished, outside the collapsed tool group.</span><span class="zh">生成式卡片边流边渲染，不塞进折叠的工具组。</span></span>
-            <span class="cap-id">builtin.widgets</span>
+            <span><span class="en">A cost breakdown the model wrote mid-turn, not a component we shipped.</span><span class="zh">模型在这一轮里现写的成本拆解，不是我们预先做好的组件。</span></span>
           </figcaption>
         </figure>
       </div>
     </div>
   </section>
 
-  <section class="section" id="review">
+  <section class="section" id="pi">
     <div class="wrap">
       <header class="s-head">
         <span class="s-num">03</span>
-        <h2><span class="en">Review the change, not the summary.</span><span class="zh">审查改动本身，不看摘要。</span></h2>
+        <h2><span class="en">It stands on Pi, and does not touch your Pi.</span><span class="zh">它站在 Pi 上，但不碰你的 Pi。</span></h2>
         <p class="s-lead">
-          <span class="en">Diffs are inline, line ranges are selectable, and undo works at the size you meant: one file, one hunk, or one turn.</span>
-          <span class="zh">diff 就在对话里，行区间可以直接选中，撤销能细到文件、单个 hunk 或整轮。</span>
+          <span class="en">WanderPilot uses the Pi coding agent through its public SDK. Your existing extensions, skills, MCP servers and themes keep working — and nothing rewrites <code>~/.pi</code> or <code>~/.agents</code>.</span>
+          <span class="zh">WanderPilot 通过公开 SDK 使用 Pi 编码代理。你已有的扩展、技能、MCP 服务和主题继续生效，而且不会改写 <code>~/.pi</code> 或 <code>~/.agents</code>。</span>
         </p>
       </header>
 
-      <div class="ledger">
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Inline diffs</span><span class="zh">内联 diff</span></h3>
-            <span class="item-id">builtin.changes</span>
-          </div>
+      <div class="kernel">
+        <div class="kernel-item">
+          <h3><span class="en">Your setup is the setup.</span><span class="zh">你原来的配置就是配置。</span></h3>
           <p>
-            <span class="en"><code>write</code> and <code>edit</code> render as a syntax-highlighted unified diff with addition and deletion tints, +/− counts and a revert action on the card itself.</span>
-            <span class="zh"><code>write</code> 与 <code>edit</code> 渲染成带语法高亮的统一 diff，有增删底色、+/− 计数，卡片上就能回滚。</span>
+            <span class="en">Point it at a machine where you already use Pi and everything you configured is simply there. No import step, no migration dialog, no second copy to keep in sync.</span>
+            <span class="zh">在一台本来就在用 Pi 的机器上打开，你配过的一切都在。没有导入步骤，没有迁移对话框，也没有第二份需要同步的副本。</span>
           </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Two-pane review</span><span class="zh">双栏审查</span></h3>
-            <span class="item-id">⌘⇧G</span>
-          </div>
+        </div>
+        <div class="kernel-item">
+          <h3><span class="en">Read-only where it matters.</span><span class="zh">该只读的地方只读。</span></h3>
           <p>
-            <span class="en">The review overlay lists changed files on the left and the highlighted diff on the right. <kbd>J</kbd> and <kbd>K</kbd> walk the files, <kbd>Enter</kbd> opens the selected one, <kbd>Esc</kbd> closes.</span>
-            <span class="zh">审查浮层左边列改动文件，右边是高亮 diff。<kbd>J</kbd> / <kbd>K</kbd> 切换文件，<kbd>Enter</kbd> 打开，<kbd>Esc</kbd> 关闭。</span>
+            <span class="en">The shared skill library is loaded read-only. The app keeps its own profile, so a bad session here cannot damage the environment the rest of your tooling depends on.</span>
+            <span class="zh">共享技能库以只读方式加载。应用持有自己的 profile，这里的某次会话出问题，也伤不到你其他工具依赖的那套环境。</span>
           </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Hunk-level revert</span><span class="zh">按 hunk 回滚</span></h3>
-            <span class="item-id">builtin.changes</span>
-          </div>
+        </div>
+        <div class="kernel-item">
+          <h3><span class="en">A disagreement with an ecosystem, not a fork of it.</span><span class="zh">和生态有分歧，但不分叉。</span></h3>
           <p>
-            <span class="en">Separated hunks are listed with their starting line. Before writing, the service verifies the file still matches the diff’s <code>after</code> snapshot, so a stale review can never overwrite newer edits.</span>
-            <span class="zh">分散的 hunk 按起始行单独列出。写入前，服务会核对文件仍与 diff 的 <code>after</code> 快照一致，过期的审查不可能覆盖新改动。</span>
+            <span class="en">Nothing in Pi is patched or vendored. When Pi improves, this improves. That is a deliberate cost: features that would need a private fork are not built here.</span>
+            <span class="zh">Pi 里没有任何一处被 patch，也没有被内置一份副本。Pi 变好，这里跟着变好。这是刻意付出的代价：需要私有 fork 才能做的功能，这里不做。</span>
           </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Comments become prompts</span><span class="zh">评论变成提示词</span></h3>
-            <span class="item-id">builtin.changes</span>
-          </div>
-          <p>
-            <span class="en">Drag across the gutter to select a line range. The review pins a comment inline, and <code>Send to Pi</code> appends the path, the range and the quoted lines to the composer.</span>
-            <span class="zh">在行号栏拖选一段，审查里就钉一条评论；<code>Send to Pi</code> 把路径、行区间和引用内容追加到输入框。</span>
-          </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">Per-turn checkpoints</span><span class="zh">按轮次存档</span></h3>
-            <span class="item-id">checkpoints</span>
-          </div>
-          <p>
-            <span class="en">The last ten turns keep file checkpoints. Restore N returns the paths that prompt touched, including deleting files it created, while the changes panel still diffs against the session baseline.</span>
-            <span class="zh">最近十轮各留一份文件快照。Restore N 把那一轮碰过的文件还原（含删掉它新建的），而改动面板仍以会话基线做 diff。</span>
-          </p>
-        </article>
-
-        <article class="item">
-          <div class="item-top">
-            <h3><span class="en">History that branches on purpose</span><span class="zh">分支是有意为之的历史</span></h3>
-            <span class="item-id">builtin.sessions</span>
-          </div>
-          <p>
-            <span class="en">Session history lists every user checkpoint. Rewind drops later turns and restores the prompt into the composer; Fork copies the branch into a new session. Files already on disk are left untouched.</span>
-            <span class="zh">会话历史列出每个用户检查点。Rewind 丢掉后面的轮次并把提示词放回输入框，Fork 把这一支复制成新会话。磁盘上已有的文件不动。</span>
-          </p>
-        </article>
+        </div>
       </div>
 
-      <div class="duo">
-        <figure>
-          <div class="shot">
-            <img loading="lazy" decoding="async" src="../docs/evidence/08-change-review.png" width="2960" height="1880" alt="Change review overlay with a file list, the diff for the selected file and an Open and Revert action.">
-          </div>
-          <figcaption>
-            <span><span class="en">Change review: files on the left, diff on the right, actions scoped to the file.</span><span class="zh">审查：左边文件、右边 diff，操作只作用于当前文件。</span></span>
-            <span class="cap-id">08-change-review</span>
-          </figcaption>
-        </figure>
-        <figure>
-          <div class="shot">
-            <img loading="lazy" decoding="async" src="../docs/evidence/76-hunk-revert.png" width="2960" height="1880" alt="A hunk with a review comment pinned to a selected line range.">
-          </div>
-          <figcaption>
-            <span><span class="en">One hunk at a time, with a comment pinned to the selected range.</span><span class="zh">逐个 hunk 回滚，评论钉在选中的行区间上。</span></span>
-            <span class="cap-id">76-hunk-revert</span>
-          </figcaption>
-        </figure>
+      <div class="aside">
+        <p class="aside-kicker"><span class="en">And dsh</span><span class="zh">还有 dsh</span></p>
+        <p>
+          <span class="en">dsh plugins live in a different runtime — Cordis, its own client and design system. Rather than pretend otherwise, there is an importer: skills, theme palettes and MCP configuration move across mechanically, and anything that carries host code generates a port brief the agent rewrites against this plugin contract. It is a path, not a compatibility layer, and it is still being filled in.</span>
+          <span class="zh">dsh 插件跑在另一套运行时里——Cordis、它自己的 client 和设计系统。与其假装兼容，这里提供的是导入器：技能、主题调色板和 MCP 配置可以机械地搬过来，带宿主代码的部分则生成一份移植说明，由代理按这套插件契约重写。这是一条路，不是一层兼容层，而且还在继续完善。</span>
+        </p>
       </div>
     </div>
   </section>
 
-  <section class="section" id="surfaces">
+  <section class="section" id="working">
     <div class="wrap">
       <header class="s-head">
         <span class="s-num">04</span>
-        <h2><span class="en">The four surfaces a diff cannot replace.</span><span class="zh">diff 替代不了的四个面。</span></h2>
+        <h2><span class="en">How it works while it works.</span><span class="zh">它干活的时候是什么样。</span></h2>
         <p class="s-lead">
-          <span class="en">A diff shows you the page file. It cannot start the dev server, click the button or keep a shell alive. These panels do, and the agent can drive them.</span>
-          <span class="zh">diff 只告诉你页面文件改了什么，它起不了开发服务器、点不了按钮，也保不住一个 shell。这几个面板可以，代理还能直接驱动它们。</span>
+          <span class="en">Long turns are where assistants usually fall apart: you lose the thread, you cannot correct course, and you end up reading a summary and hoping.</span>
+          <span class="zh">长任务正是多数助手露怯的地方：你跟丢了，没法纠偏，最后只能读一段总结然后祈祷它是对的。</span>
         </p>
       </header>
 
-      <div class="surfaces">
-        <article class="surface">
-          <div class="surface-head">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg>
-            <h3><span class="en">Terminal</span><span class="zh">终端</span></h3>
-          </div>
+      <div class="grid6">
+        <article class="g-item">
+          <h3><span class="en">Subagents</span><span class="zh">子代理</span></h3>
           <p>
-            <span class="en">Persistent login shells over node-pty in xterm.js. Each tab keeps its own working directory, colors and full-screen TUI state, and closing the panel does not kill a shell.</span>
-            <span class="zh">基于 node-pty 的常驻登录 shell，渲染在 xterm.js。每个标签有自己的工作目录、配色和全屏 TUI 状态；关掉面板不会杀掉 shell。</span>
+            <span class="en">Hand off a side task to a child agent with its own context window and session file. It cannot delegate again, so the work stays legible, and its steps fold into one card.</span>
+            <span class="zh">把支线任务交给子代理：独立上下文、独立会话文件。它不能再往下委派，所以工作始终看得清，步骤收进一张卡片。</span>
           </p>
-          <span class="surface-id">builtin.terminal</span>
         </article>
-
-        <article class="surface">
-          <div class="surface-head">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"/></svg>
-            <h3><span class="en">Browser</span><span class="zh">浏览器</span></h3>
-          </div>
+        <article class="g-item">
+          <h3><span class="en">Steering</span><span class="zh">转向</span></h3>
           <p>
-            <span class="en">Pages run in sandboxed webviews with one CDP session per tab, so <code>browser_eval</code>, <code>browser_snapshot</code>, <code>browser_click</code>, <code>browser_type</code> and <code>browser_screenshot</code> are agent tools. Arm the element picker and a click on the page becomes a numbered comment plus a screenshot in the prompt.</span>
-            <span class="zh">页面跑在沙箱 webview 里，每个标签一条 CDP 会话，于是 <code>browser_eval</code>、<code>browser_snapshot</code>、<code>browser_click</code>、<code>browser_type</code>、<code>browser_screenshot</code> 都是代理工具。开元素拾取，点一下页面上的按钮，评论加截图就进了提示词。</span>
+            <span class="en">Type a correction while it runs. The message waits for the current tool call to finish rather than aborting the turn and throwing away the work.</span>
+            <span class="zh">运行中直接打字纠正。消息会等当前工具调用结束再交给模型，而不是中断这一轮、把已有工作全丢掉。</span>
           </p>
-          <span class="surface-id">builtin.browser</span>
         </article>
-
-        <article class="surface">
-          <div class="surface-head">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-3a2 2 0 0 1-2-2V2"/><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"/><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"/></svg>
-            <h3><span class="en">Files</span><span class="zh">文件</span></h3>
-          </div>
+        <article class="g-item">
+          <h3><span class="en">A plan you can see</span><span class="zh">看得见的计划</span></h3>
           <p>
-            <span class="en">A workspace tree, file tabs with independent drafts, a syntax-highlighted editor with <kbd>⌘</kbd><kbd>S</kbd> and an mtime conflict check, quick open on <kbd>⌘</kbd><kbd>P</kbd>, and an artifact gallery that ranks written files above read ones.</span>
-            <span class="zh">工作区树、各自带草稿的文件标签、支持 <kbd>⌘</kbd><kbd>S</kbd> 与 mtime 冲突检查的高亮编辑器、<kbd>⌘</kbd><kbd>P</kbd> 快速打开，以及把“写过的文件”排在“读过的文件”之前的产物画廊。</span>
+            <span class="en">The agent keeps its own checklist, collapsed inline and pinned in a corner dock, so you can tell how far along it is without asking.</span>
+            <span class="zh">代理自己维护清单，行内折叠一份、角落停靠一份，不用问它也能知道进行到哪。</span>
           </p>
-          <span class="surface-id">builtin.files</span>
         </article>
-
-        <article class="surface">
-          <div class="surface-head">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
-            <h3><span class="en">Git</span><span class="zh">Git</span></h3>
-          </div>
+        <article class="g-item">
+          <h3><span class="en">Memory that does not need a vector DB</span><span class="zh">不需要向量库的记忆</span></h3>
           <p>
-            <span class="en">Branch tracking, staged and worktree files with per-file diffs, stage and unstage, commit on <kbd>⌘</kbd><kbd>↵</kbd>, and the recent log, all through plugin services rather than a shell wrapper.</span>
-            <span class="zh">分支跟踪、暂存区与工作区文件的逐文件 diff、暂存与取消暂存、<kbd>⌘</kbd><kbd>↵</kbd> 提交、最近提交记录，全部走插件服务，不是包一层终端。</span>
+            <span class="en">Global preferences and per-project facts, injected with a character budget. Deterministic, offline, cheap to debug — and you can read the file it writes.</span>
+            <span class="zh">全局偏好和分项目的事实，按字符预算注入。确定、离线、好调试，而且写出来的文件你可以直接读。</span>
           </p>
-          <span class="surface-id">builtin.git</span>
         </article>
-      </div>
-
-      <div class="duo">
-        <figure>
-          <div class="shot">
-            <img loading="lazy" decoding="async" src="../docs/evidence/19-terminal-panel.png" width="2960" height="1880" alt="Terminal panel with persistent PTY tabs.">
-          </div>
-          <figcaption>
-            <span><span class="en">Independent PTY tabs, each with its own prompt and directory.</span><span class="zh">独立的 PTY 标签，各自的提示符和工作目录。</span></span>
-            <span class="cap-id">19-terminal-panel</span>
-          </figcaption>
-        </figure>
-        <figure>
-          <div class="shot">
-            <img loading="lazy" decoding="async" src="../docs/evidence/18-browser-panel.png" width="2960" height="1880" alt="Browser panel showing a local page inside the workbench inspector.">
-          </div>
-          <figcaption>
-            <span><span class="en">A page inside the inspector, reachable by the agent through CDP.</span><span class="zh">页面就在检查器里，代理可以通过 CDP 操作它。</span></span>
-            <span class="cap-id">18-browser-panel</span>
-          </figcaption>
-        </figure>
+        <article class="g-item">
+          <h3><span class="en">Everything is reviewable</span><span class="zh">每一步都能审</span></h3>
+          <p>
+            <span class="en">Steps, diffs and the tools it used stay on screen, so a turn ends with something you can check rather than a paragraph asking you to trust it.</span>
+            <span class="zh">步骤、改动和用过的工具都留在屏幕上，一轮结束时你手上是可以核对的东西，而不是一段要你相信它的话。</span>
+          </p>
+        </article>
+        <article class="g-item">
+          <h3><span class="en">Tools where you already are</span><span class="zh">工具就在原处</span></h3>
+          <p>
+            <span class="en">A real shell, an embedded browser the agent can drive, and an editor — in the same window as the conversation, not three apps away.</span>
+            <span class="zh">真正的 shell、代理能自己操作的浏览器、还带一个编辑器——都和对话在同一个窗口里，不用在三个应用之间跳。</span>
+          </p>
+        </article>
       </div>
     </div>
   </section>
 
-  <section class="section" id="plugins">
+  <section class="section" id="download">
     <div class="wrap">
-      <header class="s-head">
-        <span class="s-num">05</span>
-        <h2><span class="en">One contract, one package, runtime installs.</span><span class="zh">一份契约，一个包，运行时装。</span></h2>
-        <p class="s-lead">
-          <span class="en">The manifest, the theme tokens and both i18n catalogs live in <code>packages/plugin-api</code>. The host validates a manifest, then mounts its UI entry from a contained <code>piw-plugin://</code> protocol.</span>
-          <span class="zh">manifest、主题 token 和两份 i18n 词表都在 <code>packages/plugin-api</code>。host 校验 manifest，再从受限的 <code>piw-plugin://</code> 协议挂载 UI 入口。</span>
+      <div class="cta">
+        <p class="cta-kicker"><span class="en">Wonder. Wander. Ship.</span><span class="zh">Wonder. Wander. Ship.</span></p>
+        <h2><span class="en">Run it on your own machine.</span><span class="zh">装在你自己的机器上。</span></h2>
+        <p class="cta-lead">
+          <span class="en">Everything stays local: your files, your models, your keys. No account, no cloud, no code leaving your computer.</span>
+          <span class="zh">一切都在本地：你的文件、你的模型、你的密钥。不用账号，不上云，代码不会离开你的机器。</span>
         </p>
-      </header>
 
-      <div class="plugin-grid">
-        <div>
-          <div class="code-label">
-            <span>plugin.json</span>
-            <span>apiVersion 1.0</span>
-          </div>
-<pre class="code" aria-label="Example plugin manifest"><code>{
-  <span class="ck">"id"</span>: <span class="cs">"example.focus"</span>,
-  <span class="ck">"name"</span>: <span class="cs">"Focus Studio"</span>,
-  <span class="ck">"version"</span>: <span class="cs">"0.2.0"</span>,
-  <span class="ck">"apiVersion"</span>: <span class="cs">"1.0"</span>,
-  <span class="ck">"main"</span>: <span class="cs">"main.mjs"</span>,
-  <span class="ck">"contributes"</span>: {
-    <span class="ck">"commands"</span>: [
-      { <span class="ck">"id"</span>: <span class="cs">"focus.start"</span>, <span class="ck">"keybinding"</span>: <span class="cs">"Mod+Alt+F"</span> }
-    ],
-    <span class="ck">"ui"</span>: [
-      { <span class="ck">"id"</span>: <span class="cs">"focus.hud"</span>,
-        <span class="ck">"slot"</span>: <span class="cs">"chat.aside"</span>,
-        <span class="ck">"entry"</span>: <span class="cs">"ui/hud.mjs"</span> }
-    ],
-    <span class="ck">"chatBlocks"</span>: [
-      { <span class="ck">"id"</span>: <span class="cs">"focus.diff"</span>, <span class="ck">"entry"</span>: <span class="cs">"ui/diff.mjs"</span>,
-        <span class="ck">"tools"</span>: [<span class="cs">"write"</span>, <span class="cs">"edit"</span>] }
-    ],
-    <span class="ck">"themes"</span>: [<span class="cs">"themes/botanical.json"</span>],
-    <span class="ck">"skills"</span>: [<span class="cs">"skills"</span>]
-  }
-}</code></pre>
+        <div class="dl-actions">
+          <span class="dl-btn is-soon" aria-disabled="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            <span class="dl-label"><span class="en">macOS</span><span class="zh">macOS</span></span>
+            <span class="dl-note"><span class="en">Coming soon</span><span class="zh">即将提供</span></span>
+          </span>
+          <span class="dl-btn is-soon" aria-disabled="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            <span class="dl-label"><span class="en">Windows</span><span class="zh">Windows</span></span>
+            <span class="dl-note"><span class="en">Coming soon</span><span class="zh">即将提供</span></span>
+          </span>
+          <span class="dl-btn is-soon" aria-disabled="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            <span class="dl-label"><span class="en">Linux</span><span class="zh">Linux</span></span>
+            <span class="dl-note"><span class="en">Coming soon</span><span class="zh">即将提供</span></span>
+          </span>
         </div>
 
-        <div>
-          <p class="slots-title"><span class="en">14 slots a contribution can land in</span><span class="zh">贡献可落到的 14 个插槽</span></p>
-          <ul class="chips">
-            <li>titlebar.right</li>
-            <li>app.rail.top</li>
-            <li>app.rail.bottom</li>
-            <li>sidebar.header</li>
-            <li>sidebar.primary</li>
-            <li>sidebar.bottom</li>
-            <li>chat.header</li>
-            <li>chat.aside</li>
-            <li>chat.floating</li>
-            <li>composer.actions</li>
-            <li>right.panel</li>
-            <li>statusbar.left</li>
-            <li>statusbar.right</li>
-            <li>overlay</li>
-          </ul>
-          <p class="plugin-note">
-            <span class="en">Contributions are ordered by <code>order</code>, then discovery order. A chat block can claim a card by Pi tool name or by a custom block name; unmatched items fall back to the shell. A broken plugin renders an inline fallback instead of taking the workbench down.</span>
-            <span class="zh">贡献先按 <code>order</code>、再按发现顺序排列。对话卡片可以按 Pi 工具名或自定义块名认领，没人认领的走外壳兜底。坏掉的插件只渲染一块内联兜底，不会拖垮整个工作台。</span>
-          </p>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col"><span class="en">Builtin plugin</span><span class="zh">内置插件</span></th>
-              <th scope="col"><span class="en">Contribution</span><span class="zh">贡献</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>builtin.rail</td>
-              <td><span class="en">Activity rail: conversations, new chat, search, capabilities, settings gear</span><span class="zh">活动栏：会话、新建、搜索、能力入口、设置齿轮</span></td>
-            </tr>
-            <tr>
-              <td>builtin.sessions</td>
-              <td><span class="en">Project-first conversation tree, history with rewind and fork, export, pin, archive</span><span class="zh">按项目分组的会话树，支持 rewind / fork、导出、置顶、归档</span></td>
-            </tr>
-            <tr>
-              <td>builtin.workspace</td>
-              <td><span class="en">Project switcher, linked git worktrees, recent folders with conversation counts</span><span class="zh">项目切换、关联 git worktree、带会话数的最近目录</span></td>
-            </tr>
-            <tr>
-              <td>builtin.files</td>
-              <td><span class="en">Workspace tree, preview, editor, artifact gallery, quick open</span><span class="zh">工作区树、预览、编辑器、产物画廊、快速打开</span></td>
-            </tr>
-            <tr>
-              <td>builtin.changes</td>
-              <td><span class="en">Inline diffs, change review, review comments, per-turn restore</span><span class="zh">内联 diff、审查、审查评论、按轮还原</span></td>
-            </tr>
-            <tr>
-              <td>builtin.browser</td>
-              <td><span class="en">Sandboxed webview tabs, per-tab CDP tools, element annotations</span><span class="zh">沙箱 webview 标签、逐标签 CDP 工具、页面标注</span></td>
-            </tr>
-            <tr>
-              <td>builtin.terminal</td>
-              <td><span class="en">Persistent PTY tabs over xterm.js, font settings</span><span class="zh">xterm.js 上的常驻 PTY 标签、字体设置</span></td>
-            </tr>
-            <tr>
-              <td>builtin.delegate</td>
-              <td><span class="en">Child Pi sessions as a compact delegated card</span><span class="zh">把子 Pi 会话收成一张紧凑委派卡片</span></td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="also">
-          <span class="en">Also shipping: <code>builtin.plan</code>, <code>builtin.widgets</code>, <code>builtin.automations</code>, <code>builtin.overview</code>, <code>builtin.git</code>, <code>builtin.models</code>, <code>builtin.customize</code>, <code>builtin.settings</code>, <code>builtin.palette</code>, <code>builtin.search</code>, <code>builtin.themes</code>, <code>builtin.plugins</code>.</span>
-          <span class="zh">另外还有：<code>builtin.plan</code>、<code>builtin.widgets</code>、<code>builtin.automations</code>、<code>builtin.overview</code>、<code>builtin.git</code>、<code>builtin.models</code>、<code>builtin.customize</code>、<code>builtin.settings</code>、<code>builtin.palette</code>、<code>builtin.search</code>、<code>builtin.themes</code>、<code>builtin.plugins</code>。</span>
+        <p class="cta-alt">
+          <span class="en">Building it yourself? The source is on GitHub.</span>
+          <span class="zh">想自己构建？源码在 GitHub 上。</span>
         </p>
-      </div>
 
-      <div class="example">
-        <div>
-          <h3><span class="en">A third-party plugin with every contribution class</span><span class="zh">一个用满所有贡献类型的第三方插件</span></h3>
-          <p>
-            <span class="en"><code>example-focus</code> ships a command with a keybinding, three UI slots, a light theme, a Pi skill, an agent tool and a model provider. Install it from Customize, Registry, or point the Local install form at the folder. Enable, disable and uninstall happen at runtime.</span>
-            <span class="zh"><code>example-focus</code> 带一个快捷命令、三个 UI 插槽、一套浅色主题、一个 Pi 技能、一个代理工具和一个 provider。可在「自定义 → 注册表」一键安装，或用本地安装指向该目录。启用、停用、卸载都在运行时完成。</span>
-          </p>
-        </div>
-        <div>
-          <div class="code-label">
-            <span>plugins/example-focus</span>
-            <span><span class="en">installed at runtime</span><span class="zh">运行时装上</span></span>
-          </div>
-<pre class="code" aria-label="Example plugin layout"><code><span class="cd">plugins/example-focus</span>
-├── plugin.json                 <span class="cd">commands, 3 slots, theme, skills</span>
-├── main.mjs                    <span class="cd">focus.start, focus_note, focus-lab</span>
-├── themes/botanical.json       <span class="cd">Botanical Study</span>
-├── skills/focus-coach/SKILL.md
-└── ui/
-    ├── hud.mjs                 <span class="cd">chat.aside</span>
-    ├── chip.mjs                <span class="cd">statusbar.left</span>
-    └── composer.mjs            <span class="cd">composer.actions</span></code></pre>
-        </div>
-      </div>
-
-      <figure class="section-shot">
-        <div class="shot">
-          <img loading="lazy" decoding="async" src="../docs/evidence/57-customize-registry.png" width="2960" height="1880" alt="Customize page with a categorized plugin registry and one-click install.">
-        </div>
-        <figcaption>
-          <span><span class="en">Customize: plugins, skills and MCP in one page, with a categorized registry.</span><span class="zh">自定义页：插件、技能、MCP 同页管理，注册表带分类。</span></span>
-          <span class="cap-id">builtin.customize</span>
-        </figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="section" id="keys">
-    <div class="wrap">
-      <header class="s-head">
-        <span class="s-num">06</span>
-        <h2><span class="en">Bindings are plugin commands.</span><span class="zh">快捷键也是插件命令。</span></h2>
-        <p class="s-lead">
-          <span class="en">Every shortcut below is contributed by a plugin and can be recaptured in Settings, Shortcuts. Duplicate bindings are rejected before they are written.</span>
-          <span class="zh">下面每一条都由插件贡献，可以在「设置 → 快捷键」里重新捕获。重复绑定在写入前就会被拒绝。</span>
+        <p class="cta-fine">
+          <span class="en">macOS builds are unsigned for now, so Gatekeeper will ask you to confirm the first launch.</span>
+          <span class="zh">macOS 版本暂时没有签名，首次启动时 Gatekeeper 会让你确认一次。</span>
         </p>
-      </header>
-
-      <div class="keys">
-        <dl>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>K</kbd></dt><dd><span class="en">Command palette</span><span class="zh">命令面板</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd></dt><dd><span class="en">Search sessions and files</span><span class="zh">搜索会话与文件</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>F</kbd></dt><dd><span class="en">Find in conversation</span><span class="zh">在对话中查找</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>P</kbd></dt><dd><span class="en">Quick open a file</span><span class="zh">快速打开文件</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>G</kbd></dt><dd><span class="en">Change review</span><span class="zh">改动审查</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>H</kbd></dt><dd><span class="en">Session history</span><span class="zh">会话历史</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd></dt><dd><span class="en">Collapse the sidebar</span><span class="zh">折叠侧栏</span></dd></div>
-        </dl>
-        <dl>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>,</kbd></dt><dd><span class="en">Settings</span><span class="zh">设置</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>↵</kbd></dt><dd><span class="en">Steer a running turn</span><span class="zh">给运行中的一轮转向</span></dd></div>
-          <div class="key-row"><dt><kbd>Esc</kbd></dt><dd><span class="en">Stop the turn and the queue</span><span class="zh">停止本轮并清空队列</span></dd></div>
-          <div class="key-row"><dt><kbd>Alt</kbd><kbd>Z</kbd></dt><dd><span class="en">Wrap long lines in preview</span><span class="zh">预览中软换行</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>W</kbd></dt><dd><span class="en">Close a file tab</span><span class="zh">关闭文件标签</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>⇧</kbd><kbd>[</kbd></dt><dd><span class="en">Cycle file tabs</span><span class="zh">切换文件标签</span></dd></div>
-          <div class="key-row"><dt><kbd>⌘</kbd><kbd>N</kbd></dt><dd><span class="en">New conversation</span><span class="zh">新建会话</span></dd></div>
-        </dl>
-      </div>
-      <p class="keys-note"><span class="en">Mod is ⌘ on macOS and Ctrl elsewhere. File tab keys apply while focus is inside the inspector, so typing in the composer never closes a file behind you.</span><span class="zh">Mod 在 macOS 上是 ⌘，其他平台是 Ctrl。文件标签的快捷键只在检查器获得焦点时生效，在输入框里打字不会把后面的文件关掉。</span></p>
-    </div>
-  </section>
-
-  <section class="section" id="start">
-    <div class="wrap">
-      <header class="s-head">
-        <span class="s-num">07</span>
-        <h2><span class="en">From clone to a real turn.</span><span class="zh">从 clone 到跑通一轮。</span></h2>
-        <p class="s-lead">
-          <span class="en">Node and pnpm, Electron 43.3.0, and an OpenAI-compatible gateway. The bundled <code>magpie</code> provider reads its model list from the gateway.</span>
-          <span class="zh">需要 Node 与 pnpm、Electron 43.3.0，以及一个 OpenAI 兼容网关。内置的 <code>magpie</code> provider 会从网关拉取模型列表。</span>
-        </p>
-      </header>
-
-      <div class="start-grid">
-        <div>
-          <div class="code-label">
-            <span><span class="en">from the repository root</span><span class="zh">在仓库根目录</span></span>
-            <span>zsh</span>
-          </div>
-<pre class="code" aria-label="Quick start commands"><code><span class="cd"># node-pty is rebuilt against Electron 43 once</span>
-pnpm install
-pnpm rebuild:native
-pnpm build
-
-<span class="cd"># point Pi at your gateway, then run</span>
-<span class="ck">export</span> OPENAI_BASE_URL=http://127.0.0.1:3425/v1
-<span class="ck">export</span> OPENAI_API_KEY=magpie
-pnpm dev</code></pre>
-        </div>
-        <div>
-          <p class="slots-title"><span class="en">Environment</span><span class="zh">环境变量</span></p>
-          <table class="env-table">
-            <tbody>
-              <tr><td>OPENAI_BASE_URL</td><td><span class="en">Gateway base URL</span><span class="zh">网关地址</span></td></tr>
-              <tr><td>OPENAI_API_KEY</td><td><span class="en">Gateway key</span><span class="zh">网关密钥</span></td></tr>
-              <tr><td>WANDERPILOT_CWD</td><td><span class="en">Workspace shown to Pi</span><span class="zh">交给 Pi 的工作区</span></td></tr>
-              <tr><td>WANDERPILOT_DATA_DIR</td><td><span class="en">App-private data directory</span><span class="zh">应用私有数据目录</span></td></tr>
-              <tr><td>WANDERPILOT_NATIVE=off</td><td><span class="en">Skip ~/.pi and ~/.agents discovery for isolated tests</span><span class="zh">跳过 ~/.pi 与 ~/.agents 发现，便于隔离测试</span></td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="limits">
-        <h3><span class="en">What it is not</span><span class="zh">它不是什么</span></h3>
-        <ul>
-          <li><span class="en">The dangerous-command guard is a UX interruption, not a sandbox. Obfuscated shell can get past it.</span><span class="zh">危险命令拦截只是 UX 提醒，不是沙箱；混淆过的 shell 能绕过去。</span></li>
-          <li><span class="en">Plugin code runs with full app privileges by design. Install only plugins you trust.</span><span class="zh">插件代码按设计拥有完整应用权限。只装你信得过的插件。</span></li>
-          <li><span class="en">The macOS build is unsigned and not notarized; Gatekeeper may ask for a manual confirmation.</span><span class="zh">macOS 包未签名也未公证，Gatekeeper 可能会要求手动确认。</span></li>
-          <li><span class="en">Diff snapshots cover write and edit, skip files above 400 KB, and refuse to revert a truncated binary instead of guessing.</span><span class="zh">改动快照只覆盖 write 与 edit，跳过 400 KB 以上的文件；被截断的二进制会拒绝回滚，而不是猜。</span></li>
-        </ul>
       </div>
     </div>
   </section>
@@ -1988,30 +1599,20 @@ pnpm dev</code></pre>
         <div>
           <strong>WanderPilot</strong>
           <p>
-            <span class="en">A plugin-first desktop workbench for the Pi coding agent. Local git only; nothing is pushed to a public host.</span>
-            <span class="zh">面向 Pi 编码代理的插件优先桌面工作台。只做本地 git，不往公网托管推送。</span>
+            <span class="en">A desktop workbench built on the Pi coding agent. Your files and models stay on your machine.</span>
+            <span class="zh">建在 Pi 编码代理之上的桌面工作台。文件和模型都留在你自己的机器上。</span>
           </p>
         </div>
       </div>
-      <nav class="footer-links" aria-label="Docs">
+      <nav class="footer-links" aria-label="Links">
+        <a href="https://github.com/">GitHub</a>
         <a href="../README.md">README (English)</a>
         <a href="../README.zh-CN.md">README (简体中文)</a>
-        <a href="../docs/architecture.md">Architecture</a>
-        <a href="../docs/plugin-api.md">Plugin API</a>
-        <a href="../docs/pi-integration.md">Pi integration</a>
-        <a href="../docs/evidence/checks.txt">Evidence log</a>
       </nav>
     </div>
     <div class="footer-bottom">
       <span>v0.1.0</span>
-      <span>Electron 43.3.0</span>
-      <span>Pi SDK 1.6.0</span>
-      <span><span class="en">44 test files, 259 tests</span><span class="zh">44 个测试文件，259 个测试</span></span>
-      <span>GitHub Light</span>
-      <span>GitHub Dark</span>
-      <span>Carbon Ember</span>
-      <span>Paper &amp; Ink</span>
-      <span>Tidepool</span>
+      <span><span class="en">Local only — no account, no cloud</span><span class="zh">纯本地——无需账号，不上云</span></span>
     </div>
   </div>
 </footer>
@@ -2020,6 +1621,20 @@ pnpm dev</code></pre>
 (function () {
   var root = document.documentElement;
   var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-set-lang]"));
+
+  /**
+   * Remember the chosen language. Without this a reader who picks 中文 gets
+   * pushed back to English on every reload, which is the one interaction on this
+   * page people repeat.
+   */
+  var LANG_KEY = "wanderpilot.landing.lang";
+  function storedLang() {
+    try {
+      return window.localStorage.getItem(LANG_KEY);
+    } catch {
+      return null;
+    }
+  }
 
   function setLang(lang) {
     var next = lang === "zh" ? "zh" : "en";
@@ -2031,23 +1646,73 @@ pnpm dev</code></pre>
 
   buttons.forEach(function (button) {
     button.addEventListener("click", function () {
-      setLang(button.getAttribute("data-set-lang"));
+      var next = button.getAttribute("data-set-lang");
+      setLang(next);
+      try {
+        window.localStorage.setItem(LANG_KEY, root.lang);
+      } catch {
+        // Private mode and file:// differ on storage; the switch still works.
+      }
     });
   });
 
-  setLang(root.lang);
+  setLang(storedLang() || root.lang);
 
   var nav = document.querySelector(".nav");
+  var links = Array.prototype.slice.call(document.querySelectorAll(".nav-links a"));
+  var sections = links
+    .map(function (link) {
+      var id = link.getAttribute("href").slice(1);
+      var el = document.getElementById(id);
+      return el ? { link: link, el: el } : null;
+    })
+    .filter(Boolean);
+
   var stuck = false;
+  var current = null;
+
+  /**
+   * The link whose section is the one you are looking at.
+   *
+   * The nav is 64px tall and sticky, so "under the nav" counts as the previous
+   * section: pick the last section whose top has passed the nav's bottom edge.
+   * At the very bottom the final link wins even if its section never reaches
+   * that line on a tall viewport.
+   */
+  function activeSection() {
+    // A section owns the viewport once it has been on screen for a third of it.
+    // Measuring against the nav's bottom edge instead made the label lag a whole
+    // section behind: by the time #review reached the nav, you had been reading
+    // it for most of a screen.
+    var line = window.innerHeight * 0.34;
+    var found = null;
+    for (var i = 0; i < sections.length; i += 1) {
+      if (sections[i].el.getBoundingClientRect().top <= line) found = sections[i].link;
+    }
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) {
+      found = sections.length ? sections[sections.length - 1].link : found;
+    }
+    return found;
+  }
+
   function onScroll() {
     var next = window.scrollY > 8;
     if (next !== stuck) {
       stuck = next;
       nav.classList.toggle("is-stuck", next);
     }
+
+    var link = activeSection();
+    if (link !== current) {
+      if (current) current.removeAttribute("aria-current");
+      if (link) link.setAttribute("aria-current", "true");
+      current = link;
+    }
   }
+
   onScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll, { passive: true });
 })();
 </script>
 </body>

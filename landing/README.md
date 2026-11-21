@@ -1,6 +1,6 @@
 # Landing page
 
-Single-file marketing page for WanderPilot, built from `README.md`.
+Product page for WanderPilot. This is the marketing front door, not documentation.
 
 ```bash
 open landing/index.html          # works straight from the filesystem
@@ -9,11 +9,62 @@ python3 -m http.server 8099
 ```
 
 - `index.html` holds all markup, CSS and the language switch script. No build step.
-- `fonts/` carries the faces the app itself uses (IBM Plex Sans 400/500/600, IBM Plex Mono 400/500,
-  Instrument Serif), copied from `@fontsource` so the page renders offline.
-- Screenshots are linked from `docs/evidence/`; they are the app's own evidence captures, not mockups.
+- **No webfonts.** The page has no `@font-face` and no `fonts/` directory: it uses the
+  platform stacks in `--ui` / `--display` / `--mono`. That means zero font requests, no flash
+  of unstyled text, and nothing to licence. Headings are Georgia (macOS and Windows both ship
+  it) with a serif CJK fallback, not a display serif — the earlier Instrument Serif read as an
+  editorial masthead rather than a tool's page.
+- Screenshots are linked from `docs/screenshots/`, which is tracked. They are captured by
+  `node scripts/capture-landing.mjs` from a real build driving a real throwaway profile, not
+  mockups. Four of them (04, 05, 06, 07) need a live model turn, so the script needs the
+  bundled gateway — or `OPENAI_BASE_URL` — to be reachable.
 - Copy is bilingual: `<span class="en">` / `<span class="zh">`, toggled by `document.documentElement.lang`
   from the nav switch. English is the default, matching the app.
 
-All numbers on the page come from the README: 20 builtin plugins, 14 UI slots, 3 themes, Electron
-43.3.0, Pi SDK 1.5.2, 44 test files / 259 tests.
+## What belongs here
+
+This page is for someone deciding whether to try the app. It answers "what does it
+do for me" and "how do I get it" — nothing else.
+
+**Keep out of it:** shortcuts, plugin manifests, slot names, file paths, install
+commands, test counts, commit counts, architecture. Those belong in the repository
+docs (`README.md`, `docs/`), which is a separate artifact. An earlier version of
+this page listed all of it and read like a spec.
+
+Sections, in order:
+
+1. **Kernel** — the interface is plugins, all the way down (three numbered proofs)
+2. **Generative UI** — no schema, streamed mid-argument, patched in place
+3. **Built on Pi** — read-only integration, nothing forked, plus the dsh path
+4. **How it works** — subagents, steering, plan, memory, reviewability, tools
+5. **Download** — three platform placeholders
+
+The ordering is deliberate: the differentiators come first, the familiar
+capabilities last. A page that opens with "inline diffs and a terminal" describes
+every AI coding tool on the market and says nothing about this one.
+
+## Mobile
+
+Checked at 375 / 390 / 412 / 768 / 1440 px with touch emulation. Three things
+change below 820px: section heads drop the number gutter (a 2.75rem margin costs
+more than the ordinal is worth on a phone), proof items stack the same way, and
+the language pills grow to 44×36 so they are tappable. No horizontal overflow at
+any width, in either language.
+
+## Link previews
+
+`og:*` and `twitter:*` tags point at `docs/screenshots/01-welcome-en.png`. Update
+them if the hero screenshot is recaptured. `og:image` must be an absolute URL once
+the page has a real domain — relative paths work for the local preview but not for
+crawlers.
+
+## Downloads
+
+The three platform buttons are marked "coming soon" and are `aria-disabled`. When
+builds exist, turn each into an `<a href>` to the release asset and drop the
+`is-soon` class.
+
+The scratch profile and workspace live in the system temp directory and are removed at the end
+of a run, so a capture leaves no trace in the repository apart from the PNGs it writes to
+`docs/screenshots/`. Pass `--only=<file>` to regenerate a single shot, e.g.
+`--only=11-usage`.
