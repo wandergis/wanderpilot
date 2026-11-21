@@ -62,6 +62,8 @@ const PAGE_OVERLAYS = new Set([
   "mcp",
   "extensions",
   "automations",
+  // Usage is a full page, not a dialog: the tables and chart need the width.
+  "usage",
 ]);
 
 interface Toast {

@@ -36,6 +36,8 @@ const ZERO = {
   cost: 0,
   cacheHitRate: 0,
   priced: false,
+  durationMs: 0,
+  timedCalls: 0,
 };
 
 /**
@@ -53,6 +55,10 @@ function accumulate(totals, sample) {
     cost: totals.cost + sample.cost,
     cacheHitRate: 0,
     priced: totals.priced || sample.priced,
+    // Carried through so a grouped row can report its own throughput; a row
+    // that only summed tokens could never show a speed.
+    durationMs: totals.durationMs + (typeof sample.durationMs === "number" ? sample.durationMs : 0),
+    timedCalls: totals.timedCalls + (typeof sample.durationMs === "number" ? 1 : 0),
   };
 }
 
@@ -65,6 +71,12 @@ function finish(totals) {
     // the extra digits are noise at this sample size.
     cacheHitRate:
       promptTokens > 0 ? Math.round((totals.cacheRead / promptTokens) * 1000) / 10 : 0,
+    /** Output tokens per second over the calls that were timed. */
+    outputPerSecond:
+      totals.durationMs > 0
+        ? Math.round((totals.output / totals.durationMs) * 1000 * 10) / 10
+        : 0,
+    averageMs: totals.timedCalls > 0 ? Math.round(totals.durationMs / totals.timedCalls) : 0,
   };
 }
 
@@ -173,7 +185,7 @@ export function dailySeries(
   const byDay = new Map();
   for (let offset = days - 1; offset >= 0; offset -= 1) {
     const day = dayKey(startOfLocalDay(now, offset));
-    byDay.set(day, { tokens: 0, cost: 0 });
+    byDay.set(day, { tokens: 0, cost: 0, calls: 0 });
   }
   for (const sample of samples) {
     const day = dayKey(sample.at);
@@ -181,6 +193,7 @@ export function dailySeries(
     if (!slot) continue;
     slot.tokens += sample.input + sample.output + sample.cacheRead + sample.cacheWrite;
     slot.cost += sample.cost;
+    slot.calls += 1;
   }
   return [...byDay.entries()].map(([day, value]) => ({ day, ...value }));
 }
@@ -191,6 +204,14 @@ export function dailySeries(
  * Older session files and fixtures may lack fields; anything unparseable is
  * dropped rather than counted as zero so a malformed row cannot inflate the
  * number of calls.
+ */
+/**
+ * Reads one assistant message into a sample.
+ *
+ * `meta` carries what the usage block itself does not: which model answered,
+ * how long it took, and whether the money figure came from the provider or was
+ * computed locally. `durationMs` is what makes throughput and latency possible
+ * at all — it is the only timing the session files record.
  */
 export function toSample(usage, meta) {
   if (!usage || typeof usage !== "object") return undefined;
@@ -216,17 +237,127 @@ export function toSample(usage, meta) {
         num(costBlock.cacheWrite)
     : 0;
 
+  const reasoning = num(raw.reasoning);
+  const duration = typeof meta.durationMs === "number" && meta.durationMs >= 0
+    ? meta.durationMs
+    : undefined;
+
   return {
     at: meta.at,
     ...(meta.provider ? { provider: meta.provider } : {}),
     ...(meta.model ? { model: meta.model } : {}),
     ...(meta.cwd ? { cwd: meta.cwd } : {}),
     ...(meta.session ? { session: meta.session } : {}),
+    ...(meta.requestId ? { requestId: meta.requestId } : {}),
+    ...(meta.thinking ? { thinking: meta.thinking } : {}),
     input,
     output,
     cacheRead,
     cacheWrite,
+    reasoning,
+    ...(duration !== undefined ? { durationMs: duration } : {}),
     cost,
     priced,
+    // Pi sets this when the provider itself reported the charge; otherwise the
+    // number is our own estimate and the page says so.
+    fromProvider: raw.cost && raw.cost.totalFromProvider === true,
   };
+}
+/**
+ * Throughput and latency, which need `durationMs` and therefore only exist for
+ * messages the engine timed.
+ *
+ * Tokens/sec is output tokens over the whole response, which is what the user
+ * experiences; dividing by time-to-first-token instead would flatter the number.
+ */
+export function performance(samples) {
+  const timed = samples.filter((sample) => typeof sample.durationMs === "number" && sample.durationMs > 0);
+  if (!timed.length) {
+    return { samples: 0, outputPerSecond: 0, averageMs: 0, totalSeconds: 0 };
+  }
+  let output = 0;
+  let ms = 0;
+  for (const sample of timed) {
+    output += sample.output;
+    ms += sample.durationMs;
+  }
+  return {
+    samples: timed.length,
+    outputPerSecond: ms > 0 ? Math.round((output / ms) * 1000 * 10) / 10 : 0,
+    averageMs: Math.round(ms / timed.length),
+    totalSeconds: Math.round(ms / 1000),
+  };
+}
+
+/**
+ * Adds the fields a row needs that are ratios rather than sums.
+ *
+ * Kept separate from `summarize` so the totals stay a plain addition of what is
+ * on disk; these are derived and a caller may not want them.
+ */
+export function withRates(totals, samples) {
+  const perf = performance(samples);
+  const promptTokens = totals.input + totals.cacheRead;
+  return {
+    ...totals,
+    promptTokens,
+    outputPerSecond: perf.outputPerSecond,
+    averageMs: perf.averageMs,
+    timedSamples: perf.samples,
+  };
+}
+
+/**
+ * Groups samples into the hour-of-day histogram the chart shows.
+ *
+ * `hours` buckets from 00:00 local, each with its token count and cost, so the
+ * chart answers "when do I actually work" rather than only "how much".
+ */
+export function hourBuckets(samples) {
+  const buckets = Array.from({ length: 24 }, (_, hour) => ({ hour, tokens: 0, cost: 0, calls: 0 }));
+  for (const sample of samples) {
+    const hour = new Date(sample.at).getHours();
+    const bucket = buckets[hour];
+    if (!bucket) continue;
+    bucket.tokens += sample.input + sample.output + sample.cacheRead + sample.cacheWrite;
+    bucket.cost += sample.cost;
+    bucket.calls += 1;
+  }
+  return buckets;
+}
+
+/**
+ * A per-day heatmap of the last `weeks` weeks, laid out like GitHub's: rows are
+ * weekdays (Monday first) and columns are weeks.
+ */
+export function heatmap(samples, weeks = 12, now = Date.now()) {
+  const byDay = new Map();
+  for (const sample of samples) {
+    const day = dayKey(sample.at);
+    const slot = byDay.get(day) ?? { tokens: 0, cost: 0, calls: 0 };
+    slot.tokens += sample.input + sample.output + sample.cacheRead + sample.cacheWrite;
+    slot.cost += sample.cost;
+    slot.calls += 1;
+    byDay.set(day, slot);
+  }
+
+  // Column 0 is the week containing the earliest day shown, so the grid is a
+  // rectangle even when the first week is partial.
+  const endOfWeek = startOfLocalWeek(now) + 6 * 24 * 60 * 60 * 1000;
+  const start = endOfWeek - (weeks * 7 - 1) * 24 * 60 * 60 * 1000;
+  const cells = [];
+  for (let offset = 0; offset < weeks * 7; offset += 1) {
+    const at = start + offset * 24 * 60 * 60 * 1000;
+    const day = dayKey(at);
+    const slot = byDay.get(day);
+    cells.push({
+      day,
+      column: Math.floor(offset / 7),
+      row: offset % 7,
+      tokens: slot?.tokens ?? 0,
+      cost: slot?.cost ?? 0,
+      calls: slot?.calls ?? 0,
+    });
+  }
+  return cells;
 }

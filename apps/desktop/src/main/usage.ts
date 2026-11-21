@@ -1,8 +1,14 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-// @ts-expect-error plugin module ships as plain ESM, outside the workspace tsconfig
-import { dailySeries, groupBy, summarize, windowTotals } from "../../../../plugins/builtin/usage/usage-aggregate.mjs";
-// @ts-expect-error plugin module ships as plain ESM, outside the workspace tsconfig
+import {
+  dailySeries,
+  groupBy,
+  heatmap,
+  hourBuckets,
+  performance,
+  summarize,
+  windowTotals,
+} from "../../../../plugins/builtin/usage/usage-aggregate.mjs";
 import { scanSessions } from "../../../../plugins/builtin/usage/usage-scan.mjs";
 
 /**
@@ -17,15 +23,52 @@ import { scanSessions } from "../../../../plugins/builtin/usage/usage-scan.mjs";
 export interface UsageStats {
   windows: ReturnType<typeof windowTotals>;
   daily: ReturnType<typeof dailySeries>;
+  hours: ReturnType<typeof hourBuckets>;
+  heat: ReturnType<typeof heatmap>;
+  perf: ReturnType<typeof performance>;
   byModel: ReturnType<typeof groupBy>;
   byProject: ReturnType<typeof groupBy>;
   byProvider: ReturnType<typeof groupBy>;
+  byThinking: ReturnType<typeof groupBy>;
   /** The most expensive sessions, newest tie-break. */
   topSessions: ReturnType<typeof groupBy>;
   /** Totals per session file, used to label the top rows. */
   sessionLabels: Record<string, string>;
   scannedAt: number;
   sessionCount: number;
+  /** True when every priced sample got its cost from the provider itself. */
+  costFromProvider: boolean;
+}
+
+/**
+ * Reads the timestamp out of a session file name.
+ *
+ * Pi writes `2026-11-21T03-16-42-469Z`: colons and the dot are replaced with
+ * dashes so the name is filesystem-safe. `Date.parse` rejects that form, so the
+ * separator is restored before parsing.
+ */
+function parseSessionStamp(stamp: string | undefined): number | undefined {
+  if (!stamp) return undefined;
+  const direct = Date.parse(stamp);
+  if (Number.isFinite(direct)) return direct;
+  // `YYYY-MM-DDTHH-MM-SS-mmmZ` → `YYYY-MM-DDTHH:MM:SS.mmmZ`
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(stamp);
+  if (!match) return undefined;
+  const iso = `${match[1]}T${match[2]}:${match[3]}:${match[4]}.${match[5]}Z`;
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/**
+ * A session label that reads like a time, e.g. "11-21 03:07".
+ *
+ * The raw file name leads with a full ISO timestamp and a uuid, which pushes
+ * the actual cost off the row on any narrow window.
+ */
+function formatSessionStamp(at: number): string {
+  const date = new Date(at);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** Shortens a project path for display: the last two segments. */
@@ -71,17 +114,18 @@ export class UsageService {
       return this.cached.stats;
     }
     const days = options.days ?? 14;
-    const { samples } = (await scanSessions({
+    // Types come from the .d.mts beside each module, so no cast is needed here.
+    const { samples } = await scanSessions({
       sessionDir: this.sessionDir,
       indexPath: this.indexPath,
-    })) as { samples: Array<Record<string, unknown>> };
-
-    // Cast at the boundary: the .mjs modules are untyped, but everything inside
-    // this method treats them as the sample shape documented there.
-    const all = samples as never[];
+    });
+    const all = samples;
     const stats: UsageStats = {
       windows: windowTotals(all, now),
       daily: dailySeries(all, days, now),
+      hours: hourBuckets(all),
+      heat: heatmap(all, 12, now),
+      perf: performance(all),
       byModel: groupBy(
         all,
         (sample: any) => sample.model,
@@ -89,15 +133,24 @@ export class UsageService {
       ),
       byProject: groupBy(all, (sample: any) => projectLabel(sample.cwd)),
       byProvider: groupBy(all, (sample: any) => sample.provider),
+      byThinking: groupBy(all, (sample: any) => sample.thinking ?? "default"),
       topSessions: groupBy(all, (sample: any) => sample.session).slice(0, 10),
       sessionLabels: {},
       scannedAt: now,
       sessionCount: new Set(samples.map((sample: any) => sample.session)).size,
+      // The badge only claims "provider-reported" when nothing was estimated.
+      costFromProvider:
+        all.length > 0 && all.every((sample: any) => sample.priced && sample.fromProvider),
     };
-    // Label each session by its file name's timestamp, which is what Pi uses.
+    // The file name is `<isoTimestamp>_<uuid>.jsonl`; the ISO half is at least
+    // readable as a date, and dropping the uuid keeps the row from wrapping.
     for (const row of stats.topSessions) {
-      const name = String(row.key).split(/[\\/]/).pop() ?? String(row.key);
-      stats.sessionLabels[row.key] = sessionTitle(undefined, name.replace(/\.jsonl$/, ""));
+      const name = (String(row.key).split(/[\\/]/).pop() ?? String(row.key)).replace(/\.jsonl$/, "");
+      const at = parseSessionStamp(name.split("_")[0]);
+      stats.sessionLabels[row.key] = sessionTitle(
+        undefined,
+        at === undefined ? name : formatSessionStamp(at),
+      );
     }
     this.cached = { at: now, stats };
     return stats;
@@ -109,4 +162,4 @@ export function shortHash(value: string): string {
   return createHash("sha1").update(value).digest("hex").slice(0, 8);
 }
 
-export { summarize };
+export { parseSessionStamp, summarize };

@@ -4,6 +4,9 @@ import {
   dailySeries,
   dayKey,
   groupBy,
+  heatmap,
+  hourBuckets,
+  performance,
   startOfLocalDay,
   startOfLocalMonth,
   startOfLocalWeek,
@@ -69,6 +72,8 @@ describe("summarize", () => {
     expect(summarize([])).toEqual({
       calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0,
       tokens: 0, cost: 0, cacheHitRate: 0, priced: false,
+      // Timing is carried so grouped rows can report their own speed.
+      durationMs: 0, timedCalls: 0, outputPerSecond: 0, averageMs: 0,
     });
   });
 });
@@ -188,5 +193,68 @@ describe("toSample", () => {
     expect(toSample({ input: 0, output: 0 }, meta)).toBeUndefined();
     expect(toSample(undefined, meta)).toBeUndefined();
     expect(toSample("nope", meta)).toBeUndefined();
+  });
+});
+describe("performance", () => {
+  /**
+   * Tokens/sec is output over total time, which is what a user waits through.
+   * Dividing by time-to-first-token would report a flattering number nobody
+   * experiences.
+   */
+  it("divides output tokens by total duration", () => {
+    const perf = performance([
+      { ...sample(), output: 100, durationMs: 1000 },
+      { ...sample(), output: 200, durationMs: 1000 },
+    ]);
+    expect(perf.outputPerSecond).toBe(150);
+    expect(perf.samples).toBe(2);
+    expect(perf.averageMs).toBe(1000);
+  });
+
+  it("ignores samples the engine did not time", () => {
+    const perf = performance([
+      { ...sample(), output: 100, durationMs: 1000 },
+      { ...sample(), output: 999 },
+    ]);
+    expect(perf.samples).toBe(1);
+    expect(perf.outputPerSecond).toBe(100);
+  });
+
+  it("reports zero rather than dividing by zero", () => {
+    expect(performance([]).outputPerSecond).toBe(0);
+    expect(performance([{ ...sample(), durationMs: 0 }]).outputPerSecond).toBe(0);
+  });
+});
+
+describe("hourBuckets", () => {
+  it("always returns 24 hours, even with no data", () => {
+    const buckets = hourBuckets([]);
+    expect(buckets).toHaveLength(24);
+    expect(buckets.every((b: any) => b.tokens === 0)).toBe(true);
+  });
+
+  it("buckets by local hour", () => {
+    const at = new Date(2026, 10, 21, 14, 30).getTime();
+    const buckets = hourBuckets([{ ...sample(), at, input: 500, output: 0, cacheRead: 0, cacheWrite: 0 }]);
+    expect(buckets[14].tokens).toBe(500);
+    expect(buckets[14].calls).toBe(1);
+    expect(buckets[13].tokens).toBe(0);
+  });
+});
+
+describe("heatmap", () => {
+  const now = new Date(2026, 10, 21, 12, 0).getTime();
+
+  it("produces a full rectangle of weeks × days", () => {
+    const cells = heatmap([], 4, now);
+    expect(cells).toHaveLength(28);
+    expect(Math.max(...cells.map((c: any) => c.column))).toBe(3);
+    expect(Math.max(...cells.map((c: any) => c.row))).toBe(6);
+  });
+
+  it("marks today with the sample data", () => {
+    const cells = heatmap([sample({ at: now, input: 100, output: 0, cacheRead: 0, cacheWrite: 0 })], 2, now);
+    const today = cells.find((c: any) => c.day === "2026-11-21");
+    expect(today?.tokens).toBe(100);
   });
 });

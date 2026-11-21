@@ -27,6 +27,7 @@ export async function scanSessionFile(file) {
   let sessionCwd;
   let provider;
   let model;
+  let thinking;
 
   let buffer = "";
   const handle = (line) => {
@@ -53,6 +54,10 @@ export async function scanSessionFile(file) {
       if (typeof entry.modelId === "string") model = entry.modelId;
       return;
     }
+    if (entry.type === "thinking_level_change") {
+      if (typeof entry.level === "string") thinking = entry.level;
+      return;
+    }
     if (entry.type !== "message") return;
 
     const message = entry.message;
@@ -66,10 +71,13 @@ export async function scanSessionFile(file) {
     // Flattened here so the aggregator never has to know about the file format.
     const sample = toSample(message.usage, {
       at,
-      provider,
-      model,
+      provider: message.provider ?? provider,
+      model: message.model ?? model,
       cwd: message.cwd ?? sessionCwd,
       session: file,
+      requestId: message.responseId,
+      thinking: message.thinkingLevel ?? thinking,
+      durationMs: typeof message.durationMs === "number" ? message.durationMs : undefined,
     });
     if (sample) samples.push(sample);
   };

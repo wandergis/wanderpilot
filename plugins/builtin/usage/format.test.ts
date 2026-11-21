@@ -39,8 +39,9 @@ describe("formatTokens", () => {
     expect(formatTokens(999)).toBe("999");
     expect(formatTokens(1234)).toBe("1.2k");
     expect(formatTokens(49_152)).toBe("49k");
-    expect(formatTokens(1_234_567)).toBe("1.2M");
-    expect(formatTokens(12_000_000)).toBe("12M");
+    expect(formatTokens(1_234_567)).toBe("1.23M");
+    expect(formatTokens(12_000_000)).toBe("12.0M");
+    expect(formatTokens(123_456_789)).toBe("123M");
   });
 
   it("handles zero and junk", () => {
