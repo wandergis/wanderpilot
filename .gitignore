@@ -25,7 +25,7 @@ packaged-diff-proof.txt
 docs/evidence/99-failure.png
 .alma-snapshots
 
-# E2E test screenshots (can be regenerated with pnpm e2e).
+# Verification scripts write screenshots here; regenerate with pnpm e2e.
 # README images live in docs/screenshots/ and are tracked.
 docs/evidence/*.png
 docs/evidence/**/*.png
