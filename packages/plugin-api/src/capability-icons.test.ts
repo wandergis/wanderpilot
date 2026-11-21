@@ -31,4 +31,20 @@ describe("capability icons", () => {
     expect(CAPABILITY_ICONS.vision.body).not.toBe(CAPABILITY_ICONS.reasoning.body);
     expect(CAPABILITY_ICONS.vision.label).not.toBe(CAPABILITY_ICONS.reasoning.label);
   });
+
+  it("normalizes every glyph to one optical size", () => {
+    // A glyph that fills less of its box (the brain) is scaled up and recentered,
+    // and its stroke width is divided by the same factor, so every mark renders
+    // at a 1.5px stroke with the same optical weight next to the model name.
+    for (const icon of Object.values(CAPABILITY_ICONS)) {
+      expect(icon.strokeWidth * icon.scale).toBeCloseTo(1.5, 5);
+      expect(icon.inkCenter).toHaveLength(2);
+    }
+  });
+
+  it("wraps only the normalized glyph in a transform group", () => {
+    expect(capabilityIconSvg("reasoning")).toContain('<g transform="translate(10 10) scale(1.24)');
+    // The picture frame already fills its box, so it keeps the plain body.
+    expect(capabilityIconSvg("vision")).not.toContain("<g transform=");
+  });
 });

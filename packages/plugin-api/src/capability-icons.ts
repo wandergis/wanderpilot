@@ -8,7 +8,10 @@ export type CapabilityIconName = "vision" | "reasoning";
 export interface CapabilityIcon {
   label: string;
   viewBox: string;
+  /** Optical normalization: the glyph is scaled and recentered before rendering. */
+  scale: number;
   strokeWidth: number;
+  inkCenter: [number, number];
   body: string;
 }
 

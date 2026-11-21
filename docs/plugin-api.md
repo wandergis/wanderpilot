@@ -1277,6 +1277,10 @@ capabilityIconSvg("reasoning", 14);
 capabilityIconSvg("telepathy"); // "" — unknown names render nothing
 ```
 
+Each glyph carries its own `scale` / `inkCenter`, so a mark that fills less of its box (the brain)
+is lifted to the same optical size as the picture frame instead of reading half a size smaller.
+`strokeWidth` is divided by that scale, so both markers render at a 1.5px stroke.
+
 Place the marks right after the model name with a 5px gap: a list row that puts them in their own
 column reads as ragged whenever only some models support a capability. Plugin UI uses
 `capabilityMarks(model, t)` from the providers editor; the renderer uses `<CapabilityMark>`.
