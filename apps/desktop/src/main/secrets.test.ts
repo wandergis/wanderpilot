@@ -1,6 +1,7 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { tempDir } from "./test-temp";
 import { createSecretStore, type SecretCipher } from "./secrets";
 
 const root = resolve(import.meta.dirname, "..", "..", "..", "..");
@@ -20,7 +21,7 @@ function fakeCipher(available = true): SecretCipher {
 }
 
 async function fixture(available = true) {
-  const temp = await mkdtemp(join(root, ".workbench", "secret-store-"));
+  const temp = await tempDir(root, "secret-store-");
   const file = join(temp, "secrets.json");
   const store = createSecretStore({ file, cipher: fakeCipher(available) });
   cleanups.push(async () => {

@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { tempDir } from "./test-temp";
 import { PluginHost, type HostServices } from "./plugin-host";
 import type {
   PluginWorker,
@@ -84,7 +85,7 @@ class FakeWorker implements PluginWorker {
 }
 
 async function fixture() {
-  const temp = await mkdtemp(join(root, ".workbench", "plugin-worker-test-"));
+  const temp = await tempDir(root, "plugin-worker-test-");
   const builtinDir = join(temp, "builtin");
   const userDir = join(temp, "user");
   await mkdir(join(builtinDir, "core"), { recursive: true });

@@ -11,7 +11,10 @@
       "electron",
       "node-pty",
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "@pierre/highlights": "0.5.1"
+    }
   },
   "scripts": {
     "dev": "pnpm build:plugins && node scripts/dev.mjs",
@@ -163,9 +166,6 @@
         "deb"
       ]
     }
-  },
-  "overrides": {
-    "@pierre/highlights": "0.5.1"
   },
   "workspaces": [
     "apps/*",

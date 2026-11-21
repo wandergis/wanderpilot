@@ -1,6 +1,7 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { tempDir } from "./test-temp";
 import { ensureMcpFileCredentialStore } from "./mcp-credentials";
 import { createSecretStore } from "./secrets";
 
@@ -12,7 +13,7 @@ afterEach(async () => {
 });
 
 async function fixture() {
-  const temp = await mkdtemp(join(root, ".workbench", "mcp-credentials-"));
+  const temp = await tempDir(root, "mcp-credentials-");
   cleanups.push(async () => {
     await rm(temp, { recursive: true, force: true });
   });

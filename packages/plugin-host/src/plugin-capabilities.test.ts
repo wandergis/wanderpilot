@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { tempDir } from "./test-temp";
 import { PluginHost, type HostServices } from "./plugin-host";
 
 const root = resolve(import.meta.dirname, "..", "..", "..");
@@ -11,7 +12,7 @@ afterEach(async () => {
 });
 
 async function setup() {
-  const temp = await mkdtemp(join(root, ".workbench", "plugin-capabilities-"));
+  const temp = await tempDir(root, "plugin-capabilities-");
   const builtinDir = join(temp, "builtin");
   const userDir = join(temp, "user");
   const pluginDir = join(builtinDir, "lazy");
@@ -118,7 +119,7 @@ describe("plugin activation events", () => {
   });
 
   it("activates a workspaceContains plugin when the workspace matches", async () => {
-    const temp = await mkdtemp(join(root, ".workbench", "plugin-workspace-"));
+    const temp = await tempDir(root, "plugin-workspace-");
     await writeFile(join(temp, "trigger.txt"), "go\n");
     const builtinDir = join(temp, "builtin");
     const pluginDir = join(builtinDir, "ws");
@@ -203,7 +204,7 @@ async function hostWith(
   plugins: Array<{ dir: string; manifest: Record<string, unknown>; main: string }>,
   options: { appVersion?: string } = {},
 ) {
-  const temp = await mkdtemp(join(root, ".workbench", "plugin-contract-"));
+  const temp = await tempDir(root, "plugin-contract-");
   const builtinDir = join(temp, "builtin");
   for (const plugin of plugins) {
     const dir = join(builtinDir, plugin.dir);

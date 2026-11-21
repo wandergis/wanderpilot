@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { tempDir } from "./test-temp";
 import { DEFAULT_THEME_ID, EMERGENCY_THEME, THEME_TOKENS } from "@wanderpilot/plugin-api";
 import { PluginHost } from "./plugin-host";
 import { ThemeRegistry, defaultTheme } from "./theme-registry";
@@ -211,7 +212,7 @@ export function activate(ctx) {
 }
 
 beforeEach(async () => {
-  temp = await mkdtemp(join(root, ".workbench", "host-test-"));
+  temp = await tempDir(root, "host-test-");
   toasts = [];
   overlays = [];
   promptLog = [];
