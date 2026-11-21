@@ -361,3 +361,99 @@ export function heatmap(samples, weeks = 12, now = Date.now()) {
   }
   return cells;
 }
+
+/**
+ * The time ranges the page offers.
+ *
+ * Defined once because every part of the page has to agree: the headline
+ * numbers, the chart's bucket width and the heatmap all answer "in this
+ * range", and a range that only some of them honoured would make the numbers
+ * contradict each other on screen.
+ *
+ * `hours` is what decides the bucket width: a single day is shown by hour, a
+ * month by day. That choice is what makes the chart readable at every range —
+ * 24 buckets for 24 hours, 30 for 30 days, and never 720 bars.
+ */
+export const RANGES = [
+  { id: "today", hours: 24, bucket: "hour", labelKey: "usage.range.today" },
+  { id: "24h", hours: 24, bucket: "hour", labelKey: "usage.range.24h" },
+  { id: "7d", hours: 24 * 7, bucket: "day", labelKey: "usage.range.7d" },
+  { id: "30d", hours: 24 * 30, bucket: "day", labelKey: "usage.range.30d" },
+  { id: "all", hours: 0, bucket: "day", labelKey: "usage.range.all" },
+];
+
+export function findRange(id) {
+  return RANGES.find((range) => range.id === id) ?? RANGES[2];
+}
+
+/**
+ * Narrows samples to a range.
+ *
+ * `today` starts at local midnight while `24h` is a rolling window, so the two
+ * genuinely differ in the morning: "today" answers "what have I spent today",
+ * "24h" answers "in the last day". Treating them as synonyms would make one of
+ * the two buttons lie.
+ */
+export function withinRange(samples, rangeId, now = Date.now()) {
+  const range = findRange(rangeId);
+  if (range.hours === 0) {
+    return { samples, bucket: range.bucket, from: undefined };
+  }
+  const from =
+    range.id === "today" ? startOfLocalDay(now) : now - range.hours * 60 * 60 * 1000;
+  return {
+    samples: samples.filter((sample) => sample.at >= from),
+    bucket: range.bucket,
+    from,
+  };
+}
+
+/**
+ * Buckets samples for the chart at the range's own granularity.
+ *
+ * Every bucket in the window is present even when empty, so the x axis keeps a
+ * stable width: a chart that only draws the hours that had traffic puts 09:00
+ * next to 16:00 and misreads as continuous activity.
+ */
+export function chartBuckets(samples, rangeId, now = Date.now()) {
+  const range = findRange(rangeId);
+  if (range.bucket === "hour") {
+    const isToday = rangeId === "today";
+    const end = now;
+    const start = isToday ? startOfLocalDay(now) : now - 24 * 60 * 60 * 1000;
+    // Bucket by local hour for "today" (the axis reads 00:00..23:00) and by
+    // rolling hour for "24h" (the axis reads -24h..now).
+    const slots = [];
+    if (isToday) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        slots.push({ key: String(hour).padStart(2, "0") + ":00", from: startOfLocalDay(now) + hour * 3600_000, to: startOfLocalDay(now) + (hour + 1) * 3600_000 });
+      }
+    } else {
+      const startOfHour = Math.floor(now / 3600_000) * 3600_000;
+      for (let offset = 23; offset >= 0; offset -= 1) {
+        const at = startOfHour - offset * 3600_000;
+        const date = new Date(at);
+        slots.push({
+          key: `${String(date.getHours()).padStart(2, "0")}:00`,
+          from: at,
+          to: at + 3600_000,
+        });
+      }
+    }
+    void end;
+    return slots.map((slot) => {
+      const inSlot = samples.filter((sample) => sample.at >= slot.from && sample.at < slot.to);
+      const total = summarize(inSlot);
+      return { label: slot.key, tokens: total.tokens, cost: total.cost, calls: total.calls };
+    });
+  }
+
+  const days = range.hours === 0 ? 365 : Math.round(range.hours / 24);
+  return dailySeries(samples, days, now).map((day) => ({
+    label: day.day.slice(5),
+    day: day.day,
+    tokens: day.tokens,
+    cost: day.cost,
+    calls: day.calls,
+  }));
+}

@@ -1,13 +1,16 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import {
+  chartBuckets,
   dailySeries,
+  findRange,
   groupBy,
   heatmap,
   hourBuckets,
   performance,
   summarize,
   windowTotals,
+  withinRange,
 } from "../../../../plugins/builtin/usage/usage-aggregate.mjs";
 import { scanSessions } from "../../../../plugins/builtin/usage/usage-scan.mjs";
 
@@ -21,6 +24,11 @@ import { scanSessions } from "../../../../plugins/builtin/usage/usage-scan.mjs";
  */
 
 export interface UsageStats {
+  /** The range every number on this page was computed over. */
+  range: string;
+  /** Bucket width that range implies ("hour" or "day"). */
+  bucket: string;
+  chart: ReturnType<typeof chartBuckets>;
   windows: ReturnType<typeof windowTotals>;
   daily: ReturnType<typeof dailySeries>;
   hours: ReturnType<typeof hourBuckets>;
@@ -93,7 +101,7 @@ function sessionTitle(firstUserText: string | undefined, fallback: string): stri
 export class UsageService {
   private readonly sessionDir: string;
   private readonly indexPath: string;
-  private cached: { at: number; stats: UsageStats } | undefined;
+  private cached: { at: number; range: string; stats: UsageStats } | undefined;
   /** Reuse for a few seconds: the page repaints on every snapshot tick. */
   private readonly ttlMs = 5000;
 
@@ -108,39 +116,57 @@ export class UsageService {
     this.cached = undefined;
   }
 
-  async stats(options: { days?: number; force?: boolean } = {}): Promise<UsageStats> {
+  async stats(options: { range?: string; force?: boolean } = {}): Promise<UsageStats> {
     const now = Date.now();
-    if (!options.force && this.cached && now - this.cached.at < this.ttlMs) {
+    const rangeId = options.range ?? "7d";
+    // The cache is keyed by range: switching from 7d to 30d must not serve the
+    // previous window's numbers for a few seconds.
+    if (
+      !options.force &&
+      this.cached &&
+      this.cached.range === rangeId &&
+      now - this.cached.at < this.ttlMs
+    ) {
       return this.cached.stats;
     }
-    const days = options.days ?? 14;
+    const days = findRange(rangeId).hours === 0 ? 365 : Math.round(findRange(rangeId).hours / 24);
     // Types come from the .d.mts beside each module, so no cast is needed here.
     const { samples } = await scanSessions({
       sessionDir: this.sessionDir,
       indexPath: this.indexPath,
     });
     const all = samples;
+    // Everything below is computed over the selected range; the heatmap is the
+    // exception and always shows a year, because its job is to show the
+    // pattern across months rather than to restate the range.
+    const scoped = withinRange(all, rangeId, now);
+    const inRange = scoped.samples as typeof all;
     const stats: UsageStats = {
-      windows: windowTotals(all, now),
-      daily: dailySeries(all, days, now),
-      hours: hourBuckets(all),
-      heat: heatmap(all, 12, now),
-      perf: performance(all),
+      range: rangeId,
+      bucket: scoped.bucket,
+      chart: chartBuckets(inRange, rangeId, now),
+      windows: windowTotals(inRange, now),
+      daily: dailySeries(inRange, days, now),
+      hours: hourBuckets(inRange),
+      heat: heatmap(all, 53, now),
+      perf: performance(inRange),
       byModel: groupBy(
-        all,
+        inRange,
         (sample: any) => sample.model,
         (sample: any) => sample.provider,
       ),
-      byProject: groupBy(all, (sample: any) => projectLabel(sample.cwd)),
-      byProvider: groupBy(all, (sample: any) => sample.provider),
-      byThinking: groupBy(all, (sample: any) => sample.thinking ?? "default"),
+      byProject: groupBy(inRange, (sample: any) => projectLabel(sample.cwd)),
+      byProvider: groupBy(inRange, (sample: any) => sample.provider),
+      byThinking: groupBy(inRange, (sample: any) => sample.thinking ?? "default"),
+      // Session rows name the file, which is not a sample field, so they are
+      // grouped from the same scoped list.
       topSessions: groupBy(all, (sample: any) => sample.session).slice(0, 10),
       sessionLabels: {},
       scannedAt: now,
       sessionCount: new Set(samples.map((sample: any) => sample.session)).size,
       // The badge only claims "provider-reported" when nothing was estimated.
       costFromProvider:
-        all.length > 0 && all.every((sample: any) => sample.priced && sample.fromProvider),
+        inRange.length > 0 && inRange.every((sample: any) => sample.priced && sample.fromProvider),
     };
     // The file name is `<isoTimestamp>_<uuid>.jsonl`; the ISO half is at least
     // readable as a date, and dropping the uuid keeps the row from wrapping.
@@ -152,7 +178,7 @@ export class UsageService {
         at === undefined ? name : formatSessionStamp(at),
       );
     }
-    this.cached = { at: now, stats };
+    this.cached = { at: now, range: rangeId, stats };
     return stats;
   }
 }

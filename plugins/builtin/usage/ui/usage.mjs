@@ -4,30 +4,27 @@ import LOCALES from "./locales.mjs";
 /**
  * The usage page.
  *
- * Laid out as one long sheet rather than a dialog: five headline numbers, a
- * chart with switchable metrics, a per-model speed table, a year of daily
- * activity, and the request log. A dialog made every one of those scroll
- * separately and hid the numbers that matter at a glance.
+ * One dense sheet, not a dialog: a range strip, five headline numbers, a chart
+ * whose bucket width follows the range, breakdown tables, a year of activity,
+ * and the most expensive sessions. Everything above the tables is sized so a
+ * 13" window shows the numbers and the chart without scrolling.
  */
 
 const CURRENCY = "$";
 
-/**
- * Money, at a precision that matches its size.
- *
- * Sub-cent amounts keep four decimals: on a cheap model every row would
- * otherwise read the same and the table would stop ranking anything.
- */
+/** Money at a precision that matches its size. */
 export function formatCost(value) {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return `${CURRENCY}0`;
+  // Sub-cent amounts keep four decimals: on a cheap model every row would
+  // otherwise read the same and the table would stop ranking anything.
   if (n < 0.01) return `${CURRENCY}${n < 0.0001 ? n.toExponential(1) : n.toFixed(4)}`;
   if (n < 10) return `${CURRENCY}${n.toFixed(2)}`;
   if (n < 1000) return `${CURRENCY}${n.toFixed(n < 100 ? 2 : 0)}`;
   return `${CURRENCY}${(n / 1000).toFixed(1)}k`;
 }
 
-/** Tokens read better as 132M than as 132,456,789. */
+/** Tokens read better as 162M than as 162,456,789. */
 export function formatTokens(value) {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return "0";
@@ -43,7 +40,7 @@ export function formatTokens(value) {
   return String(Math.round(n));
 }
 
-/** Seconds, with one decimal below ten (a 3.6s turn is meaningfully not 4s). */
+/** Seconds, one decimal below ten so a 3.6s turn is not rounded to 4s. */
 export function formatSeconds(ms) {
   const n = Number(ms);
   if (!Number.isFinite(n) || n < 0) return "—";
@@ -60,9 +57,8 @@ const escapeHtml = (value) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-// --- pieces ---------------------------------------------------------------
+// --- headline strip -------------------------------------------------------
 
-/** One headline number. `tone` colours the value, matching the reference. */
 function metric({ label, value, tone, detail }) {
   return `<div class="u-metric">
     <div class="u-metric-label">${escapeHtml(label)}</div>
@@ -71,45 +67,58 @@ function metric({ label, value, tone, detail }) {
   </div>`;
 }
 
+// --- chart ----------------------------------------------------------------
+
 /**
- * The chart.
+ * Bars for the selected range.
  *
- * Bars, not a line: most hours are empty, and a line would imply continuity
- * between them that the data does not have. Each bar carries its own tooltip so
- * the exact figure is reachable without a legend.
+ * Every bucket in the window is present even when empty: a chart that only
+ * draws hours with traffic puts 09:00 next to 16:00 and reads as continuous
+ * activity. The x labels are thinned to fit rather than rotated.
  */
-function chart(buckets, metricKey, t, axis = "hour") {
-  const values = buckets.map((bucket) => bucket[metricKey]);
+function chart(buckets, metricKey, t, bucket) {
+  const values = buckets.map((item) => item[metricKey] ?? 0);
   const peak = Math.max(...values, 0);
   const bars = buckets
-    .map((bucket, index) => {
+    .map((item, index) => {
       const value = values[index];
       const height = peak > 0 && value > 0 ? Math.max(2, (value / peak) * 100) : 0;
-      const label =
+      const detail =
         metricKey === "cost"
-          ? formatCost(bucket.cost)
+          ? formatCost(item.cost)
           : metricKey === "calls"
-            ? t("usage.callsN", { count: bucket.calls })
-            : formatTokens(bucket.tokens);
-      const at = axis === "hour" ? `${String(bucket.hour).padStart(2, "0")}:00` : bucket.day;
-      return `<span class="u-bar" style="height:${height}%" title="${escapeHtml(`${at} · ${label}`)}"></span>`;
+            ? t("usage.callsN", { count: item.calls })
+            : `${formatTokens(item.tokens)} ${t("usage.tokens")}`;
+      return `<span class="u-bar${value > 0 ? " has" : ""}" style="height:${height}%" title="${escapeHtml(
+        `${item.day ?? item.label} · ${detail}`,
+      )}"></span>`;
     })
     .join("");
-  return `<div class="u-chart-body"><div class="u-chart-y">
-      <span>${escapeHtml(formatTokens(peak))}</span><span>0</span>
-    </div><div class="u-bars">${bars}</div></div>
-    <div class="u-chart-x">${
-      axis === "hour"
-        ? buckets
-            .filter((_, index) => index % 4 === 0)
-            .map((bucket) => `<span>${String(bucket.hour).padStart(2, "0")}:00</span>`)
-            .join("")
-        : `<span>${escapeHtml(buckets[0]?.day ?? "")}</span><span>${escapeHtml(buckets.at(-1)?.day ?? "")}</span>`
-    }</div>`;
+
+  // Show at most eight x labels: enough to orient, few enough to stay readable
+  // in a 700px chart.
+  const every = Math.max(1, Math.ceil(buckets.length / 8));
+  const axis = buckets
+    .filter((_, index) => index % every === 0)
+    .map((item) => `<span>${escapeHtml(item.label ?? item.day ?? "")}</span>`)
+    .join("");
+
+  return `<div class="u-chart-body">
+      <div class="u-chart-y"><span>${escapeHtml(formatTokens(peak))}</span><span>0</span></div>
+      <div class="u-bars">${bars}</div>
+    </div>
+    <div class="u-chart-x" data-bucket="${escapeHtml(bucket)}">${axis}</div>`;
 }
 
-/** Breakdown table. The cache column disappears when nobody reports cache reads. */
-function table({ title, rows, t, label, note }) {
+// --- tables ---------------------------------------------------------------
+
+/**
+ * A breakdown table.
+ *
+ * The cache column disappears when nobody reports cache reads: a column of
+ * zeroes reads as "caching is broken" rather than "not offered here".
+ */
+function table({ title, rows, t, label, note, showSpeed = true }) {
   if (!rows.length) return "";
   const showCache = rows.some((row) => row.cacheHitRate > 0);
   return `<section class="u-section">
@@ -123,7 +132,7 @@ function table({ title, rows, t, label, note }) {
         <th class="num">${escapeHtml(t("usage.col.calls"))}</th>
         <th class="num">${escapeHtml(t("usage.col.tokens"))}</th>
         ${showCache ? `<th class="num">${escapeHtml(t("usage.col.cache"))}</th>` : ""}
-        <th class="num">${escapeHtml(t("usage.col.speed"))}</th>
+        ${showSpeed ? `<th class="num">${escapeHtml(t("usage.col.speed"))}</th>` : ""}
         <th class="num">${escapeHtml(t("usage.col.cost"))}</th>
       </tr></thead>
       <tbody>${rows
@@ -141,7 +150,7 @@ function table({ title, rows, t, label, note }) {
               }</td>`
             : ""
         }
-        <td class="num">${row.outputPerSecond > 0 ? `${row.outputPerSecond} tok/s` : "—"}</td>
+        ${showSpeed ? `<td class="num">${row.outputPerSecond > 0 ? `${row.outputPerSecond}` : "—"}</td>` : ""}
         <td class="num">${formatCost(row.cost)}</td>
       </tr>`,
         )
@@ -151,11 +160,56 @@ function table({ title, rows, t, label, note }) {
 }
 
 /**
- * The 12-week heatmap.
+ * Model speed, sorted by throughput.
  *
- * Level 0..4 rather than a continuous ramp: the eye reads five buckets, and the
- * question it answers ("which days did I work hard") does not need finer
- * resolution.
+ * Worth its own table rather than a column in the breakdown: speed is the
+ * thing you shop a cheap model on, and sorting the money table by speed would
+ * hide which one actually costs more.
+ */
+function speedTable(rows, t) {
+  const usable = rows.filter((row) => row.outputPerSecond > 0);
+  if (!usable.length) return "";
+  const sorted = [...usable].sort((a, b) => b.outputPerSecond - a.outputPerSecond);
+  return `<section class="u-section">
+    <div class="u-section-head">
+      <h3>${escapeHtml(t("usage.speedTitle"))}</h3>
+      <span class="u-section-note">${escapeHtml(t("usage.speedNote"))}</span>
+    </div>
+    <table class="u-table">
+      <thead><tr>
+        <th>${escapeHtml(t("usage.col.name"))}</th>
+        <th class="num">${escapeHtml(t("usage.col.speed"))} <span class="u-unit">tok/s</span></th>
+        <th class="num">${escapeHtml(t("usage.col.latency"))}</th>
+        <th class="num">${escapeHtml(t("usage.col.calls"))}</th>
+        <th class="num">${escapeHtml(t("usage.col.cost"))}</th>
+      </tr></thead>
+      <tbody>${sorted
+        .map(
+          (row) => `<tr>
+        <td><span class="u-name">${escapeHtml(row.key)}</span>${
+          row.sub ? `<span class="u-sub">${escapeHtml(row.sub)}</span>` : ""
+        }</td>
+        <td class="num good">${row.outputPerSecond}</td>
+        <td class="num">${formatSeconds(row.averageMs)}</td>
+        <td class="num">${row.calls}</td>
+        <td class="num">${formatCost(row.cost)}</td>
+      </tr>`,
+        )
+        .join("")}</tbody>
+    </table>
+  </section>`;
+}
+
+// --- heatmap --------------------------------------------------------------
+
+/**
+ * A year of daily activity, GitHub-style: seven rows (Mon..Sun) and one column
+ * per week.
+ *
+ * Cells are square by construction — the grid's row height is also its column
+ * width — because a stretched heatmap stops reading as a calendar. Month
+ * labels sit above the columns they start, and the scale legend explains the
+ * five levels.
  */
 function heatmapGrid(cells, t) {
   const peak = Math.max(...cells.map((cell) => cell.tokens), 0);
@@ -168,15 +222,53 @@ function heatmapGrid(cells, t) {
     return 1;
   };
   const columns = Math.max(...cells.map((cell) => cell.column), 0) + 1;
-  return `<div class="u-heat" style="grid-template-columns:repeat(${columns}, 1fr)">
-    ${cells
-      .map(
-        (cell) =>
-          `<span class="u-cell l${level(cell.tokens)}" style="grid-column:${cell.column + 1};grid-row:${cell.row + 1}" title="${escapeHtml(
-            `${cell.day} · ${formatTokens(cell.tokens)} ${t("usage.tokens")} · ${formatCost(cell.cost)}`,
-          )}"></span>`,
-      )
-      .join("")}
+
+  // Month labels: the first column whose Monday falls in a new month.
+  const monthDays = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const labels = [];
+  let lastMonth = -1;
+  for (let column = 0; column < columns; column += 1) {
+    const cell = cells.find((item) => item.column === column && item.row === 0);
+    if (!cell) continue;
+    const month = new Date(`${cell.day}T12:00:00`).getMonth();
+    if (month !== lastMonth) {
+      labels.push({ column, month });
+      lastMonth = month;
+    }
+  }
+
+  return `<div class="u-heat-wrap">
+    <div class="u-heat-months" style="grid-template-columns:repeat(${columns}, var(--cell))">
+      ${labels
+        .map(
+          (label) =>
+            `<span style="grid-column:${label.column + 1}">${escapeHtml(
+              t(`usage.month.${monthDays[label.month]}`),
+            )}</span>`,
+        )
+        .join("")}
+    </div>
+    <div class="u-heat-body">
+      <div class="u-heat-days">
+        <span>${escapeHtml(t("usage.day.mon"))}</span><span></span>
+        <span>${escapeHtml(t("usage.day.wed"))}</span><span></span>
+        <span>${escapeHtml(t("usage.day.fri"))}</span><span></span>
+        <span>${escapeHtml(t("usage.day.sun"))}</span>
+      </div>
+      <div class="u-heat" style="grid-template-columns:repeat(${columns}, var(--cell))">
+        ${cells
+          .map(
+            (cell) =>
+              `<span class="u-cell l${level(cell.tokens)}" style="grid-column:${cell.column + 1};grid-row:${cell.row + 1}" title="${escapeHtml(
+                `${cell.day} · ${formatTokens(cell.tokens)} ${t("usage.tokens")} · ${formatCost(cell.cost)}`,
+              )}"></span>`,
+          )
+          .join("")}
+      </div>
+    </div>
+    <div class="u-heat-legend"><span>${escapeHtml(t("usage.less"))}</span>
+      <i class="u-cell l0"></i><i class="u-cell l1"></i><i class="u-cell l2"></i><i class="u-cell l3"></i><i class="u-cell l4"></i>
+      <span>${escapeHtml(t("usage.more"))}</span></div>
   </div>`;
 }
 
@@ -186,82 +278,90 @@ export const USAGE_CSS = `
 ${PAGE_CSS}
 [data-pw-ui="usage"] .u-body {
   flex:1; min-height:0; overflow:auto;
-  padding:16px 26px 48px;
-  display:flex; flex-direction:column; gap:16px;
+  padding:12px 20px 32px;
+  display:flex; flex-direction:column; gap:10px;
 }
 /* A column flex container shrinks its children to fit; these blocks have a
    natural height and must not be squashed to a couple of pixels. */
 [data-pw-ui="usage"] .u-body > * { flex:none; }
 
-/* Headline strip: five numbers, one row, divided by rules. */
-.u-metrics { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); overflow:hidden; }
-@media (max-width: 980px) { .u-metrics { grid-template-columns:repeat(3, minmax(0,1fr)); } }
-.u-metric { padding:13px 16px; border-right:1px solid var(--color-border); min-width:0; }
+/* Range strip. */
+.u-ranges { display:flex; align-items:center; gap:2px; padding:2px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-panel); align-self:flex-start; }
+.u-range { padding:4px 11px; border:0; border-radius:6px; background:transparent; color:var(--color-text-muted); font:500 11.5px var(--font-ui); cursor:pointer; white-space:nowrap; }
+.u-range:hover { color:var(--color-text); }
+.u-range.on { background:var(--color-accent); color:var(--color-accent-contrast); font-weight:600; }
+
+/* Headline numbers: five, one row, hairline dividers. */
+.u-metrics { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); border:1px solid var(--color-border); border-radius:9px; background:var(--color-panel); overflow:hidden; }
+@media (max-width: 900px) { .u-metrics { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+.u-metric { padding:9px 13px; border-right:1px solid var(--color-border); min-width:0; }
 .u-metric:last-child { border-right:0; }
-.u-metric-label { font:600 9.5px var(--font-ui); letter-spacing:.12em; text-transform:uppercase; color:var(--color-text-dim); }
-.u-metric-value { margin-top:5px; font:600 24px/1.1 var(--font-ui); letter-spacing:-.025em; color:var(--color-text); font-variant-numeric:tabular-nums; }
+.u-metric-label { font:600 9px var(--font-ui); letter-spacing:.12em; text-transform:uppercase; color:var(--color-text-dim); }
+.u-metric-value { margin-top:3px; font:600 21px/1.1 var(--font-ui); letter-spacing:-.025em; color:var(--color-text); font-variant-numeric:tabular-nums; }
 .u-metric-value.good { color:var(--color-success, #1a7f37); }
 .u-metric-value.warn { color:var(--color-warning, #9a6700); }
-.u-metric-detail { margin-top:5px; font:400 10.5px/1.5 var(--font-ui); color:var(--color-text-muted); }
-.u-metric-detail b { font-weight:600; color:var(--color-text); }
+.u-metric-detail { margin-top:3px; font:400 10px/1.45 var(--font-ui); color:var(--color-text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.u-meter { display:block; height:3px; border-radius:2px; background:color-mix(in srgb, var(--color-border) 60%, transparent); overflow:hidden; }
+.u-meter i { display:block; height:100%; border-radius:2px; background:var(--color-success, #1a7f37); }
 
-/* Chart card. */
-.u-card { border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); padding:14px 16px 10px; }
-.u-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
-.u-tabs { display:inline-flex; gap:2px; padding:2px; border-radius:7px; background:var(--color-code-bg); }
-.u-tab { padding:4px 10px; border:0; border-radius:5px; background:transparent; color:var(--color-text-muted); font:500 11px var(--font-ui); cursor:pointer; }
+/* Cards + chart. */
+.u-card { border:1px solid var(--color-border); border-radius:9px; background:var(--color-panel); padding:10px 13px 8px; }
+.u-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+.u-tabs { display:inline-flex; gap:2px; padding:2px; border-radius:6px; background:var(--color-code-bg); }
+.u-tab { padding:3px 9px; border:0; border-radius:4px; background:transparent; color:var(--color-text-muted); font:500 10.5px var(--font-ui); cursor:pointer; }
 .u-tab:hover { color:var(--color-text); }
 .u-tab.on { background:var(--color-panel-raised); color:var(--color-text); box-shadow:0 1px 2px var(--color-shadow); }
-.u-chart-body { display:flex; gap:10px; height:180px; }
-.u-chart-y { display:flex; flex-direction:column; justify-content:space-between; font:400 9.5px var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:32px; }
-.u-bars { flex:1; display:flex; align-items:flex-end; gap:2px; border-bottom:1px solid var(--color-border); }
-.u-bar { flex:1; min-height:1px; border-radius:2px 2px 0 0; background:var(--color-accent); opacity:.5; transition:opacity .12s ease; }
+.u-chart-body { display:flex; gap:8px; height:132px; }
+.u-chart-y { display:flex; flex-direction:column; justify-content:space-between; font:400 9px var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:30px; }
+.u-bars { flex:1; display:flex; align-items:flex-end; gap:1px; border-bottom:1px solid var(--color-border); }
+.u-bar { flex:1; min-height:1px; border-radius:1px 1px 0 0; background:color-mix(in srgb, var(--color-border) 70%, transparent); transition:opacity .12s ease; }
+.u-bar.has { background:var(--color-accent); opacity:.62; }
 .u-bar:hover { opacity:1; }
-.u-chart-x { display:flex; justify-content:space-between; margin:5px 0 0 42px; font:400 9.5px var(--font-ui); color:var(--color-text-dim); }
+.u-chart-x { display:flex; justify-content:space-between; margin:4px 0 0 38px; font:400 9px var(--font-ui); color:var(--color-text-dim); }
 
 /* Tables. */
-.u-section { border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); padding:13px 16px 6px; }
-.u-section-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:9px; }
-.u-section-head h3 { margin:0; font:600 12.5px var(--font-ui); color:var(--color-text); }
-.u-section-note { font:400 10.5px var(--font-ui); color:var(--color-text-dim); }
-.u-table { width:100%; border-collapse:collapse; font:400 11.5px var(--font-ui); }
-.u-table th { padding:0 10px 7px 0; text-align:left; font:600 9.5px var(--font-ui); letter-spacing:.1em; text-transform:uppercase; color:var(--color-text-dim); border-bottom:1px solid var(--color-border); }
-.u-table td { padding:7px 10px 7px 0; border-bottom:1px solid color-mix(in srgb, var(--color-border) 50%, transparent); color:var(--color-text); }
+.u-section { border:1px solid var(--color-border); border-radius:9px; background:var(--color-panel); padding:10px 13px 4px; }
+.u-section-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:6px; }
+.u-section-head h3 { margin:0; font:600 11.5px var(--font-ui); color:var(--color-text); }
+.u-section-note { font:400 10px var(--font-ui); color:var(--color-text-dim); }
+.u-unit { font-weight:400; letter-spacing:0; text-transform:none; opacity:.7; }
+.u-table { width:100%; border-collapse:collapse; font:400 11px var(--font-ui); }
+.u-table th { padding:0 9px 5px 0; text-align:left; font:600 9px var(--font-ui); letter-spacing:.1em; text-transform:uppercase; color:var(--color-text-dim); border-bottom:1px solid var(--color-border); }
+.u-table td { padding:5px 9px 5px 0; border-bottom:1px solid color-mix(in srgb, var(--color-border) 45%, transparent); color:var(--color-text); }
 .u-table tr:last-child td { border-bottom:0; }
 .u-table .num { text-align:right; padding-right:0; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .u-table td.num.good { color:var(--color-success, #1a7f37); }
 .u-table td.num.meh { color:var(--color-warning, #9a6700); }
 .u-name { font-weight:500; overflow-wrap:anywhere; }
-.u-sub { display:block; margin-top:1px; font-size:10px; color:var(--color-text-muted); }
+.u-sub { display:block; margin-top:1px; font-size:9.5px; color:var(--color-text-muted); }
 
-/* Heatmap. */
-.u-heat { display:grid; grid-template-rows:repeat(7, 11px); gap:2px; }
-.u-cell { border-radius:2px; background:color-mix(in srgb, var(--color-border) 55%, transparent); }
+/* Heatmap: --cell drives both row height and column width, so cells stay square. */
+.u-heat-wrap { --cell:10px; display:flex; flex-direction:column; gap:3px; }
+.u-heat-months { display:grid; gap:2px; font:400 9px var(--font-ui); color:var(--color-text-dim); }
+.u-heat-body { display:flex; gap:5px; }
+.u-heat-days { display:flex; flex-direction:column; gap:2px; font:400 8.5px/var(--cell) var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:22px; }
+.u-heat { display:grid; grid-template-rows:repeat(7, var(--cell)); gap:2px; }
+.u-cell { width:var(--cell); height:var(--cell); border-radius:2px; background:color-mix(in srgb, var(--color-border) 50%, transparent); }
 .u-cell.l1 { background:color-mix(in srgb, var(--color-accent) 22%, transparent); }
 .u-cell.l2 { background:color-mix(in srgb, var(--color-accent) 42%, transparent); }
 .u-cell.l3 { background:color-mix(in srgb, var(--color-accent) 66%, transparent); }
 .u-cell.l4 { background:var(--color-accent); }
+.u-heat-legend { display:flex; align-items:center; gap:2px; justify-content:flex-end; font:400 9px var(--font-ui); color:var(--color-text-dim); }
+.u-heat-legend i { display:inline-block; }
 
 .u-empty { padding:40px 0; text-align:center; font:400 12px var(--font-ui); color:var(--color-text-muted); }
-.u-warn { padding:9px 12px; border:1px solid var(--color-border-strong); border-radius:8px; font:400 11.5px/1.5 var(--font-ui); color:var(--color-text-muted); background:var(--color-panel); }
 `;
 
 // --- page -----------------------------------------------------------------
 
 function renderBody(stats, t, view) {
   if (!stats) return `<div class="u-empty">${escapeHtml(t("usage.loading"))}</div>`;
-  const { windows, daily, hours, heat, perf, byModel, byProvider, byProject, byThinking, topSessions } = stats;
+  const { windows, chart: buckets, heat, perf, byModel, byProvider, byProject, byThinking, topSessions, bucket } =
+    stats;
   if (!windows.all.calls) return `<div class="u-empty">${escapeHtml(t("usage.empty"))}</div>`;
 
+  const metricName = view.split(":")[1] ?? "tokens";
   const total = windows.all;
-  const detail = (value) => `<b>${escapeHtml(formatTokens(value))}</b> ${escapeHtml(t("usage.tokens"))}`;
-  // `view` is "<axis>:<metric>", so the chart can be asked for days or hours
-  // without a second control. Days are the default: a 14-day page with one
-  // day of history still shows a readable axis, where 24 hours shows a single
-  // bar and looks broken.
-  const [axis, metricName] = view.includes(":") ? view.split(":") : ["day", "tokens"];
-  const metricKey = metricName === "calls" ? "calls" : metricName === "cost" ? "cost" : "tokens";
-  const chartBuckets = axis === "hour" ? hours : daily.map((day) => ({ day: day.day, tokens: day.tokens, cost: day.cost, calls: day.calls ?? 0 }));
 
   return `
     <div class="u-metrics">
@@ -304,27 +404,16 @@ function renderBody(stats, t, view) {
             )
             .join("")}
         </div>
-        <div class="u-tabs" role="tablist">
-          ${["day", "hour"]
-            .map(
-              (key) =>
-                `<button class="u-tab${axis === key ? " on" : ""}" type="button" role="tab" aria-selected="${axis === key}" data-axis="${key}">${escapeHtml(t(`usage.axis.${key}`))}</button>`,
-            )
-            .join("")}
-        </div>
+        <span class="u-section-note">${escapeHtml(t(`usage.bucket.${bucket}`))}</span>
       </div>
-      ${chart(chartBuckets, metricKey, t, axis)}
+      ${chart(buckets, metricName, t, bucket)}
     </section>
 
-    ${table({ title: t("usage.byModel"), rows: byModel, t })}
-    ${table({ title: t("usage.byProvider"), rows: byProvider, t })}
-    ${table({
-      title: t("usage.byProject"),
-      rows: byProject,
-      t,
-      note: t("usage.projectNote"),
-    })}
-    ${table({ title: t("usage.byThinking"), rows: byThinking, t })}
+    ${speedTable(byModel, t)}
+    ${table({ title: t("usage.byModel"), rows: byModel, t, showSpeed: false })}
+    ${table({ title: t("usage.byProvider"), rows: byProvider, t, showSpeed: false })}
+    ${table({ title: t("usage.byProject"), rows: byProject, t, note: t("usage.projectNote"), showSpeed: false })}
+    ${table({ title: t("usage.byThinking"), rows: byThinking, t, showSpeed: false })}
 
     <section class="u-card">
       <div class="u-card-head">
@@ -339,12 +428,12 @@ function renderBody(stats, t, view) {
       rows: topSessions,
       t,
       label: (row) => stats.sessionLabels?.[row.key] ?? String(row.key).split(/[\\/]/).pop(),
+      showSpeed: false,
     })}
 
-    <p class="u-section-note">
-      ${escapeHtml(t("usage.note"))}
-      ${stats.costFromProvider ? "" : ` ${escapeHtml(t("usage.unpriced"))}`}
-    </p>
+    <p class="u-section-note">${escapeHtml(t("usage.note"))}${
+      stats.costFromProvider ? "" : ` ${escapeHtml(t("usage.unpriced"))}`
+    }</p>
   `;
 }
 
@@ -352,6 +441,7 @@ export async function mount(root, api) {
   const t = api.i18n.scope(LOCALES);
   root.dataset.pwUi = "usage";
   let view = "day:tokens";
+  let range = "7d";
   let cached;
 
   root.innerHTML = `
@@ -359,34 +449,43 @@ export async function mount(root, api) {
     <div class="pw-page">
       ${pageHeader({
         title: t("usage.title"),
-        // Two short lines beat one that wraps on its own: the header measure is
-        // 74ch and this sentence is longer than that.
         subtitle: t("usage.subtitleShort"),
         closeLabel: t("usage.close"),
         actions: `<button class="pw-btn" type="button" data-action="refresh">${escapeHtml(t("usage.refresh"))}</button>`,
       })}
-      <div class="u-body" data-role="body"><div class="u-empty">${escapeHtml(t("usage.loading"))}</div></div>
+      <div class="u-body" data-role="body"></div>
     </div>`;
 
   const body = root.querySelector('[data-role="body"]');
+
+  const rangesBar = () => `<div class="u-ranges" role="tablist">
+    ${["today", "24h", "7d", "30d", "all"]
+      .map(
+        (id) =>
+          `<button class="u-range${range === id ? " on" : ""}" type="button" role="tab" aria-selected="${range === id}" data-range="${id}">${escapeHtml(t(`usage.range.${id}`))}</button>`,
+      )
+      .join("")}
+  </div>`;
+
   let disposed = false;
 
   const paint = () => {
-    if (!disposed && body) body.innerHTML = renderBody(cached, t, view);
-    for (const tab of body?.querySelectorAll("[data-metric]") ?? []) {
+    if (disposed || !body) return;
+    body.innerHTML = rangesBar() + renderBody(cached, t, view);
+
+    for (const tab of body.querySelectorAll("[data-range]")) {
       tab.addEventListener("click", () => {
-        const [, current] = view.includes(":") ? view.split(":") : ["day", "tokens"];
-        view = `${view.split(":")[0] ?? "day"}:${tab.dataset.metric}`;
-        void current;
-        // Only the chart depends on the view, but repainting the whole sheet
-        // keeps one code path and costs nothing at this size.
-        paint();
+        if (range === tab.dataset.range) return;
+        range = tab.dataset.range;
+        // The bucket width changes with the range, so the chart metric resets
+        // to a form both axes agree on.
+        view = `${cached?.bucket ?? "day"}:${view.split(":")[1] ?? "tokens"}`;
+        void load();
       });
     }
-    for (const tab of body?.querySelectorAll("[data-axis]") ?? []) {
+    for (const tab of body.querySelectorAll("[data-metric]")) {
       tab.addEventListener("click", () => {
-        const metricNow = view.includes(":") ? view.split(":")[1] : "tokens";
-        view = `${tab.dataset.axis}:${metricNow}`;
+        view = `${view.split(":")[0]}:${tab.dataset.metric}`;
         paint();
       });
     }
@@ -394,7 +493,8 @@ export async function mount(root, api) {
 
   const load = async (force = false) => {
     try {
-      cached = await api.services.agent.usage({ days: 14, force });
+      cached = await api.services.agent.usage({ range, force });
+      view = `${cached?.bucket ?? "day"}:${view.split(":")[1] ?? "tokens"}`;
       paint();
     } catch (error) {
       if (!disposed && body) {

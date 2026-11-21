@@ -110,3 +110,31 @@ export function toSample(
     durationMs?: number;
   },
 ): UsageSample | undefined;
+export interface RangeSpec {
+  id: string;
+  /** Window length in hours; 0 means "no limit". */
+  hours: number;
+  bucket: "hour" | "day";
+  labelKey: string;
+}
+
+export interface ChartBucket {
+  label: string;
+  day?: string;
+  tokens: number;
+  cost: number;
+  calls: number;
+}
+
+export const RANGES: RangeSpec[];
+export function findRange(id: string | undefined): RangeSpec;
+export function withinRange(
+  samples: UsageSample[],
+  rangeId: string | undefined,
+  now?: number,
+): { samples: UsageSample[]; bucket: "hour" | "day"; from?: number };
+export function chartBuckets(
+  samples: UsageSample[],
+  rangeId: string | undefined,
+  now?: number,
+): ChartBucket[];

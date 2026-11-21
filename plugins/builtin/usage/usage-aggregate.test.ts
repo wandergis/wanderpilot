@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   dailySeries,
   dayKey,
+  chartBuckets,
   groupBy,
   heatmap,
   hourBuckets,
@@ -13,6 +14,7 @@ import {
   summarize,
   toSample,
   windowTotals,
+  withinRange,
 } from "./usage-aggregate.mjs";
 
 const sample = (over: Record<string, unknown> = {}) => ({
@@ -256,5 +258,50 @@ describe("heatmap", () => {
     const cells = heatmap([sample({ at: now, input: 100, output: 0, cacheRead: 0, cacheWrite: 0 })], 2, now);
     const today = cells.find((c: any) => c.day === "2026-11-21");
     expect(today?.tokens).toBe(100);
+  });
+});
+
+describe("ranges", () => {
+  const now = new Date(2026, 10, 21, 15, 0, 0).getTime();
+
+  /** "today" is local midnight; "24h" is a rolling window and differs early in the day. */
+  it("distinguishes today from the last 24 hours", () => {
+    const yesterday = new Date(2026, 10, 20, 20, 0, 0).getTime();
+    expect(withinRange([{ ...sample(), at: yesterday }], "today", now).samples).toHaveLength(0);
+    expect(withinRange([{ ...sample(), at: yesterday }], "24h", now).samples).toHaveLength(1);
+  });
+
+  it("filters a seven day window", () => {
+    const inside = new Date(2026, 10, 18, 12, 0, 0).getTime();
+    const outside = new Date(2026, 10, 10, 12, 0, 0).getTime();
+    const result = withinRange([{ ...sample(), at: inside }, { ...sample(), at: outside }], "7d", now);
+    expect(result.samples).toHaveLength(1);
+  });
+
+  it("keeps everything for the all-time range", () => {
+    const old = new Date(2024, 0, 1).getTime();
+    expect(withinRange([{ ...sample(), at: old }], "all", now).samples).toHaveLength(1);
+  });
+
+  it("picks hour buckets for a day and day buckets for longer ranges", () => {
+    expect(withinRange([], "today", now).bucket).toBe("hour");
+    expect(withinRange([], "24h", now).bucket).toBe("hour");
+    expect(withinRange([], "7d", now).bucket).toBe("day");
+    expect(withinRange([], "30d", now).bucket).toBe("day");
+  });
+
+  /**
+   * A chart that only draws buckets with traffic puts 09:00 next to 16:00 and
+   * reads as continuous activity. Every slot in the window has to be present.
+   */
+  it("returns a full 24 slots even with one sample", () => {
+    const buckets = chartBuckets([{ ...sample(), at: now }], "today", now);
+    expect(buckets).toHaveLength(24);
+    expect(buckets.filter((b: any) => b.calls > 0)).toHaveLength(1);
+  });
+
+  it("returns one slot per day for a month", () => {
+    const buckets = chartBuckets([], "30d", now);
+    expect(buckets).toHaveLength(30);
   });
 });
