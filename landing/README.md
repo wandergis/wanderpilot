@@ -54,9 +54,34 @@ any width, in either language.
 ## Link previews
 
 `og:*` and `twitter:*` tags point at `docs/screenshots/01-welcome-en.png`. Update
-them if the hero screenshot is recaptured. `og:image` must be an absolute URL once
-the page has a real domain — relative paths work for the local preview but not for
-crawlers.
+them if the hero screenshot is recaptured. Both the `og:image` and `canonical`
+values are absolute and carry the deployed origin
+(`https://wandergis.github.io/wanderpilot`) — crawlers fetch the image from their
+own servers, so a relative path simply yields no preview.
+
+## Deployment
+
+`.github/workflows/pages.yml` publishes this page to GitHub Pages on every push
+that touches `landing/`, the screenshots, the icons or the READMEs.
+
+The page is authored to open from disk, reaching README and the screenshots
+through `../` because `landing/` sits one level below the repo root. Pages serves
+exactly one directory with no parent, so the workflow rebuilds that same layout
+flat in `_site/`: `index.html` at the top, the files it links to beside it at the
+paths the page already asks for. Nothing in the HTML needs to know how it is
+hosted.
+
+To preview the deployed shape locally, build `_site/` the way the workflow does
+and serve it from its root:
+
+```bash
+mkdir -p _site/docs/screenshots _site/build
+cp landing/index.html _site/
+cp README.md README.zh-CN.md _site/
+cp build/icon.png build/icon-mac.png _site/build/
+cp docs/screenshots/*.png _site/docs/screenshots/
+python3 -m http.server -d _site 8000
+```
 
 ## Downloads
 

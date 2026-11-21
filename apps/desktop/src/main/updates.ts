@@ -19,7 +19,8 @@ import { compareVersions } from "@wanderpilot/plugin-api";
 
 /** Where releases live. Override with WANDERPILOT_RELEASES_URL for forks and tests. */
 export const RELEASES_URL =
-  process.env.WANDERPILOT_RELEASES_URL?.trim() || "https://api.github.com/repos/wanderpilot/wanderpilot/releases/latest";
+  process.env.WANDERPILOT_RELEASES_URL?.trim() ||
+  "https://api.github.com/repos/wandergis/wanderpilot/releases/latest";
 
 export interface ReleaseInfo {
   /** Dotted version, without a leading `v`. */
@@ -36,7 +37,8 @@ export interface UpdateStatus {
   /** True only when `latest` is strictly newer than `current`. */
   available: boolean;
   /** Why the check failed, if it did. Never a user-facing string; the UI decides. */
-  error?: "network" | "parse" | "http";
+  /** `notfound` = no release published, or the repo is not publicly readable. */
+  error?: "network" | "parse" | "http" | "notfound";
   checkedAt?: number;
 }
 
@@ -83,7 +85,7 @@ export function parseRelease(payload: unknown): ReleaseInfo | undefined {
   const url =
     typeof record.html_url === "string" && record.html_url
       ? record.html_url
-      : `https://github.com/wanderpilot/wanderpilot/releases/tag/v${version}`;
+      : `https://github.com/wandergis/wanderpilot/releases/tag/v${version}`;
   return {
     version,
     url,
@@ -117,8 +119,12 @@ export async function checkForUpdate(options: CheckOptions): Promise<UpdateStatu
       signal: controller.signal,
     });
     if (!response.ok) {
-      // 404 is the expected answer for a repo with no releases yet.
-      return { current, available: false, error: "http", checkedAt: Date.now() };
+      // 404 has two harmless meanings and they look identical from here: no
+      // release has been published, or the repository is not readable without
+      // credentials. Both end in "you cannot be told about an update", so the
+      // report says that instead of claiming the network broke.
+      const reason = response.status === 404 ? "notfound" : "http";
+      return { current, available: false, error: reason, checkedAt: Date.now() };
     }
     const latest = parseRelease(await response.json());
     if (!latest) {

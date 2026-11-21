@@ -1,6 +1,6 @@
 # WanderPilot
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [landing](https://wandergis.github.io/wanderpilot/)
 
 > **Wonder. Wander. Ship.**
 

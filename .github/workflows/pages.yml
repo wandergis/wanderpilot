@@ -1,0 +1,65 @@
+# Publishes landing/ to GitHub Pages.
+#
+# The page is written to be openable from disk: it reaches README and the
+# screenshots through `../`, which is correct when landing/ sits one level below
+# the repo root. Pages serves exactly one directory and has no parent, so the
+# same layout is rebuilt in `_site/` — index.html at the top, the things it
+# links to beside it, at the paths the page already asks for.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "landing/**"
+      - "docs/screenshots/**"
+      - "build/icon*.png"
+      - "README.md"
+      - "README.zh-CN.md"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time, but never cancel one that is already publishing.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Rebuild the `landing/ + one level up` layout flat, so `../README.md`
+      # resolves to `/README.md` on the deployed site.
+      - name: Assemble site
+        run: |
+          set -euo pipefail
+          mkdir -p _site/docs _site/build
+          cp landing/index.html _site/index.html
+          cp README.md README.zh-CN.md _site/
+          cp build/icon.png build/icon-mac.png _site/build/
+          cp docs/screenshots/*.png _site/docs/screenshots/ 2>/dev/null || mkdir -p _site/docs/screenshots
+          # Pages runs Jekyll by default, which would drop paths starting with
+          # `_`. Nothing here relies on it.
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

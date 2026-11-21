@@ -90,11 +90,22 @@ describe("checkForUpdate", () => {
     expect(status.available).toBe(false);
   });
 
-  it("treats 404 as 'no releases yet', not an error to show", async () => {
-    const fetch = vi.fn(async () => new Response("", { status: 404 }));
-    const status = await checkForUpdate({ current: "0.1.0", fetch });
-    expect(status.available).toBe(false);
-    expect(status.error).toBe("http");
+  it("reports 404 as its own reason, separate from other HTTP failures", async () => {
+    // A private repository answers 404 to anonymous callers exactly like a
+    // repository with no releases does. Both mean "you cannot be told about an
+    // update", and neither is a network problem.
+    const notFound = await checkForUpdate({
+      current: "0.1.0",
+      fetch: vi.fn(async () => new Response("", { status: 404 })),
+    });
+    expect(notFound.available).toBe(false);
+    expect(notFound.error).toBe("notfound");
+
+    const serverError = await checkForUpdate({
+      current: "0.1.0",
+      fetch: vi.fn(async () => new Response("", { status: 500 })),
+    });
+    expect(serverError.error).toBe("http");
   });
 
   it("survives an offline machine", async () => {

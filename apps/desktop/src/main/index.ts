@@ -49,7 +49,7 @@ async function checkForUpdates(): Promise<void> {
       type: "warning",
       message: app.name,
       detail:
-        status?.error === "http"
+        status?.error === "notfound"
           ? "No release has been published yet."
           : "Could not reach the release server. Check your connection and try again.",
       buttons: ["OK"],
