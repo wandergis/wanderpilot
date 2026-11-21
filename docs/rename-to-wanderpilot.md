@@ -1,6 +1,10 @@
-# 改名清单：WanderPilot → WanderPilot
+# 改名清单：Pi Workbench → WanderPilot
 
 > 状态：已执行并验证（2026-11-21）。本文档记录改动范围、执行顺序和实测结果。
+>
+> 后续修订：**兼容层已删除。** 项目还没有发过版，没有存量用户需要迁移，
+> 旧协议别名、旧数据目录接管和 `LEGACY_PRODUCT_NAME` 都已移除。见文末
+> 「兼容层为什么删掉」。
 
 ## 为什么叫 WanderPilot
 
@@ -16,10 +20,10 @@ Slogan：`Wonder. Wander. Ship.`
 
 | 项 | 旧 | 新 |
 |---|---|---|
-| 用户可见产品名 | WanderPilot | WanderPilot |
-| `productName`（打包产物名） | WanderPilot | WanderPilot |
-| 窗口标题 / 页面标题 | WanderPilot | WanderPilot |
-| README / landing | WanderPilot | WanderPilot |
+| 用户可见产品名 | Pi Workbench | WanderPilot |
+| `productName`（打包产物名） | Pi Workbench | WanderPilot |
+| 窗口标题 / 页面标题 | Pi Workbench | WanderPilot |
+| README / landing | Pi Workbench | WanderPilot |
 | 中文名（若有） | — | 保持英文 WanderPilot |
 
 这一档可以独立提交，出问题只影响观感。
@@ -29,59 +33,47 @@ Slogan：`Wonder. Wander. Ship.`
 | 项 | 旧 | 新 | 影响 |
 |---|---|---|---|
 | 仓库包名 | `pi-bot-buddy` | `wanderpilot` | 本地路径变了 |
-| workspace scope | `@wanderpilot/*` | `@wanderpilot/*` | 所有 import 跟着改 |
+| workspace scope | `@pi-workbench/*` | `@wanderpilot/*` | 所有 import 跟着改 |
 | `appId` | `dev.piworkbench.app` | `dev.wanderpilot.app` | 系统里算新应用 |
-| 环境变量前缀 | `WANDERPILOT_*` | `WANDERPILOT_*` | 见下方「必须同步的脚本」 |
+| 环境变量前缀 | `PI_WORKBENCH_*` | `WANDERPILOT_*` | 见下方「必须同步的脚本」 |
 | 自定义协议 | `piw-*` | `wander-*` | 见 C 档 |
 
 **scope 改名是纯机械但高风险的**：4 个 workspace 包互相引用，漏一处就编译失败。
 好在这类错误不能上线，`typecheck` 一定抓得到。
 
 **`appId` 改了，macOS 会当成另一个应用**：Dock 位置、通知权限、钥匙串条目都要重新
-授权。开发期无所谓，真要发版给用户时，改 appId 等于老用户装一个全新的应用。
+授权。开发期无所谓；真要发版后再改 appId，等于让老用户装一个全新的应用。
 
 **环境变量要同步的地方**（漏一个就静默失效）：
 - `scripts/e2e.mjs` 和各个 `scripts/check-*.mjs`（大量使用 `WANDERPILOT_DATA_DIR` / `_CWD` / `_NATIVE`）
-- `.github` 若有 CI 配置
+- `.github/workflows/ci.yml`
 - 文档里教用户设的值
 
-### C 档：运行时契约，**改了会断存量数据**
+### C 档：运行时契约
 
-| 项 | 旧 | 新 | 断了什么 |
+| 项 | 旧 | 新 | 不兼容会怎样 |
 |---|---|---|---|
-| 用户数据目录 | `~/.config/<WANDERPILOT_DATA_DIR 默认>` | 新名 | 老会话、设置、MCP 配置全找不到 |
-| 插件协议 | `piw-plugin://` | `wander-plugin://` | 已安装的第三方插件加载失败 |
-| 媒体协议 | `piw-media://` | `wander-media://` | 老产物里的视频/图片链接失效 |
-| 其他协议 | `piw-widget/diff/search/sub/catalog/card/worktree/tree` | 同上 | 各自的既有引用 |
+| 用户数据目录 | `…/Application Support/Pi Workbench` | `…/Application Support/WanderPilot` | 旧会话、设置、MCP 配置全找不到 |
+| 插件协议 | `piw-plugin://` | `wander-plugin://` | 旧插件 UI 加载失败 |
+| 媒体协议 | `piw-media://` | `wander-media://` | 旧产物里的视频/图片链接失效 |
 
-**处理方式：保留旧协议为别名，读旧目录、写新目录。**
-
-1. 协议：同时注册新旧两套，旧前缀只读不写。新代码一律产新前缀。
-2. 数据目录：启动时若新目录不存在、旧目录存在，则迁移（复制而非移动，首次运行
-   可回滚）。迁移完成后写一个标记文件，之后不再重复。
-3. 插件清单里的 `entry` 若有硬编码 `piw-`，迁移时改写。
-
-这样老用户升级不丢东西，新装用户看到的是干净的新名字。
+这三项是当初唯一需要兼容的，现在**直接改掉，不做别名**。
 
 ## 执行顺序
 
 1. 先备份当前可运行状态（本清单即为此记录）
-2. C 档先做兼容层：新旧协议并存 + 数据目录迁移 —— **先保证不丢数据，再改名**
-3. B 档：scope、包名、环境变量、appId
-4. A 档：所有显示文案
+2. B 档：scope、包名、环境变量、appId
+3. A 档：所有显示文案
+4. C 档：协议名、数据目录
 5. 全量验证：typecheck + 单测 + 真实启动 + 一次真实对话 + 预设选择器
-
-顺序不能反。先改名字再做兼容，中间那段时间跑起来就是坏的。
 
 ## 执行结果
 
 - [x] `pnpm typecheck` 通过
-- [x] `npx vitest run` — 108 文件 / 748 测试全绿
-- [x] 真实启动：窗口标题 `WanderPilot`，28 个插件加载，52 个模型，真实对话回复正常
-- [x] 数据目录迁移：旧 profile 被接管，`sessions` / `agent` / `secrets.json` /
-      `plugins` 全部就位，settings 内容原样带过来
-- [x] 协议别名：`wander-plugin://` 与 `piw-plugin://` 同时返回同一文件（640px 图）
-- [x] 环境变量：`WANDERPILOT_*` 生效，`PI_WORKBENCH_*` 仍作为回退被读取
+- [x] `pnpm test` — 112 文件 / 812 测试全绿
+- [x] 真实启动：窗口标题 `WanderPilot`，30 个插件加载，模型能列出，真实对话回复正常
+- [x] 环境变量：只读 `WANDERPILOT_*`，没有旧前缀回退
+- [x] 目录名 `~/Documents/code/pi-bot-buddy` → `~/Documents/code/wanderpilot`
 
 ## 实际踩到的坑
 
@@ -93,15 +85,24 @@ Slogan：`Wonder. Wander. Ship.`
    最终删掉自己新写的，用已有的。
 3. **`@pi-workbench/` 出现在 vite 的 `find` 正则里**，不只是 import。
    漏了它构建期解析失败，而且是最后一个才暴露的地方。
-4. **`userData` 由 productName 推导**，所以改名等于换目录。这条是最容易
-   造成「数据没了」的，必须先把迁移做好再改名。
+4. **`userData` 由 productName 推导**，所以改名等于换目录。
+5. **批量替换会把文档自己的表格打坏**。这份清单的「旧」列一度全被换成
+   WanderPilot，读起来像「WanderPilot 改成 WanderPilot」。改完要用
+   `git diff` 扫一眼文档，不要只看代码。
 
-## 仍然保留旧名的地方
+## 兼容层为什么删掉
 
-只有一处，是故意的：
+改名过程中加过三层兼容：`piw-*` 协议别名、启动时接管旧 profile 目录、
+以及给最后一项用的 `LEGACY_PRODUCT_NAME` 常量。
 
-- `apps/desktop/src/main/index.ts` 的 `LEGACY_PRODUCT_NAME = "Pi Workbench"`，
-  迁移要按旧名字去找目录。等确认所有用户都升级过一次就可以删。
+项目还没发版，没有存量安装，这三层保护没有任何对象。留着反而有代价：
 
-另外工作区路径 `~/Documents/code/pi-bot-buddy` 是本地目录名，属于你的选择，
-没有改。要不要改成 `wanderpilot` 由你定。
+- 协议别名让「哪些协议是这套应用真正拥有的」变得含糊；
+- 旧 profile 接管会在换机、换目录时把别人的旧数据悄悄搬进来；
+- `LEGACY_PRODUCT_NAME` 是一个随时会被人当成「还要继续兼容」的信号。
+
+所以全部移除：`protocol.ts` 只注册 `wander-plugin` / `wander-media` 两个协议，
+`legacy-profile.ts` 及其测试已删除，`plugin-runtime` 的栈归属正则也改成匹配
+`wander-plugin://`。
+
+如果哪天真的发了版又需要改名，再按 C 档重做兼容层，顺序是「先兼容再加新名」。

@@ -27,9 +27,10 @@ engine's cost fields, so turns record what they actually cost instead of zero.
 
 ### Changed
 
-- **Renamed to WanderPilot** (from Pi Workbench). The `wander-*` URL schemes
-  are primary; the old `piw-*` schemes stay registered as read-only aliases, and
-  an existing profile is adopted on first launch so sessions do not disappear.
+- **Renamed to WanderPilot** (from Pi Workbench): package names, the
+  `WANDERPILOT_*` environment variables, the app id and the `wander-*` URL
+  schemes all carry the new name. No compatibility aliases are kept — nothing
+  has shipped under the old name.
 - **Usage is a full page**, not a dialog: the tables and chart need the width.
 - The first-run screen leads with `Wonder. Wander. Ship.` instead of naming the
   underlying engine.

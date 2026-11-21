@@ -29,13 +29,17 @@ WanderPilot 是一个围绕 Pi 编码智能体构建的插件优先桌面工作�
 
 ![WanderPilot](docs/screenshots/01-welcome-en.png)
 
-| 中文界面 | 提供商预设 |
+| 中文界面 | 文件树与编辑器 |
 | --- | --- |
-| ![中文界面](docs/screenshots/02-welcome-zh.png) | ![提供商预设](docs/screenshots/03-provider-presets.png) |
+| ![中文界面](docs/screenshots/02-welcome-zh.png) | ![文件树](docs/screenshots/03-file-tree.png) |
 
-| 用量与花费 | 插件系统 |
+| 真实一轮 | 逐个 hunk 审查 |
 | --- | --- |
-| ![用量](docs/screenshots/04-usage-en.png) | ![插件](docs/screenshots/05-plugins.png) |
+| ![真实对话](docs/screenshots/04-conversation.png) | ![审查浮层](docs/screenshots/07-hunk-revert.png) |
+
+| 用量与花费 | 提供商预设 |
+| --- | --- |
+| ![用量](docs/screenshots/11-usage.png) | ![提供商预设](docs/screenshots/12-providers.png) |
 
 ## 已实现能力
 
@@ -117,10 +121,10 @@ Electron main
 Electron renderer
   App shell     ── 标题栏 / 分栏 / 输入框 / 状态栏 / 浮层宿主
   PluginRuntime ── 暴露给插件 UI 的服务与事件总线
-  Slot host     ── 导入 piw-plugin://<plugin>/<entry>，调用 mount(root, api)
+  Slot host     ── 导入 wander-plugin://<plugin>/<entry>，调用 mount(root, api)
 ```
 
-主进程暴露带路径约束的 `piw-plugin://` 特权协议。插件 UI 以 ES module 加载并挂载到指定插槽。
+主进程暴露带路径约束的 `wander-plugin://` 特权协议。插件 UI 以 ES module 加载并挂载到指定插槽。
 卸载时调用 `mount` 返回的 disposer 并清空 DOM。损坏的插件渲染内联兜底界面，而不是拖垮整个
 工作台。
 
@@ -167,7 +171,7 @@ Electron renderer
 | `builtin.git` | 分支跟踪、暂存、逐文件 diff、提交；最近提交可展开查看作者、文件统计与 patch |
 | `builtin.browser` | 沙箱 webview 标签、逐标签 CDP 工具、DevTools、截图 |
 | `builtin.terminal` | 多个持久 PTY 标签（xterm.js），新增/切换/关闭、重启/清屏、字体设置 |
-| `builtin.settings` | 活动栏底部入口与作者头像快捷入口 + 六个设置分区：通用、外观、模型来源（唯一的 Provider 管理面：添加/导入/接管原生项/编辑/测试/启停/移除，按 Provider 分组、可搜索的模型目录，模型行可直接跳到上下文参数）、工具、快捷键、关于（标注作者）；`Mod+,` |
+| `builtin.settings` | 活动栏底部入口与作者头像快捷入口 + 七个设置分区：通用、外观、模型来源（唯一的 Provider 管理面：添加/导入/接管原生项/编辑/测试/启停/移除，按 Provider 分组、可搜索的模型目录，模型行可直接跳到上下文参数）、工具、运行环境、快捷键、关于（标注作者）；`Mod+,` |
 | `builtin.customize` | 全窗口 Customize 页：插件、技能、扩展、MCP 的计数、搜索、启用/删除、MCP Form/JSON 编辑器与安装表单；插件列表以英文清单名为主标题、本地化名称为副标题；分类 Registry 支持一键安装，已安装条目同样带启用开关；插件错误页可「让 Agent 修复」（新开会话）；`customize.plugins` / `customize.skills` / `customize.extensions` / `customize.mcp` |
 | `builtin.themes` | 23 套主题（GitHub Light/Dark、Carbon Ember、Paper Ink、Tidepool，外加 18 套精选 Ghostty 调色板）与可搜索的状态栏主题切换器（覆盖内置、插件与 Ghostty 目录） |
 | `builtin.palette` | 命令面板浮层，`Mod+K` |
@@ -185,6 +189,9 @@ Electron renderer
 | `builtin.scripts` | 输入框上方的脚本卡片：扫描工作区根目录以及 `workspaces` / `pnpm-workspace.yaml` 包的 `package.json`，识别 pnpm / npm / yarn / bun，并在该包目录里通过进程条运行脚本 |
 | `builtin.widgets` | `show_widget` 智能体工具：沙箱 iframe 中流式渲染 HTML/SVG，按绘制内容收缩、760×440 内联预览、最大化、截图复制与独立 HTML 导出 |
 | `builtin.overview` | Overview 环境栏：Session、Changes、Repository、Artifacts、Local servers、Usage |
+| `builtin.usage` | 全屏用量页，直接读 Pi 自己的会话文件（没有埋点）：五个时间范围下的 token、费用、吞吐与缓存命中，一年的热力图，逐模型速度表，以及按模型 / 来源 / 项目 / 思考等级拆分；状态栏小签显示今日 token；`usage.open` |
+| `builtin.memory` | 发送时把持久记忆拼进提示词信封：全局与项目两级作用域、自动沉淀、wiki 卡片，以及非弹窗的应用内页面；`memory.open`、`memory.add` |
+| `builtin.automations` | 在自己独立的 Pi 会话里无人值守运行的定时提示词，支持立即运行、内联结果与应用内页面；`automations.open` / `.run` / `.create` |
 | `builtin.plugin-dev` | 只带技能的插件：随应用分发 `plugin-development` 技能，让 agent 用插件扩展工作台（自举开发） |
 
 ## 示例插件
@@ -226,11 +233,11 @@ plugins/example-focus/
 
 - ✅ `pnpm typecheck` - 通过
 - ✅ `pnpm lint` - 通过（仅有警告）
-- ✅ `pnpm test` - 104 个文件，701 个用例通过
+- ✅ `pnpm test` - 112 个文件，812 个用例通过
 - ✅ `pnpm build` - main/preload/renderer 构建成功
 - ✅ `pnpm package` - 未打包应用位于 `release/mac-arm64/WanderPilot.app`
 - ✅ `pnpm e2e` - `E2E PASS`，含 106 个验证点
-- ✅ `node scripts/smoke-packaged.mjs` - `PACKAGED E2E PASS`，27/27 内置插件已验证
+- ✅ `node scripts/smoke-packaged.mjs` - `PACKAGED E2E PASS`，内置插件全部激活
 - ✅ i18n - zh-CN ↔ en 实时切换已验证
 - ✅ 性能 - 会话切换 16–33 ms（热）、约 80 ms（冷跨项目）
 

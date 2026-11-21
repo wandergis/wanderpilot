@@ -219,7 +219,7 @@ duplicate entries are dropped and reported as notes instead of failing the page.
 | `overlay` | app-level surface below the titlebar; contribution id is the overlay id. Settings, Customize, Providers and Memory render as full pages; palette, search, history and review keep a compact dialog footprint. |
 
 Contributions are ordered by `order` then discovery order. UI entries are imported from
-`piw-plugin://<pluginId>/<entry>`.
+`wander-plugin://<pluginId>/<entry>`.
 
 ## Menus
 
@@ -700,7 +700,7 @@ const session = await ctx.services.auth.oauth({
   name: "Acme",
   authorizeUrl: "https://acme.test/oauth/authorize",
   tokenUrl: "https://acme.test/oauth/token",
-  clientId: "pi-workbench",
+  clientId: "wanderpilot",
   scopes: ["notes.read"],
   ports: [43110],
 });
@@ -985,7 +985,7 @@ replacement file panel can reuse the OS handler without inheriting the UI.
 
 ### Bundled UI entries
 
-UI modules are served as plain ES modules over `piw-plugin://`, so they cannot resolve npm
+UI modules are served as plain ES modules over `wander-plugin://`, so they cannot resolve npm
 packages on their own. A manifest entry of `build/<name>.mjs` opts into the build convention:
 `scripts/build-plugins.mjs` bundles `ui/<name>.mjs` with esbuild (ESM, code splitting, minified)
 into `build/<name>.mjs` plus `build/chunks/*.mjs`. Language and theme chunks therefore load on
@@ -1053,7 +1053,7 @@ plugin `status: "error"` and drops its contributions without stopping the workbe
 re-enabling restarts it. Tool results and provider data must be structured-cloneable, because
 functions stay inside the worker.
 
-UI mount and runtime failures are attributed to the owning plugin through its `piw-plugin://` stack.
+UI mount and runtime failures are attributed to the owning plugin through its `wander-plugin://` stack.
 Installed plugins are disabled after three reports within a minute; builtin failures only log,
 because taking a core surface offline is worse than a broken panel. `deactivate()` and disposer
 cleanup are bounded by `deactivateTimeoutMs` (default 2 s); a worker that misses the budget is

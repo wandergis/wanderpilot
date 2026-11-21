@@ -106,7 +106,7 @@ Node built-ins.
 - `pnpm typecheck`, `pnpm test` and `pnpm lint` pass.
 - The change is described in terms of behaviour, not files touched.
 - If it changes a screenshot-worthy surface, run
-  `node scripts/capture-screenshots.mjs` so `docs/screenshots/` stays current.
+  `node scripts/capture-landing.mjs` so `docs/screenshots/` stays current.
 - If you hit a trap that cost you time, add it to `AGENTS.md` under 已知坑. That
   section exists so the next person does not pay for it twice.
 

@@ -1,7 +1,9 @@
 # Pi Integration
 
-The integration targets `@earendil-works/pi-coding-agent` 1.5.2 through its public SDK and
-extension APIs. No Pi source is forked or patched.
+The integration targets `@earendil-works/pi-coding-agent` 1.6.0 through its public SDK and
+extension APIs. No Pi source is forked or patched. All five `@earendil-works/pi-*` packages
+are pinned to the same exact version: two copies of the runtime in one tree make
+`ModelRuntime`'s private members incompatible across them.
 
 Reference material used:
 

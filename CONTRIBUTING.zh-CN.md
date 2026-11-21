@@ -96,7 +96,7 @@ Electron 在主进程里托管 `@earendil-works/pi-coding-agent`。渲染层只�
 
 - `pnpm typecheck`、`pnpm test`、`pnpm lint` 都过。
 - 描述写在「行为变成什么样」，而不是「改了哪些文件」。
-- 如果改动会影响截图，跑一次 `node scripts/capture-screenshots.mjs`，
+- 如果改动会影响截图，跑一次 `node scripts/capture-landing.mjs`，
   让 `docs/screenshots/` 保持最新。
 - 如果踩到一个花了你时间的坑，把它写进 `AGENTS.md` 的「已知坑」。那一节存在
   的意义，就是别让下一个人再付一次学费。

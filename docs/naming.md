@@ -65,11 +65,13 @@ than a rename commit.
 
 ## What a safe rename would need
 
-1. Ship the rename and `legacy-profile.ts` in the same build, so the first launch under the new name
-   adopts the previous profile.
+1. Ship the rename and a profile-adoption step in the same build, so the first launch under the new
+   name adopts the previous profile. (`legacy-profile.ts` did exactly this before it was removed —
+   see the git history of `apps/desktop/src/main/` if it is needed again.)
 2. Loosen the adoption guard from "the new folder is empty" to "the new folder has no sessions".
    A single launch under the new name writes `settings.json`, which makes the folder non-empty and
-   skips adoption — that is exactly how the failure was first observed.
+   skips adoption — that is exactly how the failure was first observed. This app has no such
+   adoption step: it has never shipped under the old name, so there was nothing to migrate.
 3. Announce the permission reset, since TCC re-granting is unavoidable.
 
 ## The one trap a rename sets
@@ -78,10 +80,9 @@ than a rename commit.
 folder: sessions, settings and plugin state all appear to vanish. Nothing is deleted — they are in
 `~/Library/Application Support/<old name>/workbench`.
 
-`apps/desktop/src/main/legacy-profile.ts` adopts the previous folder on startup when the new location
-holds no profile yet, so a rename (or a fresh machine restoring an old backup) recovers the history
-instead of starting empty. It moves rather than copies, and it never overwrites a profile that
-already has data.
+WanderPilot has no adoption step: it has not cut a release, so no install exists under the previous
+name. Cairn would be the first name change with users behind it, which is why it is written up here
+rather than applied as a rename commit.
 
 ## Scope when the rename is applied
 
@@ -99,8 +100,6 @@ already has data.
 - **Workspace package names** (`@wanderpilot/desktop`, `@wanderpilot/plugin-api`). They are internal
   identifiers that never reach a user, and renaming them would touch every import and pnpm filter for
   no visible gain.
-- **The repository directory** (`pi-bot-buddy`). It is a folder on disk; the product name lives in
-  the app bundle.
 - **`docs/evidence/*.png`.** Those screenshots record the interface as it was at a point in time.
   Re-shooting them to erase an old name would falsify the record.
 - **Test fixtures** that happen to contain the old string as arbitrary sample text. The assertions

@@ -33,13 +33,17 @@ pushes code to a public host.
 
 ![WanderPilot](docs/screenshots/01-welcome-en.png)
 
-| Chinese interface | Provider presets |
+| Chinese interface | File tree and editor |
 | --- | --- |
-| ![Chinese interface](docs/screenshots/02-welcome-zh.png) | ![Provider presets](docs/screenshots/03-provider-presets.png) |
+| ![Chinese interface](docs/screenshots/02-welcome-zh.png) | ![File tree](docs/screenshots/03-file-tree.png) |
 
-| Usage and cost | Plugin system |
+| A real turn | Change review, hunk by hunk |
 | --- | --- |
-| ![Usage](docs/screenshots/04-usage-en.png) | ![Plugins](docs/screenshots/05-plugins.png) |
+| ![Conversation](docs/screenshots/04-conversation.png) | ![Change review](docs/screenshots/07-hunk-revert.png) |
+
+| Usage and cost | Provider presets |
+| --- | --- |
+| ![Usage](docs/screenshots/11-usage.png) | ![Providers](docs/screenshots/12-providers.png) |
 
 ## Features
 
@@ -125,10 +129,10 @@ Electron main
 Electron renderer
   App shell     ── titlebar / columns / composer / statusbar / overlay host
   PluginRuntime ── services + event bus exposed to plugin UI
-  Slot host     ── imports piw-plugin://<plugin>/<entry>, calls mount(root, api)
+  Slot host     ── imports wander-plugin://<plugin>/<entry>, calls mount(root, api)
 ```
 
-The main process exposes a `piw-plugin://` privileged protocol with path containment. Plugin UI
+The main process exposes a `wander-plugin://` privileged protocol with path containment. Plugin UI
 is loaded as an ES module and mounted into the named slot. Unloading calls the disposer returned
 by `mount` and clears the DOM. A broken plugin renders an inline fallback instead of taking down
 the workbench.
@@ -175,7 +179,7 @@ The contract lives in `packages/plugin-api`. A sample manifest:
 | `builtin.git` | Branch tracking, staging, per-file diffs, commits, and recent commits that expand into author, file stats and the patch |
 | `builtin.browser` | Sandboxed webview tabs, per-tab CDP tools, DevTools, screenshots |
 | `builtin.terminal` | Multiple persistent PTY tabs (xterm.js), new/switch/close, Restart/Clear, font settings |
-| `builtin.settings` | Rail footer entry plus an author avatar shortcut + six settings sections: general, appearance, providers (the single provider surface: add/import/adopt native entries/edit/test/enable/remove plus grouped, searchable model catalogs and model rows that jump to their limits), tools, shortcuts, about (credits the author); `Mod+,` |
+| `builtin.settings` | Rail footer entry plus an author avatar shortcut + seven settings sections: general, appearance, providers (the single provider surface: add/import/adopt native entries/edit/test/enable/remove plus grouped, searchable model catalogs and model rows that jump to their limits), tools, runtime, shortcuts, about (credits the author); `Mod+,` |
 | `builtin.customize` | Full-window Customize page: plugins, skills, extensions and MCP with counts, search, enable/remove, a Form/JSON MCP editor and install forms, a plugin list whose primary label is the English manifest name with the localized name as a subtitle, a categorized Registry with one-click install and the same enable switch on installed entries, and a plugin error page whose Fix with agent action opens a repair session; `customize.plugins` / `customize.skills` / `customize.extensions` / `customize.mcp` |
 | `builtin.themes` | 23 themes (GitHub Light/Dark, Carbon Ember, Paper Ink, Tidepool plus 18 curated Ghostty palettes) and a searchable status-bar theme switcher spanning built-in, plugin and Ghostty catalogs |
 | `builtin.palette` | Command palette overlay, `Mod+K` |
@@ -193,6 +197,9 @@ The contract lives in `packages/plugin-api`. A sample manifest:
 | `builtin.scripts` | Scripts card above the composer: scans `package.json` in the workspace root plus `workspaces` / `pnpm-workspace.yaml` packages, infers pnpm / npm / yarn / bun, and runs a script through the processes strip in that package's folder |
 | `builtin.widgets` | `show_widget` agent tool: streamed HTML/SVG cards in a sandboxed iframe, painted-bounds sizing, 760×440 inline preview, maximize, clipboard screenshot and standalone-HTML export |
 | `builtin.overview` | Overview environment rail: Session, Changes, Repository, Artifacts, Local servers, Usage |
+| `builtin.usage` | Full-page usage dashboard read from Pi's own session files (no instrumentation): tokens, cost, throughput and cache hit rate across five ranges, a year-long heatmap, per-model speed, and breakdowns by model / provider / project / thinking level; a status-bar chip shows today's tokens; `usage.open` |
+| `builtin.memory` | Persistent memory injected into the prompt envelope at send time: global and project scopes, automatic capture, a wiki-style card, and an in-app page without a modal; `memory.open`, `memory.add` |
+| `builtin.automations` | Scheduled prompts that run unattended in their own Pi session, with run-now, inline results and an in-app page; `automations.open` / `.run` / `.create` |
 | `builtin.plugin-dev` | Skill-only plugin that ships the `plugin-development` skill, so the agent can extend the workbench with new plugins (bootstrap development) |
 
 ## Example Plugins
@@ -237,11 +244,11 @@ Summary of test results:
 
 - ✅ `pnpm typecheck` - passed
 - ✅ `pnpm lint` - passed (warnings only)
-- ✅ `pnpm test` - 104 files, 701 tests passed
+- ✅ `pnpm test` - 112 files, 812 tests passed
 - ✅ `pnpm build` - main/preload/renderer built successfully
 - ✅ `pnpm package` - unpacked app at `release/mac-arm64/WanderPilot.app`
 - ✅ `pnpm e2e` - `E2E PASS` with 106 verification points
-- ✅ `node scripts/smoke-packaged.mjs` - `PACKAGED E2E PASS`, 27/27 builtin plugins verified
+- ✅ `node scripts/smoke-packaged.mjs` - `PACKAGED E2E PASS`, every builtin plugin active
 - ✅ i18n - zh-CN ↔ en live switching verified
 - ✅ Performance - Session switching 16–33 ms (warm), ~80 ms (cold cross-project)
 

@@ -6,8 +6,8 @@
 ## 一句话现状
 
 WanderPilot 是一个 Electron 桌面应用，围绕 Pi coding agent 构建，插件化。
-本地可跑、814 个测试全绿、开源文件齐了。**唯一没做的是把仓库从
-`pi-bot-buddy` 改名成 `wanderpilot`**，改名时连带把工作目录名一起换掉。
+本地可跑、812 个测试全绿、开源文件齐了，仓库和工作目录都已改名为
+`wanderpilot`。**项目还没发版**，所以改名没有保留任何兼容层。
 
 ## 这里发生过什么（按重要性）
 
@@ -15,13 +15,11 @@ WanderPilot 是一个 Electron 桌面应用，围绕 Pi coding agent 构建，�
 
 - 包名 `wanderpilot`，scope `@wanderpilot/*`，环境变量 `WANDERPILOT_*`，
   appId `dev.wanderpilot.app`。
-- **协议做了兼容**：`wander-plugin://` / `wander-media://` 是新的，
-  `piw-plugin://` / `piw-media://` 仍注册为只读别名。老插件和老产物里的引用
-  还能用。
-- **数据目录做了迁移**：`app.getPath("userData")` 由 productName 推导，改名
-  等于换目录。`apps/desktop/src/main/legacy-profile.ts` 会在新目录为空时接管
-  旧 profile。`LEGACY_PRODUCT_NAME = "Pi Workbench"` 这个常量就是给它用的，
-  等确认所有用户都升过一次再删。
+- **协议没有留别名**：只有 `wander-plugin://` / `wander-media://`。原先加过
+  `piw-*` 只读别名，发版前已删除——没有存量插件需要兼容。
+- **没有数据目录迁移**：`app.getPath("userData")` 由 productName 推导，改名
+  等于换目录。原来的 `legacy-profile.ts` 接管逻辑和 `LEGACY_PRODUCT_NAME`
+  常量一并删除，原因同上：项目没发过版，没有旧 profile 需要接手。
 - 细节和踩过的坑：`docs/rename-to-wanderpilot.md`。
 
 ### 2. 新增用量看板
@@ -52,12 +50,10 @@ WanderPilot 是一个 Electron 桌面应用，围绕 Pi coding agent 构建，�
   `reduceSubagentEvent` 里按 `parentAgentId` / `workflowId` 过滤掉，只镜像
   会话自己那一层。
 
-## 改名时要一起做的事
+## 改名已完成，这里只是复查步骤
 
-按这个顺序，**先兼容再改名**：
-
-1. `git mv` 或重新 clone，工作目录名 `pi-bot-buddy` → `wanderpilot`
-2. GitHub 仓库设置里改名（旧 URL 会自动 301）
+1. ~~`git mv` 或重新 clone，工作目录名 `pi-bot-buddy` → `wanderpilot`~~ 已做
+2. ~~GitHub 仓库设置里改名~~ 待办，本地还没有 remote
 3. 检查这几处是否还有旧名：
    ```bash
    grep -rn "pi-bot-buddy\|pi-workbench\|PI_WORKBENCH" \
@@ -65,7 +61,7 @@ WanderPilot 是一个 Electron 桌面应用，围绕 Pi coding agent 构建，�
      . --exclude-dir=node_modules --exclude-dir=.git \
        --exclude-dir=build --exclude-dir=out --exclude-dir=.workbench
    ```
-   命中的应该只剩 `LEGACY_PRODUCT_NAME` 那一处（故意的）。
+   应该零命中。`LEGACY_PRODUCT_NAME` 已删除。
    （必须排除 `.workbench`：里面有测试 profile 和插件构建哈希，会刷屏。）
 
    2026-11-21 已清掉另外两处硬编码目录名：`notifications.test.ts` 里的
@@ -73,8 +69,8 @@ WanderPilot 是一个 Electron 桌面应用，围绕 Pi coding agent 构建，�
    位置取第一个非活动项目。改名后直接 `git grep` 验证即可。
 4. `pnpm install` 重链 workspace，然后 `pnpm typecheck && pnpm test`
 
-**不要动**：`apps/desktop/src/main/index.ts` 的 `LEGACY_PRODUCT_NAME`，那是数据
-迁移要用的。也不要动 `piw-*` 协议别名。
+改名后已按上面跑过一轮：typecheck 干净、812 测试全绿、lint 0 error、
+17 个插件包构建成功。
 
 ## 环境事实（新会话容易踩的）
 
@@ -92,8 +88,8 @@ WanderPilot 是一个 Electron 桌面应用，围绕 Pi coding agent 构建，�
 
 | 项 | 状态 |
 |---|---|
-| 仓库改名 | **等用户指示**，改名后在新仓库继续 |
-| `docs/evidence/` 65 张旧截图 | 仍是旧名字，已从 git 移除（`.gitignore` 排除）。README 改用 `docs/screenshots/` |
+| GitHub remote | 本地仓库还没有 remote，建库后需要 `git remote add` |
+| `docs/evidence/` 截图 | 图片全部 `.gitignore` 排除，只在本地。`docs/evidence.md` 的画廊已改指 `docs/screenshots/`（进版本库的 5 张） |
 | macOS 签名/公证 | 没做，打包产物未签名 |
 | 自动更新 | 没有 |
 | 中文界面的截图 | 只拍了首屏，其他页面是英文 |
@@ -101,9 +97,8 @@ WanderPilot 是一个 Electron 桌面应用，围绕 Pi coding agent 构建，�
 ## 关键文件导航
 
 ```
-apps/desktop/src/main/index.ts        启动流程、协议注册、LEGACY_PRODUCT_NAME
-apps/desktop/src/main/protocol.ts     两套协议并存（wander-* 主 / piw-* 别名）
-apps/desktop/src/main/legacy-profile.ts  旧 profile 迁移
+apps/desktop/src/main/index.ts        启动流程、窗口与菜单
+apps/desktop/src/main/protocol.ts     协议注册（wander-plugin / wander-media）
 apps/desktop/src/main/usage.ts        用量服务
 packages/pi-bridge/src/engine.ts      agent 封装，provider 注册在这里
 packages/pi-bridge/src/subagents.ts   嵌套 agent 过滤
@@ -119,13 +114,14 @@ AGENTS.md                             改代码前必读：约束、入口、已
 ```bash
 pnpm install && pnpm rebuild:native
 pnpm typecheck          # 应该干净
-pnpm test               # 814 个
+pnpm test               # 812 个
 pnpm lint               # 0 errors，137 warnings 是既有的
 pnpm build:plugins
 ```
 
 再起一次应用确认：窗口标题 `WanderPilot`、插件 30 个、模型能列出、发一轮对话
-有回复。想重拍 README 截图：`node scripts/capture-screenshots.mjs`。
+有回复。想重拍 README 与 landing 截图：`node scripts/capture-landing.mjs`（可加
+`--only=11-usage` 只重拍某一张）。
 
 ## 风格约定（用户明确表达过的）
 
