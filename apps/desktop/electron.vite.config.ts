@@ -12,6 +12,10 @@ const workspaceAliases = [
     replacement: resolve("../../packages/plugin-api/src/provider-brands.ts"),
   },
   {
+    find: "@wanderpilot/plugin-api/capability-icons",
+    replacement: resolve("../../packages/plugin-api/src/capability-icons.ts"),
+  },
+  {
     find: /^@wanderpilot\/pi-bridge\/events$/,
     replacement: resolve("../../packages/pi-bridge/src/events.ts"),
   },

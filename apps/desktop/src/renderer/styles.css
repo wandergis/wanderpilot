@@ -4814,18 +4814,22 @@ kbd {
   background: var(--color-accent-soft);
 }
 
+/* One grid for every row so the brand mark and the provider label land on the
+   same x down the whole list. The capability marks stay glued to the model name,
+   the same way `capabilityMarks` reads in the provider and settings lists. */
 .mp-model-main {
-  display: flex;
+  display: grid;
   flex: 1;
-  align-items: baseline;
-  gap: 8px;
+  grid-template-columns: 13px minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 7px;
   min-width: 0;
 }
 
 .mp-model-name {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -4848,8 +4852,21 @@ kbd {
   display: block;
 }
 
+/* Capability glyphs (vision / reasoning) come from
+   @wanderpilot/plugin-api/capability-icons so the picker and the provider/
+   settings lists cannot drift apart. Neutral on purpose: accent means state. */
+.capability-mark {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+}
+
+.capability-mark svg {
+  display: block;
+}
+
 .mp-model-provider {
-  flex: none;
+  justify-self: end;
   color: var(--color-text-dim);
   font: 9.5px var(--font-mono);
   overflow: hidden;
@@ -4859,15 +4876,21 @@ kbd {
 
 .mp-marks {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 3px;
-  margin-left: 5px;
+  gap: 4px;
+  line-height: 0;
   color: var(--color-text-dim);
-  vertical-align: middle;
 }
 
-.mp-marks svg {
-  display: block;
+/* Reserved on every row so the active check never shifts the provider column. */
+.mp-check-slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
 }
 
 .mp-side {

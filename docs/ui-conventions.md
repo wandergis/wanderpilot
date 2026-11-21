@@ -171,6 +171,10 @@ root.innerHTML = `
   最大化的 widget 1201）。图标按钮大多在对话框工具栏里，层级低了气泡会被面板吃掉。
 - 选图标先查 Lucide；Lucide 缺语义时才画同网格的内联 SVG。品牌图标走
   `@lobehub/icons` / `provider-brands`，不要和 UI chrome 图标混用一套。
+- 能力图标（视觉输入 / 推理）只走 `@wanderpilot/plugin-api/capability-icons`，默认 12px，
+  紧跟模型名（间距 5px），不要另画一套，也不要放进独立对齐列——那样每行只有部分模型
+  带图标时看起来像没对齐。它是说明不是按钮，**颜色恒为 `--color-text-dim`**；accent 只
+  留给状态（选中的 provider、`DEFAULT` / `ACTIVE` 标签、编辑器里的开关态）。
 - theSVG（thesvg.org）以品牌图标为主，UI 集与 Lucide 高度重合；它只作为
   `@lobehub/icons` 与 Lucide 都缺位时的单图标后备，不整批混入。具体流程见下。
 - 提供商图标统一走 `@wanderpilot/plugin-api/provider-brands`

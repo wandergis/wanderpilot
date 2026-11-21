@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./provider-brands": "./src/provider-brands.mjs",
+    "./capability-icons": "./src/capability-icons.mjs",
     "./memory": "./src/memory.ts"
   },
   "dependencies": {

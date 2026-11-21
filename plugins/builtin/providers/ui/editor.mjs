@@ -13,14 +13,13 @@ import {
   matchProviderBrand,
   providerBrandSvg,
 } from "@wanderpilot/plugin-api/provider-brands";
+import { capabilityIconSvg } from "@wanderpilot/plugin-api/capability-icons";
 import { findPreset, presetDraft, presetGroups } from "../presets.mjs";
 
 const EYE =
   '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.2 10S5.6 4.8 10 4.8 17.8 10 17.8 10 14.4 15.2 10 15.2 2.2 10 2.2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>';
-const IMAGE =
-  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.8" y="3.8" width="14.4" height="12.4" rx="1.8"/><circle cx="7.2" cy="8" r="1.3"/><path d="m3.4 14.4 4.2-4 3.4 3.2 2.4-2.2 3.2 3"/></svg>';
-const BRAIN =
-  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 4.6a2 2 0 0 0-2 2.5A2.2 2.2 0 0 0 4.6 9.3a2.2 2.2 0 0 0 1.1 2 2.1 2.1 0 0 0 1.3 3.5A2 2 0 0 0 10 13.8V5.6a2 2 0 0 0-2-1Z"/><path d="M12 4.6a2 2 0 0 1 2 2.5 2.2 2.2 0 0 1 1.4 2.2 2.2 2.2 0 0 1-1.1 2 2.1 2.1 0 0 1-1.3 3.5A2 2 0 0 1 10 13.8V5.6a2 2 0 0 1 2-1Z"/></svg>';
+const IMAGE = capabilityIconSvg("vision");
+const BRAIN = capabilityIconSvg("reasoning");
 const CLOSE =
   '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 5 10 10M15 5 5 15"/></svg>';
 const REFRESH =
@@ -64,7 +63,7 @@ export const EDITOR_CSS = `
 .pe-preset-custom { grid-column:1/-1; }
 .pe-key-link { margin-left:6px; font:400 11px/1 var(--font-ui); color:var(--color-accent); text-decoration:none; }
 .pe-key-link:hover { text-decoration:underline; }
-.pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); align-self:center; }
+.pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-text-dim); align-self:center; }
 .pe-marks .pe-mark { display:inline-flex; align-items:center; line-height:0; }
 .pe-marks .pe-mark svg { display:block; }
 .pe-form { position:relative; display:flex; flex-direction:column; min-width:0; border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); }
@@ -123,7 +122,7 @@ export const EDITOR_CSS = `
 .pe-suggest-list { display:flex; flex-wrap:wrap; gap:4px; max-height:84px; overflow:auto; }
 .pe-suggest-chip { display:inline-flex; align-items:center; gap:4px; max-width:100%; padding:2px 6px; border:1px solid var(--color-border); border-radius:5px; background:transparent; color:var(--color-text-muted); font:9.5px var(--font-mono); cursor:pointer; }
 .pe-suggest-chip:hover { border-color:var(--color-accent); color:var(--color-text); }
-.pe-suggest-chip svg { color:var(--color-accent); }
+.pe-suggest-chip svg { color:var(--color-text-dim); }
 .pe-advanced summary { cursor:pointer; font:600 9.5px var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--color-text-dim); }
 .pe-advanced-body { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:8px; }
 .pe-sublabel { font:600 9.5px var(--font-ui); color:var(--color-text-muted); }

@@ -31,6 +31,7 @@ import type {
 import { invoke } from "../bridge";
 import { FileTypeIcon } from "../file-icons";
 import { ProviderBrandMark } from "./ProviderBrandMark";
+import { CapabilityMark } from "./CapabilityMark";
 import { ImageLightbox } from "./ImageLightbox";
 import { findMention, removeMention } from "../mention";
 import {
@@ -1416,24 +1417,20 @@ export function Composer({
                               onClick={() => void selectModel(model.provider, model.id)}
                             >
                               <span className="mp-model-main">
+                                <ProviderBrandMark
+                                  provider={model.provider}
+                                  name={providerLabel(model.provider)}
+                                  size={13}
+                                />
                                 <span className="mp-model-name">
-                                  <ProviderBrandMark
-                                    provider={model.provider}
-                                    name={providerLabel(model.provider)}
-                                    size={13}
-                                  />
                                   <span className="mp-model-label">{model.name}</span>
                                   {model.input?.includes("image") || model.reasoning ? (
                                     <span className="mp-marks">
                                       {model.input?.includes("image") ? (
-                                        <span title={t("providers.vision")}>
-                                          <Image size={10} />
-                                        </span>
+                                        <CapabilityMark name="vision" title={t("providers.vision")} />
                                       ) : null}
                                       {model.reasoning ? (
-                                        <span title={t("providers.reasoning")}>
-                                          <Brain size={10} />
-                                        </span>
+                                        <CapabilityMark name="reasoning" title={t("providers.reasoning")} />
                                       ) : null}
                                     </span>
                                   ) : null}
@@ -1442,7 +1439,9 @@ export function Composer({
                                   {providerLabel(model.provider)}
                                 </span>
                               </span>
-                              {model.active ? <Check size={13} /> : null}
+                              <span className="mp-check-slot">
+                                {model.active ? <Check size={13} /> : null}
+                              </span>
                             </button>
                           ))
                         )}

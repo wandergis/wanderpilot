@@ -19,6 +19,7 @@
       "@wanderpilot/plugin-api": ["./packages/plugin-api/src/index.ts"],
       "@wanderpilot/plugin-api/artifact-refs": ["./packages/plugin-api/src/artifact-refs.ts"],
       "@wanderpilot/plugin-api/provider-brands": ["./packages/plugin-api/src/provider-brands.ts"],
+      "@wanderpilot/plugin-api/capability-icons": ["./packages/plugin-api/src/capability-icons.ts"],
       "@wanderpilot/plugin-host": ["./packages/plugin-host/src/index.ts"],
       "@wanderpilot/pi-bridge": ["./packages/pi-bridge/src/index.ts"],
       "@wanderpilot/pi-bridge/events": ["./packages/pi-bridge/src/events.ts"]
