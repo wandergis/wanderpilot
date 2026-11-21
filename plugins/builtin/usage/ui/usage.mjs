@@ -389,7 +389,7 @@ ${PAGE_CSS}
 .u-tab.on { background:var(--color-panel-raised); color:var(--color-text); box-shadow:0 1px 2px var(--color-shadow); }
 .u-chart-card { display:flex; gap:16px; align-items:stretch; }
 .u-chart-main { flex:1; min-width:0; }
-.u-chart-body { display:flex; gap:8px; height:196px; }
+.u-chart-body { display:flex; gap:8px; height:148px; padding-top:10px; box-sizing:border-box; }
 
 /* Right rail: which models the chart is made of. */
 .u-rail { width:250px; flex:none; border-left:1px solid var(--color-border); padding-left:14px; display:flex; flex-direction:column; gap:9px; }
@@ -408,7 +408,7 @@ ${PAGE_CSS}
 .u-rail-more { font:400 9.5px var(--font-ui); color:var(--color-text-dim); }
 .u-chart-y { display:flex; flex-direction:column; justify-content:space-between; font:400 9px var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:30px; }
 .u-bars { flex:1; display:flex; align-items:flex-end; justify-content:space-around; gap:2px; border-bottom:1px solid var(--color-border); }
-.u-bar { flex:1; max-width:28px; min-height:1px; border-radius:2px 2px 0 0; background:color-mix(in srgb, var(--color-border) 70%, transparent); transition:opacity .12s ease; }
+.u-bar { flex:1; max-width:34px; min-height:1px; border-radius:3px 3px 0 0; background:color-mix(in srgb, var(--color-border) 70%, transparent); transition:opacity .12s ease; }
 .u-bar.has { background:var(--color-accent); opacity:.62; }
 .u-bar:hover { opacity:1; }
 .u-chart-x { display:flex; justify-content:space-between; margin:4px 0 0 38px; font:400 9px var(--font-ui); color:var(--color-text-dim); }
