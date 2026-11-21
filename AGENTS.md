@@ -9,13 +9,14 @@
 - Pi 只通过公开 SDK 使用：不修改、不 fork `@earendil-works/pi-coding-agent`，也不破坏
   extensions / skills / MCP / custom provider / themes 五类原生能力的兼容。
 - `~/.pi`、`~/.agents` 及用户其他 Pi 配置只读；不要写入、迁移或“顺手修复”。
-- 禁止向 GitHub 等公网托管推送代码；只做本地 git。提交信息用中文约定式：
-  `类型(范围): 描述`（`feat` / `fix` / `docs` / `refactor` / `test` / `chore`）。
+- 提交信息用中文约定式：`类型(范围): 描述`（`feat` / `fix` / `docs` / `refactor` /
+  `test` / `chore`）。
 - 只改与当前任务相关的文件；不要做无关重构或顺手优化。
 
 ## 分支与提交
 
-- 集成分支是 `dev`：新改动先走功能分支，再 `merge --ff-only` 到 `dev`。
+- 新改动先走功能分支，再 `merge --ff-only` 到主分支。
+- 部署由 `.github/workflows/release.yml` 负责，打 tag 触发。
 
 ## 常用命令
 
