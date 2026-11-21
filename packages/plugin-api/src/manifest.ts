@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONTRIBUTION_LIMITS, MANIFEST_LIMITS } from "./manifest-limits";
 import { assertWhenClause } from "./menus";
 
 export const PLUGIN_API_VERSION = "1.0";
@@ -328,24 +329,24 @@ export const pluginManifestSchema = z.object({
     })
     .optional(),
   /** Plugin ids that must be active before this plugin loads. */
-  extensionDependencies: z.array(pluginIdSchema).max(20).default([]),
+  extensionDependencies: z.array(pluginIdSchema).max(MANIFEST_LIMITS.extensionDependencies).default([]),
   capabilities: z
     .array(z.enum(PLUGIN_CAPABILITIES))
     .max(PLUGIN_CAPABILITIES.length)
     .default([]),
-  activationEvents: z.array(activationEventSchema).min(1).max(20).default(["onStartup"]),
+  activationEvents: z.array(activationEventSchema).min(1).max(MANIFEST_LIMITS.activationEvents).default(["onStartup"]),
   contributes: z
     .object({
-      commands: z.array(commandSchema).max(50).default([]),
-      ui: z.array(uiSchema).max(20).default([]),
-      themes: z.array(relativePath).max(20).default([]),
-      skills: z.array(relativePath).max(20).default([]),
-      chatBlocks: z.array(chatBlockSchema).max(20).default([]),
-      context: z.array(contextProviderSchema).max(10).default([]),
-      menus: z.array(menuSchema).max(40).default([]),
-      fileViewers: z.array(fileViewerSchema).max(20).default([]),
-      artifactRenderers: z.array(artifactRendererSchema).max(20).default([]),
-      mcpServers: z.array(mcpServerSchema).max(10).default([]),
+      commands: z.array(commandSchema).max(CONTRIBUTION_LIMITS.commands).default([]),
+      ui: z.array(uiSchema).max(CONTRIBUTION_LIMITS.ui).default([]),
+      themes: z.array(relativePath).max(CONTRIBUTION_LIMITS.themes).default([]),
+      skills: z.array(relativePath).max(CONTRIBUTION_LIMITS.skills).default([]),
+      chatBlocks: z.array(chatBlockSchema).max(CONTRIBUTION_LIMITS.chatBlocks).default([]),
+      context: z.array(contextProviderSchema).max(CONTRIBUTION_LIMITS.context).default([]),
+      menus: z.array(menuSchema).max(CONTRIBUTION_LIMITS.menus).default([]),
+      fileViewers: z.array(fileViewerSchema).max(CONTRIBUTION_LIMITS.fileViewers).default([]),
+      artifactRenderers: z.array(artifactRendererSchema).max(CONTRIBUTION_LIMITS.artifactRenderers).default([]),
+      mcpServers: z.array(mcpServerSchema).max(CONTRIBUTION_LIMITS.mcpServers).default([]),
       configuration: configurationSchema.optional(),
     })
     .default({

@@ -113,6 +113,8 @@
 | 故障隔离与诊断（worker、日志、错误页、Reload） | 已有 |
 | 清单本地化 `plugin.nls.json` | 已有 |
 | 注册表校验和 / 最低版本 / API 版本 | 已有；签名未验签 |
+| 自带 MCP 服务器（`contributes.mcpServers`） | 已有；内存注册，不写用户 `mcp.json` |
+| 一次性补全（`services.agent.complete`） | 已有；无工具/无 transcript，每插件每分钟 8 次 |
 
 ### 3.3 明确没做
 

@@ -78,6 +78,11 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 新增或修改插件能力时：
 
 - 契约、类型与校验集中在 `packages/plugin-api`；同步更新 `docs/plugin-api.md`。
+  清单里的数量上限只能写在 `packages/plugin-api/src/manifest-limits.ts`，不要散成字面量：
+  契约文档里那张上限表由它生成，`pnpm lint` 会因漂移失败（`pnpm docs:manifest` 重生成）。
+- 新增一个贡献点要动四处：`manifest.ts` 的 zod schema、`plugin-host.ts` 的收集、
+  `engine.ts`（或渲染层）的接线、`docs/plugin-api.md` 的契约段落。漏掉最后一步的
+  表现在「已实现的贡献点」没有文档，别人只能读源码才能发现。
 - 工作台自身功能也必须走插件，不要在 React 外壳里新增硬编码功能入口。
 - 内置插件目录结构固定：`plugin.json`、`main.mjs`（主进程/agent 侧）、`ui/*.mjs`
   （渲染侧）。UI 入口 import npm 包时，manifest 必须指向 `scripts/build-plugins.mjs`

@@ -66,6 +66,8 @@ DOM，终端、浏览器、Git、文件、Agent、进程、MCP 都已开放，�
 | Agent 工具 | `ctx.agent.registerTool`，带 JSON Schema、`AbortSignal`、流式进度 |
 | 模型提供商 | `ctx.agent.registerProvider`，支持 OpenAI 兼容与原生协议 |
 | MCP / Pi 扩展包 | `services.harness` 安装、启停、移除 |
+| 插件自带 MCP 服务器 | `contributes.mcpServers` 声明 stdio / http，宿主按 `plugin-<id>-<键>` 内存注册，插件开关走差异重连，不写用户 `mcp.json` |
+| 一次性补全 | `ctx.services.agent.complete`，无工具、不读 transcript、不进入会话；每次 60s、每插件每分钟 8 次 |
 | 宿主服务 | workspace / files / search / git / terminal / browser / sessions / memory / processes / automations |
 | 事件 | `theme`、`chat`、`session`、`files`、`terminal`、`settings`、`workspace` 等 |
 | 工具中间件 | `ctx.tools.intercept`：`before` 可拦截或改写参数，`after` 可改写结果，覆盖内置 / 插件 / MCP / codemode 调用 |
@@ -207,6 +209,21 @@ DOM，终端、浏览器、Git、文件、Agent、进程、MCP 都已开放，�
 - 剩余：没有声明式清单（只能在 `activate` 里注册），也不对中间件做逐项权限披露。
 - 参考：dsh（DeepSeek Harness）的 Cordis 中间件链；我们只取拦截语义，不搬它的内核。
 
+**13. 插件自带 MCP 服务器与一次性补全 — 已实现**
+
+- `contributes.mcpServers`：清单里声明 `stdio`（裸命令 + `args`/`env`）或 `http`（`url` +
+  `headers`），上限 10 个。宿主用 `pi.registerMcpServer()` 在内存注册，名字是
+  `plugin-<pluginId>-<id>`（Pi 生成的工具名形如 `mcp__plugin_probe_capabilities_probe__echo`），
+  绝不写入用户 `mcp.json`；插件开关是一次差异同步：不变保持连接、改过重连、禁用注销。
+- `services.agent.complete({ model?, system?, messages, maxTokens?, temperature? })`：一次性
+  补全，不带工具、不读 transcript、不进会话。上限 16 条消息 / 24000 字符，`maxTokens`
+  默认 512 裁到 4096，60s 超时，每插件每分钟 8 次（超了抛错而不是排队）；引擎未启动时
+  抛 `the Pi engine is still booting`，`onStartup` 激活的插件需要重试。
+- 剩余：插件服务器不出现在 Settings → Providers（那里只编辑用户的 `mcp.json`）；补全没有
+  流式、没有 `includeSessionContext`，也没有“这个插件这个月花了多少”的用量归账。
+- 参考：PI-Desktop 的 `contributes.mcpServers` / `pi.agent.complete`（它额外做了 90s 与
+  每分钟 8 次的同类限制，以及把插件设置注入 server env 的能力，我们没有做后者）。
+
 ### P2：长尾补齐
 
 - **诊断 — 已实现**：`ctx.log` 支持 `debug/info/warn/error` 四级；`ctx.output.createChannel()`
@@ -247,7 +264,7 @@ DOM，终端、浏览器、Git、文件、Agent、进程、MCP 都已开放，�
 1. **M1 自由生态地基（核心已完成）**：能力披露、激活事件、secrets、配置 schema、故障
    隔离与一键禁用已实现；剩余市场来源的一次性信任与审计日志。
 2. **M2 组合与体验**：插件自有 RPC、插件导出/依赖、宿主 UI 原语、菜单与 `when`、
-   文件预览器、产物渲染器与动态面板、工具中间件已完成。
+   文件预览器、产物渲染器与动态面板、工具中间件、插件自带 MCP 服务器与一次性补全已完成。
 3. **M3 分发与可选治理**：注册表版本/校验和已完成；剩余签名验证、更新检查与回滚、
    可选严格模式、诊断完善、清单本地化。
 
