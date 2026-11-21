@@ -31,6 +31,8 @@ import type {
   McpServerDetail,
   McpServerInput,
   PiCommandInfo,
+  PluginCompletionRequest,
+  PluginCompletionResult,
   PromptImage,
   ProviderSummary,
   ProcessCommandResult,
@@ -45,6 +47,14 @@ import type {
 import { Type } from "typebox";
 import { approvalFor, resolveApproval } from "./approval";
 import { runToolMiddlewareAfter, runToolMiddlewareBefore } from "./tool-middleware";
+import {
+  COMPLETION_LIMITS,
+  CompletionBudget,
+  completionResult,
+  normalizeCompletionRequest,
+  toPiMessages,
+} from "./plugin-completion";
+import { mcpSignature, planMcpSync, pluginMcpConfig } from "./plugin-mcp";
 import {
   collectContextInjections,
   collectProviderHeaders,
@@ -241,6 +251,10 @@ export class PiEngine {
   private error?: string;
   private bridgePi?: ExtensionAPI;
   private eventBus?: ExtensionAPI["events"];
+  /** Rolling per-plugin budget for `services.agent.complete`. */
+  private readonly completionBudget = new CompletionBudget();
+  /** Plugin MCP servers currently registered with Pi, keyed by resolved name. */
+  private readonly pluginMcp = new Map<string, string>();
   private runtimeLease?: ModelRuntimeLease;
   private preferredModel?: { provider: string; id: string };
   private modelsCache?: { at: number; models: ActiveModel[] };
@@ -1339,6 +1353,49 @@ export class PiEngine {
     return result;
   }
 
+  /**
+   * One-shot completion for a plugin.
+   *
+   * Deliberately not a turn: no tools, no transcript, no thinking, no
+   * streaming, and nothing is written to the session. The plugin gets text
+   * back and the call is bounded by a timeout, a token budget and a per-plugin
+   * rolling call budget, because it spends the user's provider quota.
+   */
+  async complete(
+    pluginId: string,
+    request: PluginCompletionRequest,
+  ): Promise<PluginCompletionResult> {
+    const normalized = normalizeCompletionRequest(request);
+    this.completionBudget.take(pluginId);
+    const runtime = this.session?.modelRuntime ?? (await this.ensureModelRuntime());
+    const target = normalized.model ?? this.session?.model ?? this.restoredModel;
+    if (!target) throw new Error("no model available: configure a provider first");
+    const model = runtime.getModel(target.provider, target.id);
+    if (!model) throw new Error(`unknown model ${target.provider}/${target.id}`);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), COMPLETION_LIMITS.timeoutMs);
+    try {
+      const message = await runtime.complete(
+        model,
+        {
+          ...(normalized.system ? { systemPrompt: normalized.system } : {}),
+          messages: toPiMessages(normalized.messages, model),
+        },
+        {
+          maxTokens: normalized.maxTokens,
+          ...(normalized.temperature === undefined
+            ? {}
+            : { temperature: normalized.temperature }),
+          signal: controller.signal,
+        },
+      );
+      return completionResult(message, { provider: model.provider, id: model.id });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async setModel(provider: string, id: string): Promise<void> {
     await this.waitForSession();
     const session = this.requireSession();
@@ -1368,6 +1425,7 @@ export class PiEngine {
       return;
     }
     this.syncProvidersImmediately();
+    this.syncPluginMcpServers();
     try {
       if (!this.manager) return;
       await this.createSession(this.manager);
@@ -1491,6 +1549,7 @@ export class PiEngine {
     this.session = undefined;
     this.breakdownCache = undefined;
     this.bridgePi = undefined;
+    this.pluginMcp.clear();
     this.eventBus = undefined;
   }
 
@@ -1813,6 +1872,7 @@ export class PiEngine {
     return (pi) => {
       this.bridgePi = pi;
       this.eventBus = pi.events;
+      this.syncPluginMcpServers();
       this.watchSubagents(pi.events);
       // Reply language lives in the system prompt, not the user message, so a
       // switch never rewrites the transcript and the cached prefix stays put.
@@ -2172,6 +2232,43 @@ export class PiEngine {
         this.applyProvider(pi, provider);
       }
     };
+  }
+
+  /**
+   * Registers the manifest-declared MCP servers of every enabled plugin.
+   *
+   * Pi connects a server on register and closes it on unregister, so this is a
+   * diff: unchanged servers keep their connection, changed ones reconnect, and
+   * servers of a disabled plugin disappear. Nothing here touches the user's
+   * `mcp.json` — Pi already gives that file precedence over registered servers
+   * of the same name, so a user-configured server always wins.
+   */
+  private syncPluginMcpServers(): void {
+    if (!this.bridgePi) return;
+    const desired = this.pluginHost
+      .getAgentContributions()
+      .mcpServers.map(pluginMcpConfig);
+    const plan = planMcpSync(this.pluginMcp, desired);
+    for (const name of plan.unregister) {
+      try {
+        this.bridgePi.unregisterMcpServer(name);
+        this.pluginMcp.delete(name);
+      } catch {
+        // A server that never connected is already gone from Pi's view.
+      }
+    }
+    for (const entry of plan.register) {
+      try {
+        this.bridgePi.registerMcpServer(
+          entry.name,
+          entry.config as unknown as Parameters<ExtensionAPI["registerMcpServer"]>[1],
+        );
+        this.pluginMcp.set(entry.name, mcpSignature(entry));
+      } catch {
+        // A malformed entry must not take the whole engine down; the plugin's
+        // manifest validation already rejected the shapes we can catch early.
+      }
+    }
   }
 
   private syncProvidersImmediately(): void {

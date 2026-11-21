@@ -488,6 +488,7 @@ export class PluginRuntime {
             await invoke("agent:abort");
           },
           models: () => invoke("agent:models"),
+          complete: (request) => invoke("agent:complete", plugin.id, request),
           usage: (options) => invoke("usage:stats", options),
           capabilities: () => invoke("agent:capabilities"),
           subagents: () => invoke("agent:subagents"),

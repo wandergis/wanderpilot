@@ -45,6 +45,16 @@ an empty folder, see [plugin-development-guide.md](plugin-development-guide.md).
         "order": 20
       }
     ],
+    "mcpServers": [
+      {
+        "id": "docs",
+        "label": "Documentation",
+        "transport": "stdio",
+        "command": "docs-server",
+        "args": ["--stdio"],
+        "exposure": "deferred"
+      }
+    ],
     "themes": ["themes/botanical.json"],
     "skills": ["skills"],
     "configuration": {
@@ -80,6 +90,9 @@ Rules enforced by `validateManifest`:
   depth-first and cycle-safe.
 - `configuration.properties` keys are camelCase; `enum` cannot be used with `boolean`, defaults
   must be inside the enum and the min/max range, and `minimum`/`maximum` only apply to numbers.
+- `contributes.mcpServers` accepts up to 10 servers. `stdio` needs a bare `command` (no path
+  separators, resolved on `PATH`) plus optional `args` / `env`; `http` needs an http(s) `url` plus
+  optional `headers`. Mixing the two shapes is a validation error.
 - Command ids shared with another active plugin make the later plugin fail activation with an
   `error` status instead of breaking the workbench.
 
@@ -603,6 +616,22 @@ that renders the child with the exact message/markdown/thinking/tool-run UI of t
 conversation. The path is taken from the `Agent` tool's own `Output file:` line and must name
 `<agent-id>.output` inside the OS temp directory — a stale or foreign path yields an empty array.
 
+`services.agent.complete({ model?, system?, messages, maxTokens?, temperature? })` is a
+one-shot completion against a model the user already configured: it returns
+`{ text, model: { provider, id }, usage: { input, output }, stopReason, truncated }` and nothing
+else. It is not a turn — no tools, no transcript, no thinking, no streaming, and the exchange never
+enters the session. `model` defaults to the session's active model; `maxTokens` defaults to 512 and
+clamps to 4096; `temperature` clamps to 0–2.
+
+The host bounds it because it spends the user's provider quota: 16 messages, 8 000 characters each,
+24 000 characters in total, 8 000 for `system`, a 60-second timeout and **8 calls per plugin per
+minute**. Exceeding the call budget throws instead of queuing, so a panel that summarises on every
+keystroke has to debounce. It also throws `the Pi engine is still booting` when the engine has not
+finished starting, which a plugin activating with `onStartup` hits on its first call: retry rather
+than fail the panel. Use it for the small things a whole turn is too heavy for — a title, a
+one-paragraph summary, a yes/no classification — and `services.agent.delegate` when the job needs
+tools or the workspace.
+
 `services.automations` is the unattended counterpart:
 `list()`, `create({ name, prompt, schedule, enabled? })`,
 `update(id, patch)`, `remove(id)` and `runNow(id)` all return the refreshed
@@ -1115,6 +1144,55 @@ theme means:
   `--diffs-deletion-color-override`, `--trees-bg-override`, `--trees-fg-override`,
   `--trees-search-bg-override`, and friends. The computed `--diffs-bg-addition` /
   `--trees-bg` values are re-declared inside the shadow and cannot be set from outside.
+
+## MCP Servers
+
+A plugin can bring MCP servers with it instead of asking the user to paste JSON into Settings:
+
+```json
+{
+  "contributes": {
+    "mcpServers": [
+      {
+        "id": "docs",
+        "label": "Documentation",
+        "description": "Product docs as tools",
+        "transport": "stdio",
+        "command": "docs-server",
+        "args": ["--stdio"],
+        "env": { "DOCS_MODE": "public" },
+        "exposure": "deferred"
+      },
+      {
+        "id": "issues",
+        "transport": "http",
+        "url": "https://mcp.example.com/tools",
+        "headers": { "X-Client": "wanderpilot" }
+      }
+    ]
+  }
+}
+```
+
+- Servers are declarative: they follow the manifest as soon as the plugin is enabled, so a plugin
+  does not have to activate or register anything at runtime.
+- The host registers them with Pi under `plugin-<pluginId>-<id>` (ASCII, dash-joined, 64 chars
+  max) and connects them like any other MCP server. Pi derives the tool names from that, and
+  normalizes separators, so a server declared as `probe` by `probe.capabilities` shows up as
+  `mcp__plugin_probe_capabilities_probe__echo`.
+- **Nothing is written to the app profile's `mcp.json`.** Disabling or uninstalling the plugin
+  unregisters its servers and closes the connections. A server the user configured under the same
+  resolved name wins, because Pi gives `mcp.json` precedence over registered servers.
+- Toggling a plugin is a diff, not a restart: unchanged servers keep their connection, a changed
+  declaration reconnects, and the rest of the engine is untouched.
+- Values are static strings. A plugin cannot interpolate the user's settings or stored secrets into
+  `env` / `headers`, so a declaration can never carry a credential the plugin could not already
+  read. Use `ctx.secrets` for that.
+- `exposure` maps to Pi's own MCP exposure (`codemode` by default, `deferred`, `direct`,
+  `hidden`). Keep the default unless the model must call the tools directly: `direct` declares
+  every server tool to the model and costs context on every turn.
+- Plugin servers are **not** listed in Settings → Providers, which only edits the user's
+  `mcp.json`. `services.agent.capabilities()` reports the servers the session actually connected.
 
 ## Agent Skills
 

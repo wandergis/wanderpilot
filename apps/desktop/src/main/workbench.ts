@@ -65,6 +65,8 @@ import type {
   AutomationInput,
   CaptureRect,
   CatalogEntry,
+  PluginCompletionRequest,
+  PluginCompletionResult,
   CommandResult,
   CommandSnapshot,
   DshMarketQuery,
@@ -606,6 +608,7 @@ export class WorkbenchCore {
         agent: {
           prompt: async (text) => this.engine.prompt(text),
           abort: async () => this.engine.abort(),
+          complete: async (pluginId, request) => this.complete(pluginId, request),
           context: async () => this.engine.contextInfo(),
           compact: async (instructions) => this.engine.compact(instructions),
           setThinking: async (level) => this.engine.setThinkingLevel(level),
@@ -2065,6 +2068,16 @@ export class WorkbenchCore {
   async usageStats(options: { days?: number; force?: boolean } = {}) {
     this.usageService ??= new UsageService({ appDataDir: this.options.appDataDir });
     return this.usageService.stats(options);
+  }
+
+  complete(
+    pluginId: string,
+    request: PluginCompletionRequest,
+  ): Promise<PluginCompletionResult> {
+    // A plugin can activate before the engine finished booting; say so instead
+    // of throwing a TypeError out of an unset field.
+    if (!this.engine) throw new Error("the Pi engine is still booting; retry when a session exists");
+    return this.engine.complete(pluginId, request);
   }
 
   async listModels() {

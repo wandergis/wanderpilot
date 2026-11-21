@@ -321,3 +321,80 @@ describe("validateManifest", () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe("MCP server contributions", () => {
+  const withMcp = (mcpServers: unknown) => ({
+    ...valid,
+    contributes: { ...valid.contributes, mcpServers },
+  });
+
+  it("accepts a stdio and an http server", () => {
+    const result = validateManifest(
+      withMcp([
+        {
+          id: "docs",
+          label: "Docs",
+          transport: "stdio",
+          command: "docs-server",
+          args: ["--stdio"],
+          env: { DOCS_MODE: "public" },
+          exposure: "deferred",
+        },
+        {
+          id: "issues",
+          transport: "http",
+          url: "https://mcp.example.com/tools",
+          headers: { "X-Client": "wanderpilot" },
+        },
+      ]),
+    );
+    expect(result.ok).toBe(true);
+    expect(result.manifest?.contributes.mcpServers).toHaveLength(2);
+    expect(result.manifest?.contributes.mcpServers[0]?.args).toEqual(["--stdio"]);
+  });
+
+  it("defaults to no servers", () => {
+    expect(validateManifest(valid).manifest?.contributes.mcpServers).toEqual([]);
+  });
+
+  it("keeps stdio and http fields apart", () => {
+    expect(validateManifest(withMcp([{ id: "docs", transport: "stdio" }])).ok).toBe(false);
+    expect(
+      validateManifest(
+        withMcp([{ id: "docs", transport: "stdio", command: "docs", url: "https://x.test" }]),
+      ).ok,
+    ).toBe(false);
+    expect(validateManifest(withMcp([{ id: "issues", transport: "http" }])).ok).toBe(false);
+    expect(
+      validateManifest(
+        withMcp([{ id: "issues", transport: "http", url: "https://x.test", command: "x" }]),
+      ).ok,
+    ).toBe(false);
+  });
+
+  it("only accepts bare commands and http(s) urls", () => {
+    expect(
+      validateManifest(withMcp([{ id: "docs", transport: "stdio", command: "./bin/docs" }])).ok,
+    ).toBe(false);
+    expect(
+      validateManifest(withMcp([{ id: "docs", transport: "http", url: "file:///etc/passwd" }])).ok,
+    ).toBe(false);
+  });
+
+  it("rejects malformed ids and too many servers", () => {
+    expect(
+      validateManifest(withMcp([{ id: "Docs Server", transport: "stdio", command: "docs" }])).ok,
+    ).toBe(false);
+    expect(
+      validateManifest(
+        withMcp(
+          Array.from({ length: 11 }, (_value, index) => ({
+            id: `s${index}`,
+            transport: "stdio",
+            command: "docs",
+          })),
+        ),
+      ).ok,
+    ).toBe(false);
+  });
+});

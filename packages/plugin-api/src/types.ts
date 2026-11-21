@@ -791,6 +791,14 @@ export interface McpServerSummary {
   transport: "stdio" | "http" | "sse" | "unknown";
   enabled: boolean;
   description?: string;
+  /**
+   * Where the entry came from: the app profile's `mcp.json` or a plugin's
+   * manifest. Plugin servers are registered in memory and never written to the
+   * user's config, so they disappear when the plugin is disabled.
+   */
+  source?: "profile" | "plugin";
+  /** Owning plugin id for `source: "plugin"` entries. */
+  pluginId?: string;
 }
 
 export interface McpServerDetail extends McpServerSummary {
@@ -817,6 +825,63 @@ export interface McpServerDetail extends McpServerSummary {
 export interface McpToolInfo {
   name: string;
   description?: string;
+}
+
+/**
+ * One MCP server a plugin declares in its manifest (`contributes.mcpServers`).
+ *
+ * The host registers these with Pi in memory for the lifetime of the plugin, so
+ * they never land in the app profile's `mcp.json`. A server the user configured
+ * under the same resolved name wins, because the user's own config stays
+ * authoritative.
+ */
+export interface PluginMcpServerContribution {
+  /** Stable within the plugin; the host namespaces it into `plugin-<pluginId>-<id>`. */
+  id: string;
+  label?: string;
+  description?: string;
+  transport: "stdio" | "http";
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
+  /** Pi exposure; defaults to `codemode` so tools stay out of the tool declarations. */
+  exposure?: "codemode" | "deferred" | "direct" | "hidden";
+  /** Plugin id that declared it; filled in by the host. */
+  pluginId?: string;
+}
+
+/**
+ * One-shot completion against a model the user already configured.
+ *
+ * This is a completion, not a turn: no tools, no session transcript, no
+ * thinking, and the result never enters the conversation. The host owns
+ * credentials, timeouts and the per-plugin call budget.
+ */
+export interface PluginCompletionMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface PluginCompletionRequest {
+  /** Defaults to the session's active model. */
+  model?: { provider: string; id: string };
+  system?: string;
+  messages: PluginCompletionMessage[];
+  /** Defaults to 512, clamped to 1..4096. */
+  maxTokens?: number;
+  /** Clamped to 0..2. */
+  temperature?: number;
+}
+
+export interface PluginCompletionResult {
+  text: string;
+  model: { provider: string; id: string };
+  usage?: { input: number; output: number };
+  stopReason?: string;
+  /** True when the host or the provider cut the answer at the token budget. */
+  truncated?: boolean;
 }
 
 export interface McpServerInput {
@@ -1589,6 +1654,11 @@ export interface PluginMainContext {
       abort: () => Promise<void>;
       context: () => Promise<AgentContextInfo>;
       compact: (instructions?: string) => Promise<AgentContextInfo>;
+      /**
+       * One-shot completion against a configured model: no tools, no transcript,
+       * no turn. Bounded by the host (timeout, token budget, calls per minute).
+       */
+      complete: (request: PluginCompletionRequest) => Promise<PluginCompletionResult>;
       setThinking: (level: string) => Promise<AgentContextInfo>;
       skills: () => Promise<SkillSummary[]>;
       setSkillEnabled: (baseDir: string, enabled: boolean) => Promise<SkillSummary[]>;
@@ -1779,6 +1849,11 @@ export interface PluginUiApi {
       prompt: (text: string) => Promise<void>;
       abort: () => Promise<void>;
       models: () => Promise<Array<{ provider: string; id: string; name: string; active: boolean }>>;
+      /**
+       * One-shot completion against a configured model: no tools, no transcript,
+       * no turn. Bounded by the host (timeout, token budget, calls per minute).
+       */
+      complete: (request: PluginCompletionRequest) => Promise<PluginCompletionResult>;
       /**
        * Token usage and cost across every stored session.
        *

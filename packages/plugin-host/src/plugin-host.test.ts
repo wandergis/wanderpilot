@@ -95,6 +95,16 @@ async function writePlugin(
         ],
         themes: options.theme ? ["themes/custom.json"] : [],
         skills: ["skills"],
+        mcpServers: [
+          {
+            id: "docs",
+            label: "Docs",
+            transport: "stdio",
+            command: "docs-server",
+            args: ["--stdio"],
+            exposure: "deferred",
+          },
+        ],
       },
     }),
   );
@@ -524,6 +534,7 @@ beforeEach(async () => {
       agent: {
         prompt: async () => {},
         abort: async () => {},
+        complete: async (_pluginId, _request) => ({ text: "", model: { provider: "", id: "" } }),
         context: async () => ({
           tokens: null,
           contextWindow: 0,
@@ -654,6 +665,15 @@ describe("PluginHost", () => {
     expect(host.themes.get("core-theme")?.name).toBe("core-theme");
     expect(host.getAgentContributions().tools[0]?.tool.name).toBe("core_tool");
     expect(host.getAgentContributions().providers[0]?.provider.id).toBe("core-provider");
+    // Manifest-declared MCP servers follow the manifest, not runtime activation.
+    expect(host.getAgentContributions().mcpServers).toEqual([
+      expect.objectContaining({
+        id: "docs",
+        pluginId: "core.demo",
+        transport: "stdio",
+        command: "docs-server",
+      }),
+    ]);
     const middleware = host.getAgentContributions().toolMiddleware[0];
     expect(middleware?.id).toBe("core.guard");
     expect(middleware?.order).toBe(10);

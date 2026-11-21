@@ -255,6 +255,64 @@ const pluginIdSchema = z
     "id must contain lowercase letters, digits, dots, dashes or underscores",
   );
 
+/**
+ * One MCP server a plugin brings with it.
+ *
+ * Values are static strings — a plugin cannot interpolate the user's settings or
+ * secrets here, so a server a plugin declares never carries a credential the
+ * plugin could not already read. The host namespaces `id` into
+ * `plugin-<pluginId>-<id>` and registers it in memory: nothing is written to the
+ * app profile's `mcp.json`, and disabling the plugin unregisters the server.
+ */
+const mcpServerSchema = z
+  .object({
+    id: z
+      .string()
+      .min(1)
+      .max(32)
+      .regex(/^[a-z0-9][a-z0-9-]*$/, "must be lowercase letters, digits or dashes"),
+    label: z.string().min(1).max(80).optional(),
+    description: z.string().max(300).optional(),
+    transport: z.enum(["stdio", "http"]),
+    command: z.string().min(1).max(200).optional(),
+    args: z.array(z.string().max(400)).max(20).default([]),
+    env: z
+      .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string().max(2000))
+      .optional(),
+    url: z.string().max(500).optional(),
+    headers: z.record(z.string().min(1).max(120), z.string().max(2000)).optional(),
+    exposure: z.enum(["codemode", "deferred", "direct", "hidden"]).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.transport === "stdio") {
+      if (!value.command) {
+        ctx.addIssue({ code: "custom", message: "stdio servers need a command" });
+      }
+      if (value.url || value.headers) {
+        ctx.addIssue({ code: "custom", message: "stdio servers cannot declare url or headers" });
+      }
+      if (value.command && (value.command.includes("/") || value.command.includes("\\"))) {
+        ctx.addIssue({
+          code: "custom",
+          message: "command must be a bare executable found on PATH",
+        });
+      }
+    }
+    if (value.transport === "http") {
+      if (!value.url) {
+        ctx.addIssue({ code: "custom", message: "http servers need a url" });
+      } else if (!/^https?:\/\//i.test(value.url)) {
+        ctx.addIssue({ code: "custom", message: "url must be http or https" });
+      }
+      if (value.command || value.args.length > 0 || value.env) {
+        ctx.addIssue({
+          code: "custom",
+          message: "http servers cannot declare command, args or env",
+        });
+      }
+    }
+  });
+
 export const pluginManifestSchema = z.object({
   id: pluginIdSchema,
   name: z.string().min(1).max(80),
@@ -287,6 +345,7 @@ export const pluginManifestSchema = z.object({
       menus: z.array(menuSchema).max(40).default([]),
       fileViewers: z.array(fileViewerSchema).max(20).default([]),
       artifactRenderers: z.array(artifactRendererSchema).max(20).default([]),
+      mcpServers: z.array(mcpServerSchema).max(10).default([]),
       configuration: configurationSchema.optional(),
     })
     .default({
@@ -299,6 +358,7 @@ export const pluginManifestSchema = z.object({
       menus: [],
       fileViewers: [],
       artifactRenderers: [],
+      mcpServers: [],
     }),
 });
 
@@ -310,6 +370,7 @@ export type PluginContextProviderContribution = z.infer<typeof contextProviderSc
 export type PluginMenuContribution = z.infer<typeof menuSchema>;
 export type PluginFileViewerContribution = z.infer<typeof fileViewerSchema>;
 export type PluginArtifactRendererContribution = z.infer<typeof artifactRendererSchema>;
+export type PluginMcpServerDeclaration = z.infer<typeof mcpServerSchema>;
 
 export interface ManifestValidationResult {
   ok: boolean;

@@ -20,7 +20,10 @@ import {
   type PluginConfigurationProperty,
   type PluginHookName,
   type PluginMainContext,
+  type PluginCompletionRequest,
+  type PluginCompletionResult,
   type PluginManifest,
+  type PluginMcpServerContribution,
   type PluginNls,
   type PluginAuthSession,
   type PluginLogEntry,
@@ -63,7 +66,16 @@ export interface HostServices {
   skillMarket: PluginMainContext["services"]["skillMarket"];
   processes: PluginMainContext["services"]["processes"];
   scripts: PluginMainContext["services"]["scripts"];
-  agent: PluginMainContext["services"]["agent"];
+  agent: Omit<PluginMainContext["services"]["agent"], "complete"> & {
+    /**
+     * One-shot completion. The host passes the owning plugin id so the call
+     * budget and the error message can be attributed to one plugin.
+     */
+    complete: (
+      pluginId: string,
+      request: PluginCompletionRequest,
+    ) => Promise<PluginCompletionResult>;
+  };
   automations: PluginMainContext["services"]["automations"];
   secrets: {
     read: (pluginId: string, key: string) => Promise<string | undefined> | string | undefined;
@@ -567,12 +579,15 @@ export class PluginHost extends EventEmitter {
     toolMiddleware: PluginToolMiddlewareContribution[];
     hooks: PluginHookContribution[];
     skillPaths: string[];
+    /** Manifest-declared MCP servers of every enabled plugin, in load order. */
+    mcpServers: PluginMcpServerContribution[];
   } {
     const tools: Array<{ pluginId: string; tool: AgentToolDefinition }> = [];
     const providers: Array<{ pluginId: string; provider: ProviderContribution }> = [];
     const toolMiddleware: PluginToolMiddlewareContribution[] = [];
     const hooks: PluginHookContribution[] = [];
     const skillPaths: string[] = [];
+    const mcpServers: PluginMcpServerContribution[] = [];
 
     const guard = async <T>(
       pluginId: string,
@@ -599,6 +614,12 @@ export class PluginHost extends EventEmitter {
 
     for (const plugin of this.plugins.values()) {
       if (!plugin.enabled || plugin.status === "error") continue;
+      // MCP servers are declarative, so they follow the manifest rather than
+      // activation: a plugin that only contributes a server does not have to
+      // register anything at runtime.
+      for (const server of plugin.manifest.contributes.mcpServers) {
+        mcpServers.push({ ...server, pluginId: plugin.manifest.id });
+      }
       if (plugin.status === "active") {
         for (const tool of plugin.tools) tools.push({ pluginId: plugin.manifest.id, tool });
         for (const provider of plugin.providers) {
@@ -677,7 +698,7 @@ export class PluginHost extends EventEmitter {
       }
     }
     toolMiddleware.sort((left, right) => left.order - right.order);
-    return { tools, providers, toolMiddleware, hooks, skillPaths };
+    return { tools, providers, toolMiddleware, hooks, skillPaths, mcpServers };
   }
 
   getData(pluginId: string): unknown {
@@ -852,6 +873,7 @@ export class PluginHost extends EventEmitter {
               menus: [],
               fileViewers: [],
               artifactRenderers: [],
+              mcpServers: [],
             },
           },
           dir,
@@ -1236,7 +1258,7 @@ export class PluginHost extends EventEmitter {
           readText: async () => this.services.clipboard.readText(),
         },
       },
-      services: this.pluginServices(),
+      services: this.pluginServices(entry.manifest.id),
     };
     const disposer = await module.activate(ctx);
     if (typeof disposer === "function") entry.disposer = disposer;
@@ -1562,7 +1584,7 @@ export class PluginHost extends EventEmitter {
         break;
       }
       case "services":
-        return this.resolveService(this.pluginServices(), rest, args);
+        return this.resolveService(this.pluginServices(entry.manifest.id), rest, args);
       default:
         break;
     }
@@ -1586,7 +1608,7 @@ export class PluginHost extends EventEmitter {
     return await (target as (...values: unknown[]) => unknown).apply(owner, args);
   }
 
-  private pluginServices(): PluginMainContext["services"] {
+  private pluginServices(pluginId: string): PluginMainContext["services"] {
     return {
       auth: this.services.auth,
       workspace: this.services.workspace,
@@ -1603,7 +1625,10 @@ export class PluginHost extends EventEmitter {
       skillMarket: this.services.skillMarket,
       processes: this.services.processes,
       scripts: this.services.scripts,
-      agent: this.services.agent,
+      agent: {
+        ...this.services.agent,
+        complete: (request) => this.services.agent.complete(pluginId, request),
+      },
       automations: this.services.automations,
       themes: {
         list: () => this.themes.list(),

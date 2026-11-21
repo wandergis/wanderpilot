@@ -9,6 +9,7 @@ import type {
   MemoryAddInput,
   MemoryScope,
   MemoryUpdateInput,
+  PluginCompletionRequest,
   ProviderImportSource,
   SaveTextFileInput,
 } from "@wanderpilot/plugin-api";
@@ -109,6 +110,11 @@ export function registerIpc(core: WorkbenchCore): void {
     core.installCatalogEntry(id),
   );
   ipcMain.handle("workbench:agent:models", () => core.listModels());
+  ipcMain.handle(
+    "workbench:agent:complete",
+    (_event, pluginId: string, request: PluginCompletionRequest) =>
+      core.complete(pluginId, request),
+  );
   ipcMain.handle(
     "workbench:usage:stats",
     (_event, options?: { days?: number; force?: boolean }) => core.usageStats(options),
