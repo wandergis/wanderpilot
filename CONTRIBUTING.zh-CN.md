@@ -7,8 +7,9 @@
 
 ## 准备环境
 
-需要 Node 22 和 pnpm 10（版本钉在 `package.json` 的 `packageManager` 字段里，
-`corepack enable` 会读到）。
+需要 Node 24 和 pnpm 10。Electron 43 内置的是 Node 24，测试和运行时用同一个
+大版本，免得上线才发现用了 24 才有的 API。`.nvmrc` 钉了版本；pnpm 的版本钉在
+`package.json` 的 `packageManager` 字段里，`corepack enable` 会读到。
 
 ```bash
 pnpm install

@@ -8,8 +8,10 @@ list of traps already hit are in `docs/` and `AGENTS.md`.
 
 ## Setup
 
-Requires Node 22 and pnpm 10 (the exact version is pinned in
-`package.json` → `packageManager`; `corepack enable` picks it up).
+Requires Node 24 and pnpm 10. Electron 43 runs Node 24, so the test run and the
+app share one runtime — checking against an older Node would let a 24-only API
+pass review and fail at launch. `.nvmrc` pins it; the pnpm version is pinned in
+`package.json` → `packageManager`, which `corepack enable` picks up.
 
 ```bash
 pnpm install

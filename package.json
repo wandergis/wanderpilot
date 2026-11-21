@@ -6,6 +6,9 @@
   "type": "module",
   "main": "apps/desktop/out/main/index.js",
   "packageManager": "pnpm@10.13.1",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "pnpm": {
     "onlyBuiltDependencies": [
       "electron",

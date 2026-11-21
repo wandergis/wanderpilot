@@ -233,7 +233,7 @@ plugins/example-focus/
 
 - ✅ `pnpm typecheck` - 通过
 - ✅ `pnpm lint` - 通过（仅有警告）
-- ✅ `pnpm test` - 112 个文件，812 个用例通过
+- ✅ `pnpm test` - 114 个文件，834 个用例通过
 - ✅ `pnpm build` - main/preload/renderer 构建成功
 - ✅ `pnpm package` - 未打包应用位于 `release/mac-arm64/WanderPilot.app`
 - ✅ `pnpm e2e` - `E2E PASS`，含 106 个验证点

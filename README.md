@@ -244,7 +244,7 @@ Summary of test results:
 
 - ✅ `pnpm typecheck` - passed
 - ✅ `pnpm lint` - passed (warnings only)
-- ✅ `pnpm test` - 112 files, 812 tests passed
+- ✅ `pnpm test` - 114 files, 834 tests passed
 - ✅ `pnpm build` - main/preload/renderer built successfully
 - ✅ `pnpm package` - unpacked app at `release/mac-arm64/WanderPilot.app`
 - ✅ `pnpm e2e` - `E2E PASS` with 106 verification points
