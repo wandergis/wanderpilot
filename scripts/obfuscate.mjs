@@ -52,8 +52,26 @@ async function* walk(dir) {
   }
 }
 
+/**
+ * The main bundle is deliberately NOT obfuscated.
+ *
+ * Two reasons, in order of weight:
+ *
+ * 1. It is the riskiest file to transform and the least valuable to hide. The
+ *    bundle is ~1.5 MB of dense code; every property access becomes an indexed
+ *    lookup through a string table, so a single mis-scoped rename is invisible
+ *    until that code path runs. Nothing in this repository exercises the whole
+ *    main process after obfuscation — the smoke tests start the app and open a
+ *    window, which leaves most of `WorkbenchCore` untouched.
+ * 2. The protection it adds is small. The code already sits inside `app.asar`,
+ *    and the fuses block `--inspect`, `NODE_OPTIONS` and
+ *    `ELECTRON_RUN_AS_NODE`. Renaming identifiers does not stop anyone who is
+ *    willing to unpack the archive; it only slows them down.
+ *
+ * The plugin layer and the renderer stay obfuscated: those are what a third
+ * party ships or patches, and they are small enough per file to be verified.
+ */
 const targets = [
-  { file: join(root, "apps", "desktop", "out", "main", "index.js"), min: MIN_BYTES },
   { file: join(root, "apps", "desktop", "out", "preload", "index.mjs"), min: MIN_BYTES },
 ];
 for (const dir of [

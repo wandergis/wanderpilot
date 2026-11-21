@@ -10,7 +10,8 @@
  * launch (after the user clears quarantine once) but not enough for Squirrel to
  * self-update. See `apps/desktop/src/main/updates.ts`.
  */
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -34,34 +35,76 @@ const targetArch = () => {
 
 console.log(`Building installers for ${flag.slice(2)} ${targetArch()} (host: ${process.platform} ${process.arch})`);
 
-// Same reason as scripts/package.mjs: extraResources points at the staged copy,
-// which only exists after this runs.
-const staged = spawnSync("node", [resolve(root, "scripts", "stage-plugins.mjs")], {
-  cwd: root,
-  stdio: "inherit",
-  env: process.env,
-});
-if (staged.status !== 0) process.exit(staged.status ?? 1);
+/**
+ * Stage only if nothing is staged yet.
+ *
+ * `pnpm dist` runs stage-plugins, then obfuscate, then this file. Staging again
+ * here re-copied the original plugin bundles over the obfuscated ones: the app
+ * shipped readable source while the log claimed 269 files had been obfuscated.
+ * A direct `node scripts/dist.mjs` (no obfuscate step) still needs the staging,
+ * hence the existence check rather than dropping it.
+ */
+const stagedPlugins = resolve(root, ".workbench", "dist", "plugins", "builtin");
+if (!existsSync(stagedPlugins)) {
+  const staged = spawnSync("node", [resolve(root, "scripts", "stage-plugins.mjs")], {
+    cwd: root,
+    stdio: "inherit",
+    env: process.env,
+  });
+  if (staged.status !== 0) process.exit(staged.status ?? 1);
+}
 
-const result = spawnSync(
-  "pnpm",
-  [
-    "exec",
-    "electron-builder",
-    flag,
-    "--publish",
-    "never",
-    `-c.electronDist=${resolve(root, "node_modules", "electron", "dist")}`,
-  ],
-  { cwd: root, stdio: "inherit", env: process.env },
-);
+/**
+ * `electronDist` points at the Electron build that `pnpm install` downloaded, and
+ * that one matches the host architecture. Reusing it for a different target
+ * silently packs an x64 Electron into an arm64 bundle — the app then dies on
+ * launch with no useful message. So it is only safe when target === host; for a
+ * cross build electron-builder has to fetch the matching Electron itself.
+ */
+const hostArch = process.arch === "arm64" ? "arm64" : "x64";
+const crossBuild = targetArch() !== hostArch;
+
+// electron-builder defaults to the host architecture. Without an explicit flag it
+// packs an x64 app on an Intel host and every log line still reads arm64,
+// because nothing upstream told it otherwise.
+const args = ["exec", "electron-builder", flag, `--${targetArch()}`, "--publish", "never"];
+if (!crossBuild) {
+  args.push(`-c.electronDist=${resolve(root, "node_modules", "electron", "dist")}`);
+} else {
+  console.log(`Cross build (${hostArch} -> ${targetArch()}): letting electron-builder download Electron.`);
+}
+
+const result = spawnSync("pnpm", args, { cwd: root, stdio: "inherit", env: process.env });
 if (result.status !== 0) process.exit(result.status ?? 1);
 console.log(`Distributables: ${resolve(root, "release")}`);
 
+/**
+ * Report the architecture the bundle actually contains, not the one that was
+ * requested. Those two diverged once already: electron-builder ignored the
+ * environment variable, packed x64, and this line still claimed Apple Silicon —
+ * which is worse than saying nothing.
+ */
 if (flag === "--mac") {
-  const arch = targetArch();
-  console.log(
-    `Runs on: ${arch === "arm64" ? "Apple Silicon" : "Intel"}. Recipients on the other` +
-      " architecture will get \"can't be opened\" — point them at the arm64 build in CI.",
-  );
+  const dir = targetArch() === "arm64" ? "mac-arm64" : "mac";
+  const appDir = resolve(root, "release", dir, "WanderPilot.app");
+  const binary = resolve(appDir, "Contents", "MacOS", "WanderPilot");
+  let actual;
+  try {
+    actual = /arm64/.test(execFileSync("lipo", ["-info", binary], { encoding: "utf8" }).toString())
+      ? "arm64"
+      : "x64";
+  } catch {
+    actual = undefined;
+  }
+  if (!actual) {
+    console.log("Could not read the packaged binary's architecture.");
+  } else {
+    const wanted = targetArch();
+    const runsOn = actual === "arm64" ? "Apple Silicon" : "Intel Macs";
+    console.log(`Runs on: ${runsOn}. Recipients on the other architecture will get "can't be opened".`);
+    if (actual !== wanted) {
+      console.error(`ERROR: asked for ${wanted} but the bundle is ${actual}.`);
+      process.exit(1);
+    }
+  }
 }

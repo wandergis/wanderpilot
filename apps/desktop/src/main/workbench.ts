@@ -621,7 +621,12 @@ export class WorkbenchCore {
             await this.writeSettings();
             return skills;
           },
-          providers: async () => this.engine.listProviders(),
+          // The engine is created after `host.initialize()`, so a plugin that
+          // probes providers on activation can arrive first — onboarding does
+          // exactly that on a timer. Answering with an empty list is honest:
+          // nothing is registered yet. Throwing here only produced a startup
+          // error in the log with no user-visible effect.
+          providers: async () => this.engine?.listProviders() ?? [],
           providerImports: async (sources) => this.scanProviderImports(sources),
           mcpServers: async () => this.engine.listMcpServers(),
           saveMcpServer: async (server) => this.engine.saveMcpServer(server),

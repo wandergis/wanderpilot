@@ -39,9 +39,17 @@ const targets = {
   },
 };
 
-const target = targets[process.arch];
+/**
+ * The bundled tools ship inside the app, so they must match the app's target
+ * architecture, not the build machine's. Reading `process.arch` here meant an
+ * arm64 build produced on an Intel Mac carried x64 `rg`/`fd`/`git`/`node` inside
+ * it — they would fail to exec on the machine that installs the DMG.
+ */
+const requestedArch = process.env.WANDERPILOT_ARCH?.trim().toLowerCase();
+const arch = requestedArch === "arm64" || requestedArch === "x64" ? requestedArch : process.arch;
+const target = targets[arch];
 if (process.platform !== "darwin" || !target) {
-  console.log(`fetch-tools: skipping unsupported platform ${process.platform}/${process.arch}`);
+  console.log(`fetch-tools: skipping unsupported platform ${process.platform}/${arch}`);
   process.exit(0);
 }
 
@@ -253,7 +261,7 @@ for (const pkg of PACKAGES) {
     );
   }
 
-  const extractDir = join(cacheDir, `extract-${pkg.name}-${process.arch}`);
+  const extractDir = join(cacheDir, `extract-${pkg.name}-${arch}`);
   await extractArchive(archive, extractDir);
   const destination = await pkg.install(extractDir);
   await rm(extractDir, { recursive: true, force: true });

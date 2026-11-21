@@ -23,18 +23,6 @@ function targetFlag() {
   return "--linux";
 }
 
-/** Where electron-builder puts the unpacked app, per platform + arch. */
-function appPath(flag) {
-  if (flag === "--mac") {
-    const arch = process.arch === "arm64" ? "mac-arm64" : "mac";
-    return resolve(root, "release", arch, "WanderPilot.app");
-  }
-  if (flag === "--win") return resolve(root, "release", "win-unpacked", "WanderPilot.exe");
-  return resolve(root, "release", "linux-unpacked", "wanderpilot");
-}
-
-const flag = targetFlag();
-
 /**
  * Which architecture this build is for.
  *
@@ -47,6 +35,24 @@ const targetArch = () => {
   if (requested) return requested;
   return process.arch === "arm64" ? "arm64" : "x64";
 };
+
+/**
+ * Where electron-builder puts the unpacked app, per platform + arch.
+ *
+ * The directory name follows the *target* architecture: an arm64 build lands in
+ * `mac-arm64` even when produced on an Intel host. Reading `process.arch` here
+ * sent a cross build looking in `mac/`, which is where the x64 app would be.
+ */
+function appPath(flag) {
+  if (flag === "--mac") {
+    const dir = targetArch() === "arm64" ? "mac-arm64" : "mac";
+    return resolve(root, "release", dir, "WanderPilot.app");
+  }
+  if (flag === "--win") return resolve(root, "release", "win-unpacked", "WanderPilot.exe");
+  return resolve(root, "release", "linux-unpacked", "wanderpilot");
+}
+
+const flag = targetFlag();
 
 console.log(`Building for ${flag.slice(2)} ${targetArch()} (host: ${process.platform} ${process.arch})`);
 
