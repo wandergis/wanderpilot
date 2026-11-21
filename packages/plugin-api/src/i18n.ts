@@ -44,7 +44,6 @@ export const EN_MESSAGES = {
   "app.progress.label": "Plugin task",
   "app.boot.starting": "Starting WanderPilot",
   "app.boot.failed": "Workbench could not start",
-  "app.tokens.title": "Tokens in the last assistant turn",
   "app.models.one": "{count} model",
   "app.models.other": "{count} models",
 
@@ -808,7 +807,6 @@ export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
   "app.progress.label": "插件任务",
   "app.boot.starting": "正在启动 WanderPilot",
   "app.boot.failed": "工作台启动失败",
-  "app.tokens.title": "上一回合的 token 用量",
   "app.models.one": "{count} 个模型",
   "app.models.other": "{count} 个模型",
 

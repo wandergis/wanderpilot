@@ -883,11 +883,6 @@ export function App() {
     ({ contribution }) => contribution.id === overlayId,
   );
   const running = snapshot.status === "running";
-  const lastUsage = [...transcript]
-    .reverse()
-    .find((item): item is Extract<ChatItem, { kind: "assistant" }> =>
-      Boolean(item.kind === "assistant" && item.usage),
-    )?.usage;
 
   const closeOverlay = () => {
     setOverlayId(undefined);
@@ -1220,11 +1215,6 @@ export function App() {
             <Slot name="statusbar.left" plugins={plugins} runtime={runtime} />
           </div>
           <div className="statusbar-right">
-            {lastUsage ? (
-              <span className="status-mono" title={t("app.tokens.title")}>
-                {(lastUsage.totalTokens / 1000).toFixed(lastUsage.totalTokens < 10_000 ? 1 : 0)}k tok
-              </span>
-            ) : null}
             <span className="status-mono">
               {t(`app.models.${snapshot.models.length === 1 ? "one" : "other"}`, {
                 count: snapshot.models.length,

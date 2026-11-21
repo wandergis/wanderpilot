@@ -102,8 +102,15 @@ export class UsageService {
   private readonly sessionDir: string;
   private readonly indexPath: string;
   private cached: { at: number; range: string; stats: UsageStats } | undefined;
-  /** Reuse for a few seconds: the page repaints on every snapshot tick. */
-  private readonly ttlMs = 5000;
+  /**
+   * Reuse for a moment: the page and the status chip both poll, and a scan per
+   * call would re-read every session file.
+   *
+   * Must stay below the status chip's poll interval (5s), otherwise the chip
+   * would keep waking up to a cache that has not expired and the number would
+   * look frozen.
+   */
+  private readonly ttlMs = 4000;
 
   constructor(options: { appDataDir: string }) {
     this.sessionDir = join(options.appDataDir, "sessions");

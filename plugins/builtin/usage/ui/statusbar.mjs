@@ -110,12 +110,30 @@ export async function mount(root, api) {
   };
 
   void refresh();
-  // The number moves as turns complete; a slow poll is enough and costs one
-  // cached scan per tick (the service short-circuits within its TTL).
-  timer = window.setInterval(() => void refresh(), 60_000);
+
+  /**
+   * Re-reads while the window is in front.
+   *
+   * A minute-long poll looked fine until a turn finished: the number sat stale
+   * for up to a minute, which reads as "the counter is broken". Five seconds
+   * costs one cached scan per tick — the service returns its cached result
+   * unless the session files actually changed — and the budget is spent only
+   * while the window is focused, so a background app costs nothing.
+   */
+  timer = window.setInterval(() => {
+    if (document.visibilityState === "visible") void refresh();
+  }, 5_000);
+
+  // A turn ending is the moment the number should move; do not wait for the
+  // next tick when the window regains focus after being away.
+  const onVisible = () => {
+    if (document.visibilityState === "visible") void refresh();
+  };
+  document.addEventListener("visibilitychange", onVisible);
 
   return () => {
     disposed = true;
     if (timer) window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
   };
 }
