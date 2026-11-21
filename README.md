@@ -31,11 +31,15 @@ container or VM. It keeps one Pi profile under the app data directory, never wri
 `~/.pi` or `~/.agents` (the shared `~/.agents/skills` library is loaded read-only), and never
 pushes code to a public host.
 
-![Default theme](docs/evidence/01-default-theme.png)
+![WanderPilot](docs/screenshots/01-welcome-en.png)
 
-| 中文界面 + 设置 | English interface |
+| Chinese interface | Provider presets |
 | --- | --- |
-| ![Chinese settings](docs/evidence/i18n-zh-settings.png) | ![English sessions](docs/evidence/i18n-en-sessions.png) |
+| ![Chinese interface](docs/screenshots/02-welcome-zh.png) | ![Provider presets](docs/screenshots/03-provider-presets.png) |
+
+| Usage and cost | Plugin system |
+| --- | --- |
+| ![Usage](docs/screenshots/04-usage-en.png) | ![Plugins](docs/screenshots/05-plugins.png) |
 
 ## Features
 

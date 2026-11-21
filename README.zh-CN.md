@@ -27,11 +27,15 @@ WanderPilot 是一个围绕 Pi 编码智能体构建的插件优先桌面工作�
 的一份 Pi profile，不改写用户的 `~/.pi` 与 `~/.agents`（共享的 `~/.agents/skills` 仅只读加载），
 并且绝不把代码推送到任何公网托管。
 
-![默认主题](docs/evidence/01-default-theme.png)
+![WanderPilot](docs/screenshots/01-welcome-en.png)
 
-| 中文界面 + 设置 | English interface |
+| 中文界面 | 提供商预设 |
 | --- | --- |
-| ![中文设置](docs/evidence/i18n-zh-settings.png) | ![英文会话](docs/evidence/i18n-en-sessions.png) |
+| ![中文界面](docs/screenshots/02-welcome-zh.png) | ![提供商预设](docs/screenshots/03-provider-presets.png) |
+
+| 用量与花费 | 插件系统 |
+| --- | --- |
+| ![用量](docs/screenshots/04-usage-en.png) | ![插件](docs/screenshots/05-plugins.png) |
 
 ## 已实现能力
 
