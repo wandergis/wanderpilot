@@ -160,6 +160,52 @@ function table({ title, rows, t, label, note, showSpeed = true }) {
 }
 
 /**
+ * Rows for the one breakdown table.
+ *
+ * A share bar per row because four numeric columns do not show proportions: the
+ * whole point of a breakdown is which slice dominates, and that has to be
+ * visible before the numbers are read.
+ */
+function breakdownRows(rows, t, dimension) {
+  if (!rows.length) return `<div class="u-empty">${escapeHtml(t("usage.emptyRange"))}</div>`;
+  const totalCost = rows.reduce((sum, row) => sum + row.cost, 0);
+  const totalTokens = rows.reduce((sum, row) => sum + row.tokens, 0);
+  const showCache = rows.some((row) => row.cacheHitRate > 0);
+  return `<table class="u-table u-breakdown">
+    <thead><tr>
+      <th>${escapeHtml(t("usage.col.name"))}</th>
+      <th class="share">${escapeHtml(t("usage.col.share"))}</th>
+      <th class="num">${escapeHtml(t("usage.col.calls"))}</th>
+      <th class="num">${escapeHtml(t("usage.col.tokens"))}</th>
+      ${showCache ? `<th class="num">${escapeHtml(t("usage.col.cache"))}</th>` : ""}
+      <th class="num">${escapeHtml(t("usage.col.cost"))}</th>
+    </tr></thead>
+    <tbody>${rows
+      .map((row) => {
+        const share = totalCost > 0 ? (row.cost / totalCost) * 100 : (totalTokens > 0 ? (row.tokens / totalTokens) * 100 : 0);
+        const label = dimension === "project" ? String(row.key) : row.key;
+        return `<tr>
+        <td><span class="u-name">${escapeHtml(label)}</span>${
+          row.sub ? `<span class="u-sub">${escapeHtml(row.sub)}</span>` : ""
+        }</td>
+        <td class="share"><span class="u-share"><i style="width:${Math.max(1, Math.round(share))}%"></i></span><span class="u-share-pct">${Math.round(share)}%</span></td>
+        <td class="num">${row.calls}</td>
+        <td class="num">${formatTokens(row.tokens)}</td>
+        ${
+          showCache
+            ? `<td class="num ${row.cacheHitRate >= 50 ? "good" : row.cacheHitRate > 0 ? "meh" : ""}">${
+                row.cacheHitRate > 0 ? `${row.cacheHitRate}%` : "—"
+              }</td>`
+            : ""
+        }
+        <td class="num">${formatCost(row.cost)}</td>
+      </tr>`;
+      })
+      .join("")}</tbody>
+  </table>`;
+}
+
+/**
  * Model speed, sorted by throughput.
  *
  * Worth its own table rather than a column in the breakdown: speed is the
@@ -238,7 +284,7 @@ function heatmapGrid(cells, t) {
   }
 
   return `<div class="u-heat-wrap">
-    <div class="u-heat-months" style="grid-template-columns:repeat(${columns}, var(--cell))">
+    <div class="u-heat-months" style="margin-left:28px; grid-template-columns:repeat(${columns}, var(--cell))">
       ${labels
         .map(
           (label) =>
@@ -248,7 +294,7 @@ function heatmapGrid(cells, t) {
         )
         .join("")}
     </div>
-    <div class="u-heat-body">
+    <div class="u-heat-body" data-columns="${columns}">
       <div class="u-heat-days">
         <span>${escapeHtml(t("usage.day.mon"))}</span><span></span>
         <span>${escapeHtml(t("usage.day.wed"))}</span><span></span>
@@ -311,7 +357,7 @@ ${PAGE_CSS}
 .u-tab { padding:3px 9px; border:0; border-radius:4px; background:transparent; color:var(--color-text-muted); font:500 10.5px var(--font-ui); cursor:pointer; }
 .u-tab:hover { color:var(--color-text); }
 .u-tab.on { background:var(--color-panel-raised); color:var(--color-text); box-shadow:0 1px 2px var(--color-shadow); }
-.u-chart-body { display:flex; gap:8px; height:132px; }
+.u-chart-body { display:flex; gap:8px; height:196px; }
 .u-chart-y { display:flex; flex-direction:column; justify-content:space-between; font:400 9px var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:30px; }
 .u-bars { flex:1; display:flex; align-items:flex-end; gap:1px; border-bottom:1px solid var(--color-border); }
 .u-bar { flex:1; min-height:1px; border-radius:1px 1px 0 0; background:color-mix(in srgb, var(--color-border) 70%, transparent); transition:opacity .12s ease; }
@@ -332,29 +378,35 @@ ${PAGE_CSS}
 .u-table .num { text-align:right; padding-right:0; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .u-table td.num.good { color:var(--color-success, #1a7f37); }
 .u-table td.num.meh { color:var(--color-warning, #9a6700); }
+.u-breakdown .share { width:120px; padding-right:10px; }
+.u-share { display:inline-block; width:72px; height:5px; border-radius:3px; background:color-mix(in srgb, var(--color-border) 60%, transparent); overflow:hidden; vertical-align:middle; }
+.u-share i { display:block; height:100%; border-radius:3px; background:var(--color-accent); opacity:.75; }
+.u-share-pct { margin-left:6px; font:400 9.5px var(--font-ui); color:var(--color-text-muted); font-variant-numeric:tabular-nums; }
 .u-name { font-weight:500; overflow-wrap:anywhere; }
 .u-sub { display:block; margin-top:1px; font-size:9.5px; color:var(--color-text-muted); }
 
 /* Heatmap: --cell drives both row height and column width, so cells stay square. */
-.u-heat-wrap { --cell:10px; display:flex; flex-direction:column; gap:3px; }
+.u-heat-wrap { --cell:11px; display:flex; flex-direction:column; gap:4px; }
 .u-heat-months { display:grid; gap:2px; font:400 9px var(--font-ui); color:var(--color-text-dim); }
-.u-heat-body { display:flex; gap:5px; }
+.u-heat-months span { grid-row:1; }
+.u-heat-body { display:flex; gap:6px; align-items:flex-start; }
+.u-heat-body > .u-heat { align-self:stretch; }
 .u-heat-days { display:flex; flex-direction:column; gap:2px; font:400 8.5px/var(--cell) var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:22px; }
-.u-heat { display:grid; grid-template-rows:repeat(7, var(--cell)); gap:2px; }
-.u-cell { width:var(--cell); height:var(--cell); border-radius:2px; background:color-mix(in srgb, var(--color-border) 50%, transparent); }
+.u-heat { flex:1; display:grid; grid-template-rows:repeat(7, var(--cell)); grid-auto-columns:var(--cell); gap:3px; min-width:0; justify-content:space-between; }
+.u-cell { width:100%; height:var(--cell); border-radius:2px; background:color-mix(in srgb, var(--color-border) 50%, transparent); }
 .u-cell.l1 { background:color-mix(in srgb, var(--color-accent) 22%, transparent); }
 .u-cell.l2 { background:color-mix(in srgb, var(--color-accent) 42%, transparent); }
 .u-cell.l3 { background:color-mix(in srgb, var(--color-accent) 66%, transparent); }
 .u-cell.l4 { background:var(--color-accent); }
-.u-heat-legend { display:flex; align-items:center; gap:2px; justify-content:flex-end; font:400 9px var(--font-ui); color:var(--color-text-dim); }
-.u-heat-legend i { display:inline-block; }
+.u-heat-legend { display:flex; align-items:center; gap:3px; justify-content:flex-end; font:400 9.5px var(--font-ui); color:var(--color-text-dim); }
+.u-heat-legend .u-cell { width:10px; height:10px; }
 
 .u-empty { padding:40px 0; text-align:center; font:400 12px var(--font-ui); color:var(--color-text-muted); }
 `;
 
 // --- page -----------------------------------------------------------------
 
-function renderBody(stats, t, view) {
+function renderBody(stats, t, view, dimension) {
   if (!stats) return `<div class="u-empty">${escapeHtml(t("usage.loading"))}</div>`;
   const { windows, chart: buckets, heat, perf, byModel, byProvider, byProject, byThinking, topSessions, bucket } =
     stats;
@@ -410,10 +462,25 @@ function renderBody(stats, t, view) {
     </section>
 
     ${speedTable(byModel, t)}
-    ${table({ title: t("usage.byModel"), rows: byModel, t, showSpeed: false })}
-    ${table({ title: t("usage.byProvider"), rows: byProvider, t, showSpeed: false })}
-    ${table({ title: t("usage.byProject"), rows: byProject, t, note: t("usage.projectNote"), showSpeed: false })}
-    ${table({ title: t("usage.byThinking"), rows: byThinking, t, showSpeed: false })}
+    <section class="u-section">
+      <div class="u-section-head">
+        <div class="u-tabs" role="tablist">
+          ${[
+            ["model", byModel, t("usage.dim.model")],
+            ["provider", byProvider, t("usage.dim.provider")],
+            ["project", byProject, t("usage.dim.project")],
+            ["thinking", byThinking, t("usage.dim.thinking")],
+          ]
+            .map(
+              ([id, , label]) =>
+                `<button class="u-tab${dimension === id ? " on" : ""}" type="button" role="tab" aria-selected="${dimension === id}" data-dimension="${id}">${escapeHtml(label)}</button>`,
+            )
+            .join("")}
+        </div>
+        <span class="u-section-note">${escapeHtml(t("usage.dimNote"))}</span>
+      </div>
+      ${breakdownRows(dimension === "model" ? byModel : dimension === "provider" ? byProvider : dimension === "project" ? byProject : byThinking, t, dimension)}
+    </section>
 
     <section class="u-card">
       <div class="u-card-head">
@@ -442,6 +509,7 @@ export async function mount(root, api) {
   root.dataset.pwUi = "usage";
   let view = "day:tokens";
   let range = "7d";
+  let dimension = "model";
   let cached;
 
   root.innerHTML = `
@@ -458,6 +526,29 @@ export async function mount(root, api) {
 
   const body = root.querySelector('[data-role="body"]');
 
+  /**
+   * Sizes the heatmap cells so they are square *and* fill the card.
+   *
+   * CSS alone cannot do both: `1fr` columns stretch to the width but the row
+   * height stays fixed (cells become rectangles), and a fixed cell size keeps
+   * them square but leaves the calendar hugging the left edge. Measuring the
+   * grid is the only way to get (width - gaps) / columns.
+   */
+  const sizeHeatmap = () => {
+    const wrap = body?.querySelector(".u-heat-wrap");
+    const grid = body?.querySelector(".u-heat");
+    const row = body?.querySelector(".u-heat-body");
+    if (!wrap || !grid || !row) return;
+    const columns = Number(row.dataset.columns) || 0;
+    if (columns <= 0) return;
+    const gap = 3;
+    // The weekday gutter is a fixed 22px plus the 6px gap.
+    const available = grid.clientWidth;
+    if (available <= 0) return;
+    const cell = Math.floor((available - gap * (columns - 1)) / columns);
+    if (cell > 0) wrap.style.setProperty("--cell", `${cell}px`);
+  };
+
   const rangesBar = () => `<div class="u-ranges" role="tablist">
     ${["today", "24h", "7d", "30d", "all"]
       .map(
@@ -471,7 +562,7 @@ export async function mount(root, api) {
 
   const paint = () => {
     if (disposed || !body) return;
-    body.innerHTML = rangesBar() + renderBody(cached, t, view);
+    body.innerHTML = rangesBar() + renderBody(cached, t, view, dimension);
 
     for (const tab of body.querySelectorAll("[data-range]")) {
       tab.addEventListener("click", () => {
@@ -481,6 +572,14 @@ export async function mount(root, api) {
         // to a form both axes agree on.
         view = `${cached?.bucket ?? "day"}:${view.split(":")[1] ?? "tokens"}`;
         void load();
+      });
+    }
+    // Layout is done; measure before the first frame the user sees.
+    requestAnimationFrame(sizeHeatmap);
+    for (const tab of body.querySelectorAll("[data-dimension]")) {
+      tab.addEventListener("click", () => {
+        dimension = tab.dataset.dimension;
+        paint();
       });
     }
     for (const tab of body.querySelectorAll("[data-metric]")) {
