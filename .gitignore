@@ -33,3 +33,9 @@ bun.lock
 
 # Per-machine editor config; the skill links point into .agents/, which is ignored.
 .claude/
+
+# Local credentials and dumps; nothing here should ever be committed.
+.env
+.env.*
+*.pem
+*.p12
