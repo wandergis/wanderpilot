@@ -147,6 +147,8 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `pnpm dev`（启动时会先跑 `build:plugins`）或单独执行 `pnpm build:plugins`。
   同时 UI 模块的缓存键是 `version + dir`，改了 UI 还要升 `version` 并重启，缺一样都还在用旧卡片。
 - 工作台数据目录由 `WANDERPILOT_DATA_DIR` 控制；e2e 用独立目录，避免污染真实设置。
+- **`rm` 在这里是真删**。人的交互式 shell 可能有 `alias rm='trash'`，但脚本跑的是非交互
+  shell，alias 不加载，落到 `/bin/rm`。动用户数据前先写到临时目录。
 - 原生发现用 `WANDERPILOT_NATIVE=off` 保证测试确定性。
 - 变更快照只覆盖 `write` / `edit`，且跳过 400 KB 以上文件；不要假设任意工具都可回滚。
 - pnpm 默认跳过 `node-pty` 的安装脚本，回落到 `prebuilds/`，那里 `spawn-helper` 无执行权限，开终端直接
@@ -176,6 +178,12 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 - `asarUnpack` 除了 `.node`/`.dylib`，还要覆盖从 `app.asar.unpacked` 加载的包的裸依赖：
   `@ff-labs/pi-fff → @ff-labs/fff-node → ffi-rs` 这条链缺了 `node_modules/ffi-rs/**` 会
   静默退回 `@ff-labs/fff-bun`，报 `Cannot find module 'bun:ffi'`。不需要因此内置 Bun。
+
+### 模型与用量
+
+- Pi 的 `cost` 字段是**每百万 token 的单价**，内部还要再除以 `1e6`。网关 `/v1/models`
+  给的是每 token 价格，原样传进去会少算一百万倍。转换统一走
+  `plugins/builtin/models/main.mjs` 的 `toCost`，不要在别处再写一份换算。
 
 ### 插件与浮层
 
