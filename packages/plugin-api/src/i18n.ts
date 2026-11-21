@@ -174,7 +174,7 @@ export const EN_MESSAGES = {
   "chat.welcome.kicker": "Wonder. Wander. Ship.",
   "chat.welcome.title": "It looks. It tries. It ships.",
   "chat.welcome.body":
-    "The starting point does not need to be clear — wanting to do something is enough. It goes and tries, then puts the finished thing in front of you, usable today.",
+    "The road is short; you still have to walk it. You take the first step — it walks the rest.",
   "chat.welcome.browse": "Browse workspace",
   "chat.welcome.settings": "Open settings",
   "chat.welcome.commands": "All commands",
@@ -936,8 +936,7 @@ export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
   "widget.untitled": "组件",
   "chat.welcome.kicker": "Wonder. Wander. Ship.",
   "chat.welcome.title": "去看看。试一试。做出来。",
-  "chat.welcome.body":
-    "起点不用清楚。想做点什么就行。它去试，试完把成品摆在你面前——今天就能用。",
+  "chat.welcome.body": "道虽迩，不行不至。你走那一步，它把剩下的路走完。",
   "chat.welcome.browse": "浏览工作区",
   "chat.welcome.settings": "打开设置",
   "chat.welcome.commands": "全部命令",
