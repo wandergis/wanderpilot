@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { SubagentRun } from "@wanderpilot/plugin-api";
-import { reduceSubagentEvent, subagentSignature, trimSubagentRuns } from "./subagents";
+import {
+  isNestedAgent,
+  reduceSubagentEvent,
+  subagentSignature,
+  trimSubagentRuns,
+} from "./subagents";
 
 const created = (now: number): SubagentRun[] =>
   reduceSubagentEvent(
@@ -140,5 +145,46 @@ describe("subagentSignature", () => {
       1_100,
     );
     expect(subagentSignature(base)).not.toBe(subagentSignature(withTokens));
+  });
+});
+
+describe("nested agents", () => {
+  const payload = (over: Record<string, unknown> = {}) => ({
+    id: "a1", type: "Explore", description: "look", ...over,
+  });
+
+  /**
+   * pi-subagents 0.26.2 began sending lifecycle events for nested and workflow
+   * agents on the same channels. The strip lists the session's own fleet, so a
+   * nested agent appearing there would be a row with no visible parent.
+   */
+  it("ignores an agent that belongs to another agent", () => {
+    const runs = reduceSubagentEvent([], "subagents:started", payload({ parentAgentId: "parent" }));
+    expect(runs).toHaveLength(0);
+  });
+
+  it("ignores an agent that belongs to a workflow", () => {
+    const runs = reduceSubagentEvent([], "subagents:started", payload({ workflowId: "wf" }));
+    expect(runs).toHaveLength(0);
+  });
+
+  it("still tracks a top-level agent", () => {
+    const runs = reduceSubagentEvent([], "subagents:started", payload());
+    expect(runs).toHaveLength(1);
+    expect(runs[0].id).toBe("a1");
+  });
+
+  it("does not let a nested event mutate an existing run", () => {
+    const started = reduceSubagentEvent([], "subagents:started", payload());
+    // Same id, but now reported as nested: the existing row must be untouched.
+    const after = reduceSubagentEvent(started, "subagents:failed", payload({ parentAgentId: "p" }));
+    expect(after[0].status).toBe(started[0].status);
+  });
+
+  it("classifies an empty parent id as top level", () => {
+    // The field arrives as "" on some emitters; that is not a parent.
+    expect(isNestedAgent(payload({ parentAgentId: "" }))).toBe(false);
+    expect(isNestedAgent(payload())).toBe(false);
+    expect(isNestedAgent(payload({ parentAgentId: "p" }))).toBe(true);
   });
 });

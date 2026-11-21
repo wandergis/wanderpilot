@@ -23,6 +23,18 @@ const clip = (value: string, length = 400): string =>
  * the bundled package changes internals; unknown fields are ignored and the
  * shape is validated field by field.
  */
+/**
+ * True for an agent that belongs to another agent rather than to the session.
+ *
+ * Since pi-subagents 0.26.2 the lifecycle channels also fire for nested and
+ * workflow agents. The strip mirrors the session's own fleet, so those are
+ * dropped: they would otherwise appear as extra top-level rows with no way to
+ * tell which parent they belong to.
+ */
+export function isNestedAgent(payload: Record<string, unknown>): boolean {
+  return Boolean(text(payload.parentAgentId) ?? text(payload.workflowId));
+}
+
 export function reduceSubagentEvent(
   runs: readonly SubagentRun[],
   channel: string,
@@ -30,6 +42,7 @@ export function reduceSubagentEvent(
   now = Date.now(),
 ): SubagentRun[] {
   if (!isRecord(payload)) return [...runs];
+  if (isNestedAgent(payload)) return [...runs];
   const id = text(payload.id);
   if (!id) return [...runs];
 

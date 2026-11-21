@@ -56,7 +56,7 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
-    "@aliou/pi-processes": "0.13.6",
+    "@aliou/pi-processes": "0.13.7",
     "@earendil-works/pi-coding-agent": "1.6.0",
     "@ff-labs/pi-fff": "0.11.0",
     "@juicesharp/rpiv-ask-user-question": "2.15.0",
@@ -65,7 +65,7 @@
     "@pierre/diffs": "^1.6.4",
     "@pierre/trees": "^1.0.0",
     "@pierre/words": "0.2.2",
-    "@tintinweb/pi-subagents": "0.26.0",
+    "@tintinweb/pi-subagents": "0.26.2",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "marked": "^18.2.0",
