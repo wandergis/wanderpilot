@@ -187,7 +187,7 @@ node .workbench/verify-dist.mjs
 
 The check launches the packaged binary with a dedicated data directory, waits for `app-ready`,
 asserts every plugin is active, fetches every contributed UI entry over `wander-plugin://`, opens
-Settings and writes `docs/evidence/177-dist-app-settings.png`.
+Settings and writes a screenshot into its scratch directory.
 
 `scripts/smoke-packaged.mjs` drives the release build over the renderer CDP endpoint
 (`--remote-debugging-port`) rather than Playwright's Electron channel: the packaged app disables
@@ -200,7 +200,7 @@ npx @electron/fuses read --app "release/mac-arm64/WanderPilot.app"
 ```
 
 The encrypted DMG is verified by mounting it with a throwaway password and detaching it again; the
-password is never committed. See `docs/evidence/checks.txt` for the recorded output.
+password is never committed.
 
 ## Residual Risk
 

@@ -238,7 +238,7 @@ install form at `plugins/example-focus`. It contributes:
 
 ## Verification
 
-All functionality has been verified through comprehensive testing. For detailed verification results, test outputs, and screenshots, see **[docs/evidence.md](docs/evidence.md)**.
+All functionality has been verified through comprehensive testing. Every check listed below is runnable from a clean checkout; the scripts live in `scripts/`.
 
 Summary of test results:
 

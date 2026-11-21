@@ -227,7 +227,7 @@ plugins/example-focus/
 
 ## 验证
 
-所有功能均已通过全面测试验证。详细验证结果、测试输出与截图请参阅 **[docs/evidence.md](docs/evidence.md)**。
+所有功能均已通过全面测试验证。下面列出的每项检查都能在干净检出上直接运行，脚本位于 `scripts/`。
 
 测试结果摘要：
 
