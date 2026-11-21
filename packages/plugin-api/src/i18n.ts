@@ -174,7 +174,7 @@ export const EN_MESSAGES = {
   "chat.welcome.kicker": "Wonder. Wander. Ship.",
   "chat.welcome.title": "It looks. It tries. It ships.",
   "chat.welcome.body":
-    "The road is short; you still have to walk it. You take the first step — it walks the rest.",
+    "Nothing is far. Everything is unstarted. You set the thing in motion — it sees it through.",
   "chat.welcome.browse": "Browse workspace",
   "chat.welcome.settings": "Open settings",
   "chat.welcome.commands": "All commands",
