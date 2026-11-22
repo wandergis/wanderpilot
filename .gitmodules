@@ -1,0 +1,3 @@
+[submodule "vendor/duckdb-skills"]
+	path = vendor/duckdb-skills
+	url = https://github.com/duckdb/duckdb-skills

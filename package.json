@@ -32,6 +32,7 @@
     "icons:app": "node scripts/build-app-icon.mjs",
     "build:plugins": "pnpm icons:providers && node scripts/build-plugins.mjs",
     "fetch:tools": "node scripts/fetch-tools.mjs",
+    "sync:duckdb-skills": "node scripts/sync-duckdb-skills.mjs",
     "rebuild:native": "node scripts/rebuild-native.mjs",
     "build": "pnpm typecheck && pnpm build:plugins && pnpm --filter @wanderpilot/desktop build",
     "package": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/package.mjs",
