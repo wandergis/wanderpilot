@@ -1,6 +1,8 @@
 /** Strings for the usage page. */
 const EN = {
   "usage.title": "Usage",
+  "usage.footer.title": "Usage and cost",
+  "usage.footer.open": "Open usage and cost",
   "usage.subtitle": "Tokens, cost and speed across every stored session.",
   "usage.subtitleShort": "Every stored session, read from Pi's own session files.",
   "usage.close": "Close",
@@ -87,6 +89,8 @@ const EN = {
 
 const ZH = {
   "usage.title": "用量",
+  "usage.footer.title": "用量与费用",
+  "usage.footer.open": "打开用量与费用",
   "usage.subtitle": "所有已保存会话的 token、花费与速度。",
   "usage.subtitleShort": "数据直接来自 Pi 自己的会话文件，不会重复计量。",
   "usage.close": "关闭",

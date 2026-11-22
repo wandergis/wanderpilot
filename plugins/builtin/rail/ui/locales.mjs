@@ -1,6 +1,8 @@
 export const EN = {
   "rail.conversations": "Conversations",
   "rail.search": "Search sessions and files",
+  "rail.providers": "Model providers",
+  "rail.usage": "Usage and cost",
   "rail.plugins": "Plugins",
   "rail.skills": "Skills",
   "rail.extensions": "Extensions",
@@ -12,6 +14,8 @@ export const EN = {
 export const ZH_CN = {
   "rail.conversations": "会话",
   "rail.search": "搜索会话和文件",
+  "rail.providers": "模型提供商",
+  "rail.usage": "用量与费用",
   "rail.plugins": "插件",
   "rail.skills": "技能",
   "rail.extensions": "扩展",

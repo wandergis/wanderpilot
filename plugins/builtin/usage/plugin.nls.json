@@ -5,7 +5,8 @@
     "cmd.usage.open": "Open usage",
     "cmd.usage.open.desc": "Tokens and cost across every stored session",
     "ui.usage": "Usage",
-    "ui.usage.statusbar": "Today's spend"
+    "ui.usage.statusbar": "Today's spend",
+    "ui.usage.rail": "Usage and cost"
   },
   "zh-CN": {
     "name": "用量",
@@ -13,6 +14,7 @@
     "cmd.usage.open": "打开用量",
     "cmd.usage.open.desc": "查看所有已保存会话的 token 与花费",
     "ui.usage": "用量",
-    "ui.usage.statusbar": "今日花费"
+    "ui.usage.statusbar": "今日花费",
+    "ui.usage.rail": "用量与费用"
   }
 }

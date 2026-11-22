@@ -18,6 +18,11 @@
         "id": "settings.theme",
         "title": "%cmd.settings.theme%",
         "description": "%cmd.settings.theme.desc%"
+      },
+      {
+        "id": "settings.open-models",
+        "title": "%cmd.settings.openModels%",
+        "description": "%cmd.settings.openModels.desc%"
       }
     ],
     "ui": [
@@ -41,6 +46,13 @@
         "title": "%ui.settings.entry%",
         "entry": "ui/entry.mjs",
         "order": 20
+      },
+      {
+        "id": "settings.rail-providers",
+        "slot": "app.rail.bottom",
+        "title": "%ui.settings.railProviders%",
+        "entry": "ui/rail-providers.mjs",
+        "order": 15
       }
     ]
   }

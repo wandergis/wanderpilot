@@ -8,7 +8,10 @@
     "cmd.settings.theme.desc": "Open the appearance settings",
     "ui.settings": "Settings",
     "ui.settings.entry": "Settings",
-    "ui.settings.author": "About the author"
+    "ui.settings.author": "About the author",
+    "ui.settings.railProviders": "Model providers",
+    "cmd.settings.openModels": "Model providers",
+    "cmd.settings.openModels.desc": "Open the model provider list and add or edit a provider"
   },
   "zh-CN": {
     "name": "设置",
@@ -19,6 +22,9 @@
     "cmd.settings.theme.desc": "打开外观设置",
     "ui.settings": "设置",
     "ui.settings.entry": "设置",
-    "ui.settings.author": "关于作者"
+    "ui.settings.author": "关于作者",
+    "ui.settings.railProviders": "模型提供商",
+    "cmd.settings.openModels": "模型提供商",
+    "cmd.settings.openModels.desc": "打开模型提供商列表，添加或编辑提供商"
   }
 }

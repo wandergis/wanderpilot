@@ -31,6 +31,12 @@ const STYLE = `
 [data-pw-ui="rail"] .r-sep { width:18px; height:1px; margin:5px 0 4px; background:var(--color-border); }
 `;
 
+/**
+ * The top of the rail is workspace navigation only: conversations, search, and
+ * the customize entries. Configuration surfaces (providers, usage, about,
+ * settings) contribute to `app.rail.bottom` from their own plugins, so the two
+ * groups cannot drift into each other here.
+ */
 const ITEMS = [
   { id: "chats", icon: "chats", label: "rail.conversations", active: true },
   { id: "search", icon: "search", label: "rail.search", command: "search.open" },
