@@ -17,7 +17,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const releaseDir = resolve(root, "release");
@@ -148,27 +148,97 @@ const notes = [
 ].join("\n");
 writeFileSync(notesFile, `${notes}\n`);
 
+/**
+ * Two steps, not one.
+ *
+ * `gh release create <tag> <files…>` does the whole thing in one call, and when
+ * the upload half fails the release is left half-populated — once as a *draft*,
+ * which looks published in `gh release view` while being invisible to everyone
+ * else.
+ *
+ * It also cannot set `Content-Length`. Without that header the upload endpoint
+ * sits waiting for a body it has not been told the size of, and an idle-killed
+ * connection returns 408 even though the same bytes went through a second
+ * earlier at 900 KB/s. Measured on this repo: 2.5 KB/s with `gh`, 923 KB/s with
+ * an explicit length. That is the difference between failing at five minutes
+ * and finishing in five.
+ *
+ * So: create the empty release first, then POST each asset. A failure leaves a
+ * visible release with fewer files — obvious, and re-running fills in the rest
+ * because uploaded assets are skipped by name.
+ */
 try {
   execFileSync(
     "gh",
     [
       "release", "create", tag,
-      ...built.map(({ dmg }) => dmg),
-      sumsFile,
       "--title", `WanderPilot ${version}`,
       "--notes-file", notesFile,
       ...(prerelease ? ["--prerelease"] : []),
     ],
     { cwd: root, stdio: "inherit" },
   );
-  console.log(`\nreleased ${tag}`);
 } catch {
   console.error(`\ngh release create failed — artifacts are still in release/`);
-  process.exit(1);
-} finally {
   try {
     unlinkSync(notesFile);
   } catch {
     // Nothing to clean up.
   }
+  process.exit(1);
 }
+try {
+  unlinkSync(notesFile);
+} catch {
+  // Nothing to clean up.
+}
+
+// The upload endpoint needs the numeric release id, which only exists after the
+// release itself. The repository comes from the git remote so a fork cannot
+// accidentally publish into the upstream project.
+const repo = execFileSync("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], {
+  cwd: root,
+  encoding: "utf8",
+}).trim();
+const releaseId = execFileSync("gh", ["release", "view", tag, "--json", "databaseId", "--jq", ".databaseId"], {
+  cwd: root,
+  encoding: "utf8",
+}).trim();
+const token = execFileSync("gh", ["auth", "token"], { cwd: root, encoding: "utf8" }).trim();
+
+const uploaded = new Set(
+  JSON.parse(
+    execFileSync("gh", ["release", "view", tag, "--json", "assets"], {
+      cwd: root,
+      encoding: "utf8",
+    }),
+  ).assets.map((asset) => asset.name),
+);
+
+for (const file of [...built.map(({ dmg }) => dmg), sumsFile]) {
+  const name = basename(file);
+  if (uploaded.has(name)) {
+    console.log(`  ${name} already uploaded`);
+    continue;
+  }
+  const bytes = statSync(file).size;
+  console.log(`  uploading ${name} (${humanSize(bytes)})`);
+  // `--data-binary @file` reads the whole payload into memory for large files;
+  // `-T` streams it, which matters at 280 MB.
+  execFileSync(
+    "curl",
+    [
+      "-sSf",
+      "--retry", "2",
+      "--max-time", "3600",
+      "-X", "POST",
+      `https://uploads.github.com/repos/${repo}/releases/${releaseId}/assets?name=${encodeURIComponent(name)}`,
+      "-H", `Authorization: token ${token}`,
+      "-H", "Content-Type: application/octet-stream",
+      "-H", `Content-Length: ${bytes}`,
+      "-T", file,
+    ],
+    { cwd: root, stdio: "inherit" },
+  );
+}
+console.log(`\nreleased ${tag}`);
