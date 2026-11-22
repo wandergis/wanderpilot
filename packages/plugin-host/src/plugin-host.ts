@@ -1863,7 +1863,24 @@ export class PluginHost extends EventEmitter {
           }))
           .toSorted((a, b) => b.priority - a.priority),
         themes: plugin.themes.map((theme) => theme.id),
-        skills: plugin.manifest.contributes.skills,
+        // Resolved to absolute paths, not the manifest's raw relative strings.
+        // `manifest.contributes.skills` is `["skills"]`, and consumers that
+        // compare these against a real directory (the engine's bundled-skill
+        // check does exactly that) resolved `"skills"` against the process cwd
+        // and never matched, so a builtin plugin's own skills were reported as
+        // user-installed. `pluginPath` also rejects paths that escape the
+        // plugin directory.
+        skills: plugin.manifest.contributes.skills
+          .flatMap((relative) => {
+            // A malformed entry must not take the whole plugin list down; the
+            // loader already logs it, so this only keeps the report honest.
+            try {
+              const path = this.pluginPath(plugin, relative);
+              return existsSync(path) ? [path] : [];
+            } catch {
+              return [];
+            }
+          }),
         tools: plugin.tools.map((tool) => tool.name),
         providers: plugin.providers.map((provider) => provider.id),
         exports: this.exportIds(plugin.manifest.id),
