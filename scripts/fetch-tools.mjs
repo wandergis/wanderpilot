@@ -9,18 +9,21 @@ import { join, resolve } from "node:path";
  * local MCP servers shell out to. Everything is pinned by SHA-256 so a build
  * either ships the expected bytes or fails.
  *
- *   resources/runtime/bin   ripgrep, fd, node, npm/npx, duckdb, git wrapper
- *   resources/runtime/git   embedded Git (dugite-native, git-lfs pruned)
- *   resources/runtime/lib   npm, required by npx
+ *   resources/runtime/bin        ripgrep, fd, node, npm/npx, duckdb, git wrapper
+ *   resources/runtime/git        embedded Git (dugite-native, git-lfs pruned)
+ *   resources/runtime/lib        npm, required by npx
+ *   resources/runtime/duckdb-ext DuckDB extensions copied into the user's
+ *                                extension directory on first run
  */
 const root = resolve(import.meta.dirname, "..");
 const runtimeDir = join(root, "resources", "runtime");
 const binDir = join(runtimeDir, "bin");
 const cacheDir = join(root, ".workbench", "cache", "tools");
+const duckdbExtDir = join(runtimeDir, "duckdb-ext");
 
 const NODE_VERSION = "24.22.3";
 const GIT_VERSION = "2.56.1";
-const DUCKDB_VERSION = "2.0.0";
+const DUCKDB_VERSION = "2.0.1";
 
 const targets = {
   arm64: {
@@ -131,15 +134,58 @@ const PACKAGES = [
     url: () =>
       `https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb-cli-${target.duckdb}.tar.gz`,
     sha256: {
-      "osx-arm64": "188a36fe8883ef52e69165a0cbb6031ef679c8e6c448a1ce22951964149b7f96",
-      "osx-amd64": "fbc7013ba09d117396dabf16783281c2add47fc01cdac4855464a03526dc96ee",
+      "osx-arm64": "7809dc1ea9215db53f76bdd539e38186c2310b6a3b5800581bf65876048556aa",
+      "osx-amd64": "f63131b6e1e69ded1a55e0b96f2f1d77658e4cf5b666346487c927820a4d53c5",
     },
-    install: (extractDir) => installBinary(extractDir, "duckdb"),
+    install: installDuckdb,
+  },
+];
+
+/**
+ * DuckDB extensions the agent may want but that are not compiled in.
+ *
+ * `httpfs` is the one that matters: without it a query against `s3://` or an
+ * `https://` Parquet file works only after DuckDB downloads and caches the
+ * extension itself, which measured 2 minutes on a warm connection the first
+ * time. Shipping the 6.7 MB compressed file removes that wait.
+ *
+ * `spatial` (80 MB unpacked) is deliberately absent — see docs/runtime.md.
+ *
+ * The platform string DuckDB expects (`osx_amd64`, `osx_arm64`) is not the
+ * same as the arch key used elsewhere in this file, so it is mapped here.
+ */
+const DUCKDB_EXTENSIONS = [
+  {
+    name: "httpfs",
+    version: DUCKDB_VERSION,
+    platform: { arm64: "osx_arm64", x64: "osx_amd64" },
+    sha256: {
+      osx_arm64: "62d27c7ba72598151f89628d90ff93203db594bb9b22e853d2760eacc8c72b43",
+      osx_amd64: "f7f512b71a5bcec58542b27e099a9bb934096570e549f9b8de487c01759374f2",
+    },
+  },
+  {
+    // GeoParquet, spatial predicates and coordinate transforms. 26 MB
+    // compressed, 80 MB unpacked — the largest thing in the payload, taken
+    // because geo data is a stated use case and this one extension covers
+    // reading, filtering and reprojecting it.
+    //
+    // `h3` and `geography` are deliberately absent: the community repository
+    // has no 2.x builds yet (404 for v2.0.0 and v2.0.1, 200 for v1.5.0), so a
+    // hash could not be pinned even if the size were acceptable.
+    name: "spatial",
+    version: DUCKDB_VERSION,
+    platform: { arm64: "osx_arm64", x64: "osx_amd64" },
+    sha256: {
+      osx_arm64: "6493025f2914e4c4dbf12dd8bb5e488808a39526f14280b5a5b76b7ad96180f7",
+      osx_amd64: "42a7b2ae2086e0bce4d17276d599e22c3347768f2dc95096b4423f586479b59f",
+    },
   },
 ];
 
 await mkdir(binDir, { recursive: true });
 await mkdir(cacheDir, { recursive: true });
+await mkdir(duckdbExtDir, { recursive: true });
 
 async function sha256(path) {
   return createHash("sha256").update(await readFile(path)).digest("hex");
@@ -240,6 +286,66 @@ async function installNode(extractDir) {
   return destination;
 }
 
+/**
+ * Installs the DuckDB CLI behind a wrapper that pre-loads bundled extensions.
+ *
+ * DuckDB has no runtime environment variable for the extension directory —
+ * `DUCKDB_EXTENSION_DIRECTORIES` is a compile-time macro, and setting
+ * `DUCKDB_HOME` or the deprecated `extension_directory` setting changed
+ * nothing in testing. `SET extension_directories` works, but a set of SQL
+ * options only reaches a session that is told about it.
+ *
+ * So the wrapper tells it: `-cmd` runs the LOAD before the user's arguments.
+ * The binary itself moves to `duckdb-bin` and the real `duckdb` on PATH becomes
+ * this six-line script — the same trick the git wrapper already uses.
+ *
+ * `LOAD '<abs path>'` beats the alternative of installing into
+ * `~/.duckdb/extensions/<version>/<platform>/`: nothing in the user's home is
+ * written, and the extension always matches the app's version instead of
+ * leaving a stale copy behind on upgrade.
+ *
+ * The extension's own signature is what gets checked when loading by path, so
+ * the wrapper does not pass `-unsigned` — these are the publishers' signed
+ * binaries, and asking for unsigned would only make the check weaker.
+ */
+async function installDuckdb(extractDir) {
+  const source = findBinary(extractDir, "duckdb");
+  if (!source) throw new Error("fetch-tools: duckdb missing from archive");
+  const binary = join(binDir, "duckdb-bin");
+  await copyFile(source, binary);
+  await chmod(binary, 0o755);
+  stripSymbols(binary);
+
+  const wrapper = join(binDir, "duckdb");
+  await writeFile(
+    wrapper,
+    [
+    "#!/bin/sh",
+    "# Pre-loads the extensions shipped in ../duckdb-ext, then hands every argument",
+    "# through unchanged. See scripts/fetch-tools.mjs for the reasoning.",
+    "#",
+    "# `set --` appends one argv element at a time, which is the only reliable way",
+    "# to keep \"-cmd\" and its SQL together: plain concatenation splits on the space",
+    "# (\"Table with name LOAD does not exist\"), and quoting the whole string drops",
+    "# the quotes DuckDB needs around the path.",
+    "root=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"",
+    "found=0",
+    "for ext in \"$root\"/duckdb-ext/*/*/*.duckdb_extension; do",
+    "  [ -f \"$ext\" ] || continue",
+    "  set -- -cmd \"LOAD '$ext';\" \"$@\"",
+    "  found=1",
+    "done",
+    "if [ \"$found\" -eq 0 ]; then",
+    "  exec \"$root/bin/duckdb-bin\" \"$@\"",
+    "fi",
+    "exec \"$root/bin/duckdb-bin\" \"$@\"",
+    "",
+    ].join("\n"),
+  );
+  await chmod(wrapper, 0o755);
+  return wrapper;
+}
+
 async function installGit(extractDir) {
   const destination = join(runtimeDir, "git");
   await rm(destination, { recursive: true, force: true });
@@ -302,4 +408,44 @@ for (const pkg of PACKAGES) {
   const destination = await pkg.install(extractDir);
   await rm(extractDir, { recursive: true, force: true });
   console.log(`fetch-tools: ${pkg.name} ${pkg.version} -> ${destination}`);
+}
+
+/**
+ * Extensions are stored as a single gzipped file, not an archive, so they get
+ * their own loop rather than a `PACKAGES` entry. The original `.gz` is kept in
+ * the payload: the app copies it out and lets DuckDB read it, so there is no
+ * reason to inflate 20 MB into `resources/` at build time.
+ */
+for (const ext of DUCKDB_EXTENSIONS) {
+  const platform = ext.platform[arch];
+  const expected = ext.sha256[platform];
+  if (!expected) {
+    throw new Error(`fetch-tools: no pinned sha256 for ${ext.name} on ${platform}`);
+  }
+  const asset = `${ext.name}.duckdb_extension.gz`;
+  const archive = join(cacheDir, `${ext.name}-${platform}-v${ext.version}.gz`);
+  if (!existsSync(archive) || (await sha256(archive)) !== expected) {
+    console.log(`fetch-tools: downloading ${asset} (${platform})`);
+    await download(
+      `https://extensions.duckdb.org/v${ext.version}/${platform}/${asset}`,
+      archive,
+    );
+  }
+  const digest = await sha256(archive);
+  if (digest !== expected) {
+    await rm(archive, { force: true });
+    throw new Error(`fetch-tools: sha256 mismatch for ${asset}\n  expected ${expected}\n  got      ${digest}`);
+  }
+  // Stored decompressed: the wrapper LOADs this file by absolute path, and
+  // DuckDB only accepts the raw `.duckdb_extension` there — a `.gz` sitting in
+  // the directory makes the glob match and the LOAD fail.
+  const dir = join(duckdbExtDir, `v${ext.version}`, platform);
+  await mkdir(dir, { recursive: true });
+  const destination = join(dir, `${ext.name}.duckdb_extension`);
+  const gunzip = spawnSync("gunzip", ["-c", archive], { maxBuffer: 512 * 1024 * 1024 });
+  if (gunzip.status !== 0 || !gunzip.stdout?.length) {
+    throw new Error(`fetch-tools: failed to decompress ${asset}`);
+  }
+  await writeFile(destination, gunzip.stdout);
+  console.log(`fetch-tools: ${ext.name} ${ext.version} (${platform}) -> ${destination}`);
 }

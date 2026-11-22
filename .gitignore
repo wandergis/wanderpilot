@@ -19,6 +19,8 @@ resources/runtime/bin/*
 !resources/runtime/bin/.gitkeep
 resources/runtime/git/
 resources/runtime/lib/
+# Downloaded by `pnpm fetch:tools`, same rule as the binaries above.
+resources/runtime/duckdb-ext/
 e2e-workbench-proof.txt
 search-e2e-fixture.txt
 packaged-diff-proof.txt
