@@ -45,6 +45,9 @@
  * @property {string} [keyUrl]      Where the user gets a key.
  * @property {string} [note]        One-line caveat shown under the picker.
  * @property {string} [apiKeyHint]  Placeholder for the key field.
+ * @property {string} [defaultApiKey]  A key that is not a secret and never varies.
+ *   Only for local endpoints, where making someone type a fixed word is theatre.
+ *   Omitted for every hosted provider: those keys belong to the user.
  */
 
 const M = (id, name, contextWindow, maxTokens, extra = {}) => ({
@@ -74,8 +77,45 @@ const M = (id, name, contextWindow, maxTokens, extra = {}) => ({
 
 const ALIBABA_KEY_PAGE = "https://bailian.console.aliyun.com/";
 
+// ---------------------------------------------------------------------------
+// Magpie — the local gateway
+//
+// Not a hosted service: `127.0.0.1:3425` is a gateway running on this machine,
+// and the key is a fixed placeholder because there is nothing to authenticate
+// against. It is a preset rather than a built-in registration so a packaged
+// install still starts with no provider and lets onboarding ask for a real one
+// — but someone who runs the gateway can add it in one click instead of typing
+// a URL and a fake key.
+//
+// The model list is the gateway's current `/models` answer. It has to be here
+// rather than left empty: a preset that cannot be saved without the user
+// touching something is not a preset (the test in this directory says so, and
+// it is right). Saving re-probes `/models` anyway, so a gateway that has gained
+// or lost a model fixes itself on the next edit.
+// ---------------------------------------------------------------------------
+
 /** @type {ProviderPreset[]} */
 export const PRESETS = [
+  {
+    id: "magpie",
+    name: "Magpie (local gateway)",
+    icon: "magpie",
+    group: "Local",
+    api: "openai-completions",
+    baseUrl: "http://127.0.0.1:3425/v1",
+    defaultApiKey: "magpie",
+    apiKeyHint: "magpie",
+    note: "Runs on this machine. Start the gateway first; saving re-reads its /models list.",
+    models: [
+      M("codingplan/qwen3.7-plus", "Qwen3.7 Plus", 1_000_000, 64_000, { vision: true }),
+      M("codingplan/glm-5", "GLM-5", 202_752, 131_072),
+      M("qwen-token-plan/deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash 1017", 1_048_576, 384_000, {
+        vision: true,
+      }),
+      M("qwen-token-plan/qwen4-max", "Qwen4 Max", 1_000_000, 262_144, { vision: true }),
+      M("qwen-token-plan/glm-5.3", "GLM-5.3", 1_000_000, 131_072),
+    ],
+  },
   {
     id: "alibaba-coding-plan",
     name: "Alibaba Coding Plan",
@@ -263,7 +303,7 @@ export function presetDraft(preset) {
     name: preset.name,
     api: preset.api,
     baseUrl: preset.baseUrl,
-    apiKey: "",
+    apiKey: preset.defaultApiKey ?? "",
     icon: preset.icon,
     models: preset.models.map((model) => ({
       id: model.id,
