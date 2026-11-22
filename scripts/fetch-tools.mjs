@@ -165,6 +165,40 @@ function findBinary(directory, name) {
   return undefined;
 }
 
+/**
+ * Drops the symbol table from a Mach-O binary.
+ *
+ * The upstream node and duckdb builds ship every internal symbol — 147k and
+ * 151k of them, 36 MB together. Nothing here links against them: `node` is only
+ * invoked as `node script.js` (the MCP servers' `npx` needs it), and `duckdb` is
+ * only run as a CLI. `strip -x` removes the local symbols and keeps the
+ * exported ones, which is what a dynamically loaded executable needs.
+ *
+ * `rg` and `fd` are left alone because they are already stripped upstream (133
+ * and 131 symbols, all of them exports); running strip there saves nothing.
+ *
+ * Stripping invalidates the ad-hoc signature Electron's packaging applied, so
+ * it is re-applied immediately. Without that the binary still runs from a
+ * terminal but fails the signature check the app performs on launch.
+ */
+function stripSymbols(file) {
+  // Mach-O only. The platform guard above already restricts this script to
+  // darwin, but a future Linux target must not inherit `strip` semantics that
+  // differ (GNU strip has no -x, and would break the ELF).
+  if (process.platform !== "darwin") return;
+  const stripped = spawnSync("strip", ["-x", file], { stdio: "pipe" });
+  if (stripped.status !== 0) {
+    console.warn(`fetch-tools: strip failed for ${file}; shipping it unstripped`);
+    return;
+  }
+  // `cross` builds a binary for another arch, but the signature is still a
+  // local ad-hoc one, so an arm64 target strips and signs on an Intel host.
+  const signed = spawnSync("codesign", ["--force", "--sign", "-", file], { stdio: "pipe" });
+  if (signed.status !== 0) {
+    console.warn(`fetch-tools: re-sign failed for ${file}`);
+  }
+}
+
 async function extractArchive(archive, destination) {
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
@@ -178,6 +212,7 @@ async function installBinary(extractDir, binary) {
   const destination = join(binDir, binary);
   await copyFile(source, destination);
   await chmod(destination, 0o755);
+  stripSymbols(destination);
   return destination;
 }
 
@@ -190,6 +225,7 @@ async function installNode(extractDir) {
   const destination = join(binDir, "node");
   await copyFile(join(source, "bin", "node"), destination);
   await chmod(destination, 0o755);
+  stripSymbols(destination);
   for (const shim of ["npm", "npx"]) {
     await cp(join(source, "bin", shim), join(binDir, shim), {
       recursive: false,
