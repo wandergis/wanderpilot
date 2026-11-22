@@ -2434,6 +2434,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 
 .interrupted-mark {
   display: inline-flex;
+  align-items: center;
   color: var(--color-text-dim);
 }
 

@@ -21,6 +21,8 @@ const ICONS = {
     '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.4 3.4 7.6-8"/></svg>',
   search:
     '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.8" cy="8.8" r="4.6"/><path d="m12.2 12.2 3.3 3.3"/></svg>',
+  bolt:
+    '<svg viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 4.8 11h4.4l-.2 6.5L15.2 9h-4.4z"/></svg>',
   sliders:
     '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 5h8M15 5h2M3 10h3M10 10h7M3 15h9M16 15h1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="14" cy="15" r="1.8"/></svg>',
   pencil:
@@ -207,7 +209,18 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .set-btn:disabled { opacity:.5; cursor:default; }
 [data-pw-ui="settings"] .chip-wrap { display:flex; flex-wrap:wrap; gap:5px; }
 [data-pw-ui="settings"] .set-chip { font:10.5px var(--font-mono); color:var(--color-text-muted); border:1px solid var(--color-border); background:var(--color-code-bg); border-radius:5px; padding:3px 7px; }
-[data-pw-ui="settings"] .set-chip.accent { color:var(--color-accent); border-color:color-mix(in srgb, var(--color-accent) 40%, var(--color-border)); }
+/* Two facts, two encodings, so a chip can carry both without ambiguity:
+   chosen = filled + check, fastest = bolt on the number. */
+[data-pw-ui="settings"] .set-chip.chosen { color:var(--color-accent); border-color:var(--color-accent); }
+[data-pw-ui="settings"] .set-chip.chosen .set-chip-ms { color:var(--color-accent); opacity:.75; }
+[data-pw-ui="settings"] .set-chip-mark { display:inline-flex; align-items:center; margin-right:4px; }
+[data-pw-ui="settings"] .set-chip-mark:empty { display:none; }
+/* Switching the slot to inline-flex moves its baseline from the text baseline
+   to the box bottom, which drops the number below the label. The vertical-align
+   on the slot is what puts it back on the label's baseline; the gap then only
+   has to separate the bolt from the digits. */
+[data-pw-ui="settings"] .set-chip.fastest .set-chip-ms { display:inline-flex; align-items:center; gap:3px; vertical-align:baseline; color:var(--color-accent); }
+[data-pw-ui="settings"] .set-chip.fastest .set-chip-ms svg { position:relative; top:0.5px; }
 [data-pw-ui="settings"] .mcp-row { border:1px solid var(--color-border); border-radius:7px; padding:8px 10px; margin-bottom:5px; background:var(--color-code-bg); }
 [data-pw-ui="settings"] .mcp-head { display:flex; align-items:center; gap:7px; }
 [data-pw-ui="settings"] .mcp-name { font:600 11.5px var(--font-mono); color:var(--color-text); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -267,8 +280,7 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .set-chip:hover { color:var(--color-text); border-color:var(--color-accent); }
 /* The number sits inside the chip so the choice and its latency are one target. */
 [data-pw-ui="settings"] .set-chip-ms { margin-left:5px; color:var(--color-text-dim); font-size:9.5px; }
-[data-pw-ui="settings"] .set-chip.fastest { border-color:var(--color-accent); color:var(--color-accent); }
-[data-pw-ui="settings"] .set-chip.fastest .set-chip-ms { color:var(--color-accent); }
+
 [data-pw-ui="settings"] .set-chip.failed { opacity:.55; }
 [data-pw-ui="settings"] .set-field-inline { align-items:center; gap:8px; margin-top:8px; }
 [data-pw-ui="settings"] .set-action { border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); color:var(--color-text); font:11px var(--font-ui); padding:4px 10px; cursor:pointer; }
@@ -510,8 +522,8 @@ export function mount(root, api) {
           ${pythonCandidates
             .map(
               (candidate, index) =>
-                `<button class="set-chip" data-python-choice="${escapeHtml(candidate.url)}" type="button">
-                   ${escapeHtml(candidate.label)}<span class="set-chip-ms" data-ms-python="${index}"></span>
+                `<button class="set-chip" data-python-choice="${escapeHtml(candidate.url)}" type="button" aria-pressed="false">
+                   <span class="set-chip-mark" aria-hidden="true"></span>${escapeHtml(candidate.label)}<span class="set-chip-ms" data-ms-python="${index}"></span>
                  </button>`,
             )
             .join("")}
@@ -535,8 +547,8 @@ export function mount(root, api) {
           ${npmCandidates
             .map(
               (candidate, index) =>
-                `<button class="set-chip" data-npm-choice="${escapeHtml(candidate.url)}" type="button">
-                   ${escapeHtml(candidate.label)}<span class="set-chip-ms" data-ms-npm="${index}"></span>
+                `<button class="set-chip" data-npm-choice="${escapeHtml(candidate.url)}" type="button" aria-pressed="false">
+                   <span class="set-chip-mark" aria-hidden="true"></span>${escapeHtml(candidate.label)}<span class="set-chip-ms" data-ms-npm="${index}"></span>
                  </button>`,
             )
             .join("")}
@@ -571,6 +583,30 @@ export function mount(root, api) {
       await api.services.settings.set({ network: data.network });
     };
 
+    /**
+     * Two independent facts share a chip: which registry is saved, and which
+     * one measured fastest. A chip can be both, so they cannot share a visual —
+     * "selected" is a filled chip with a check, "fastest" is a bolt that leaves
+     * the fill alone.
+     */
+    const markChosen = () => {
+      const py = content.querySelector('[data-role="python-index"]').value.trim();
+      const js = content.querySelector('[data-role="npm-registry"]').value.trim();
+      const set = (chip, chosen) => {
+        chip.classList.toggle("chosen", chosen);
+        chip.setAttribute("aria-pressed", chosen ? "true" : "false");
+        const slot = chip.querySelector(".set-chip-mark");
+        if (slot) slot.innerHTML = chosen ? ICONS.check : "";
+      };
+      for (const chip of content.querySelectorAll("[data-python-choice]")) {
+        set(chip, chip.dataset.pythonChoice === py);
+      }
+      for (const chip of content.querySelectorAll("[data-npm-choice]")) {
+        set(chip, chip.dataset.npmChoice === js);
+      }
+    };
+    markChosen();
+
     for (const input of content.querySelectorAll('[data-role="python-index"], [data-role="npm-registry"], [data-role="proxy-url"]')) {
       // Save on blur/Enter rather than on every keystroke: a half-typed URL
       // would otherwise be written to settings and picked up by the next
@@ -581,20 +617,13 @@ export function mount(root, api) {
           npmRegistry: content.querySelector('[data-role="npm-registry"]').value.trim(),
           proxy: content.querySelector('[data-role="proxy-url"]').value.trim(),
         });
+        // A hand-typed URL may match no chip; without this the previous choice
+        // would stay highlighted and claim the field still points at it.
+        markChosen();
       });
     }
 
-    const markChosen = () => {
-      const py = content.querySelector('[data-role="python-index"]').value.trim();
-      const js = content.querySelector('[data-role="npm-registry"]').value.trim();
-      for (const chip of content.querySelectorAll("[data-python-choice]")) {
-        chip.classList.toggle("accent", chip.dataset.pythonChoice === py);
-      }
-      for (const chip of content.querySelectorAll("[data-npm-choice]")) {
-        chip.classList.toggle("accent", chip.dataset.npmChoice === js);
-      }
-    };
-    markChosen();
+
 
     for (const chip of content.querySelectorAll("[data-python-choice]")) {
       chip.addEventListener("click", () => {
@@ -630,6 +659,7 @@ export function mount(root, api) {
       for (const slot of content.querySelectorAll(".set-chip-ms")) slot.textContent = "";
       for (const chip of content.querySelectorAll("[data-python-choice], [data-npm-choice]")) {
         chip.classList.remove("fastest", "failed");
+        chip.removeAttribute("title");
       }
       try {
         const result = await api.services.runtime.probe({
@@ -657,7 +687,13 @@ export function mount(root, api) {
           });
           if (fastest >= 0) {
             const chip = content.querySelector(`[${chipAttr}="${CSS.escape(list[fastest].registry)}"]`);
-            chip?.classList.add("fastest");
+            if (chip) {
+              chip.classList.add("fastest");
+              const slot = chip.querySelector(".set-chip-ms");
+              // Bolt before the number: the icon says "fastest", the number
+              // says "how fast", and neither disturbs the selected state.
+              if (slot) slot.insertAdjacentHTML("afterbegin", ICONS.bolt);
+            }
           }
         };
         apply(result?.python ?? [], "python", "data-python-choice");
