@@ -41,3 +41,4 @@ Manifest field reference: [plugin-api.md](plugin-api.md). Contribution walkthrou
 | `builtin.memory` | Persistent memory injected into the prompt envelope at send time: global and project scopes, automatic capture, a wiki-style card, and an in-app page without a modal; `memory.open`, `memory.add` |
 | `builtin.automations` | Scheduled prompts that run unattended in their own Pi session, with run-now, inline results and an in-app page; `automations.open` / `.run` / `.create` |
 | `builtin.plugin-dev` | Skill-only plugin that ships the `plugin-development` skill, so the agent can extend the workbench with new plugins (bootstrap development) |
+| `builtin.presets` | Skill-only plugin holding skills that teach the agent to use the tools the app bundles: `data-analysis` covers `duckdb` for CSV/Parquet/JSON/Excel queries |

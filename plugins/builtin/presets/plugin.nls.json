@@ -1,0 +1,10 @@
+{
+  "en": {
+    "name": "Preset Skills",
+    "description": "Skills bundled with the app so the agent knows how to use the tools it ships with."
+  },
+  "zh-CN": {
+    "name": "预置技能",
+    "description": "随应用一起提供的技能，让 agent 知道怎么用自带的工具。"
+  }
+}

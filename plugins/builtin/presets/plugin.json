@@ -1,0 +1,13 @@
+{
+  "id": "builtin.presets",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "WanderPilot",
+  "main": "main.mjs",
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "skills": ["skills"]
+  }
+}
