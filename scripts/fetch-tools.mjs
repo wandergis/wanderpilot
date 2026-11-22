@@ -144,16 +144,29 @@ const PACKAGES = [
 /**
  * DuckDB extensions the agent may want but that are not compiled in.
  *
- * `httpfs` is the one that matters: without it a query against `s3://` or an
- * `https://` Parquet file works only after DuckDB downloads and caches the
- * extension itself, which measured 2 minutes on a warm connection the first
- * time. Shipping the 6.7 MB compressed file removes that wait.
+ * `httpfs` and `spatial` are required: without them a query against `s3://` or
+ * a GeoParquet file fails, and the fallback (DuckDB downloading the extension
+ * on first use) measured 2 minutes.
  *
- * `spatial` (80 MB unpacked) is deliberately absent — see docs/runtime.md.
+ * `optional: true` means "take it if the repository has it". The community
+ * extensions are built per DuckDB version by their own maintainers, so a
+ * release that is days old has core extensions but no community ones — that
+ * was the state on 2.0.1, where `h3` and `geography` answered 404 while 1.5.0
+ * answered 200. Marking them optional means the day they publish, the next
+ * build picks them up with no edit here; today it skips them with one line of
+ * output instead of failing the build.
  *
- * The platform string DuckDB expects (`osx_amd64`, `osx_arm64`) is not the
- * same as the arch key used elsewhere in this file, so it is mapped here.
+ * `community: true` switches the repository. Core and community serve the same
+ * `<repo>/v<version>/<platform>/<name>.duckdb_extension.gz` layout.
+ *
+ * The platform string DuckDB expects (`osx_amd64`, `osx_arm64`) differs from
+ * the arch key used elsewhere in this file, so it is mapped here.
  */
+const EXTENSION_REPOS = {
+  core: "https://extensions.duckdb.org",
+  community: "https://community-extensions.duckdb.org",
+};
+
 const DUCKDB_EXTENSIONS = [
   {
     name: "httpfs",
@@ -166,13 +179,9 @@ const DUCKDB_EXTENSIONS = [
   },
   {
     // GeoParquet, spatial predicates and coordinate transforms. 26 MB
-    // compressed, 80 MB unpacked — the largest thing in the payload, taken
+    // compressed, 80 MB unpacked — the largest item in the payload, taken
     // because geo data is a stated use case and this one extension covers
     // reading, filtering and reprojecting it.
-    //
-    // `h3` and `geography` are deliberately absent: the community repository
-    // has no 2.x builds yet (404 for v2.0.0 and v2.0.1, 200 for v1.5.0), so a
-    // hash could not be pinned even if the size were acceptable.
     name: "spatial",
     version: DUCKDB_VERSION,
     platform: { arm64: "osx_arm64", x64: "osx_amd64" },
@@ -180,6 +189,24 @@ const DUCKDB_EXTENSIONS = [
       osx_arm64: "6493025f2914e4c4dbf12dd8bb5e488808a39526f14280b5a5b76b7ad96180f7",
       osx_amd64: "42a7b2ae2086e0bce4d17276d599e22c3347768f2dc95096b4423f586479b59f",
     },
+  },
+  {
+    // H3 hexagonal indexing. No 2.x build exists yet; see the note above.
+    name: "h3",
+    version: DUCKDB_VERSION,
+    community: true,
+    optional: true,
+    platform: { arm64: "osx_arm64", x64: "osx_amd64" },
+    sha256: {},
+  },
+  {
+    // S2 spherical geometry. Same situation as h3.
+    name: "geography",
+    version: DUCKDB_VERSION,
+    community: true,
+    optional: true,
+    platform: { arm64: "osx_arm64", x64: "osx_amd64" },
+    sha256: {},
   },
 ];
 
@@ -197,6 +224,24 @@ async function download(url, destination) {
     throw new Error(`HTTP ${response.status} for ${url}`);
   }
   await writeFile(destination, Buffer.from(await response.arrayBuffer()));
+}
+
+/**
+ * Like `download`, but reports a 404 instead of throwing.
+ *
+ * Only used for optional extensions: "this repository has not built it for
+ * this version yet" is an expected answer, not a broken build. Any other
+ * failure — DNS, TLS, a 500 — still throws, because those are real problems
+ * and silently skipping them would ship an app with missing pieces.
+ */
+async function downloadOptional(url, destination) {
+  const response = await fetch(url, { redirect: "follow" });
+  if (response.status === 404) return false;
+  if (!response.ok || !response.body) {
+    throw new Error(`HTTP ${response.status} for ${url}`);
+  }
+  await writeFile(destination, Buffer.from(await response.arrayBuffer()));
+  return true;
 }
 
 function findBinary(directory, name) {
@@ -418,24 +463,40 @@ for (const pkg of PACKAGES) {
  */
 for (const ext of DUCKDB_EXTENSIONS) {
   const platform = ext.platform[arch];
-  const expected = ext.sha256[platform];
-  if (!expected) {
+  const pinned = ext.sha256[platform];
+  if (!pinned && !ext.optional) {
     throw new Error(`fetch-tools: no pinned sha256 for ${ext.name} on ${platform}`);
   }
+  const repo = EXTENSION_REPOS[ext.community ? "community" : "core"];
   const asset = `${ext.name}.duckdb_extension.gz`;
+  const url = `${repo}/v${ext.version}/${platform}/${asset}`;
   const archive = join(cacheDir, `${ext.name}-${platform}-v${ext.version}.gz`);
-  if (!existsSync(archive) || (await sha256(archive)) !== expected) {
+  const label = ext.community ? `${ext.name} (community)` : ext.name;
+
+  if (!existsSync(archive) || (pinned && (await sha256(archive))) !== pinned) {
     console.log(`fetch-tools: downloading ${asset} (${platform})`);
-    await download(
-      `https://extensions.duckdb.org/v${ext.version}/${platform}/${asset}`,
-      archive,
-    );
+    const ok = await downloadOptional(url, archive);
+    if (!ok) {
+      // Only reachable for an optional extension: a required one throws inside
+      // downloadOptional. Say which URL 404'd so the next person checking
+      // "is h3 available yet" gets the answer without opening a browser.
+      console.warn(`fetch-tools: ${label} not published for v${ext.version}/${platform} — skipped`);
+      await rm(archive, { force: true });
+      continue;
+    }
   }
+
   const digest = await sha256(archive);
-  if (digest !== expected) {
+  if (!pinned) {
+    // First time an optional extension resolves, print the hash so it can be
+    // pinned. Until someone does that, the value is unknown by construction:
+    // there was nothing to pin while the build did not exist.
+    console.log(`fetch-tools: ${label} sha256=${digest} (not pinned yet)`);
+  } else if (digest !== pinned) {
     await rm(archive, { force: true });
-    throw new Error(`fetch-tools: sha256 mismatch for ${asset}\n  expected ${expected}\n  got      ${digest}`);
+    throw new Error(`fetch-tools: sha256 mismatch for ${asset}\n  expected ${pinned}\n  got      ${digest}`);
   }
+
   // Stored decompressed: the wrapper LOADs this file by absolute path, and
   // DuckDB only accepts the raw `.duckdb_extension` there — a `.gz` sitting in
   // the directory makes the glob match and the LOAD fail.
@@ -447,5 +508,5 @@ for (const ext of DUCKDB_EXTENSIONS) {
     throw new Error(`fetch-tools: failed to decompress ${asset}`);
   }
   await writeFile(destination, gunzip.stdout);
-  console.log(`fetch-tools: ${ext.name} ${ext.version} (${platform}) -> ${destination}`);
+  console.log(`fetch-tools: ${label} ${ext.version} (${platform}) -> ${destination}`);
 }

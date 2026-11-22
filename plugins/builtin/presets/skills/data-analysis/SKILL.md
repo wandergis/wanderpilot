@@ -89,9 +89,12 @@ duckdb -agent -c "SELECT ST_AsText(geom) FROM 'buildings.parquet' LIMIT 3"
 duckdb -c "INSTALL excel; LOAD excel;"       # xlsx
 ```
 
-**`h3` 和 `geography` 目前装不了。** 它们只在社区仓库，而社区还没发布 DuckDB 2.x 的构建
-（1.5.0 有，2.0.x 返回 404）。遇到六边形网格（H3）或 S2 球面几何的需求，直说这个限制，
-不要假装能装。`spatial` 能覆盖大部分替代：GeoParquet 读写、`ST_*` 空间函数、坐标系转换。
+**`h3` 和 `geography` 现在装不了。** 它们在社区仓库，而社区还没发布 DuckDB 2.x 的构建
+（1.5.0 有，2.0.x 返回 404）。如果 `LOAD h3` 报错，先试一次
+`INSTALL h3 FROM community` —— 社区上架后它就能装上，届时重试即可。
+
+在它上架之前，遇到六边形网格（H3）或 S2 球面几何的需求，**直说这个限制，不要假装能装**。
+`spatial` 能覆盖一部分：GeoParquet 读写、`ST_*` 空间函数、坐标系转换。
 
 ## 远程文件与对象存储
 
