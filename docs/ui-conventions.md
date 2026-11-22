@@ -246,6 +246,48 @@ npx --yes @thesvg/cli add github --variant mono --dir /tmp/thesvg-vendor
 最终保留 Lucide `folder-git`（文件夹 + 提交节点）。小尺寸优先选一眼能认出的轮廓，
 不要为了“更贴语义”牺牲辨识度。
 
+## 对齐
+
+两条规则由 `scripts/check-alignment.mjs` 在 `pnpm lint` 里守着。它们都来自同一个教训：
+**这类错在代码里看不出来，在截图里一眼就看见。**
+
+### 图标和文字必须同一个基线
+
+`display:inline-flex` 的盒子，基线取的是它最后一行的底部，不是里面文字的中心。所以把一个
+图标塞进 `inline-flex` 再放到文字旁边，整个盒子会**比文字低一两个像素** —— 看起来像"图标
+没对齐"，但你去调 SVG 自己的 `top` 永远调不好，因为移动的是容器。
+
+```css
+/* 错：这个数字会沉到标签下面 */
+.chip-ms { display:inline-flex; align-items:center; gap:3px; }
+
+/* 对：让槽位回到文字基线 */
+.chip-ms { display:inline-flex; align-items:center; gap:3px; vertical-align:baseline; }
+```
+
+规则要求：**凡是 `display:inline-flex` 且选择器里出现 `svg` / `icon` / `-ms` / `-mark` /
+`-glyph` / `-badge` 的规则，必须自带 `vertical-align` 或 `align-items`。**
+
+父容器是 flex 的话，子项本来就不吃基线规则 —— 但静态分析看不出来谁是谁的父。所以要求
+槽位自己声明居中，一字之劳，胜过每次去推祖先是谁。
+
+### 模板字符串里的 CSS 注释不能有反引号
+
+插件 UI 的样式常写成：
+
+```js
+const STYLE = `
+  /* 说明文字 */
+  .x { color: red; }
+`;
+```
+
+注释里只要出现一个反引号，模板字符串就提前结束了，后面整段变成 JavaScript。表现是
+`SyntaxError: Unexpected identifier` 指向一句英文中间的某个单词 —— 或者更糟：没人重新
+解析它，样式表默默截断。
+
+写注释时**不要用反引号包裹标识符**，直接写 `vertical-align` 而不是带反引号的那种写法。
+
 ## 焦点态
 
 - 插件页里的文字输入框 / `textarea` / `select` 由页面自己画聚焦态：有边框的控件把
