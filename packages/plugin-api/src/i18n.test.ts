@@ -5,6 +5,7 @@ import {
   formatCompactAge,
   createScopedTranslator,
   resolveLocale,
+  storedLocalePreference,
   translate,
 } from "./i18n";
 
@@ -46,6 +47,16 @@ describe("i18n catalogs", () => {
     expect(t("browser.reload")).toBe("Reload");
     expect(t("app.status.ready")).toBe(ZH_CN_MESSAGES["app.status.ready"]);
     expect(t("missing.key")).toBe("missing.key");
+  });
+
+  it("treats an unset preference as following the system", () => {
+    // The subtle failure: `settings.language ?? "en"` looks like a harmless
+    // default but freezes the interface in English on a Chinese Mac.
+    expect(storedLocalePreference(undefined)).toBe("system");
+    expect(storedLocalePreference("system")).toBe("system");
+    expect(storedLocalePreference("en")).toBe("en");
+    expect(storedLocalePreference("zh-CN")).toBe("zh-CN");
+    expect(resolveLocale(storedLocalePreference(undefined), "zh-Hans-CN")).toBe("zh-CN");
   });
 
   it("resolves system preference from the OS locale", () => {

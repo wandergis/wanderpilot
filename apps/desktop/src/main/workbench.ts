@@ -113,6 +113,7 @@ import {
   PLUGIN_API_VERSION,
   resolveLocale,
   satisfiesVersion,
+  storedLocalePreference,
 } from "@wanderpilot/plugin-api";
 import type { BootstrapPayload, UiPromptRequest, WorkbenchEvent } from "../shared/ipc";
 import { collectWorkspacePaths } from "./workspace-tree";
@@ -450,7 +451,7 @@ export class WorkbenchCore {
       appVersion: this.options.appVersion,
       // `getSettings()` reports "en" when nothing is stored, so the host must
       // resolve the same default or plugin manifests would drift from the UI.
-      locale: resolveLocale(this.settings.language ?? "en", app.getLocale()),
+      locale: resolveLocale(storedLocalePreference(this.settings.language), app.getLocale()),
       nativeThemes: restoredGhostty ? [...native.themes, restoredGhostty] : native.themes,
       createWorker: this.options.pluginWorkerPath
         ? (options) =>
@@ -2395,7 +2396,7 @@ export class WorkbenchCore {
   private replyLocale(): Locale {
     const preference = this.settings.replyLanguage ?? "auto";
     return preference === "auto"
-      ? resolveLocale(this.settings.language ?? "en", app.getLocale())
+      ? resolveLocale(storedLocalePreference(this.settings.language), app.getLocale())
       : preference;
   }
 
@@ -2444,7 +2445,7 @@ export class WorkbenchCore {
     const gateway = await this.gatewayStatus();
     return {
       cwd: this.options.cwd,
-      language: this.settings.language ?? "en",
+      language: storedLocalePreference(this.settings.language),
       replyLanguage: this.settings.replyLanguage ?? "auto",
       replyLanguageResolved: this.replyLocale(),
       distribution: this.distributionInfo(),

@@ -1658,3 +1658,17 @@ export function formatAge(locale: Locale, iso: string): string {
   if (hours < 24) return t("time.hours", { count: hours });
   return t("time.days", { count: Math.round(hours / 24) });
 }
+
+/**
+ * The stored preference, as a preference.
+ *
+ * `undefined` means "never chosen", which must stay distinct from a deliberate
+ * `"en"`. Coercing it to a concrete locale first makes `resolveLocale` treat it
+ * as an explicit choice and skip the system check entirely — the interface then
+ * opens in English on a Chinese Mac, which is exactly the bug this replaces.
+ */
+export function storedLocalePreference(
+  preference: LocalePreference | undefined,
+): LocalePreference {
+  return preference ?? "system";
+}
