@@ -56,6 +56,7 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .set-copy { border:1px solid transparent; background:transparent; color:var(--color-text-dim); width:22px; height:22px; display:grid; place-items:center; border-radius:4px; cursor:pointer; }
 [data-pw-ui="settings"] .set-copy:hover { border-color:var(--color-border); color:var(--color-text); background:var(--color-selection); }
 [data-pw-ui="settings"] .set-status { display:inline-flex; align-items:center; gap:6px; font-family:var(--font-ui); }
+[data-pw-ui="settings"] .set-version { font-family:var(--font-mono); font-size:10px; color:var(--color-text-dim); max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-pw-ui="settings"] .set-dot { width:6px; height:6px; border-radius:50%; background:var(--color-success); flex:none; }
 [data-pw-ui="settings"] .set-dot.off { background:var(--color-danger); }
 [data-pw-ui="settings"] .theme-tones { display:flex; gap:2px; padding:2px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-code-bg); }
@@ -2271,10 +2272,14 @@ export function mount(root, api) {
     const rows = tools
       .map((tool) => {
         const dot = tool.found ? "" : " off";
+        // Version sits in its own span so it can truncate: a raw `bash --version`
+        // string is long enough to push the row wider than the panel.
         const detail = tool.found
           ? `<span class="set-chip ${tool.source === "bundled" ? "accent" : ""}">${escapeHtml(
               sourceLabel(tool.source),
-            )}</span> ${escapeHtml(tool.version ?? "—")}`
+            )}</span><span class="set-version" title="${escapeHtml(tool.version ?? "")}">${escapeHtml(
+              tool.version ?? "—",
+            )}</span>`
           : `<span class="set-chip">${escapeHtml(sourceLabel("missing"))}</span>`;
         return `
           <div class="set-row">
