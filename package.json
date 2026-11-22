@@ -1,7 +1,7 @@
 {
   "name": "wanderpilot",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A plugin-first desktop workbench for the Pi coding agent.",
   "type": "module",
   "main": "apps/desktop/out/main/index.js",
