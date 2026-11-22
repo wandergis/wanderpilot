@@ -10,6 +10,7 @@ import { createTranslator, resolveLocale, type LocalePreference } from "@wanderp
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isPreviewableGuestSrc } from "./browser";
+import { ensureDataLink } from "./data-link";
 import { registerIpc } from "./ipc";
 import { handleMediaProtocol, handlePluginProtocol, registerMediaScheme, registerPluginScheme } from "./protocol";
 import { WorkbenchCore, type WorkbenchCoreOptions } from "./workbench";
@@ -275,6 +276,12 @@ app.whenReady().then(async () => {
     app.dock?.setIcon(join(resolveProjectRoot(), "build", "icon-mac.png"));
   }
   const options = resolveOptions();
+  // A convenience shortcut only; the app keeps using `appDataDir` everywhere.
+  // Skipped for the dev data directory so a test run never repoints the link
+  // at a temp folder.
+  if (!process.env.WANDERPILOT_DATA_DIR) {
+    ensureDataLink(app.getPath("userData"));
+  }
   await prepareRuntimePaths({ projectRoot: options.projectRoot, packaged: app.isPackaged });
   core = new WorkbenchCore(options);
   handlePluginProtocol(() => core?.pluginSnapshots() ?? []);
