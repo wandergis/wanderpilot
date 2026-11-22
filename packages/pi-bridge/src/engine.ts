@@ -66,7 +66,9 @@ import {
 } from "./plugin-hooks";
 import { assemblePiCommands, collectPiCommandSources } from "./commands";
 import { buildPrompt, stripPromptContext, type PromptInput } from "./context";
+import { writeFileSync } from "node:fs";
 import { withReplyLanguage } from "./reply-language";
+import { probeRuntimeFacts, runtimePrompt } from "./runtime-prompt";
 import { createFileDiff } from "./diff";
 import { isPlaceholderModel } from "./models";
 import { mcpToolsFor } from "./mcp-tools";
@@ -240,6 +242,10 @@ export class PiEngine {
   >;
   private native!: NativePiResources;
   private replyLanguage?: Locale;
+  /** Built once from the live PATH; the environment cannot change at runtime. */
+  private runtimeSection?: string;
+  /** Guards the one-shot prompt dump used by smoke tests. */
+  private promptDumped = false;
   private session?: AgentSession;
   private manager?: SessionManager;
   private loader?: DefaultResourceLoader;
@@ -1877,8 +1883,23 @@ export class PiEngine {
       // Reply language lives in the system prompt, not the user message, so a
       // switch never rewrites the transcript and the cached prefix stays put.
       pi.on("before_agent_start", (event) => {
-        if (!this.replyLanguage) return;
-        return { systemPrompt: withReplyLanguage(event.systemPrompt, this.replyLanguage) };
+        // Runtime facts are computed once: the environment cannot change while
+        // the process runs, and `which` on every turn would be wasted work.
+        this.runtimeSection ??= runtimePrompt(probeRuntimeFacts());
+        // Debug hook: WANDERPILOT_DUMP_PROMPT=<file> writes the built prompt so
+        // a smoke test can assert on it without exposing it through IPC.
+        const dump = process.env.WANDERPILOT_DUMP_PROMPT;
+        if (dump && !this.promptDumped) {
+          this.promptDumped = true;
+          try {
+            writeFileSync(dump, `${event.systemPrompt}\n\n${this.runtimeSection}`);
+          } catch {
+            // A failed debug write must never break a turn.
+          }
+        }
+        let prompt = `${event.systemPrompt}\n\n${this.runtimeSection}`;
+        if (this.replyLanguage) prompt = withReplyLanguage(prompt, this.replyLanguage);
+        return { systemPrompt: prompt };
       });
       pi.on("context", async (event) => {
         const hooks = this.pluginHost.getAgentContributions().hooks;
