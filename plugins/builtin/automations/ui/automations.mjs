@@ -22,7 +22,7 @@ const STYLE = `${PAGE_CSS}
   background:var(--color-code-bg); padding:12px; margin-bottom:18px; }
 [data-pw-ui="automations"] .au-grid { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:8px; }
 [data-pw-ui="automations"] .au-field { display:flex; flex-direction:column; gap:4px; min-width:0; }
-[data-pw-ui="automations"] .au-label { font:600 9.5px var(--font-ui); letter-spacing:.09em; text-transform:uppercase; color:var(--color-text-dim); }
+[data-pw-ui="automations"] .au-label { font:600 10.5px var(--font-ui); letter-spacing:.09em; text-transform:uppercase; color:var(--color-text-dim); }
 [data-pw-ui="automations"] input, [data-pw-ui="automations"] textarea, [data-pw-ui="automations"] select {
   width:100%; box-sizing:border-box; border:1px solid var(--color-border); border-radius:6px; background:var(--color-panel);
   color:var(--color-text); font:11.5px var(--font-ui); padding:6px 9px; outline:none; }
@@ -49,7 +49,7 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="automations"] .au-dot.error { background:var(--color-danger); }
 [data-pw-ui="automations"] .au-dot.running { background:var(--color-accent); animation:au-pulse 1.3s ease-in-out infinite; }
 [data-pw-ui="automations"] .au-name { font:600 12px var(--font-ui); color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-pw-ui="automations"] .au-chip { flex:none; display:inline-flex; align-items:center; gap:4px; font:9.5px var(--font-mono);
+[data-pw-ui="automations"] .au-chip { flex:none; display:inline-flex; align-items:center; gap:4px; font:10.5px var(--font-mono);
   color:var(--color-text-muted); border:1px solid var(--color-border); border-radius:4px; padding:1px 5px; }
 [data-pw-ui="automations"] .au-meta { margin-top:4px; font:10px var(--font-mono); color:var(--color-text-dim);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

@@ -19,7 +19,7 @@ const STYLE = `
 [data-pw-ui="onboarding"] .ob-primary:hover { filter:brightness(1.06); }
 [data-pw-ui="onboarding"] .ob-ghost { height:28px; padding:0 11px; border:1px solid var(--color-border-strong); border-radius:6px; background:transparent; color:var(--color-text-muted); font:600 11px var(--font-ui); cursor:pointer; }
 [data-pw-ui="onboarding"] .ob-ghost:hover { border-color:var(--color-accent); color:var(--color-text); }
-[data-pw-ui="onboarding"] .ob-foot { margin-left:auto; max-width:230px; font:9.5px/1.45 var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="onboarding"] .ob-foot { margin-left:auto; max-width:230px; font:10.5px/1.45 var(--font-mono); color:var(--color-text-dim); }
 `;
 
 const ICON =

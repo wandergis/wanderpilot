@@ -23,7 +23,7 @@ export const PAGE_CSS = `
 .pw-section-head { padding-bottom:10px; margin-bottom:14px; border-bottom:1px solid var(--color-border); }
 .pw-section-title { margin:0; font:600 13.5px var(--font-ui); letter-spacing:-.005em; color:var(--color-text); }
 .pw-section-desc { margin:4px 0 0; max-width:72ch; font-size:11.5px; line-height:1.6; color:var(--color-text-muted); }
-.pw-section-label { font:600 9.5px var(--font-ui); letter-spacing:.14em; text-transform:uppercase; color:var(--color-text-dim); }
+.pw-section-label { font:600 10.5px var(--font-ui); letter-spacing:.14em; text-transform:uppercase; color:var(--color-text-dim); }
 `;
 
 export const CLOSE_ICON =

@@ -8,7 +8,9 @@
   --color-border-strong: rgba(31, 35, 40, 0.18);
   --color-text: #1f2328;
   --color-text-muted: #59636e;
-  --color-text-dim: #6e7781;
+  /* 4.31:1 on the panel against WCAG's 4.5 floor; #5f6975 measures 5.28:1 and
+     still reads as secondary next to --color-text-muted. */
+  --color-text-dim: #5f6975;
   --color-accent: #0969da;
   --color-accent-contrast: #ffffff;
   --color-accent-soft: rgba(9, 105, 218, 0.1);
@@ -484,7 +486,7 @@ body.resizing-window *::after {
 
 .chat-sheet-live {
   color: var(--color-accent);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .rail {
@@ -898,6 +900,37 @@ body.resizing-inspector {
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
+}
+
+/*
+ * Icon controls stay visually 20-22px because the panels are dense by design,
+ * but their hit area does not have to be that small. A transparent ::after
+ * expands the pointer target to 28px without moving a single pixel; the
+ * negative inset keeps it from overlapping a neighbour's clickable area more
+ * than 3px.
+ */
+.panel-expand::after,
+.panel-icon-btn::after,
+.f-mini::after,
+.g-mini::after,
+.t-icon-btn::after,
+.b-annotate-btn::after,
+.pa-icon-btn::after,
+.sc-icon-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.panel-expand,
+.panel-icon-btn,
+.f-mini,
+.g-mini,
+.t-icon-btn,
+.b-annotate-btn,
+.pa-icon-btn,
+.sc-icon-btn {
+  position: relative;
 }
 
 .panel-expand:hover {
@@ -2460,6 +2493,67 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   color: var(--color-success);
 }
 
+/* A notice that carries an action breaks out of the pill: a 784px-wide rounded
+   capsule holding a button and a disclosure was unreadable, and the button had
+   nowhere to sit. */
+.notice-actionable {
+  display: block;
+  width: min(560px, 100%);
+  padding: 10px 12px;
+  border-radius: 6px;
+  font: 12px/1.5 var(--font-ui);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.notice-actionable > svg {
+  float: left;
+  margin: 2px 8px 0 0;
+  color: var(--color-danger);
+}
+
+.notice-cta {
+  margin-top: 8px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--color-accent);
+  color: var(--color-accent-contrast);
+  font: 500 11.5px var(--font-ui);
+  cursor: pointer;
+}
+
+.notice-cta:hover {
+  filter: brightness(1.08);
+}
+
+.notice-cta:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.notice-details {
+  margin-top: 6px;
+  font: 10.5px/1.5 var(--font-mono);
+  color: var(--color-text-dim);
+}
+
+.notice-details > summary {
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.notice-details > pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 4px;
+  background: var(--color-panel-raised);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .markdown {
   color: var(--color-text);
   font-size: var(--reader-size);
@@ -2742,7 +2836,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .tool-run[data-status="running"] .tool-run-title {
@@ -2833,7 +2927,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .run-step[data-status="running"] .run-step-name {
@@ -2986,7 +3080,7 @@ button.approval-head:hover {
 
 .approval-rule {
   color: var(--color-text-muted);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2994,7 +3088,7 @@ button.approval-head:hover {
 .approval-state {
   margin-left: auto;
   color: var(--color-text-dim);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -3165,7 +3259,7 @@ button.approval-head:hover {
   align-items: center;
   gap: 7px;
   color: var(--color-text-dim);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .tool-ok {
@@ -3312,7 +3406,7 @@ button.approval-head:hover {
   padding: 6px 9px;
   border-top: 1px solid var(--color-border);
   color: var(--color-text-dim);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .tool-image-open {
@@ -3489,7 +3583,7 @@ button.approval-head:hover {
   gap: 6px;
   margin: 0 0 6px;
   color: var(--color-text-dim);
-  font: 600 9.5px var(--font-ui);
+  font: 600 10.5px var(--font-ui);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -3548,7 +3642,7 @@ kbd {
   border-radius: 4px;
   background: var(--color-panel);
   color: var(--color-text-muted);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
   text-align: center;
 }
 
@@ -3789,7 +3883,7 @@ kbd {
 }
 
 .ext-q-kind {
-  font: 500 9.5px var(--font-mono);
+  font: 500 10.5px var(--font-mono);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-text-dim);
@@ -4049,7 +4143,7 @@ kbd {
 
 .composer-menu-group {
   padding: 9px 8px 4px;
-  font: 600 9.5px var(--font-ui);
+  font: 600 10.5px var(--font-ui);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-text-dim);
@@ -4580,7 +4674,7 @@ kbd {
 .thinking-menu-head {
   padding: 6px 8px 7px;
   color: var(--color-text-dim);
-  font: 600 9.5px var(--font-ui);
+  font: 600 10.5px var(--font-ui);
   letter-spacing: .09em;
   text-transform: uppercase;
 }
@@ -4635,17 +4729,24 @@ kbd {
   color: var(--color-text-muted);
 }
 
+/* This is a statement, not a control — but it used to be styled exactly like
+   `.model-button` beside it (same padding, radius, size, colour), which are all
+   clickable. It now reads as a readout: no padding box, no radius, muted text.
+   The underlying permission levels are not switchable yet; when they are, this
+   becomes a real menu and gets the chip treatment back. */
 .access-chip {
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 5px;
-  padding: 4px 7px;
-  border-radius: 5px;
-  color: var(--color-text-dim);
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
+  color: var(--color-text-muted);
   font: 10.5px var(--font-mono);
+  opacity: 0.75;
   white-space: nowrap;
   user-select: none;
+  cursor: default;
 }
 
 .access-chip svg {
@@ -4710,7 +4811,7 @@ kbd {
 
 .attach-hint {
   color: var(--color-text-dim);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .model-menu {
@@ -4890,7 +4991,7 @@ kbd {
 .mp-model-provider {
   justify-self: end;
   color: var(--color-text-dim);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4940,7 +5041,7 @@ kbd {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-text-dim);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .mp-levels {
@@ -5016,7 +5117,7 @@ kbd {
 
 .send-hint {
   color: var(--color-text-dim);
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .send-button {
@@ -5067,7 +5168,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -5089,7 +5190,7 @@ kbd {
 }
 
 .status-mono {
-  font: 9.5px var(--font-mono);
+  font: 10.5px var(--font-mono);
 }
 
 .overlay-backdrop {

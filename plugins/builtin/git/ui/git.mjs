@@ -56,7 +56,7 @@ const STYLE = `
 [data-pw-ui="git"] .g-btn:disabled { opacity:.45; cursor:default; }
 [data-pw-ui="git"] .g-body { flex:1; min-height:0; overflow:auto; padding:6px 2px 18px; }
 [data-pw-ui="git"] .g-group { margin-top:9px; }
-[data-pw-ui="git"] .g-group-head { display:flex; align-items:center; gap:7px; padding:3px 4px 5px; font:600 9.5px var(--font-ui); letter-spacing:.09em; text-transform:uppercase; color:var(--color-text-dim); }
+[data-pw-ui="git"] .g-group-head { display:flex; align-items:center; gap:7px; padding:3px 4px 5px; font:600 10.5px var(--font-ui); letter-spacing:.09em; text-transform:uppercase; color:var(--color-text-dim); }
 [data-pw-ui="git"] .g-group-head .g-count { font:10px var(--font-mono); opacity:.7; }
 [data-pw-ui="git"] .g-group-head .g-link { margin-left:auto; border:0; background:transparent; color:var(--color-text-dim); font:10px var(--font-ui); cursor:pointer; padding:2px 4px; border-radius:4px; }
 [data-pw-ui="git"] .g-group-head .g-link:hover { color:var(--color-text); background:var(--color-selection); }
@@ -94,9 +94,9 @@ const STYLE = `
 [data-pw-ui="git"] .g-log-item.open .g-log-chevron { transform:translateY(1px) rotate(90deg); color:var(--color-accent); }
 [data-pw-ui="git"] .g-log-hash { font:10px var(--font-mono); color:var(--color-accent); flex:none; }
 [data-pw-ui="git"] .g-log-subject { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-text); }
-[data-pw-ui="git"] .g-log-when { font:9.5px var(--font-mono); color:var(--color-text-dim); flex:none; }
+[data-pw-ui="git"] .g-log-when { font:10.5px var(--font-mono); color:var(--color-text-dim); flex:none; }
 [data-pw-ui="git"] .g-log-detail { padding:2px 4px 10px 21px; }
-[data-pw-ui="git"] .g-log-meta { font:9.5px var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="git"] .g-log-meta { font:10.5px var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="git"] .g-log-body { margin:5px 0 6px; font:11px/1.55 var(--font-ui); color:var(--color-text-muted); white-space:pre-wrap; }
 [data-pw-ui="git"] .g-log-files { display:flex; flex-direction:column; gap:2px; max-height:150px; overflow:auto; margin:6px 0; }
 [data-pw-ui="git"] .g-log-file { display:flex; gap:8px; align-items:baseline; font:10.5px var(--font-mono); color:var(--color-text-muted); }
@@ -114,7 +114,7 @@ const STYLE = `
 [data-pw-ui="git"] .g-wt-col, [data-pw-ui="git"] .g-sub-col { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 [data-pw-ui="git"] .g-wt-line, [data-pw-ui="git"] .g-sub-line { display:flex; align-items:center; gap:5px; min-width:0; }
 [data-pw-ui="git"] .g-wt-branch { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:600 11.5px var(--font-mono); color:var(--color-text); }
-[data-pw-ui="git"] .g-wt-path, [data-pw-ui="git"] .g-sub-meta { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:9.5px var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="git"] .g-wt-path, [data-pw-ui="git"] .g-sub-meta { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:10.5px var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="git"] .g-badge { flex:none; padding:1px 5px; border-radius:999px; background:var(--color-selection); color:var(--color-text-dim); font:9px var(--font-ui); }
 [data-pw-ui="git"] .g-badge.accent { color:var(--color-accent); background:var(--color-accent-soft); }
 [data-pw-ui="git"] .g-badge.warn { color:var(--color-warning); background:color-mix(in srgb, var(--color-warning) 14%, transparent); }

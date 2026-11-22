@@ -12,7 +12,7 @@ const STYLE = `
 [data-pw-ui="session-switcher"] input::placeholder { color:var(--color-text-dim); }
 [data-pw-ui="session-switcher"] .ss-kbd { flex:none; font:10px var(--font-mono); color:var(--color-text-dim); border:1px solid var(--color-border); border-radius:4px; padding:2px 5px; }
 [data-pw-ui="session-switcher"] .ss-list { overflow:auto; padding:6px 0; max-height:368px; }
-[data-pw-ui="session-switcher"] .ss-group { padding:9px 10px 3px; font:600 9.5px var(--font-ui); letter-spacing:.13em; text-transform:uppercase; color:var(--color-text-dim); }
+[data-pw-ui="session-switcher"] .ss-group { padding:9px 10px 3px; font:600 10.5px var(--font-ui); letter-spacing:.13em; text-transform:uppercase; color:var(--color-text-dim); }
 [data-pw-ui="session-switcher"] .ss-row { width:100%; display:grid; grid-template-columns:8px minmax(0,1fr) auto; gap:10px; align-items:center;
   padding:7px 10px; border:1px solid transparent; border-radius:7px; background:transparent; text-align:left; cursor:pointer; font:inherit; }
 [data-pw-ui="session-switcher"] .ss-row:hover { background:var(--color-selection); }
@@ -26,7 +26,7 @@ const STYLE = `
 [data-pw-ui="session-switcher"] .ss-name { font:12.5px var(--font-ui); color:var(--color-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 [data-pw-ui="session-switcher"] .ss-sub { font:10px var(--font-mono); color:var(--color-text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 [data-pw-ui="session-switcher"] .ss-meta { display:flex; align-items:center; gap:7px; font:10px var(--font-mono); color:var(--color-text-dim); white-space:nowrap; }
-[data-pw-ui="session-switcher"] .ss-current { padding:1px 6px; border:1px solid var(--color-border); border-radius:999px; font:9.5px var(--font-ui); color:var(--color-text-muted); }
+[data-pw-ui="session-switcher"] .ss-current { padding:1px 6px; border:1px solid var(--color-border); border-radius:999px; font:10.5px var(--font-ui); color:var(--color-text-muted); }
 [data-pw-ui="session-switcher"] .ss-project { max-width:150px; overflow:hidden; text-overflow:ellipsis; }
 [data-pw-ui="session-switcher"] .ss-empty { padding:34px 16px; text-align:center; color:var(--color-text-dim); font-size:12px; }
 [data-pw-ui="session-switcher"] .ss-foot { display:flex; align-items:center; gap:12px; padding:9px 6px 1px; border-top:1px solid var(--color-border); font:10px var(--font-mono); color:var(--color-text-dim); }

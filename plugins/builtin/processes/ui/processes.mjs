@@ -39,9 +39,9 @@ const STYLE = `
 [data-pw-ui="processes"] .pa-dot.failed { background:var(--color-danger); }
 [data-pw-ui="processes"] .pa-name { display:block; font:600 11px var(--font-ui); color:var(--color-text);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-pw-ui="processes"] .pa-cmd { display:block; max-width:100%; font:9.5px/1.5 var(--font-mono); color:var(--color-text-dim);
+[data-pw-ui="processes"] .pa-cmd { display:block; max-width:100%; font:10.5px/1.5 var(--font-mono); color:var(--color-text-dim);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-pw-ui="processes"] .pa-meta { display:flex; align-items:center; gap:6px; font:9.5px var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="processes"] .pa-meta { display:flex; align-items:center; gap:6px; font:10.5px var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="processes"] .pa-stop { display:grid; place-items:center; width:20px; height:20px; padding:0; border:1px solid var(--color-border);
   border-radius:4px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
 [data-pw-ui="processes"] .pa-stop:hover { border-color:var(--color-danger); color:var(--color-danger); }
@@ -62,7 +62,7 @@ const STYLE = `
 [data-pw-ui="processes"] .pa-run { padding:4px 10px; border:1px solid var(--color-border-strong); border-radius:5px;
   background:var(--color-panel-raised); color:var(--color-text); font:600 10.5px var(--font-ui); cursor:pointer; }
 [data-pw-ui="processes"] .pa-run:hover { border-color:var(--color-accent); }
-[data-pw-ui="processes"] .pa-hint { font:9.5px/1.5 var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="processes"] .pa-hint { font:10.5px/1.5 var(--font-ui); color:var(--color-text-dim); }
 `;
 
 const escapeHtml = (value) =>

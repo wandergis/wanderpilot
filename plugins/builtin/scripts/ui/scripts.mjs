@@ -42,7 +42,7 @@ const STYLE = `
 [data-pw-ui="scripts"] .sc-text { min-width:0; }
 [data-pw-ui="scripts"] .sc-name { display:block; font:11px var(--font-ui); color:var(--color-text);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-pw-ui="scripts"] .sc-cmd { display:block; font:9.5px/1.5 var(--font-mono); color:var(--color-text-dim);
+[data-pw-ui="scripts"] .sc-cmd { display:block; font:10.5px/1.5 var(--font-mono); color:var(--color-text-dim);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-pw-ui="scripts"] .sc-state { font:9px var(--font-mono); letter-spacing:.04em; text-transform:uppercase;
   color:var(--color-success); }

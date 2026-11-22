@@ -44,6 +44,7 @@ import {
 } from "../chat-grouping";
 import { duplicatedScreenshotPaths, hidesBrowserScreenshot } from "../chat-artifacts";
 import { slashLabel, splitUserCommand } from "../slash";
+import { actionableError } from "../actionable-error";
 import type { PluginRuntime } from "../plugin-runtime";
 import { SlashIcon } from "./SlashIcon";
 import { pickAnchor, recallScroll, rememberScroll } from "../scroll-memory";
@@ -1648,8 +1649,31 @@ function MessageStreamView({
             if (item.kind === "compaction") {
               return <CompactionRow item={item} key={item.id} />;
             }
+            // A missing model is a configuration state, not a failure to retry,
+            // so it gets an action instead of a diagnostic. Everything else
+            // keeps the plain notice.
+            const missingModel = item.tone === "error" ? actionableError(item.text) : undefined;
+            if (missingModel) {
+              return (
+                <div className="notice error notice-actionable" key={item.id} role="alert">
+                  <AlertTriangle size={13} />
+                  <span>{t(missingModel.summary)}</span>
+                  <button
+                    type="button"
+                    className="notice-cta"
+                    onClick={() => void invoke("commands:invoke", "settings.open").catch(() => {})}
+                  >
+                    {t("chat.noProvider.cta")}
+                  </button>
+                  <details className="notice-details">
+                    <summary>{t("chat.noProvider.details")}</summary>
+                    <pre>{missingModel.detail}</pre>
+                  </details>
+                </div>
+              );
+            }
             return (
-              <div className={`notice ${item.tone}`} key={item.id}>
+              <div className={`notice ${item.tone}`} key={item.id} role={item.tone === "error" ? "alert" : undefined}>
                 {item.tone === "error" ? <AlertTriangle size={13} /> : null}
                 <span>{item.text}</span>
               </div>

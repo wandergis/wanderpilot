@@ -28,7 +28,7 @@ export const IMPORT_CSS = `
 .pv-import-file { max-width:100%; padding:1px 5px; border:1px solid var(--color-border); border-radius:4px; font:9px var(--font-mono); color:var(--color-text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pv-import-list { display:flex; flex-direction:column; gap:10px; max-height:300px; overflow:auto; padding:9px 12px 0; }
 .pv-import-group { display:flex; flex-direction:column; gap:6px; }
-.pv-import-group-head { display:flex; align-items:baseline; gap:7px; padding:0 2px; font:600 9.5px var(--font-ui); letter-spacing:.12em; text-transform:uppercase; color:var(--color-text-dim); }
+.pv-import-group-head { display:flex; align-items:baseline; gap:7px; padding:0 2px; font:600 10.5px var(--font-ui); letter-spacing:.12em; text-transform:uppercase; color:var(--color-text-dim); }
 .pv-import-group-head small { font:9px var(--font-mono); letter-spacing:0; }
 .pv-import-row { display:grid; grid-template-columns:auto 30px minmax(0,1fr) auto; gap:9px; align-items:center; padding:7px 8px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-panel); cursor:pointer; }
 .pv-import-row:hover { border-color:var(--color-border-strong); }
@@ -38,15 +38,15 @@ export const IMPORT_CSS = `
 .pv-import .pv-tag { padding:1px 5px; border:1px solid var(--color-border); border-radius:4px; font:9px var(--font-mono); color:var(--color-text-dim); text-transform:uppercase; letter-spacing:.04em; }
 .pv-import-info { min-width:0; }
 .pv-import-name { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font:600 11.5px var(--font-ui); color:var(--color-text); }
-.pv-import-url { margin-top:2px; font:9.5px var(--font-mono); color:var(--color-text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pv-import-meta { flex:none; font:9.5px var(--font-mono); color:var(--color-text-dim); text-align:right; }
+.pv-import-url { margin-top:2px; font:10.5px var(--font-mono); color:var(--color-text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pv-import-meta { flex:none; font:10.5px var(--font-mono); color:var(--color-text-dim); text-align:right; }
 .pv-import-foot { display:flex; align-items:center; gap:7px; padding:9px 12px 11px; }
 .pv-import-foot .spacer { flex:1; }
 .pv-import-note { font:10px var(--font-ui); color:var(--color-text-dim); }
 .pv-import-note.err { color:var(--color-warning); }
 .pv-import-errors-wrap { margin:0 12px 12px; }
-.pv-import-errors-sum { font:9.5px var(--font-ui); color:var(--color-text-dim); cursor:pointer; }
-.pv-import-errors { max-height:92px; overflow:auto; margin:6px 0 0; padding:7px 9px; border:1px solid var(--color-border); border-radius:6px; font:9.5px/1.6 var(--font-mono); color:var(--color-text-dim); white-space:pre-wrap; }
+.pv-import-errors-sum { font:10.5px var(--font-ui); color:var(--color-text-dim); cursor:pointer; }
+.pv-import-errors { max-height:92px; overflow:auto; margin:6px 0 0; padding:7px 9px; border:1px solid var(--color-border); border-radius:6px; font:10.5px/1.6 var(--font-mono); color:var(--color-text-dim); white-space:pre-wrap; }
 `;
 
 const sourceLabel = (t, id) =>

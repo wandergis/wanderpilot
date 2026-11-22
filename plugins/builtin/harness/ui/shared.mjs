@@ -47,7 +47,7 @@ export const STYLE = `
 .hb-row.error svg { color:var(--color-danger); }
 .hb-row.done .hb-row-text { text-decoration:line-through; text-decoration-color:var(--color-text-dim); }
 .hb-row-text { min-width:0; flex:1; overflow-wrap:anywhere; color:var(--color-text); }
-.hb-row-tag { flex:none; font:9.5px var(--font-mono); color:var(--color-text-dim); }
+.hb-row-tag { flex:none; font:10.5px var(--font-mono); color:var(--color-text-dim); }
 .hb-pre { margin:2px 0 1px; padding:7px 9px; border-left:2px solid var(--color-border-strong);
   font:11px/1.6 var(--font-mono); color:var(--color-text-muted); white-space:pre-wrap; overflow-wrap:anywhere;
   max-height:220px; overflow:auto; }

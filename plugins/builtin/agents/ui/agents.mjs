@@ -37,9 +37,9 @@ const STYLE = `
 [data-pw-ui="agents"] .ag-copy { display:block; min-width:0; }
 [data-pw-ui="agents"] .ag-name { display:block; font:600 11px var(--font-ui); color:var(--color-text);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-pw-ui="agents"] .ag-sub { display:block; font:9.5px/1.5 var(--font-mono); color:var(--color-text-dim);
+[data-pw-ui="agents"] .ag-sub { display:block; font:10.5px/1.5 var(--font-mono); color:var(--color-text-dim);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-[data-pw-ui="agents"] .ag-meta { display:flex; align-items:center; gap:7px; font:9.5px var(--font-mono);
+[data-pw-ui="agents"] .ag-meta { display:flex; align-items:center; gap:7px; font:10.5px var(--font-mono);
   color:var(--color-text-dim); white-space:nowrap; }
 [data-pw-ui="agents"] .ag-open { display:flex; color:var(--color-text-dim); opacity:0; transition:opacity .12s ease; }
 [data-pw-ui="agents"] .ag-row:hover .ag-open { opacity:1; }

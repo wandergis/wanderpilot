@@ -32,7 +32,7 @@ const STYLE = `
   background:transparent; color:var(--color-text-muted);
   /* Matches .status-mono beside it; a larger chip in this bar reads as a
      different class of control than the plain text around it. */
-  font:9.5px var(--font-mono, monospace); font-variant-numeric:tabular-nums;
+  font:10.5px var(--font-mono, monospace); font-variant-numeric:tabular-nums;
   cursor:pointer; white-space:nowrap; line-height:1;
 }
 [data-pw-ui="usage-statusbar"] .usb-icon { display:flex; align-items:center; color:var(--color-text-muted); }

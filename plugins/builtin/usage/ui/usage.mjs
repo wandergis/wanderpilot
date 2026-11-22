@@ -404,8 +404,8 @@ ${PAGE_CSS}
 .u-swatch.v5 { opacity:.26; }
 .u-rail-name { grid-area:name; font:500 11px var(--font-ui); color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .u-rail-val { grid-area:val; font:600 11px var(--font-ui); color:var(--color-text); font-variant-numeric:tabular-nums; }
-.u-rail-sub { grid-area:sub; font:400 9.5px var(--font-ui); color:var(--color-text-muted); font-variant-numeric:tabular-nums; }
-.u-rail-more { font:400 9.5px var(--font-ui); color:var(--color-text-dim); }
+.u-rail-sub { grid-area:sub; font:400 10.5px var(--font-ui); color:var(--color-text-muted); font-variant-numeric:tabular-nums; }
+.u-rail-more { font:400 10.5px var(--font-ui); color:var(--color-text-dim); }
 .u-chart-y { display:flex; flex-direction:column; justify-content:space-between; font:400 9px var(--font-ui); color:var(--color-text-dim); text-align:right; min-width:30px; }
 .u-bars { flex:1; display:flex; align-items:flex-end; justify-content:space-around; gap:2px; border-bottom:1px solid var(--color-border); }
 .u-bar { flex:1; max-width:34px; min-height:1px; border-radius:3px 3px 0 0; background:color-mix(in srgb, var(--color-border) 70%, transparent); transition:opacity .12s ease; }
@@ -429,9 +429,9 @@ ${PAGE_CSS}
 .u-breakdown .share { width:120px; padding-right:10px; }
 .u-share { display:inline-block; width:72px; height:5px; border-radius:3px; background:color-mix(in srgb, var(--color-border) 60%, transparent); overflow:hidden; vertical-align:middle; }
 .u-share i { display:block; height:100%; border-radius:3px; background:var(--color-accent); opacity:.75; }
-.u-share-pct { margin-left:6px; font:400 9.5px var(--font-ui); color:var(--color-text-muted); font-variant-numeric:tabular-nums; }
+.u-share-pct { margin-left:6px; font:400 10.5px var(--font-ui); color:var(--color-text-muted); font-variant-numeric:tabular-nums; }
 .u-name { font-weight:500; overflow-wrap:anywhere; }
-.u-sub { display:block; margin-top:1px; font-size:9.5px; color:var(--color-text-muted); }
+.u-sub { display:block; margin-top:1px; font-size:10.5px; color:var(--color-text-muted); }
 
 /* Heatmap: --cell drives both row height and column width, so cells stay square. */
 .u-heat-wrap { --cell:11px; display:flex; flex-direction:column; gap:4px; }
@@ -446,7 +446,7 @@ ${PAGE_CSS}
 .u-cell.l2 { background:color-mix(in srgb, var(--color-accent) 52%, transparent); }
 .u-cell.l3 { background:color-mix(in srgb, var(--color-accent) 76%, transparent); }
 .u-cell.l4 { background:var(--color-accent); }
-.u-heat-legend { display:flex; align-items:center; gap:3px; justify-content:flex-end; font:400 9.5px var(--font-ui); color:var(--color-text-dim); }
+.u-heat-legend { display:flex; align-items:center; gap:3px; justify-content:flex-end; font:400 10.5px var(--font-ui); color:var(--color-text-dim); }
 .u-heat-legend .u-cell { width:10px; height:10px; }
 
 .u-empty { padding:40px 0; text-align:center; font:400 12px var(--font-ui); color:var(--color-text-muted); }
