@@ -200,19 +200,51 @@ const DUCKDB_EXTENSIONS = [
     sha256: {},
   },
   {
-    // S2 spherical geometry. Same situation as h3.
+    // S2 spherical geometry. The community repository built the arm64 slice
+    // first, so this resolves on Apple Silicon and is skipped on Intel. Pinned
+    // per platform for exactly that reason: one architecture having a build
+    // says nothing about the other.
     name: "geography",
     version: DUCKDB_VERSION,
     community: true,
     optional: true,
     platform: { arm64: "osx_arm64", x64: "osx_amd64" },
-    sha256: {},
+    sha256: {
+      osx_arm64: "32d4d0137a3d3a256b2dec97268b58091c1862e2a7f6c4d73a93676b66cb4c94",
+    },
   },
 ];
 
 await mkdir(binDir, { recursive: true });
 await mkdir(cacheDir, { recursive: true });
 await mkdir(duckdbExtDir, { recursive: true });
+
+/**
+ * Drop extension folders for architectures other than this build's.
+ *
+ * The directory is keyed `<version>/<platform>/`, so building x64 and then
+ * arm64 used to leave both behind — and `electron-builder` then packed 214 MB
+ * of extensions into every app instead of ~106 MB. Worse, the extra platform is
+ * a binary for a CPU the app cannot run: it is dead weight that also makes the
+ * bundle look correct in a directory listing while containing the wrong thing.
+ *
+ * Only the other platform is removed, so rebuilding the same architecture keeps
+ * its files and the download cache still applies.
+ */
+// DuckDB's own platform string uses an underscore (`osx_arm64`) in extension
+// directories, while the release assets use a hyphen (`osx-arm64`). Take it
+// from the extension definitions so there is one spelling, not two.
+const keepPlatform = DUCKDB_EXTENSIONS[0].platform[arch];
+if (existsSync(duckdbExtDir)) {
+  for (const version of await readdir(duckdbExtDir)) {
+    const versionDir = join(duckdbExtDir, version);
+    for (const platform of await readdir(versionDir)) {
+      if (platform === keepPlatform) continue;
+      await rm(join(versionDir, platform), { recursive: true, force: true });
+      console.log(`fetch-tools: dropped ${version}/${platform} (this build is ${keepPlatform})`);
+    }
+  }
+}
 
 async function sha256(path) {
   return createHash("sha256").update(await readFile(path)).digest("hex");
