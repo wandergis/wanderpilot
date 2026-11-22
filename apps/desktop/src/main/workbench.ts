@@ -52,7 +52,12 @@ import {
 } from "@wanderpilot/pi-bridge";
 import { referencedArtifacts } from "@wanderpilot/plugin-api/artifact-refs";
 import { PluginHost } from "@wanderpilot/plugin-host";
-import { applyNetworkEnvironment, inspectRuntimeCached, preparedRuntimePaths } from "./runtime";
+import {
+  applyNetworkEnvironment,
+  inspectRuntimeCached,
+  preparedRuntimePaths,
+  probeRegistries,
+} from "./runtime";
 import { ensureMcpFileCredentialStore } from "./mcp-credentials";
 import { createSecretStore, type SecretStore } from "./secrets";
 import type {
@@ -583,6 +588,14 @@ export class WorkbenchCore {
           inspect: async () => {
             const paths = preparedRuntimePaths();
             return paths ? inspectRuntimeCached(paths.bundledDir) : { tools: [], bundledDir: "" };
+          },
+          probe: async (input) => {
+            const value = (input ?? {}) as { python?: unknown; npm?: unknown };
+            const list = (candidate: unknown): string[] =>
+              Array.isArray(candidate)
+                ? candidate.filter((item): item is string => typeof item === "string")
+                : [];
+            return probeRegistries({ python: list(value.python), npm: list(value.npm) });
           },
         },
         harness: {
@@ -2411,6 +2424,19 @@ export class WorkbenchCore {
         .filter((skill) => skill.bundled)
         .map((skill) => skill.name),
     );
+  }
+
+  /**
+   * Measures every candidate registry so the settings page can show which one
+   * is actually fastest from this machine. Takes URLs from the caller rather
+   * than reading settings: the point is to compare options the user has not
+   * committed to yet.
+   */
+  async probeNetwork(input: unknown): Promise<unknown> {
+    const value = (input ?? {}) as { python?: unknown; npm?: unknown };
+    const list = (candidate: unknown): string[] =>
+      Array.isArray(candidate) ? candidate.filter((item): item is string => typeof item === "string") : [];
+    return probeRegistries({ python: list(value.python), npm: list(value.npm) });
   }
 
   async getSettings(): Promise<Record<string, unknown>> {

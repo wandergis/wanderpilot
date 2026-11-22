@@ -487,6 +487,7 @@ export function registerIpc(core: WorkbenchCore): void {
     (_event, action: "open" | "close", tabId?: string) => core.browserDevTools(action, tabId),
   );
 
+  ipcMain.handle("workbench:runtime:probe", (_event, input: unknown) => core.probeNetwork(input));
   ipcMain.handle("workbench:settings:get", () => core.getSettings());
   ipcMain.handle("workbench:settings:set", (_event, patch: Record<string, unknown>) =>
     core.updateSettings(patch),

@@ -112,6 +112,102 @@ export async function prepareRuntimePaths(options: {
  * Empty means "not configured": the variable is left untouched so a user who
  * never opened the setting sees no behaviour change.
  */
+/**
+ * One package-registry probe: a real request for a real package index page.
+ *
+ * HEAD would be cheaper but several mirrors answer it differently from GET, and
+ * the number that matters is "how long until the agent can install from here",
+ * which is a GET against the index. `six` is used because it exists on every
+ * mirror and its index page is a few KB — big enough to exercise TLS and the
+ * CDN, small enough that transfer time stays out of the measurement.
+ */
+const PROBE_PYTHON_PACKAGE = "six";
+const PROBE_NPM_PACKAGE = "abbrev";
+const REGISTRY_PROBE_TIMEOUT_MS = 8_000;
+
+export interface RegistryProbe {
+  /** The candidate the caller passed in; the key to match results against. */
+  registry: string;
+  /** The exact URL fetched, for error messages. */
+  url: string;
+  ok: boolean;
+  /** Round-trip milliseconds; undefined when the request failed. */
+  ms?: number;
+  /** Failure reason, already shortened for display. */
+  error?: string;
+}
+
+export function pythonIndexProbeUrl(index: string): string {
+  const base = index.trim().replace(/\/+$/, "");
+  // The official index and most mirrors serve PEP 503 pages at `<base>/<name>/`.
+  return `${base}/${PROBE_PYTHON_PACKAGE}/`;
+}
+
+export function npmRegistryProbeUrl(registry: string): string {
+  const base = registry.trim().replace(/\/+$/, "");
+  // npm's registry doc endpoint; no trailing slash on the package name.
+  return `${base}/${PROBE_NPM_PACKAGE}`;
+}
+
+async function probeOne(registry: string, url: string): Promise<RegistryProbe> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REGISTRY_PROBE_TIMEOUT_MS);
+  const started = performance.now();
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      // Follow mirrors that redirect to a CDN, which Aliyun does for some
+      // packages; a redirect is part of the latency the user will feel.
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        // Some mirrors reject requests without a UA, and a bare Node UA is not
+        // what `uv` sends either.
+        "user-agent": "wanderpilot-registry-probe",
+        accept: "text/html,application/json;q=0.9,*/*;q=0.8",
+      },
+    });
+    const ms = Math.round(performance.now() - started);
+    if (!response.ok) {
+      return { registry, url, ok: false, ms, error: `HTTP ${response.status}` };
+    }
+    // Drain so the timing includes the body, and the socket is reusable.
+    await response.arrayBuffer();
+    return { registry, url, ok: true, ms: Math.round(performance.now() - started) };
+  } catch (error) {
+    const aborted = error instanceof Error && error.name === "AbortError";
+    return {
+      registry,
+      url,
+      ok: false,
+      error: aborted
+        ? `timed out after ${REGISTRY_PROBE_TIMEOUT_MS / 1000}s`
+        : (error instanceof Error ? error.message : String(error)).slice(0, 120),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Probes every candidate at once. Serialising them would measure the queue
+ * rather than the network: the second mirror would look slow only because the
+ * first one was still connected.
+ */
+export async function probeRegistries(input: {
+  python: string[];
+  npm: string[];
+}): Promise<{ python: RegistryProbe[]; npm: RegistryProbe[] }> {
+  const unique = (values: string[]): string[] => [...new Set(values.map((v) => v.trim()).filter(Boolean))];
+  const python = unique(input.python);
+  const npm = unique(input.npm);
+  const [py, js] = await Promise.all([
+    Promise.all(python.map((registry) => probeOne(registry, pythonIndexProbeUrl(registry)))),
+    Promise.all(npm.map((registry) => probeOne(registry, npmRegistryProbeUrl(registry)))),
+  ]);
+  return { python: py, npm: js };
+}
+
 export interface NetworkSettings {
   pythonIndex?: string;
   npmRegistry?: string;

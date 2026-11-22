@@ -265,6 +265,15 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .set-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
 [data-pw-ui="settings"] .set-chip { cursor:pointer; }
 [data-pw-ui="settings"] .set-chip:hover { color:var(--color-text); border-color:var(--color-accent); }
+/* The number sits inside the chip so the choice and its latency are one target. */
+[data-pw-ui="settings"] .set-chip-ms { margin-left:5px; color:var(--color-text-dim); font-size:9.5px; }
+[data-pw-ui="settings"] .set-chip.fastest { border-color:var(--color-accent); color:var(--color-accent); }
+[data-pw-ui="settings"] .set-chip.fastest .set-chip-ms { color:var(--color-accent); }
+[data-pw-ui="settings"] .set-chip.failed { opacity:.55; }
+[data-pw-ui="settings"] .set-field-inline { align-items:center; gap:8px; margin-top:8px; }
+[data-pw-ui="settings"] .set-action { border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); color:var(--color-text); font:11px var(--font-ui); padding:4px 10px; cursor:pointer; }
+[data-pw-ui="settings"] .set-action:hover:not(:disabled) { border-color:var(--color-accent); color:var(--color-accent); }
+[data-pw-ui="settings"] .set-action:disabled { opacity:.6; cursor:default; }
 [data-pw-ui="settings"] .set-field .font-combo { width:240px; }
 `;
 
@@ -474,10 +483,17 @@ export function mount(root, api) {
     const npm = net.npmRegistry ?? "";
     const proxyMode = net.proxyMode ?? "system";
     const proxy = net.proxy ?? "";
-    const mirrors = [
-      { id: "pypi.tuna.tsinghua.edu.cn", label: t("settings.network.mirrorTsinghua") },
-      { id: "mirrors.aliyun.com", label: t("settings.network.mirrorAliyun") },
-      { id: "mirrors.cloud.tencent.com", label: t("settings.network.mirrorTencent") },
+    // Every candidate the chips offer, plus the official index, so "test" can
+    // compare all of them at once instead of only the one that is saved.
+    const pythonCandidates = [
+      { url: "https://pypi.org/simple", label: t("settings.network.official") },
+      { url: "https://pypi.tuna.tsinghua.edu.cn/simple", label: t("settings.network.mirrorTsinghua") },
+      { url: "https://mirrors.aliyun.com/pypi/simple", label: t("settings.network.mirrorAliyun") },
+      { url: "https://mirrors.cloud.tencent.com/pypi/simple", label: t("settings.network.mirrorTencent") },
+    ];
+    const npmCandidates = [
+      { url: "https://registry.npmjs.org", label: t("settings.network.official") },
+      { url: "https://registry.npmmirror.com", label: t("settings.network.mirrorNpmmirror") },
     ];
     content.innerHTML = `
       ${head(t("settings.network.title"), t("settings.network.desc"))}
@@ -491,13 +507,18 @@ export function mount(root, api) {
             placeholder="https://pypi.org/simple" spellcheck="false" autocomplete="off">
         </div>
         <div class="set-chips">
-          <button class="set-chip" data-mirror-python="" type="button">${t("settings.network.official")}</button>
-          ${mirrors
+          ${pythonCandidates
             .map(
-              (mirror) =>
-                `<button class="set-chip" data-mirror-python="${escapeHtml(mirror.id)}" type="button">${escapeHtml(mirror.label)}</button>`,
+              (candidate, index) =>
+                `<button class="set-chip" data-python-choice="${escapeHtml(candidate.url)}" type="button">
+                   ${escapeHtml(candidate.label)}<span class="set-chip-ms" data-ms-python="${index}"></span>
+                 </button>`,
             )
             .join("")}
+        </div>
+        <div class="set-field set-field-inline">
+          <button class="set-action" data-role="probe" type="button">${t("settings.network.probe")}</button>
+          <span class="set-note" data-role="probe-status"></span>
         </div>
         <p class="set-note">${t("settings.network.pythonHint")}</p>
       </div>
@@ -511,8 +532,14 @@ export function mount(root, api) {
             placeholder="https://registry.npmjs.org" spellcheck="false" autocomplete="off">
         </div>
         <div class="set-chips">
-          <button class="set-chip" data-mirror-npm="" type="button">${t("settings.network.official")}</button>
-          <button class="set-chip" data-mirror-npm="https://registry.npmmirror.com" type="button">npmmirror</button>
+          ${npmCandidates
+            .map(
+              (candidate, index) =>
+                `<button class="set-chip" data-npm-choice="${escapeHtml(candidate.url)}" type="button">
+                   ${escapeHtml(candidate.label)}<span class="set-chip-ms" data-ms-npm="${index}"></span>
+                 </button>`,
+            )
+            .join("")}
         </div>
         <p class="set-note">${t("settings.network.npmHint")}</p>
       </div>
@@ -557,21 +584,96 @@ export function mount(root, api) {
       });
     }
 
-    for (const chip of content.querySelectorAll("[data-mirror-python]")) {
+    const markChosen = () => {
+      const py = content.querySelector('[data-role="python-index"]').value.trim();
+      const js = content.querySelector('[data-role="npm-registry"]').value.trim();
+      for (const chip of content.querySelectorAll("[data-python-choice]")) {
+        chip.classList.toggle("accent", chip.dataset.pythonChoice === py);
+      }
+      for (const chip of content.querySelectorAll("[data-npm-choice]")) {
+        chip.classList.toggle("accent", chip.dataset.npmChoice === js);
+      }
+    };
+    markChosen();
+
+    for (const chip of content.querySelectorAll("[data-python-choice]")) {
       chip.addEventListener("click", () => {
-        const id = chip.dataset.mirrorPython;
-        const value = id ? `https://${id}/simple` : "";
+        const value = chip.dataset.pythonChoice ?? "";
         content.querySelector('[data-role="python-index"]').value = value;
+        markChosen();
         void save({ pythonIndex: value });
       });
     }
-    for (const chip of content.querySelectorAll("[data-mirror-npm]")) {
+    for (const chip of content.querySelectorAll("[data-npm-choice]")) {
       chip.addEventListener("click", () => {
-        const value = chip.dataset.mirrorNpm ?? "";
+        const value = chip.dataset.npmChoice ?? "";
         content.querySelector('[data-role="npm-registry"]').value = value;
+        markChosen();
         void save({ npmRegistry: value });
       });
     }
+
+    /**
+     * Times every candidate at once and writes the number into its chip.
+     *
+     * Candidates are compared as a group rather than one at a time because the
+     * useful answer is "which is fastest here", and sequential timing would
+     * measure the queue rather than the network. The fastest successful one is
+     * highlighted; failures show their reason rather than a misleading number.
+     */
+    const probeButton = content.querySelector('[data-role="probe"]');
+    const status = content.querySelector('[data-role="probe-status"]');
+    probeButton?.addEventListener("click", async () => {
+      probeButton.disabled = true;
+      probeButton.textContent = t("settings.network.probing");
+      status.textContent = "";
+      for (const slot of content.querySelectorAll(".set-chip-ms")) slot.textContent = "";
+      for (const chip of content.querySelectorAll("[data-python-choice], [data-npm-choice]")) {
+        chip.classList.remove("fastest", "failed");
+      }
+      try {
+        const result = await api.services.runtime.probe({
+          python: pythonCandidates.map((c) => c.url),
+          npm: npmCandidates.map((c) => c.url),
+        });
+        const apply = (list, slotName, chipAttr) => {
+          let fastest = -1;
+          let fastestMs = Infinity;
+          list.forEach((probe, index) => {
+            const slot = content.querySelector(`[data-ms-${slotName}="${index}"]`);
+            const chip = content.querySelector(`[${chipAttr}="${CSS.escape(probe.registry)}"]`);
+            if (!slot) return;
+            if (probe.ok && typeof probe.ms === "number") {
+              slot.textContent = `${probe.ms}ms`;
+              if (probe.ms < fastestMs) {
+                fastestMs = probe.ms;
+                fastest = index;
+              }
+            } else {
+              slot.textContent = probe.error === undefined ? "—" : "✕";
+              chip?.classList.add("failed");
+              if (chip) chip.title = probe.error ?? "";
+            }
+          });
+          if (fastest >= 0) {
+            const chip = content.querySelector(`[${chipAttr}="${CSS.escape(list[fastest].registry)}"]`);
+            chip?.classList.add("fastest");
+          }
+        };
+        apply(result?.python ?? [], "python", "data-python-choice");
+        apply(result?.npm ?? [], "npm", "data-npm-choice");
+        const all = [...(result?.python ?? []), ...(result?.npm ?? [])];
+        const failed = all.filter((probe) => !probe.ok).length;
+        status.textContent = failed
+          ? t("settings.network.probePartial", { count: failed })
+          : t("settings.network.probeDone");
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : String(error);
+      } finally {
+        probeButton.disabled = false;
+        probeButton.textContent = t("settings.network.probe");
+      }
+    });
 
     content.querySelector('[data-role="proxy-mode"]')?.addEventListener("change", (event) => {
       const mode = event.target.value;

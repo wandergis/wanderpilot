@@ -530,6 +530,7 @@ beforeEach(async () => {
       },
       runtime: {
         inspect: async () => ({ tools: [], bundledDir: "" }),
+        probe: async () => ({ python: [], npm: [] }),
       },
       agent: {
         prompt: async () => {},

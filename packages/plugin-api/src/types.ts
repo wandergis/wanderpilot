@@ -1005,6 +1005,23 @@ export interface RuntimeToolReport {
   source: "bundled" | "system" | "missing";
 }
 
+/** One registry that was timed. */
+export interface RegistryProbe {
+  /** The candidate the caller passed in; results are matched on this. */
+  registry: string;
+  /** The exact URL fetched, useful in error text. */
+  url: string;
+  ok: boolean;
+  /** Round-trip milliseconds; absent when the request failed. */
+  ms?: number;
+  error?: string;
+}
+
+export interface RegistryProbeReport {
+  python: RegistryProbe[];
+  npm: RegistryProbe[];
+}
+
 export interface RuntimeReport {
   tools: RuntimeToolReport[];
   bundledDir: string;
@@ -1619,6 +1636,12 @@ export interface PluginMainContext {
     runtime: {
       /** Probes the external commands Pi and MCP servers depend on. */
       inspect: () => Promise<RuntimeReport>;
+      /**
+       * Times package registries from this machine. Candidates are passed in
+       * rather than read from settings, so a page can compare options the user
+       * has not saved yet.
+       */
+      probe: (input: { python: string[]; npm: string[] }) => Promise<RegistryProbeReport>;
     };
     harness: {
       list: () => Promise<HarnessSnapshot>;
@@ -1817,6 +1840,8 @@ export interface PluginUiApi {
     runtime: {
       /** Probes the external commands Pi and MCP servers depend on. */
       inspect: () => Promise<RuntimeReport>;
+      /** Times package registries from this machine; see the main API docs. */
+      probe: (input: { python: string[]; npm: string[] }) => Promise<RegistryProbeReport>;
     };
     harness: {
       list: () => Promise<HarnessSnapshot>;

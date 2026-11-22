@@ -444,6 +444,7 @@ export class PluginRuntime {
         },
         runtime: {
           inspect: () => invoke("runtime:inspect"),
+          probe: (input: { python: string[]; npm: string[] }) => invoke("runtime:probe", input),
         },
         harness: {
           list: () => invoke("harness:list"),
