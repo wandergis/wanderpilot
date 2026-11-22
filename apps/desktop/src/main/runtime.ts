@@ -95,6 +95,67 @@ export async function prepareRuntimePaths(options: {
   return prepared;
 }
 
+/**
+ * Applies the user's package-registry and proxy choices to the environment the
+ * agent's shell inherit.
+ *
+ * Every one of these is a plain environment variable, verified against the
+ * tools themselves rather than assumed:
+ *
+ *   UV_DEFAULT_INDEX       uv reads this for `uv pip install` / `uv run --with`
+ *   npm_config_registry    npm's documented env-var form of `registry=`
+ *   HTTPS_PROXY / HTTP_PROXY / ALL_PROXY  what curl, uv and npm all honour
+ *
+ * `UV_INDEX_URL` exists too but is deprecated in favour of `UV_DEFAULT_INDEX`;
+ * setting the deprecated one first would be honoured, then warn on each run.
+ *
+ * Empty means "not configured": the variable is left untouched so a user who
+ * never opened the setting sees no behaviour change.
+ */
+export interface NetworkSettings {
+  pythonIndex?: string;
+  npmRegistry?: string;
+  proxyMode?: "none" | "system" | "custom";
+  proxy?: string;
+}
+
+export function applyNetworkEnvironment(settings: NetworkSettings | undefined): void {
+  if (!settings) return;
+
+  const python = settings.pythonIndex?.trim();
+  if (python) process.env.UV_DEFAULT_INDEX = python;
+
+  const npm = settings.npmRegistry?.trim();
+  if (npm) process.env.npm_config_registry = npm;
+
+  if (settings.proxyMode === "custom") {
+    const proxy = settings.proxy?.trim();
+    if (proxy) {
+      // Lower-case as well: curl and uv read either, but some tools (and
+      // Python's `requests` under `trust_env`) only check the lower-case pair.
+      process.env.HTTPS_PROXY = proxy;
+      process.env.HTTP_PROXY = proxy;
+      process.env.ALL_PROXY = proxy;
+      process.env.https_proxy = proxy;
+      process.env.http_proxy = proxy;
+      process.env.all_proxy = proxy;
+    }
+  } else if (settings.proxyMode === "none") {
+    // Clearing matters as much as setting: a proxy inherited from launchd is
+    // exactly the case where "no proxy" has to mean no proxy.
+    for (const key of [
+      "HTTPS_PROXY",
+      "HTTP_PROXY",
+      "ALL_PROXY",
+      "https_proxy",
+      "http_proxy",
+      "all_proxy",
+    ]) {
+      delete process.env[key];
+    }
+  }
+}
+
 let prepared: RuntimePaths | undefined;
 
 export function preparedRuntimePaths(): RuntimePaths | undefined {

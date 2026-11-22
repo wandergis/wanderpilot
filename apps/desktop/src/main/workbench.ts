@@ -52,7 +52,7 @@ import {
 } from "@wanderpilot/pi-bridge";
 import { referencedArtifacts } from "@wanderpilot/plugin-api/artifact-refs";
 import { PluginHost } from "@wanderpilot/plugin-host";
-import { inspectRuntimeCached, preparedRuntimePaths } from "./runtime";
+import { applyNetworkEnvironment, inspectRuntimeCached, preparedRuntimePaths } from "./runtime";
 import { ensureMcpFileCredentialStore } from "./mcp-credentials";
 import { createSecretStore, type SecretStore } from "./secrets";
 import type {
@@ -169,6 +169,18 @@ interface AppSettings {
   recentWorkspaces?: string[];
   /** Alternate dsh home for the experimental importer; empty uses DSH_HOME. */
   dshHome?: string;
+  /**
+   * Package registries and the proxy used when the agent downloads things.
+   * Empty strings mean "use the tool's own default", so an untouched profile
+   * behaves exactly as before this existed.
+   */
+  network?: {
+    pythonIndex?: string;
+    npmRegistry?: string;
+    /** `system` inherits the launch environment, `custom` uses `proxy`. */
+    proxyMode?: "none" | "system" | "custom";
+    proxy?: string;
+  };
   /** Display names for project rows; the folder on disk is never renamed. */
   projectAliases?: Record<string, string>;
   lastWorkspace?: string;
@@ -369,6 +381,10 @@ export class WorkbenchCore {
       secrets: this.secrets,
     });
     this.settings = await this.readSettings();
+    // Registries and proxy must be in place before the first `bash` runs, which
+    // is well after `prepareRuntimePaths` — the profile is not loaded yet at
+    // that point.
+    applyNetworkEnvironment(this.settings.network);
     const seededMcp = await seedDefaultMcpServers({
       profileDir: join(this.options.appDataDir, "agent"),
       settings: this.settings,
@@ -2420,6 +2436,7 @@ export class WorkbenchCore {
       // Kept in step with DEFAULT_TERMINAL_FONT in plugins/builtin/shared/fonts.mjs:
       // the settings picker and the terminal resolve an empty value the same way.
       terminal: this.settings.terminal ?? { fontFamily: "menlo", fontSize: 11 },
+      network: this.settings.network ?? {},
       disabledSkills: this.settings.disabledSkills ?? [],
       notifications: {
         enabled: this.settings.notifications?.enabled !== false,
@@ -2605,6 +2622,28 @@ export class WorkbenchCore {
     if (patch.drafts !== undefined) {
       this.settings.drafts = sanitizeDrafts(patch.drafts);
       await this.writeSettings();
+    }
+    if (patch.network !== undefined) {
+      const incoming = (patch.network ?? {}) as Record<string, unknown>;
+      const text = (value: unknown): string | undefined =>
+        typeof value === "string" && value.trim() ? value.trim() : undefined;
+      const mode =
+        incoming.proxyMode === "none" ||
+        incoming.proxyMode === "system" ||
+        incoming.proxyMode === "custom"
+          ? incoming.proxyMode
+          : undefined;
+      this.settings.network = {
+        pythonIndex: text(incoming.pythonIndex),
+        npmRegistry: text(incoming.npmRegistry),
+        proxyMode: mode,
+        proxy: text(incoming.proxy),
+      };
+      await this.writeSettings();
+      // Take effect immediately: the next `bash` call should already use the
+      // new registry, without a restart.
+      applyNetworkEnvironment(this.settings.network);
+      this.send({ type: "settings", settings: { network: this.settings.network } });
     }
   }
 

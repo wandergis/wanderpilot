@@ -256,11 +256,21 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .size-opt.active { border-color:var(--color-accent); color:var(--color-accent); background:var(--color-accent-soft); }
 [data-pw-ui="settings"] .set-select { border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); color:var(--color-text); font:11px var(--font-ui); padding:5px 8px; outline:none; }
 [data-pw-ui="settings"] .set-select:focus { border-color:var(--color-accent); }
+[data-pw-ui="settings"] .set-input { width:100%; border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); color:var(--color-text); font:11px var(--font-mono); padding:5px 8px; outline:none; }
+[data-pw-ui="settings"] .set-input:focus { border-color:var(--color-accent); }
+[data-pw-ui="settings"] .set-input::placeholder { color:var(--color-text-dim); }
+/* display:flex on .set-field outranks the UA [hidden] rule, so the attribute
+   alone leaves a hidden row visible. */
+[data-pw-ui="settings"] .set-field[hidden] { display:none; }
+[data-pw-ui="settings"] .set-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+[data-pw-ui="settings"] .set-chip { cursor:pointer; }
+[data-pw-ui="settings"] .set-chip:hover { color:var(--color-text); border-color:var(--color-accent); }
 [data-pw-ui="settings"] .set-field .font-combo { width:240px; }
 `;
 
 const SECTIONS = [
   ["general", "settings.nav.general"],
+  ["network", "settings.nav.network"],
   ["appearance", "settings.nav.appearance"],
   ["models", "settings.nav.models"],
   ["tools", "settings.nav.tools"],
@@ -449,6 +459,126 @@ export function mount(root, api) {
       }</span>
     </div>
   `;
+
+  /**
+   * Package registries and proxy. Everything here maps to an environment
+   * variable the tools already read, so the page is a shortcut for editing
+   * `~/.npmrc` by hand — with two differences that matter for a GUI app: it
+   * survives restarts, and it reaches the agent's shell, which does not load a
+   * login profile and therefore ignores `~/.npmrc` edits made from a terminal
+   * only in appearance (it does read the file, but not shell exported vars).
+   */
+  const renderNetwork = () => {
+    const net = data.network ?? {};
+    const python = net.pythonIndex ?? "";
+    const npm = net.npmRegistry ?? "";
+    const proxyMode = net.proxyMode ?? "system";
+    const proxy = net.proxy ?? "";
+    const mirrors = [
+      { id: "pypi.tuna.tsinghua.edu.cn", label: t("settings.network.mirrorTsinghua") },
+      { id: "mirrors.aliyun.com", label: t("settings.network.mirrorAliyun") },
+      { id: "mirrors.cloud.tencent.com", label: t("settings.network.mirrorTencent") },
+    ];
+    content.innerHTML = `
+      ${head(t("settings.network.title"), t("settings.network.desc"))}
+
+      <div class="set-block">
+        <div class="set-label">${t("settings.network.python")}</div>
+        <div class="set-field">
+          <span class="set-field-label">${t("settings.network.index")}</span>
+          <input class="set-input" data-role="python-index" type="url"
+            value="${escapeHtml(python)}"
+            placeholder="https://pypi.org/simple" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="set-chips">
+          <button class="set-chip" data-mirror-python="" type="button">${t("settings.network.official")}</button>
+          ${mirrors
+            .map(
+              (mirror) =>
+                `<button class="set-chip" data-mirror-python="${escapeHtml(mirror.id)}" type="button">${escapeHtml(mirror.label)}</button>`,
+            )
+            .join("")}
+        </div>
+        <p class="set-note">${t("settings.network.pythonHint")}</p>
+      </div>
+
+      <div class="set-block">
+        <div class="set-label">${t("settings.network.npm")}</div>
+        <div class="set-field">
+          <span class="set-field-label">${t("settings.network.registry")}</span>
+          <input class="set-input" data-role="npm-registry" type="url"
+            value="${escapeHtml(npm)}"
+            placeholder="https://registry.npmjs.org" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="set-chips">
+          <button class="set-chip" data-mirror-npm="" type="button">${t("settings.network.official")}</button>
+          <button class="set-chip" data-mirror-npm="https://registry.npmmirror.com" type="button">npmmirror</button>
+        </div>
+        <p class="set-note">${t("settings.network.npmHint")}</p>
+      </div>
+
+      <div class="set-block">
+        <div class="set-label">${t("settings.network.proxy")}</div>
+        <div class="set-field">
+          <span class="set-field-label">${t("settings.network.proxyMode")}</span>
+          <select class="set-select" data-role="proxy-mode">
+            <option value="system" ${proxyMode === "system" ? "selected" : ""}>${t("settings.network.proxySystem")}</option>
+            <option value="none" ${proxyMode === "none" ? "selected" : ""}>${t("settings.network.proxyNone")}</option>
+            <option value="custom" ${proxyMode === "custom" ? "selected" : ""}>${t("settings.network.proxyCustom")}</option>
+          </select>
+        </div>
+        <div class="set-field" data-role="proxy-row" ${proxyMode === "custom" ? "" : "hidden"}>
+          <span class="set-field-label">${t("settings.network.proxyUrl")}</span>
+          <input class="set-input" data-role="proxy-url" type="text"
+            value="${escapeHtml(proxy)}"
+            placeholder="http://127.0.0.1:7890" spellcheck="false" autocomplete="off">
+        </div>
+        <p class="set-note">${t("settings.network.proxyHint")}</p>
+      </div>
+
+      <p class="set-note">${t("settings.network.takesEffect")}</p>
+    `;
+
+    const save = async (patch) => {
+      data.network = { ...net, ...patch };
+      await api.services.settings.set({ network: data.network });
+    };
+
+    for (const input of content.querySelectorAll('[data-role="python-index"], [data-role="npm-registry"], [data-role="proxy-url"]')) {
+      // Save on blur/Enter rather than on every keystroke: a half-typed URL
+      // would otherwise be written to settings and picked up by the next
+      // shell that happens to start mid-edit.
+      input.addEventListener("change", () => {
+        void save({
+          pythonIndex: content.querySelector('[data-role="python-index"]').value.trim(),
+          npmRegistry: content.querySelector('[data-role="npm-registry"]').value.trim(),
+          proxy: content.querySelector('[data-role="proxy-url"]').value.trim(),
+        });
+      });
+    }
+
+    for (const chip of content.querySelectorAll("[data-mirror-python]")) {
+      chip.addEventListener("click", () => {
+        const id = chip.dataset.mirrorPython;
+        const value = id ? `https://${id}/simple` : "";
+        content.querySelector('[data-role="python-index"]').value = value;
+        void save({ pythonIndex: value });
+      });
+    }
+    for (const chip of content.querySelectorAll("[data-mirror-npm]")) {
+      chip.addEventListener("click", () => {
+        const value = chip.dataset.mirrorNpm ?? "";
+        content.querySelector('[data-role="npm-registry"]').value = value;
+        void save({ npmRegistry: value });
+      });
+    }
+
+    content.querySelector('[data-role="proxy-mode"]')?.addEventListener("change", (event) => {
+      const mode = event.target.value;
+      content.querySelector('[data-role="proxy-row"]').hidden = mode !== "custom";
+      void save({ proxyMode: mode });
+    });
+  };
 
   const renderGeneral = () => {
     const language = data.language ?? "en";
@@ -2194,7 +2324,8 @@ export function mount(root, api) {
     providerCtl?.destroy();
     providerCtl = undefined;
     refreshOpenCombos = null;
-    if (active === "appearance") renderAppearance();
+    if (active === "network") renderNetwork();
+    else if (active === "appearance") renderAppearance();
     else if (active === "models") renderModels();
     else if (active === "tools") renderTools();
     else if (active === "runtime") void renderRuntime();

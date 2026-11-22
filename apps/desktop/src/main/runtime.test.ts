@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  applyNetworkEnvironment,
   inspectRuntime,
   mergePathList,
   parseLoginShellPath,
@@ -89,5 +90,80 @@ describe("inspectRuntime", () => {
       path: join(bundledDir, "rg"),
       version: "rg 1.0.0",
     });
+  });
+});
+
+describe("applyNetworkEnvironment", () => {
+  const PROXY_KEYS = [
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "ALL_PROXY",
+    "https_proxy",
+    "http_proxy",
+    "all_proxy",
+  ] as const;
+
+  const clear = () => {
+    for (const key of ["UV_DEFAULT_INDEX", "npm_config_registry", ...PROXY_KEYS]) {
+      delete process.env[key];
+    }
+  };
+
+  it("writes the registries under the names the tools read", () => {
+    clear();
+    applyNetworkEnvironment({
+      pythonIndex: "https://pypi.tuna.tsinghua.edu.cn/simple",
+      npmRegistry: "https://registry.npmmirror.com",
+    });
+    // uv reads UV_DEFAULT_INDEX; `UV_INDEX_URL` is its deprecated alias.
+    expect(process.env.UV_DEFAULT_INDEX).toBe("https://pypi.tuna.tsinghua.edu.cn/simple");
+    // npm's documented env form of `registry=`.
+    expect(process.env.npm_config_registry).toBe("https://registry.npmmirror.com");
+    clear();
+  });
+
+  it("leaves untouched variables alone when nothing is configured", () => {
+    clear();
+    process.env.HTTPS_PROXY = "http://from-launchd:8080";
+    applyNetworkEnvironment({});
+    expect(process.env.UV_DEFAULT_INDEX).toBeUndefined();
+    expect(process.env.HTTPS_PROXY).toBe("http://from-launchd:8080");
+    clear();
+  });
+
+  it("sets both cases for a custom proxy", () => {
+    clear();
+    applyNetworkEnvironment({ proxyMode: "custom", proxy: "http://127.0.0.1:7897" });
+    for (const key of PROXY_KEYS) {
+      expect(process.env[key]).toBe("http://127.0.0.1:7897");
+    }
+    clear();
+  });
+
+  it("clears an inherited proxy in direct mode", () => {
+    clear();
+    for (const key of PROXY_KEYS) process.env[key] = "http://from-launchd:8080";
+    applyNetworkEnvironment({ proxyMode: "none" });
+    for (const key of PROXY_KEYS) {
+      expect(process.env[key]).toBeUndefined();
+    }
+    clear();
+  });
+
+  it("keeps whatever the launch environment had in system mode", () => {
+    clear();
+    process.env.HTTPS_PROXY = "http://from-launchd:8080";
+    applyNetworkEnvironment({ proxyMode: "system" });
+    expect(process.env.HTTPS_PROXY).toBe("http://from-launchd:8080");
+    clear();
+  });
+
+  it("ignores a custom mode with an empty URL", () => {
+    clear();
+    applyNetworkEnvironment({ proxyMode: "custom", proxy: "   " });
+    for (const key of PROXY_KEYS) {
+      expect(process.env[key]).toBeUndefined();
+    }
+    clear();
   });
 });
