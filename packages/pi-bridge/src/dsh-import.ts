@@ -151,15 +151,6 @@ const CLIENT_BUNDLE_CANDIDATES = [
  * shell filters by `entry.target`.
  */
 function primaryClientSlot(source: string): string {
-  const order = [
-    "shell.overlay",
-    "sidebar.panellist",
-    "sidebar.right.pane.tab",
-    "shell.sidebar",
-    "composer.actions",
-    "statusbar.right",
-    "statusbar.left",
-  ];
   // Prefer a slot we can host, in the plugin's own declaration order.
   const declared = [...source.matchAll(/["']([a-z][a-z0-9.]*\.[a-z][a-z0-9.]*)["']/g)].map(
     (match) => match[1]!,
