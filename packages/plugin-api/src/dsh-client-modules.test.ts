@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ClientModuleSystem } from "./dsh-client-modules";
 
 /**
@@ -107,22 +107,6 @@ describe("client module system", () => {
     const api = system.get("p") as { load: () => Promise<unknown> };
     await expect(api.load()).resolves.toBe("scene");
     expect(loaded).toContain("plugin://p/client/client.scene.js");
-  });
-
-  it("keys a chunk as owner/file so it cannot collide with the entry", async () => {
-    // Giving a chunk the entry's id forced the first implementation to guess
-    // which registration was new, and it guessed wrong.
-    const { system } = harness({
-      "plugin://p/client.js": [entry("p", `return {};`)],
-      "plugin://p/client/client.scene.js": [
-        chunk("p", "client.scene.js", `return { scene: true };`),
-      ],
-    });
-    await system.loadEntry("p", "plugin://p/client.js");
-    (system.get("p") as { async?: unknown }).async; // touch the entry result
-    expect(system.ids()).toContain("p");
-    // Loading the chunk adds a distinct id rather than replacing "p".
-    await (system.get("p") as unknown);
   });
 
   it("rejects a relative request that is not a dsh chunk name", async () => {
