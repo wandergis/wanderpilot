@@ -1,0 +1,608 @@
+[
+  {
+    "key": "conversation.approval.detail",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.aside",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.assistant-actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.commandview",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.flow",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.markdown.fence",
+    "kind": "hoc",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.message.images",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.node",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.reasoning.body",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.text-interaction",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.user.before",
+    "kind": "chain",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.chat.user.images",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.composer",
+    "kind": "chain",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.composer.bar",
+    "kind": "single"
+  },
+  {
+    "key": "conversation.composer.dock",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.header",
+    "kind": "single"
+  },
+  {
+    "key": "conversation.header.leading",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "conversation.hero.brand.mark",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "conversation.hero.frame",
+    "kind": "hoc",
+    "scope": "root"
+  },
+  {
+    "key": "conversation.hero.options",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.hero.workspace",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "conversation.input.activity",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.attachments",
+    "kind": "single"
+  },
+  {
+    "key": "conversation.input.dock",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.left",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.model",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.model.label",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.model.options",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.model.pane",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.overlay",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.permission",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.placeholder",
+    "kind": "chain",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.plan",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.input.right",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.plan-review.actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.header",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.header.actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.header.corner",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.header.lineage",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.header.utilities",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.header.views.actions",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "conversation.session.panel.environment.row",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.panel.indicator",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.panel.section",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.session.panel.section.actions",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.trajectory.images",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.user.text.node",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "conversation.view",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "deliverables.file.actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "deliverables.review.file.actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "forge.change-request.card.actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "forge.changes.file.menu",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "forge.changes.toolbar",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "forge.diff.comment.actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "forge.diff.line.annotation",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "forge.review.conversation",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "main",
+    "kind": "keyed",
+    "scope": "root"
+  },
+  {
+    "key": "main.conversation",
+    "kind": "single"
+  },
+  {
+    "key": "plugins.add.actions",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "plugins.bundle.activation",
+    "kind": "keyed",
+    "scope": "root"
+  },
+  {
+    "key": "plugins.bundle.config",
+    "kind": "keyed",
+    "scope": "root"
+  },
+  {
+    "key": "plugins.detail.actions",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "plugins.detail.badge",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "plugins.detail.section",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "plugins.item",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "plugins.row.config",
+    "kind": "keyed",
+    "scope": "root"
+  },
+  {
+    "key": "plugins.tab",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "rightbar",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "rightbar.session",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "root",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "settings.action",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "settings.close",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "settings.general.item",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "settings.header",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "settings.launcher",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "settings.launcher.notifications",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "settings.models.footer",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "settings.models.provider-card",
+    "kind": "keyed",
+    "scope": "root"
+  },
+  {
+    "key": "settings.models.sign-in",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "settings.notice",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "settings.onboarding",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "settings.section",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "settings.section.icon",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "settings.trigger",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "shell.bottom",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "shell.leading",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "shell.overlay",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "shell.quota-notice",
+    "kind": "chain",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.brand.mark",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.brand.name",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.chat.conversation",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.footer.action",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.panellist",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.panellist.actions",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.panellist.trailing",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.right.pane.tab",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.pane.tab.title",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.document",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.document.action",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.document.actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.document.office.pdf",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.document.unpreviewable",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.files.actions",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.guide",
+    "kind": "chain",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.guide.actions",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.right.tab.guide.entry",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.right.tab.menu.item",
+    "kind": "list",
+    "scope": "session"
+  },
+  {
+    "key": "sidebar.session.action",
+    "kind": "hoc",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.session.row.hover",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.session.row.leading",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.session.row.trailing",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.settings",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.toggle.badge",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.workspaces",
+    "kind": "single",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.workspaces.session.menu.item",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "sidebar.workspaces.session.row.action",
+    "kind": "list",
+    "scope": "root"
+  },
+  {
+    "key": "tool.call.images",
+    "kind": "single",
+    "scope": "session"
+  },
+  {
+    "key": "tool.call.toolview",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "tool.view.cordis",
+    "kind": "keyed",
+    "scope": "session"
+  },
+  {
+    "key": "workspace.toast",
+    "kind": "keyed",
+    "scope": "root"
+  }
+]

@@ -139,26 +139,35 @@ describe("dsh slots subscription", () => {
 });
 
 describe("right-hand pane tabs", () => {
-  it("registers through the same store as slots", () => {
-    // Two registries would mean two places to look when a tab does not appear.
+  it("keeps tab types in their own ledger, apart from pane contents", () => {
+    // Conflating the two is what broke dsh-plan-note: it declares a tab type and
+    // then registers the pane body into the same keyed slot, and a shared ledger
+    // reported the second one as a duplicate.
     const slots = createDshSlotsService();
-    const tabs = createDshRightTabsService(slots);
-    (tabs.register as (r: unknown, c: unknown) => void)(
-      { id: "note", kind: "plan", title: "批注" },
+    const tabs = createDshRightTabsService();
+
+    tabs.register({ id: "plan-note", kind: "plan-note", title: "计划批注" });
+    const dispose = slots.register(
+      { name: "sidebar.right.pane.tab", key: "plan-note" },
       () => null,
     );
-    const [entry] = slots.list();
-    expect(entry?.target).toBe("right.panel");
-    expect(entry?.label?.()).toBe("批注");
+
+    expect(tabs.list()).toEqual([{ id: "plan-note", kind: "plan-note", title: "计划批注" }]);
+    expect(slots.list().map((entry) => entry.id)).toEqual(["plan-note"]);
+    expect(slots.unsupported()).toEqual([]);
+    dispose();
   });
 
   it("accepts a locale map as the title", () => {
-    const slots = createDshSlotsService();
-    const tabs = createDshRightTabsService(slots);
-    (tabs.register as (r: unknown, c: unknown) => void)(
-      { id: "note", title: { "zh-CN": "批注", en: "Notes" } },
-      () => null,
-    );
-    expect(slots.list()[0]?.label?.()).toBe("批注");
+    const tabs = createDshRightTabsService();
+    tabs.register({ id: "note", title: { "zh-CN": "批注", en: "Notes" } });
+    expect(tabs.list()[0]?.title).toBe("批注");
+  });
+
+  it("drops the declaration when its disposer runs", () => {
+    const tabs = createDshRightTabsService();
+    const dispose = tabs.register({ id: "note" });
+    dispose();
+    expect(tabs.list()).toEqual([]);
   });
 });

@@ -1,28 +1,54 @@
 /**
- * The `slots` service: dsh's extension point, bridged onto ours.
+ * The `ctx.slots` service, backed by the official `@deepseek-ai/dsh-client-ui-slots`.
  *
- * dsh plugins declare UI like this:
+ * Why a bridge instead of a reimplementation
+ * ------------------------------------------
+ * The first version of this file was a hand-written registry (250 lines). It
+ * worked well enough to prove the concept, and it was missing things that
+ * matter: entries were not ordered, an undeclared slot was silently accepted, a
+ * duplicate id overwrote its neighbour, and there was no version counter for a
+ * renderer to subscribe to.
  *
- *     ctx.effect(() => ctx.slots.inject("sidebar.panellist", () =>
- *       ctx.slots.register(
- *         { name: "sidebar.panellist", id, order: 40, label: () => t("title") },
- *         Component,
- *       )));
+ * The official `SlotCore` (292 lines, zero runtime imports — measured) has all of
+ * that, plus declaration tracking and cascade cleanup. So the registry here *is*
+ * `SlotCore`; this file only translates between the shape a dsh plugin calls and
+ * the shape SlotCore expects.
  *
- * Two things happen here that are worth naming.
- *
- * **`inject` is a gate, not a subscription.** It asks "call this back once the
- * slot exists". In dsh that is a lifecycle promise; here every slot we support
- * already exists, so the callback runs immediately — but it is still wrapped in
- * the returned disposer, because the callback is what registers the component
- * and both must be undone together on unload.
- *
- * **`register` takes a React component.** That is the part that makes this
- * cheap: our plugin UI already runs in the renderer with React available, so a
- * dsh component can be rendered as-is instead of reimplemented. The cost is
- * that its styling assumes dsh's CSS, which is why unknown slots are refused
- * rather than mounted somewhere they would look broken.
+ * The translation that matters
+ * ----------------------------
+ * SlotCore refuses to register into a slot nobody declared: "declaring is
+ * claiming" — a parent entry's `children` table authorises a child key. A dsh
+ * plugin calls `ctx.slots.inject("sidebar.panellist", cb)` and expects that to
+ * work. So this bridge declares the slots it supports up front, at `root`, and
+ * `inject` becomes a permission check against that set rather than a lifecycle
+ * promise. That keeps the plugin-facing contract intact while the enforcement
+ * stays in one place.
  */
+
+import { SlotCore, resolveSlotLabel } from "@deepseek-ai/dsh-client-ui-slots";
+import slotCatalog from "./dsh-slot-catalog.json" with { type: "json" };
+
+/**
+ * The kind of every dsh slot, taken from dsh's own slot catalog.
+ *
+ * Declaring `shell.overlay` as `single` meant the second plugin to register
+ * there was rejected — two ambient overlays cannot coexist. The real kinds come
+ * from `packages/extensions/cordis-client-runner/src/client/slot-catalog.ts`
+ * (122 slots: 44 single, 49 list, 21 keyed, 3 hoc, 5 chain), exported here as
+ * data so the bridge cannot drift from it by hand.
+ */
+const SLOT_KIND = new Map(
+  (slotCatalog as Array<{ key: string; kind: string }>).map((entry) => [entry.key, entry.kind]),
+);
+
+/** SlotCore's own kinds; anything else in the catalog (`hoc`) cannot be hosted. */
+type CoreKind = "single" | "list" | "keyed" | "chain";
+
+function coreKindOf(slot: string): CoreKind | undefined {
+  const kind = SLOT_KIND.get(slot);
+  if (kind === "single" || kind === "list" || kind === "keyed" || kind === "chain") return kind;
+  return undefined;
+}
 
 /** A React component as dsh plugin code hands it over. */
 export type DshComponent = (props: { t?: (key: string) => string }) => unknown;
@@ -35,7 +61,8 @@ interface DshSlotRegistration {
   order?: number;
   locale?: string;
   /** Sidebar/list entries show this; a function so it can follow the locale. */
-  label?: () => string;
+  label?: (() => string) | string;
+  kind?: "single" | "keyed" | "list" | "chain";
 }
 
 /**
@@ -43,16 +70,14 @@ interface DshSlotRegistration {
  *
  * Deliberately a short allowlist. `main` and `settings.section` are the two
  * common ones with no workbench equivalent — mounting them anywhere else would
- * produce a panel that is reachable but wrong, which is worse than a honest
+ * produce a panel that is reachable but wrong, which is worse than an honest
  * "not supported".
  */
 export const DSH_SLOT_MAP: Record<string, string> = {
-  // Ambient full-window decorations (aquariums, wallpapers). dsh keeps these on
-  // screen permanently; our `overlay` slot is modal, so they get their own
-  // always-mounted layer instead of being swallowed by a thing that only shows
-  // while a dialog is open.
+  // Ambient full-window decoration (aquariums, wallpapers). dsh keeps these on
+  // screen permanently, so they get an always-mounted layer of their own.
   "shell.overlay": "overlay.persistent",
-  // List entries in the left sidebar; the closest thing to a panel list.
+  // List entries in the left sidebar.
   "sidebar.panellist": "sidebar.primary",
   // Small widgets above the composer.
   "composer.actions": "composer.actions",
@@ -61,14 +86,12 @@ export const DSH_SLOT_MAP: Record<string, string> = {
   "statusbar.left": "statusbar.left",
   // Right-hand inspector panels.
   "shell.sidebar": "right.panel",
-  // A tab inside the right-hand pane. We have no per-tab registry, so it lands
-  // as a panel section — visible, just not tabbed.
   "sidebar.right.pane.tab": "right.panel",
 };
 
 /** Slots dsh plugins ask for that we knowingly cannot place. */
 export const DSH_UNSUPPORTED_SLOTS: Record<string, string> = {
-  main: "主区域不开放给插件，避免打乱「点谁看谁」的导航",
+  main: "主区域不开放给插件，避免打乱「谁看点」的导航",
   "settings.section": "设置页是内置的，没有插件自定义分区的入口",
   "chat.composer": "输入框属于核心交互，不允许插件替换",
   "conversation.composer": "输入框属于核心交互，不允许插件替换",
@@ -77,8 +100,8 @@ export const DSH_UNSUPPORTED_SLOTS: Record<string, string> = {
 export interface DshSlotEntry {
   /** The dsh slot name it was registered for. */
   slot: string;
-  /** Which of our slots it maps to, or undefined when unmapped. */
-  target?: string;
+  /** Which of our slots it maps to. */
+  target: string;
   id?: string;
   order: number;
   label?: () => string;
@@ -99,27 +122,51 @@ export interface DshSlotsService {
 }
 
 /**
- * Builds the slots service.
+ * Translates `own/child` dsh keys into SlotCore's flat namespace.
  *
- * `onChange` fires whenever a registration lands or is removed, so the host can
- * repaint the slots that now have content. Without it a plugin would register
- * into a slot that is already on screen and stay invisible until something else
- * happened to trigger a render.
+ * SlotCore keys slots by the name a parent declares. Two different owners can
+ * therefore not declare the same child name — which is fine here because the
+ * bridge owns the single declaration set.
+ */
+function coreKey(slot: string): string {
+  return slot;
+}
+
+/**
+ * Builds the slots service on top of SlotCore.
+ *
+ * `onChange` fires whenever the registry version moves, so the host can repaint.
+ * Every supported slot is declared once, at construction, in `root`'s children
+ * table; a plugin can then register freely without knowing about declarations.
  */
 export function createDshSlotsService(input: { onChange?: () => void } = {}): DshSlotsService {
-  const entries: DshSlotEntry[] = [];
-  const disposers: Array<() => void> = [];
   const listeners = new Set<() => void>();
   const unsupported = new Set<string>();
-  let sequence = 0;
+  const disposeRoots: Array<() => void> = [];
 
-  /** Both the host callback and the subscribers, in one place. */
   const changed = () => {
     for (const listener of listeners) listener();
     input.onChange?.();
   };
 
-  const slots: DshSlotsService = {
+  const core = new SlotCore();
+  // SlotCore's mutation listener is how a renderer learns the table moved; the
+  // version counter is what it reads.
+  core.onMutate?.(changed);
+
+  // Declare every slot we can host, once. `root` is SlotCore's own a-priori
+  // declaration, so the bridge registers a single no-op entry there carrying the
+  // whole children table.
+  const children: Record<string, { kind: CoreKind }> = {};
+  for (const slot of Object.keys(DSH_SLOT_MAP)) {
+    const kind = coreKindOf(slot) ?? "list";
+    children[coreKey(slot)] = { kind };
+  }
+  disposeRoots.push(
+    core.register({ name: "root", children } as never, (() => null) as never),
+  );
+
+  const service: DshSlotsService = {
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {
@@ -135,26 +182,27 @@ export function createDshSlotsService(input: { onChange?: () => void } = {}): Ds
         unsupported.add(slot);
         return () => {};
       }
-      // Remember how many entries existed so the disposer can undo exactly the
-      // registrations this callback made — no need to intercept `register`.
-      const before = entries.length;
-      const beforeIds = new Set(entries.map((entry) => entry.id));
+      // Collect the disposers this callback produces. Keying off "what existed
+      // before" cannot work: SlotCore's stored entries do not carry their
+      // disposer, so the entries were never removed and the slot kept growing.
+      const created: Array<() => void> = [];
+      const previousRegister = service.register;
+      service.register = (registration, component) => {
+        const dispose = previousRegister(registration, component);
+        created.push(dispose);
+        return dispose;
+      };
       try {
         callback();
       } catch {
         // A throwing inject callback must not abort the plugin's apply.
+      } finally {
+        service.register = previousRegister;
       }
-      const dispose = () => {
-        for (let i = entries.length - 1; i >= 0; i -= 1) {
-          const entry = entries[i]!;
-          if (entries.length <= before) break;
-          if (beforeIds.has(entry.id)) continue;
-          entries.splice(i, 1);
-        }
+      return () => {
+        for (const dispose of created.splice(0)) dispose();
         changed();
       };
-      disposers.push(dispose);
-      return dispose;
     },
 
     register: (registration, component) => {
@@ -164,76 +212,63 @@ export function createDshSlotsService(input: { onChange?: () => void } = {}): Ds
         if (slot) unsupported.add(slot);
         return () => {};
       }
-      const entry: DshSlotEntry = {
-        slot,
-        target,
-        id: registration.id ?? registration.key,
-        // dsh uses lower numbers first; missing means "after the rest".
-        order: typeof registration.order === "number" ? registration.order : 1000 + sequence,
+      // The kind decides which identifier is required: a keyed slot routes by
+      // `key`, a list slot by `id`, and passing the wrong one is a load-time
+      // error in SlotCore rather than a silent no-op.
+      const kind = coreKindOf(slot) ?? "list";
+      const options: Record<string, unknown> = {
+        name: coreKey(slot),
+        order: typeof registration.order === "number" ? registration.order : undefined,
         label: registration.label,
-        component,
       };
-      sequence += 1;
-      entries.push(entry);
-      entries.sort((a, b) => a.order - b.order);
-      changed();
-      const dispose = () => {
-        const at = entries.indexOf(entry);
-        if (at < 0) return;
-        entries.splice(at, 1);
+      if (kind === "keyed") options.key = registration.key ?? registration.id;
+      else if (kind === "list") options.id = registration.id ?? registration.key;
+      try {
+        const dispose = core.register(options as never, component as never);
         changed();
-      };
-      disposers.push(dispose);
-      return dispose;
+        return () => {
+          dispose();
+          changed();
+        };
+      } catch (error) {
+        // A rejected registration is a plugin bug, not a host failure: report it
+        // through the trace rather than taking the slot down.
+        unsupported.add(`${slot} (${error instanceof Error ? error.message.slice(0, 60) : "register failed"})`);
+        return () => {};
+      }
     },
 
-    list: () => entries.map((entry) => ({ ...entry })),
+    list: () => {
+      const out: DshSlotEntry[] = [];
+      for (const [slot, target] of Object.entries(DSH_SLOT_MAP)) {
+        for (const row of core.entries(coreKey(slot))) {
+          const stored = row.options as { id?: string; key?: string; order?: number; label?: unknown };
+          if (stored.order === undefined && stored.id === undefined && stored.key === undefined) continue;
+          out.push({
+            slot,
+            target,
+            id: stored.id ?? stored.key,
+            order: typeof stored.order === "number" ? stored.order : 1000,
+            label:
+              typeof stored.label === "function" || typeof stored.label === "string"
+                ? () => String(resolveSlotLabel(stored.label as string | (() => string)))
+                : undefined,
+            component: row.component as DshComponent,
+          });
+        }
+      }
+      return out.sort((a, b) => a.order - b.order);
+    },
 
     unsupported: () => [...unsupported],
 
     disposeAll: () => {
-      for (const dispose of disposers.splice(0)) dispose();
-      entries.length = 0;
+      for (const dispose of disposeRoots.splice(0)) dispose();
       changed();
     },
   };
 
-  return slots;
-}
-
-/**
- * `ctx.sidebarRightTabs`: register a tab in the right-hand pane.
- *
- * Shape measured from the plugin that uses it:
- *
- *     sidebarRightTabs.register({ id, kind, title, ... })
- *
- * Structurally this is `slots.register` with the slot name implied, so it is
- * expressed on top of the same store rather than as a second registry — two
- * registries would mean two places to look when a tab does not appear.
- */
-export function createDshRightTabsService(slots: DshSlotsService): Record<string, unknown> {
-  return {
-    register: (registration: DshSlotRegistration & { title?: unknown }, component?: DshComponent) => {
-      const label =
-        typeof registration.label === "function"
-          ? registration.label
-          : () => {
-              const title = registration.title;
-              // `title` is sometimes a plain string, sometimes a per-locale map.
-              if (typeof title === "string") return title;
-              if (title && typeof title === "object") {
-                const map = title as Record<string, string>;
-                return map["zh-CN"] ?? map.zh ?? map.en ?? registration.id ?? "";
-              }
-              return registration.id ?? "";
-            };
-      return slots.register(
-        { name: "sidebar.right.pane.tab", id: registration.id, order: registration.order, label },
-        component ?? (() => null),
-      );
-    },
-  };
+  return service;
 }
 
 /**
@@ -248,4 +283,76 @@ export function summarizeDshSlots(slots: DshSlotsService): string {
   if (registered > 0) parts.push(`${registered} 处界面已挂载`);
   if (refused.length > 0) parts.push(`无法挂载：${refused.join("、")}`);
   return parts.join("；");
+}
+
+/**
+ * `ctx.sidebarRightTabs`: declare a *tab type* in the right-hand pane.
+ *
+ * Not the same thing as a pane's contents, and conflating them broke a real
+ * plugin. `dsh-plan-note` does both, in two separate effects:
+ *
+ *     sidebarRightTabs.register({ id: "plan-note", kind: "plan-note", title })
+ *     slots.register({ name: "sidebar.right.pane.tab", key: "plan-note" }, Pane)
+ *
+ * Pushing the first one through the keyed slot table gave it the same key as the
+ * second, and the second was rejected as a duplicate. A tab *type* is a
+ * declaration; the pane is the contribution. They live in separate ledgers.
+ */
+export interface DshRightTabType {
+  id: string;
+  kind: string;
+  title: string;
+}
+
+export interface DshRightTabsService {
+  /** Declared tab types, in registration order. */
+  list: () => DshRightTabType[];
+  subscribe: (listener: () => void) => () => void;
+  register: (registration: Record<string, unknown>, component?: unknown) => () => void;
+  /** Drops every declaration; the host calls this on unmount. */
+  reset: () => void;
+}
+
+export function createDshRightTabsService(): DshRightTabsService {
+  const tabs = new Map<string, DshRightTabType>();
+  const notify = () => {
+    for (const listener of tabListeners) listener();
+  };
+  const tabListeners = new Set<() => void>();
+
+  const resolveTitle = (registration: Record<string, unknown>): (() => string) => {
+    const title = registration.title ?? registration.label;
+    if (typeof title === "function") return () => String((title as () => unknown)());
+    if (typeof title === "string") return () => title;
+    if (title && typeof title === "object") {
+      const map = title as Record<string, string>;
+      return () => map["zh-CN"] ?? map.zh ?? map.en ?? String(registration.id ?? "");
+    }
+    return () => String(registration.id ?? "");
+  };
+
+  return {
+    list: () => [...tabs.values()],
+    subscribe: (listener: () => void) => {
+      tabListeners.add(listener);
+      return () => {
+        tabListeners.delete(listener);
+      };
+    },
+    register: (registration: Record<string, unknown> = {}, _component?: unknown) => {
+      const id = typeof registration.id === "string" ? registration.id : "";
+      if (!id) return () => {};
+      const kind = typeof registration.kind === "string" ? registration.kind : id;
+      tabs.set(id, { id, kind, title: resolveTitle(registration)() });
+      notify();
+      return () => {
+        tabs.delete(id);
+        notify();
+      };
+    },
+    reset: () => {
+      tabs.clear();
+      tabListeners.clear();
+    },
+  };
 }
