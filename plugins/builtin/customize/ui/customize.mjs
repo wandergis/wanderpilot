@@ -63,6 +63,27 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-tag.cu-dsh-partial { border-color:color-mix(in srgb, var(--color-warning) 55%, transparent); color:var(--color-warning); }
 [data-pw-ui="customize"] .cu-tag.cu-dsh-port { border-color:color-mix(in srgb, var(--color-accent) 55%, transparent); color:var(--color-accent); }
 [data-pw-ui="customize"] .cu-dsh-contents { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+/* The compatibility list is the one part of a card a user should read before
+   installing, so it gets a marker column rather than a badge: a check reads at
+   a glance where a word has to be parsed. */
+[data-pw-ui="customize"] .cu-dsh-card-compat { display:inline-flex; align-items:center; gap:6px; margin-top:3px; font:9.5px var(--font-mono); }
+[data-pw-ui="customize"] .cu-dsh-card-compat[data-status="native"] { color:var(--color-success); }
+[data-pw-ui="customize"] .cu-dsh-card-compat[data-status="partial"] { color:var(--color-warning); }
+[data-pw-ui="customize"] .cu-dsh-card-compat[data-status="none"] { color:var(--color-danger); }
+[data-pw-ui="customize"] .cu-dsh-card-fetched { margin-left:4px; padding:0 4px; border:1px solid currentColor; border-radius:3px; opacity:.6; }
+[data-pw-ui="customize"] .cu-dsh-compat { margin-top:6px; }
+[data-pw-ui="customize"] .cu-dsh-compat summary { display:inline-flex; align-items:center; gap:6px; cursor:pointer; font:10.5px var(--font-ui); color:var(--color-text-muted); }
+[data-pw-ui="customize"] .cu-dsh-compat summary:hover { color:var(--color-text); }
+[data-pw-ui="customize"] .cu-dsh-compat-count { font:9.5px var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="customize"] .cu-dsh-compat ul { margin:5px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:3px; }
+[data-pw-ui="customize"] .cu-dsh-cap { display:grid; grid-template-columns:12px minmax(0,1fr); gap:7px; align-items:baseline; font:10.5px/1.5 var(--font-ui); }
+[data-pw-ui="customize"] .cu-dsh-cap-mark { font:10px var(--font-mono); text-align:center; }
+[data-pw-ui="customize"] .cu-dsh-cap[data-status="native"] .cu-dsh-cap-mark { color:var(--color-success); }
+[data-pw-ui="customize"] .cu-dsh-cap[data-status="partial"] .cu-dsh-cap-mark { color:var(--color-warning); }
+[data-pw-ui="customize"] .cu-dsh-cap[data-status="none"] .cu-dsh-cap-mark { color:var(--color-danger); }
+[data-pw-ui="customize"] .cu-dsh-cap-name { color:var(--color-text); }
+[data-pw-ui="customize"] .cu-dsh-cap-note { display:block; color:var(--color-text-dim); }
+[data-pw-ui="customize"] .cu-dsh-cap-src { display:block; font:9.5px var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="customize"] .cu-dsh-chip { padding:1px 5px; border:1px solid var(--color-border); border-radius:4px; font:9px var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="customize"] .cu-btn { display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border:1px solid var(--color-border-strong); border-radius:7px; background:var(--color-panel-raised); color:var(--color-text); font:600 11.5px var(--font-ui); cursor:pointer; }
 [data-pw-ui="customize"] .cu-btn:hover { border-color:var(--color-accent); }
@@ -692,6 +713,25 @@ export function mount(root, api) {
     const reasons = (item.reasons ?? [])
       .map((reason) => `<div>${escapeHtml(reason)}</div>`)
       .join("");
+    // Per-capability breakdown. The chips above say what is in the package;
+    // this says what will actually survive the crossing, which is the question
+    // worth answering before installing.
+    const caps = (item.compatibility ?? [])
+      .map(
+        (cap) => `
+        <li class="cu-dsh-cap" data-status="${escapeHtml(cap.status)}">
+          <span class="cu-dsh-cap-mark" aria-hidden="true">${cap.status === "native" ? "✓" : cap.status === "partial" ? "◐" : "✕"}</span>
+          <span class="cu-dsh-cap-body">
+            <span class="cu-dsh-cap-name">${escapeHtml(cap.capability)}</span>
+            ${cap.note ? `<span class="cu-dsh-cap-note">${escapeHtml(cap.note)}</span>` : ""}
+            ${cap.source ? `<span class="cu-dsh-cap-src">${escapeHtml(cap.source)}</span>` : ""}
+          </span>
+        </li>`,
+      )
+      .join("");
+    const compat = caps
+      ? `<details class="cu-dsh-compat"><summary>${escapeHtml(t("customize.dsh.compat"))}<span class="cu-dsh-compat-count">${escapeHtml(t("customize.dsh.compatCount", { usable: (item.compatibility ?? []).filter((c) => c.status !== "none").length, total: (item.compatibility ?? []).length }))}</span></summary><ul>${caps}</ul></details>`
+      : "";
     return `
       <div class="cu-row" data-dsh-item="${escapeHtml(item.id)}">
         <div class="cu-tile">${monogram(item.name)}</div>
@@ -705,6 +745,7 @@ export function mount(root, api) {
           ${item.description ? `<div class="cu-desc" title="${escapeHtml(item.description)}">${escapeHtml(item.description)}</div>` : ""}
           ${reasons ? `<div class="cu-dsh-reasons">${reasons}</div>` : ""}
           ${contents ? `<div class="cu-dsh-contents">${contents}</div>` : ""}
+          ${compat}
         </div>
         <div class="cu-actions">${actions.join("")}</div>
       </div>`;
@@ -817,6 +858,23 @@ export function mount(root, api) {
                   ) || entry.category
                 : "";
               const requirement = entry.engines?.dsh ?? "";
+              // Compatibility is only knowable after the tarball is fetched, so
+              // an un-fetched entry shows nothing. Once fetched, say how much of
+              // it survives — that is the number worth deciding on.
+              const fetched = dsh.market.items.find((item) => item.packageName === entry.name);
+              const caps = fetched?.compatibility ?? [];
+              // "Usable" is native *or* partial: a theme whose colours transfer
+              // but whose scanlines do not is still worth installing, and
+              // counting only `native` reported 0/2 for exactly that case.
+              const native = caps.filter((cap) => cap.status === "native").length;
+              const usable = caps.filter((cap) => cap.status !== "none").length;
+              const compatLine = caps.length
+                ? `<div class="cu-dsh-card-compat" data-status="${
+                    native === caps.length ? "native" : usable > 0 ? "partial" : "none"
+                  }">${escapeHtml(t("customize.dsh.compatCount", { usable, total: caps.length }))}${
+                    fetched ? `<span class="cu-dsh-card-fetched">${escapeHtml(t("customize.dsh.fetched"))}</span>` : ""
+                  }</div>`
+                : "";
               return `
                 <div class="cu-dsh-card">
                   <input type="checkbox" data-dsh-pick="${escapeHtml(entry.name)}" ${market.selected.has(entry.name) ? "checked" : ""} aria-label="${escapeHtml(entry.name)}" />
@@ -829,6 +887,7 @@ export function mount(root, api) {
                     </div>
                     ${description ? `<div class="cu-desc" title="${escapeHtml(description)}">${escapeHtml(description)}</div>` : ""}
                     ${title && title !== entry.name ? `<div class="cu-meta">${escapeHtml(title)}</div>` : ""}
+                    ${compatLine}
                   </div>
                   <button class="cu-btn ghost" type="button" data-dsh-fetch="${escapeHtml(entry.name)}" ${dsh.busy ? "disabled" : ""}>${escapeHtml(t("customize.dsh.market.fetch"))}</button>
                 </div>`;

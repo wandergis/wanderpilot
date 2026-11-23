@@ -25,7 +25,10 @@ const INDEX_URLS = [
 const REGISTRIES = ["https://registry.npmjs.org", "https://registry.npmmirror.com"];
 const INDEX_TTL_MS = 10 * 60_000;
 const INDEX_TIMEOUT_MS = 20_000;
-const PACKAGE_TIMEOUT_MS = 60_000;
+// Whole-body deadline, not an idle timeout. Theme packages bundle screenshots
+// and assets, so a 60s ceiling dropped the larger ones on a slow link — the
+// first batch run lost dsh-theme-holo this way and reported nothing.
+const PACKAGE_TIMEOUT_MS = 180_000;
 
 export interface MarketIndex {
   source: string;
@@ -286,14 +289,29 @@ async function ensurePackage(
   if (!metadata) return undefined;
   const dir = join(slugDir, metadata.version);
   if (existsSync(join(dir, "package.json"))) return dir;
-  const response = await fetch(metadata.tarball, {
-    headers: { "user-agent": "wanderpilot" },
-    signal: AbortSignal.timeout(PACKAGE_TIMEOUT_MS),
-  });
+  // A fetch that times out throws; without this the throw escaped into the
+  // batch loop and took the remaining packages with it. One slow tarball must
+  // cost exactly one package.
+  let response: Response;
+  try {
+    response = await fetch(metadata.tarball, {
+      headers: { "user-agent": "wanderpilot" },
+      signal: AbortSignal.timeout(PACKAGE_TIMEOUT_MS),
+    });
+  } catch {
+    return undefined;
+  }
   if (!response.ok) return undefined;
   const archive = `${dir}.tgz`;
   await mkdir(slugDir, { recursive: true });
-  await writeFile(archive, Buffer.from(await response.arrayBuffer()));
+  // The body read is covered by the same deadline and can abort mid-stream.
+  let body: Buffer;
+  try {
+    body = Buffer.from(await response.arrayBuffer());
+  } catch {
+    return undefined;
+  }
+  await writeFile(archive, body);
   const listing = spawnSync("tar", ["-tzf", archive], {
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,

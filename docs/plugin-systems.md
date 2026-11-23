@@ -168,6 +168,54 @@
 - `signature` 只记录不验签；`capabilities` 只做披露，不在运行时拦截。
 - 没有“最近动作”审计，也没有安装来源的一次性信任交互。
 
+### 4.5 实测：社区市场的真实分布
+
+23 个分类各取第一个插件，下载并按当前导入器分类，结果如下（2026-11-23）。
+
+| 分类 | 插件 | 结果 | 能用什么 |
+| --- | --- | --- | --- |
+| 主题 | dsh-theme-holo | partial | 配色（亮/暗两套） |
+| 主题 | dsh-cyber-green-theme | partial | 配色（暗） |
+| 技能 | dsh-tiny-aquarium | partial | 6 个 SKILL.md |
+| 技能 | dsh-desktop-sidecar | partial | 1 个 SKILL.md + 工具 |
+| 技能 | dsh-video-skills | port | 工具注册（技能运行时注册，无文件） |
+| 工具 | dsh-scrape-webpage | port | 工具注册 |
+| 模型 | dsh-reasoning-tiers | port | Provider 注册 |
+| UI | dsh-status-rotator | port | 无 |
+| 通知 | dsh-session-bell | port | 无 |
+| 工作流 | dsh-plan-note | port | 无 |
+| 会话 | dsh-auto-compaction | port | 无（还有 preset） |
+| AGI | dsh-living | port | 无（还有 preset） |
+| 安全 | dsh-telemetry-redactor | port | 无 |
+
+**能力维度统计**：`native` 6、`none` 12、`partial` 0。
+
+结论有三条：
+
+1. **`dsh.client` 是绝对瓶颈**。12 个里 9 个带它，而它无法机械转换——那是
+   Cordis 进程内的 React 模块，依赖 dsh 自己的设计系统。这一项不解决，
+   市场上绝大多数带界面的插件都只能「看提示词自己重写」。
+2. **纯数据包是最可靠的落点**：技能目录、主题配色。它们不依赖运行时，
+   导入即用。
+3. **工具/命令/Provider 注册语义可映射，但仍然要人写**。报告里标 `native` 是指
+   「有等价 API」，不是「代码能直接抄」——源码还是要改成 Workbench 的注册形式。
+
+**技能不一定在磁盘上**。`dsh-video-skills` 名字里就有 skills，但它把技能存在
+`data/skills.json` 并在激活时用代码注册，没有 `SKILL.md`。这类包被正确识别为
+「运行时注册，无文件可迁移」，不会假装导入成功。
+
+### 4.6 界面上能看到什么
+
+每个包在列表里有一行兼容性摘要（`1/2 可用`），展开后是逐条能力清单：能力名、
+状态（✓ 直接可用 / ◐ 需改写 / ✕ 无法迁移）、原始文件路径、替代方案说明。
+
+**摘要只统计「能用」而不是「完全等价」**。一个主题的配色能搬、扫描线搬不了，
+算 1/2 而不是 0/2——按 `native` 计数会让几乎所有包都显示 0，那是没用的信息。
+
+**未下载的包不显示兼容性**，因为市场索引里只有名字、版本、分类、`engines.dsh`，
+没有能力信息。要知道能不能用，必须先下 tarball。所以列表上的这一行是
+「已下载」标签的一部分，不是安装前的预览。
+
 ## 5. 为什么这样取舍
 
 - **复杂度**：Cordis 的 DI、fork/dispose、patch 层与 HMR 是一套完整运行时，复制它

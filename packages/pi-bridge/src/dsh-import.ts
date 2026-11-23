@@ -63,6 +63,25 @@ export interface DshImportItem {
   mcp?: DshMcpAsset[];
   /** Present when at least part of the plugin needs an LLM-assisted port. */
   portPrompt?: string;
+  /**
+   * What carries over and what does not, one line per capability.
+   *
+   * `reasons` is prose meant to be read once. This is meant to be scanned and
+   * compared across packages: every entry names a capability, says whether it
+   * transferred, and — when it did not — what it would take.
+   */
+  compatibility?: DshCompatibilityEntry[];
+}
+
+export interface DshCompatibilityEntry {
+  /** The dsh capability, e.g. "dsh.client", "Cordis 工具注册". */
+  capability: string;
+  /** `native` works as-is, `partial` needs rewriting, `none` cannot transfer. */
+  status: "native" | "partial" | "none";
+  /** Where the original lives, so a port has something to read. */
+  source?: string;
+  /** What the workbench offers instead, or why there is nothing. */
+  note?: string;
 }
 
 export interface DshScanReport {
@@ -249,7 +268,19 @@ export async function inspectDshPackage(input: {
   const mainText = existsSync(mainPath) ? await readFile(mainPath, "utf8").catch(() => "") : "";
   const skills = await collectSkills(input.pkgDir);
   const themes = await collectThemes(input.pkgDir, manifest);
-  const hasClient = Boolean(manifest.dsh?.client);
+  // `manifest.dsh.client` is the declared way to say "this ships a browser
+  // module", but packages exist that ship `client.js` without declaring it.
+  // Checking both means the port prompt does not silently omit the largest
+  // piece of work.
+  const hasClient =
+    Boolean(manifest.dsh?.client) ||
+    [
+      "client.js",
+      "client.mjs",
+      "client/index.js",
+      join("client", "client.js"),
+      join("src", "client.ts"),
+    ].some((path) => existsSync(join(input.pkgDir, path)));
   const patchPath = manifest.dsh?.bundle?.patch
     ? resolve(input.pkgDir, manifest.dsh.bundle.patch)
     : join(input.pkgDir, "cordis.patch.yml");
@@ -330,6 +361,19 @@ export async function inspectDshPackage(input: {
     skills: skills.length > 0 ? skills : undefined,
     themes: themes.length > 0 ? themes : undefined,
   };
+  item.compatibility = compatibilityOf({
+    root: input.pkgDir,
+    manifest,
+    mainText,
+    patchText,
+    skills,
+    themes,
+    themeAuto,
+    decorativeTheme,
+    flags,
+    themeSource: themes[0]?.source,
+  });
+
   if (classification !== "auto") {
     item.portPrompt = buildPortPrompt(item, {
       manifest,
@@ -686,6 +730,141 @@ function toHex(color: { r: number; g: number; b: number; a?: number }): string {
   const base = `#${hex(color.r)}${hex(color.g)}${hex(color.b)}`;
   if (color.a === undefined || color.a >= 1) return base;
   return `${base}${hex(Math.round(Math.max(0, color.a) * 255))}`;
+}
+
+/**
+ * What survives the crossing, one line per capability.
+ *
+ * Built from the package on disk rather than from prose, because the question
+ * being answered is "what will actually happen if I install this", and the
+ * answer differs per file. Each entry names the dsh capability, whether it
+ * transferred, where the original is, and what takes its place.
+ */
+function compatibilityOf(input: {
+  root: string;
+  manifest: DshManifest;
+  mainText: string;
+  patchText: string;
+  skills: DshSkillAsset[];
+  themes: DshThemeAsset[];
+  themeAuto: boolean;
+  decorativeTheme: boolean;
+  flags: {
+    skills: boolean;
+    tools: boolean;
+    commands: boolean;
+    providers: boolean;
+    preset: boolean;
+    mcp: boolean;
+    client: boolean;
+  };
+  themeSource?: string;
+}): DshCompatibilityEntry[] {
+  const out: DshCompatibilityEntry[] = [];
+  const rel = (path: string) => relative(input.root, path) || "package.json";
+
+  if (input.skills.length > 0) {
+    out.push({
+      capability: "技能（SKILL.md）",
+      status: "native",
+      source: rel(join(input.root, "skills")),
+      note: `直接成为技能插件，${input.skills.length} 个。`,
+    });
+  } else if (input.flags.skills) {
+    // Registered at runtime instead of shipped as files. Nothing to copy.
+    out.push({
+      capability: "技能（运行时注册）",
+      status: "none",
+      source: rel(join(input.root, input.manifest.main ?? "index.js")),
+      note: "技能在激活时用代码注册，没有 SKILL.md 可迁移；需要按 SKILL.md 重写。",
+    });
+  }
+
+  if (input.themes.length > 0) {
+    out.push({
+      capability: "主题配色",
+      status: input.themeAuto ? "native" : "partial",
+      source: input.themeSource ? rel(input.themeSource) : undefined,
+      note: input.decorativeTheme
+        ? "颜色已提取，动画/装饰层（扫描线、背景图、开场动画）无法迁移。"
+        : "调色板已提取为工作台主题。",
+    });
+  }
+
+  if (input.flags.client) {
+    const clientPath = [
+      join(input.root, "client.js"),
+      join(input.root, "client.mjs"),
+      join(input.root, "client", "client.js"),
+      join(input.root, "client", "index.js"),
+      join(input.root, "src", "client.ts"),
+    ].find((path) => existsSync(path));
+    out.push({
+      capability: "dsh.client 前端模块",
+      status: input.themeAuto ? "partial" : "none",
+      source: clientPath ? rel(clientPath) : undefined,
+      note: input.themeAuto
+        ? "只取配色；组件、布局、交互需要按 Workbench 插件 API 重写。"
+        : "Cordis 进程内 React 模块，无法加载；需要重写为 Workbench 插件 UI。",
+    });
+  }
+
+  if (input.flags.tools) {
+    out.push({
+      capability: "工具注册",
+      status: "native",
+      note: "对应 ctx.agent.registerTool（JSON Schema）。",
+    });
+  }
+  if (input.flags.commands) {
+    out.push({
+      capability: "命令注册",
+      status: "native",
+      note: "对应 contributes.commands + ctx.commands.handle。",
+    });
+  }
+  if (input.flags.providers) {
+    out.push({
+      capability: "Provider 注册",
+      status: "native",
+      note: "对应 ctx.agent.registerProvider。",
+    });
+  }
+  if (input.flags.mcp) {
+    out.push({
+      capability: "MCP server",
+      status: "native",
+      note: "对应 profile 的 mcp.json。",
+    });
+  }
+  if (input.flags.preset) {
+    out.push({
+      capability: "agent preset / persona",
+      status: "none",
+      note: "没有等价物；只能改写成技能或系统提示词。",
+    });
+  }
+
+  // Host-side JS that is not a client module and registers nothing we can
+  // name still cannot run: there is no Cordis container to load it into.
+  const registersSomething =
+    input.flags.tools ||
+    input.flags.commands ||
+    input.flags.providers ||
+    input.flags.mcp ||
+    input.flags.skills ||
+    input.flags.preset ||
+    input.flags.client;
+  if (!registersSomething) {
+    out.push({
+      capability: "Cordis 宿主插件",
+      status: "none",
+      source: rel(join(input.root, input.manifest.main ?? "index.js")),
+      note: "没有可识别的注册点；代码依赖 Cordis 容器，无法在工作台加载。",
+    });
+  }
+
+  return out;
 }
 
 function buildTheme(input: {

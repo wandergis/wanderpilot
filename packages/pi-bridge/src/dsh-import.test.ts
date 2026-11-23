@@ -185,6 +185,52 @@ describe("dsh importer", () => {
     expect(colors!.textDim).not.toBe(colors!.textMuted);
   });
 
+  it("says per capability what transfers and what does not", async () => {
+    // The report is meant to be read before installing, so each line has to
+    // name the capability and point at the file a port would start from.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-client-widget": "1.0.0" });
+    await pkg(dir, "dsh-client-widget", {
+      "package.json": JSON.stringify({
+        name: "dsh-client-widget",
+        version: "1.0.0",
+        main: "index.js",
+      }),
+      "index.js": "export function apply(ctx) { ctx.tools.register() }",
+      "client.js": "export const Widget = () => null",
+    });
+
+    const report = await scanDsh({ home });
+    const item = report.items.find((e) => e.packageName === "dsh-client-widget");
+    const caps = item?.compatibility ?? [];
+    expect(caps.length).toBeGreaterThan(0);
+
+    const client = caps.find((c) => c.capability.includes("dsh.client"));
+    expect(client?.status).toBe("none");
+    expect(client?.source).toContain("client.js");
+
+    // A tool registration is one of the few things that maps mechanically.
+    expect(caps.find((c) => c.capability === "工具注册")?.status).toBe("native");
+  });
+
+  it("reports runtime-registered skills as unmappable", async () => {
+    // dsh-video-skills ships data/skills.json and registers at activation; there
+    // is no SKILL.md anywhere, so there is nothing to copy across.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-video-skills": "0.1.6" });
+    await pkg(dir, "dsh-video-skills", {
+      "package.json": JSON.stringify({ name: "dsh-video-skills", version: "0.1.6", main: "src/host/index.js" }),
+      "src/host/index.js": "export function apply(ctx) { ctx.skills.register() }",
+      "data/skills.json": JSON.stringify([{ name: "clip" }]),
+    });
+
+    const report = await scanDsh({ home });
+    const item = report.items.find((e) => e.packageName === "dsh-video-skills");
+    expect(item?.skills ?? []).toHaveLength(0);
+    const cap = item?.compatibility?.find((c) => c.capability.includes("运行时注册"));
+    expect(cap?.status).toBe("none");
+  });
+
   it("converts both palettes from a dsh skin into workbench themes", async () => {
     const home = await temp();
     const dir = await profile(home, "web", { "demo-theme": "1.0.0" });
