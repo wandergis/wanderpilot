@@ -1,7 +1,12 @@
 /**
  * Loads dsh-tiny-aquarium in a real Electron window and checks the scene renders.
  *
- * Run with: node scripts/check-dsh-aquarium.mjs
+ * Run with:
+ *   node scripts/check-dsh-aquarium.mjs [package-dir]
+ *
+ * The package defaults to the market cache under the given data dir, and is
+ * downloaded from npm when that cache is empty — a hard-coded /tmp path made
+ * this script unrunnable on the next boot, which is worse than not having it.
  *
  * The scene is the reason this exists. Every earlier attempt reached
  * "plugin installed, widget visible" and then failed when the user clicked: the
@@ -19,11 +24,50 @@ const root = process.cwd();
 const dataDir = join(tmpdir(), "wanderpilot-dsh-aquarium");
 const dshHome = join(dataDir, "dsh-home");
 
-const PACKAGE = "/tmp/dshprobe/dsh-tiny-aquarium/package";
-if (!existsSync(PACKAGE)) {
-  console.error("missing " + PACKAGE);
-  process.exit(1);
+const PACKAGE_NAME = "dsh-tiny-aquarium";
+
+/**
+ * Resolves the package either from the argument, a previous extraction, or npm.
+ * `npm pack` is used rather than hand-rolling a tarball fetch so the version
+ * resolution and integrity check come from npm itself.
+ */
+async function resolvePackage() {
+  const given = process.argv[2];
+  if (given) {
+    if (!existsSync(join(given, "package.json"))) {
+      console.error("not a package directory: " + given);
+      process.exit(1);
+    }
+    return given;
+  }
+  const extracted = join(tmpdir(), "wanderpilot-dsh-packages", PACKAGE_NAME);
+  if (existsSync(join(extracted, "package.json"))) return extracted;
+
+  console.log("fetching " + PACKAGE_NAME + " from npm…");
+  await mkdir(extracted, { recursive: true });
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const run = promisify(execFile);
+  await run("npm", ["pack", PACKAGE_NAME, "--pack-destination", extracted], {
+    cwd: extracted,
+    timeout: 300_000,
+  });
+  const tarball = (await (await import("node:fs/promises")).readdir(extracted)).find((file) =>
+    file.endsWith(".tgz"),
+  );
+  if (!tarball) {
+    console.error("npm pack produced no tarball");
+    process.exit(1);
+  }
+  await run("tar", ["-xzf", join(extracted, tarball), "-C", extracted], { timeout: 120_000 });
+  if (!existsSync(join(extracted, "package", "package.json"))) {
+    console.error("tarball did not contain a package/ directory");
+    process.exit(1);
+  }
+  return join(extracted, "package");
 }
+
+const PACKAGE = await resolvePackage();
 
 await rm(dataDir, { recursive: true, force: true });
 await mkdir(join(dataDir, "dsh-market", "packages"), { recursive: true });
