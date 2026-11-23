@@ -3,6 +3,8 @@ import { EN, ZH_CN } from "./locales.mjs";
 import { isMarketSkillInstalled } from "./skill-market.mjs";
 
 const ICONS = {
+  warn:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2 2.6 16.4h14.8z"/><path d="M10 8.2v3.4M10 14.2v.2"/></svg>',
   close:
     '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m5 5 10 10M15 5 5 15"/></svg>',
   search:
@@ -58,6 +60,8 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-dsh-card input[type="checkbox"] { margin:0; accent-color:var(--color-accent); }
 [data-pw-ui="customize"] .cu-dsh-card-main { min-width:0; }
 [data-pw-ui="customize"] .cu-dsh-group-note { margin:0 0 4px; }
+[data-pw-ui="customize"] .cu-dsh-blocker { display:flex; gap:5px; align-items:flex-start; margin-top:5px; padding:4px 6px; border-left:2px solid var(--color-warning); background:color-mix(in srgb, var(--color-warning) 8%, transparent); font-size:10px; line-height:1.5; color:var(--color-text-dim); border-radius:2px; }
+[data-pw-ui="customize"] .cu-dsh-blocker svg { flex:none; margin-top:1.5px; color:var(--color-warning); }
 [data-pw-ui="customize"] .cu-dsh-reasons { display:flex; flex-direction:column; gap:2px; margin-top:4px; font-size:10px; line-height:1.5; color:var(--color-text-dim); }
 [data-pw-ui="customize"] .cu-tag.cu-dsh-auto { border-color:color-mix(in srgb, var(--color-success) 55%, transparent); color:var(--color-success); }
 [data-pw-ui="customize"] .cu-tag.cu-dsh-partial { border-color:color-mix(in srgb, var(--color-warning) 55%, transparent); color:var(--color-warning); }
@@ -687,6 +691,19 @@ export function mount(root, api) {
           ((item.kind === "skill" || item.kind === "theme") && item.classification !== "port")),
     );
 
+  /**
+   * The one line that decides whether installing is worth it.
+   *
+   * A capability that cannot survive belongs next to the install button, not
+   * inside a collapsed breakdown. dsh-theme-holo installs, reports active with
+   * no error, and does nothing — every reason was known at scan time.
+   */
+  const marketBlocker = (caps) => {
+    const blockers = (caps ?? []).filter((cap) => cap.status === "none");
+    if (blockers.length === 0) return "";
+    return `<div class="cu-dsh-blocker">${ICONS.warn}<span>${escapeHtml(blockers[0].note ?? blockers[0].capability)}</span></div>`;
+  };
+
   const dshRow = (item) => {
     const badge = { auto: "auto", partial: "partial", port: "port" }[item.classification];
     const actions = [];
@@ -710,6 +727,9 @@ export function mount(root, api) {
     const contents = (item.contents ?? [])
       .map((content) => `<span class="cu-dsh-chip">${escapeHtml(content)}</span>`)
       .join("");
+    // Already installed, so the decision is behind the user; saying "this cannot
+    // work" about something that is on disk is noise.
+    const blocker = item.installed ? "" : marketBlocker(item.compatibility);
     const reasons = (item.reasons ?? [])
       .map((reason) => `<div>${escapeHtml(reason)}</div>`)
       .join("");
@@ -745,6 +765,7 @@ export function mount(root, api) {
           ${item.description ? `<div class="cu-desc" title="${escapeHtml(item.description)}">${escapeHtml(item.description)}</div>` : ""}
           ${reasons ? `<div class="cu-dsh-reasons">${reasons}</div>` : ""}
           ${contents ? `<div class="cu-dsh-contents">${contents}</div>` : ""}
+          ${blocker}
           ${compat}
         </div>
         <div class="cu-actions">${actions.join("")}</div>
@@ -888,6 +909,7 @@ export function mount(root, api) {
                     ${description ? `<div class="cu-desc" title="${escapeHtml(description)}">${escapeHtml(description)}</div>` : ""}
                     ${title && title !== entry.name ? `<div class="cu-meta">${escapeHtml(title)}</div>` : ""}
                     ${compatLine}
+                    ${marketBlocker(caps)}
                   </div>
                   <button class="cu-btn ghost" type="button" data-dsh-fetch="${escapeHtml(entry.name)}" ${dsh.busy ? "disabled" : ""}>${escapeHtml(t("customize.dsh.market.fetch"))}</button>
                 </div>`;
