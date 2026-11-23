@@ -4,6 +4,8 @@ import {
   createDshConfigFormsService,
   createDshContext,
   createDshEffectService,
+  createDshEventsService,
+  createDshSessionsService,
   createDshLocaleService,
   createDshThemeService,
   evaluateDshClient,
@@ -292,5 +294,59 @@ describe("configForms service", () => {
     const store = (service.get as (n: string) => { mutate: (o: unknown) => boolean })("demo");
     store.mutate([{ op: "delete", path: ["x"] }]);
     expect(data.get("demo")?.value).toEqual({});
+  });
+});
+
+describe("sessions service", () => {
+  const make = () =>
+    createDshSessionsService({
+      list: () => [
+        { id: "s1", title: "一" },
+        { id: "s2", title: "二", running: true },
+      ],
+      subscribe: () => () => {},
+    });
+
+  it("exposes ids the way plugins read them", () => {
+    // Observed path: sessions.list.getSnapshot().ids
+    const service = make();
+    const list = service.list as { getSnapshot: () => { ids: string[] } };
+    expect(list.getSnapshot().ids).toEqual(["s1", "s2"]);
+  });
+
+  it("gives items from the same read as ids", () => {
+    // Two shapes are offered; they must not be able to disagree.
+    const service = make();
+    const list = service.list as {
+      getSnapshot: () => { ids: string[]; items: { id: string }[] };
+    };
+    const snap = list.getSnapshot();
+    expect(snap.items.map((item) => item.id)).toEqual(snap.ids);
+  });
+
+  it("is read-only", () => {
+    // A plugin silently switching sessions would be a much worse surprise than
+    // a missing feature, so no write path is exposed.
+    const service = make();
+    expect("create" in service).toBe(false);
+    expect("setActive" in service).toBe(false);
+  });
+});
+
+describe("events service", () => {
+  it("accepts a name it knows", () => {
+    const subscribe = vi.fn(() => () => {});
+    const service = createDshEventsService({ subscribe });
+    (service.on as (n: string, l: () => void) => void)("theme/change", () => {});
+    expect(subscribe).toHaveBeenCalledWith("theme/change", expect.any(Function));
+  });
+
+  it("accepts an unknown name without throwing", () => {
+    // A listener we never raise leaves the plugin degraded but alive; throwing
+    // during apply would take the whole plugin down for a missing notification.
+    const service = createDshEventsService({ subscribe: () => () => {} });
+    expect(() =>
+      (service.on as (n: string, l: () => void) => void)("something/else", () => {}),
+    ).not.toThrow();
   });
 });

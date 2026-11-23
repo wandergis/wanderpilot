@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { DSH_SLOT_MAP, createDshSlotsService, summarizeDshSlots } from "./dsh-slots";
+import {
+  DSH_SLOT_MAP,
+  createDshRightTabsService,
+  createDshSlotsService,
+  summarizeDshSlots,
+} from "./dsh-slots";
 
 describe("dsh slots service", () => {
   it("accepts a register call shaped like the real ones", () => {
@@ -130,5 +135,30 @@ describe("dsh slots subscription", () => {
     off();
     slots.register({ name: "shell.overlay", id: "x" }, () => null);
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+describe("right-hand pane tabs", () => {
+  it("registers through the same store as slots", () => {
+    // Two registries would mean two places to look when a tab does not appear.
+    const slots = createDshSlotsService();
+    const tabs = createDshRightTabsService(slots);
+    (tabs.register as (r: unknown, c: unknown) => void)(
+      { id: "note", kind: "plan", title: "批注" },
+      () => null,
+    );
+    const [entry] = slots.list();
+    expect(entry?.target).toBe("right.panel");
+    expect(entry?.label?.()).toBe("批注");
+  });
+
+  it("accepts a locale map as the title", () => {
+    const slots = createDshSlotsService();
+    const tabs = createDshRightTabsService(slots);
+    (tabs.register as (r: unknown, c: unknown) => void)(
+      { id: "note", title: { "zh-CN": "批注", en: "Notes" } },
+      () => null,
+    );
+    expect(slots.list()[0]?.label?.()).toBe("批注");
   });
 });

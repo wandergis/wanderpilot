@@ -323,12 +323,33 @@ slot 时**不调用回调**，并记进 `unsupported()`，报告里能看到具�
 | `locale` | 真实实现 | 三个包全部用到 |
 | `effect` | 真实实现 | 三个包全部用到 |
 | `theme` | 真实实现（只读） | 形状按实测：`getTheme().active.colorScheme` |
-| `slots` | 真实实现 | tiny-aquarium 用它挂了 2 处 |
-| `configForms` | 真实实现 | tiny-aquarium 的设置页；是带 revision 的持久化文档，不是表单渲染器 |
-| `sessions` | 未实现 | 用到 `sessions.list.getSnapshot().ids`；我们有会话系统，但需要接真实数据源 |
+| `slots` | 真实实现 | tiny-aquarium 挂了 2 处，plan-note 挂 2 处 |
+| `configForms` | 真实实现 | 带 revision 的持久化文档，不是表单渲染器 |
+| `sessions` | 真实实现（只读） | 形状按实测：`sessions.list.getSnapshot().ids` |
+| `on` | 真实实现（白名单） | 只有 `theme/change`、`locale/change`；未知名字接受但不触发 |
+| `sidebarRightTabs` | 真实实现 | 复用到 slots 同一个 store，避免两处注册表 |
 | 其余 | 惰性占位 | 没有包证明需要 |
 
-tiny-aquarium 的缺失项从 11 处降到 **5 处**，剩下全是 `sessions`。
+**四个真实社区插件的最终结果**（真实 React，服务全部接通）：
+
+| 插件 | apply | 界面 | 落空 |
+| --- | --- | --- | --- |
+| dsh-tiny-aquarium | ✔ | 2 处 | 无 |
+| dsh-session-bell | ✔ | 拒绝 1 处 | 无 |
+| dsh-plan-note | ✔ | 2 处 | 无 |
+| dsh-status-rotator | 需 DOM | — | 只有环境限制 |
+
+三个插件请求的每一个 `ctx` 服务都有真实实现，`summary` 的输出是
+「用到的服务都有实现」——不是靠放宽判定，是确实接上了。
+
+`primitives` 走 shim（`dsh-primitives.ts`）：只实现实测用到的那一个
+`MarkdownText`，未知成员返回**可被 `extends` 的 class**——`dsh-plan-note` 会
+`class X extends Dialog`，箭头函数没有 prototype，会抛
+`Class extends value undefined`，而且错误落在 bundle 深处，很难关联到这里。
+
+另外加了一道 `assertDshReact`：宿主的 React 必须带 `Component`/`useState` 等。
+缺了的话 dsh 组件一 `extends` 就炸，报错指向 bundle 里的行号；在 seam 处检查能把
+它变成一句人话。
 
 ### 4.11 还差什么才能「装上就能用」
 

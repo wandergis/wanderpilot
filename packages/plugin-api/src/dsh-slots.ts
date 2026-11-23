@@ -58,6 +58,9 @@ export const DSH_SLOT_MAP: Record<string, string> = {
   "statusbar.left": "statusbar.left",
   // Right-hand inspector panels.
   "shell.sidebar": "right.panel",
+  // A tab inside the right-hand pane. We have no per-tab registry, so it lands
+  // as a panel section — visible, just not tabbed.
+  "sidebar.right.pane.tab": "right.panel",
 };
 
 /** Slots dsh plugins ask for that we knowingly cannot place. */
@@ -65,6 +68,7 @@ export const DSH_UNSUPPORTED_SLOTS: Record<string, string> = {
   main: "主区域不开放给插件，避免打乱「点谁看谁」的导航",
   "settings.section": "设置页是内置的，没有插件自定义分区的入口",
   "chat.composer": "输入框属于核心交互，不允许插件替换",
+  "conversation.composer": "输入框属于核心交互，不允许插件替换",
 };
 
 export interface DshSlotEntry {
@@ -192,6 +196,41 @@ export function createDshSlotsService(input: { onChange?: () => void } = {}): Ds
   };
 
   return slots;
+}
+
+/**
+ * `ctx.sidebarRightTabs`: register a tab in the right-hand pane.
+ *
+ * Shape measured from the plugin that uses it:
+ *
+ *     sidebarRightTabs.register({ id, kind, title, ... })
+ *
+ * Structurally this is `slots.register` with the slot name implied, so it is
+ * expressed on top of the same store rather than as a second registry — two
+ * registries would mean two places to look when a tab does not appear.
+ */
+export function createDshRightTabsService(slots: DshSlotsService): Record<string, unknown> {
+  return {
+    register: (registration: DshSlotRegistration & { title?: unknown }, component?: DshComponent) => {
+      const label =
+        typeof registration.label === "function"
+          ? registration.label
+          : () => {
+              const title = registration.title;
+              // `title` is sometimes a plain string, sometimes a per-locale map.
+              if (typeof title === "string") return title;
+              if (title && typeof title === "object") {
+                const map = title as Record<string, string>;
+                return map["zh-CN"] ?? map.zh ?? map.en ?? registration.id ?? "";
+              }
+              return registration.id ?? "";
+            };
+      return slots.register(
+        { name: "sidebar.right.pane.tab", id: registration.id, order: registration.order, label },
+        component ?? (() => null),
+      );
+    },
+  };
 }
 
 /**

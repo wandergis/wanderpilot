@@ -29,7 +29,39 @@
  */
 
 import { z } from "zod";
-import { type DshSlotsService, createDshSlotsService } from "./dsh-slots";
+import {
+  type DshSlotsService,
+  createDshRightTabsService,
+  createDshSlotsService,
+} from "./dsh-slots";
+import { createDshPrimitives } from "./dsh-primitives";
+
+/** The package dsh plugins import their UI components from. */
+export const DSH_PRIMITIVES_MODULE = "@deepseek-ai/dsh-client-ui-primitives";
+
+/** The React entry dsh bundles resolve. */
+export const DSH_REACT_MODULE = "react";
+
+/**
+ * Fails loudly when the host hands over a React without `Component`.
+ *
+ * dsh components are ordinary React components: they extend `React.Component`,
+ * call `useState`, render `createElement`. A host that passes a partial React
+ * gets `Class extends value undefined` from deep inside a plugin and an error
+ * pointing at a line in a bundle nobody reads. Checking the handful of exports
+ * that dsh components actually use turns that into one sentence at the seam.
+ */
+export function assertDshReact(react: unknown, source: string): void {
+  const required = ["createElement", "Component", "useState", "useEffect", "useRef", "useMemo", "useCallback"];
+  const missing = required.filter(
+    (name) => typeof (react as Record<string, unknown> | undefined)?.[name] === "undefined",
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `${source}: 传给 dsh 插件的 React 缺少 ${missing.join("、")}；需要完整 React 才能渲染 dsh 组件`,
+    );
+  }
+}
 
 /**
  * The `ctx` members observed in the wild, with what each one is for.
@@ -45,6 +77,9 @@ export const DSH_CONTEXT_SERVICES = {
   provide: "向容器注册一个服务",
   theme: "当前主题与配色",
   configForms: "设置页表单",
+  sessions: "会话列表（只读）",
+  sidebarRightTabs: "右栏标签页注册",
+  on: "宿主事件订阅",
   modelDirectories: "模型目录",
   uiSession: "当前会话的 UI 状态",
 } as const;
@@ -307,6 +342,85 @@ export function createDshConfigFormsService(input: {
   };
 }
 
+/** A session as dsh plugins expect to see it. */
+export interface DshSessionRecord {
+  id: string;
+  title?: string;
+  updatedAt?: number;
+  running?: boolean;
+  archived?: boolean;
+}
+
+/**
+ * `ctx.sessions`: the session list, read the way dsh plugins read it.
+ *
+ * The observed access path is `sessions.list.getSnapshot().ids` — a store, not a
+ * plain array, so a plugin can subscribe instead of polling. We already track
+ * sessions; this only reshapes them, it does not add a second source of truth.
+ *
+ * Kept deliberately read-only. Creating or switching sessions is a user action,
+ * and a plugin that could do it silently would be a surprise far worse than the
+ * missing feature.
+ */
+export function createDshSessionsService(input: {
+  list: () => DshSessionRecord[];
+  subscribe: (listener: () => void) => () => void;
+}): Record<string, unknown> {
+  const snapshot = () => {
+    const records = input.list();
+    return {
+      ids: records.map((record) => record.id),
+      // Some plugins walk `items` instead of `ids`; both are offered from the
+      // same read so they cannot disagree.
+      items: records,
+      sessions: records,
+    };
+  };
+  return {
+    list: {
+      getSnapshot: snapshot,
+      subscribe: (listener: () => void) => input.subscribe(listener),
+    },
+    get: () => snapshot(),
+    subscribe: (listener: () => void) => input.subscribe(listener),
+  };
+}
+
+/**
+ * Events a dsh plugin can subscribe to, and what fires them.
+ *
+ * A short allowlist, not a general bus. `theme/change` is the only event any
+ * measured plugin listened for; inventing a full event system for it would be
+ * building a framework to serve one string. Adding a name here is a deliberate
+ * act that comes with wiring a real source.
+ */
+export const DSH_EVENTS = {
+  "theme/change": "主题或明暗切换",
+  "locale/change": "界面语言切换",
+} as const;
+
+export type DshEventName = keyof typeof DSH_EVENTS;
+
+/**
+ * `ctx.on(name, handler)`: subscribe to a host event.
+ *
+ * Unknown names are accepted and never fire, rather than throwing. A plugin
+ * wiring a listener we do not raise is degraded but alive; throwing during
+ * `apply` would take the whole plugin down for a missing notification.
+ */
+export function createDshEventsService(input: {
+  subscribe: (name: DshEventName, listener: () => void) => () => void;
+}): Record<string, unknown> {
+  return {
+    on: (name: string, listener: () => void) => {
+      if (!(name in DSH_EVENTS)) return () => {};
+      return input.subscribe(name as DshEventName, listener);
+    },
+    off: () => {},
+    emit: () => {},
+  };
+}
+
 export function createDshEffectService(): {
   effect: (run: () => void | (() => void)) => () => void;
   disposeAll: () => void;
@@ -459,6 +573,8 @@ export interface DshClientMount {
   trace: DshContextTrace;
   /** Result of `apply(ctx)`. */
   result: { ok: boolean; error?: string };
+  /** Primitive names the plugin asked for that the shim does not implement. */
+  primitivesMissing: string[];
 }
 
 /**
@@ -483,9 +599,24 @@ export async function mountDshClient(input: {
     read: (name: string) => { value: Record<string, unknown>; revision?: number } | undefined;
     write: (name: string, value: Record<string, unknown>) => number | undefined;
   };
+  /** Read-only session list for `ctx.sessions`. */
+  sessions?: {
+    list: () => DshSessionRecord[];
+    subscribe: (listener: () => void) => () => void;
+  };
+  /** Source for `ctx.on(name, handler)`. */
+  events?: {
+    subscribe: (name: DshEventName, listener: () => void) => () => void;
+  };
   /** Extra modules the bundle may `require`, e.g. react. */
   resolve: (name: string) => unknown;
+  /** Verify the host's React before a plugin tries to extend it. */
+  checkReact?: boolean;
 }): Promise<DshClientMount> {
+  // Primitives are answered before the caller's resolver: every dsh plugin that
+  // imports them imports the same package, and no host has a reason to override
+  // it with something else.
+  const primitivesMissing = new Set<string>();
   const slots = createDshSlotsService({ onChange: input.onSlotsChanged });
   const effects = createDshEffectService();
 
@@ -493,7 +624,16 @@ export async function mountDshClient(input: {
   evaluateDshClient(
     input.source,
     {
-      resolve: input.resolve,
+      resolve: (name) => {
+        if (name === DSH_PRIMITIVES_MODULE) {
+          return createDshPrimitives((missing) => primitivesMissing.add(missing));
+        }
+        const resolved = input.resolve(name);
+        if (input.checkReact !== false && name === DSH_REACT_MODULE) {
+          assertDshReact(resolved, input.label);
+        }
+        return resolved;
+      },
       onModule: (id, exports) => {
         captured[id] = exports;
       },
@@ -516,6 +656,9 @@ export async function mountDshClient(input: {
       }),
       slots,
       ...(input.config ? { configForms: createDshConfigFormsService(input.config) } : {}),
+      ...(input.sessions ? { sessions: createDshSessionsService(input.sessions) } : {}),
+      ...(input.events ? { on: createDshEventsService(input.events).on } : {}),
+      sidebarRightTabs: createDshRightTabsService(slots),
     },
   });
 
@@ -525,6 +668,7 @@ export async function mountDshClient(input: {
     slots,
     trace,
     result,
+    primitivesMissing: [...primitivesMissing],
     dispose: () => {
       effects.disposeAll();
       slots.disposeAll();
