@@ -81,6 +81,25 @@ function planFromItems(items) {
   return undefined;
 }
 
+/**
+ * The session gate the panel applies to every incoming snapshot.
+ *
+ * Pulled out of `mount` because it is the part that was wrong: the panel used
+ * to return early on a foreign session without updating `sessionId`, so the
+ * first snapshot of the *next* session was also rejected and the previous
+ * plan stayed on screen. Ordering of `session` and `chat` events is not
+ * guaranteed, so this cannot rely on the switch arriving first.
+ *
+ * Returns the id to adopt, or `undefined` when the snapshot belongs to a
+ * session this panel is not showing.
+ */
+export function gateSnapshot(state, snapshotSessionId) {
+  if (!snapshotSessionId) return { adopt: undefined, reset: false };
+  if (!state.sessionId) return { adopt: snapshotSessionId, reset: false };
+  if (state.sessionId === snapshotSessionId) return { adopt: undefined, reset: false };
+  return { adopt: snapshotSessionId, reset: true };
+}
+
 export function mount(root, api) {
   root.replaceChildren();
   const t = api.i18n.scope({ en: EN, "zh-CN": ZH_CN });
@@ -154,8 +173,14 @@ export function mount(root, api) {
 
   const apply = (snapshot) => {
     if (!snapshot || !Array.isArray(snapshot.items)) return;
-    if (snapshot.sessionId && sessionId && snapshot.sessionId !== sessionId) return;
-    sessionId = snapshot.sessionId ?? sessionId;
+    const gate = gateSnapshot({ sessionId }, snapshot.sessionId);
+    if (gate.adopt) sessionId = gate.adopt;
+    if (gate.reset) {
+      // Adopt and clear in one step. Treating a foreign snapshot as "ignore"
+      // left the previous session's plan on screen — the reported bug.
+      signature = undefined;
+      current = undefined;
+    }
     const plan = planFromItems(snapshot.items);
     const next = JSON.stringify(plan ?? null);
     if (next === signature) return;
@@ -173,6 +198,11 @@ export function mount(root, api) {
     if (next && next !== sessionId) {
       sessionId = next;
       signature = undefined;
+      // Clear immediately. Waiting for the new session's first chat event
+      // leaves the old plan on screen, which reads as "this session has that
+      // plan" — the bug this panel was reported for.
+      current = undefined;
+      paint(undefined);
     }
   });
   const offLocale = api.i18n.onChange(() => paint(current));

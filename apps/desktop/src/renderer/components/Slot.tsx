@@ -157,9 +157,16 @@ export function FloatingDock({
    * watches the transcript instead and opens the moment a plan appears.
    */
   useEffect(() => {
-    if (!planActive) return;
-    setHasContent(true);
-    setOpen(true);
+    if (planActive) {
+      setHasContent(true);
+      setOpen(true);
+      return;
+    }
+    // A session with no plan must not inherit the previous session's open
+    // panel. Collapsing here rather than on session change keeps the toggle
+    // working for the overview, which has no plan of its own.
+    setHasContent(false);
+    setOpen(false);
   }, [planActive]);
 
   useEffect(() => {
