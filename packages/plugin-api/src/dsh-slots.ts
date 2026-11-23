@@ -79,20 +79,33 @@ export const DSH_SLOT_MAP: Record<string, string> = {
   "shell.overlay": "overlay.persistent",
   // List entries in the left sidebar.
   "sidebar.panellist": "sidebar.primary",
-  // Small widgets above the composer.
+  // Small widgets above the composer. dsh splits this into several list slots
+  // around the input box; we have one row of actions, so additive entries all
+  // land there rather than in the overlay fallback — which is where they used
+  // to end up, showing an input-box button in the middle of the window.
   "composer.actions": "composer.actions",
+  "conversation.input.left": "composer.actions",
+  "conversation.input.overlay": "composer.actions",
+  "conversation.input.dock": "composer.actions",
+  "conversation.composer.dock": "composer.actions",
   // Status-bar contributions.
   "statusbar.right": "statusbar.right",
   "statusbar.left": "statusbar.left",
   // Right-hand inspector panels.
   "shell.sidebar": "right.panel",
   "sidebar.right.pane.tab": "right.panel",
+  // Settings rows. Measured from real packages: dsh-client-ui-aqua puts a
+  // theme picker row in settings.general.item and a config block in
+  // settings.plugin.item. Both are additive lists, so they map cleanly onto
+  // the settings panel's own sections.
+  "settings.general.item": "settings.general",
+  "settings.plugin.item": "settings.plugins",
 };
 
 /** Slots dsh plugins ask for that we knowingly cannot place. */
 export const DSH_UNSUPPORTED_SLOTS: Record<string, string> = {
   main: "主区域不开放给插件，避免打乱「谁看点」的导航",
-  "settings.section": "设置页是内置的，没有插件自定义分区的入口",
+  "settings.section": "设置页的分区是内置的；用 settings.general.item 挂行而不是新建分区",
   "chat.composer": "输入框属于核心交互，不允许插件替换",
   "conversation.composer": "输入框属于核心交互，不允许插件替换",
 };

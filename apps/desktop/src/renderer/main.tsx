@@ -1,6 +1,9 @@
 import * as React from "react";
 import { StrictMode } from "react";
+import * as ReactDOM from "react-dom";
 import { createRoot } from "react-dom/client";
+import * as JsxRuntime from "react/jsx-runtime";
+import * as JsxDevRuntime from "react/jsx-dev-runtime";
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
@@ -25,7 +28,21 @@ import "./styles.css";
  * React here changes nothing for them.
  */
 Object.assign(globalThis, {
-  __wanderReact: { ...React, createRoot },
+  // Three separate modules, because a bundle asks for them by name:
+  //
+  //   require("react")             -> components, hooks
+  //   require("react/jsx-runtime") -> the automatic JSX transform's factory
+  //   require("react-dom")         -> createPortal, flushSync
+  //
+  // They were all mapped to React itself, so a bundle built with the automatic
+  // runtime (most of them) died on `jsx is not a function`, and one that called
+  // createPortal got undefined. Handing over the real modules costs nothing.
+  __wanderReact: {
+    react: { ...React, createRoot },
+    reactDom: ReactDOM,
+    jsxRuntime: JsxRuntime,
+    jsxDevRuntime: JsxDevRuntime,
+  },
 });
 
 createRoot(document.getElementById("root")!).render(

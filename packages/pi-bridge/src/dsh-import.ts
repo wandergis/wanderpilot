@@ -9,6 +9,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import {
+  DSH_SLOT_MAP,
   parseWorkbenchTheme,
   type ThemeTokenName,
   type WorkbenchTheme,
@@ -159,24 +160,32 @@ function primaryClientSlot(source: string): string {
     "statusbar.right",
     "statusbar.left",
   ];
-  for (const slot of order) {
-    if (source.includes(`"${slot}"`) || source.includes(`'${slot}'`)) {
-      return DSH_SLOT_TARGETS[slot] ?? "overlay.persistent";
-    }
+  // Prefer a slot we can host, in the plugin's own declaration order.
+  const declared = [...source.matchAll(/["']([a-z][a-z0-9.]*\.[a-z][a-z0-9.]*)["']/g)].map(
+    (match) => match[1]!,
+  );
+  for (const slot of declared) {
+    const target = slotTarget(slot);
+    if (target) return target;
   }
+  // Nothing recognised. Land it in the overlay rather than inventing a panel:
+  // an ambient widget is visible without displacing anything.
   return "overlay.persistent";
 }
 
-/** Kept in sync with `DSH_SLOT_MAP` in @wanderpilot/plugin-api. */
-const DSH_SLOT_TARGETS: Record<string, string> = {
-  "shell.overlay": "overlay.persistent",
-  "sidebar.panellist": "sidebar.primary",
-  "sidebar.right.pane.tab": "right.panel",
-  "shell.sidebar": "right.panel",
-  "composer.actions": "composer.actions",
-  "statusbar.right": "statusbar.right",
-  "statusbar.left": "statusbar.left",
-};
+/**
+ * Which of our slots a dsh slot lands in, for the shell's initial placement.
+ *
+ * This used to be a hand-kept copy of `DSH_SLOT_MAP`, and it drifted exactly as
+ * a hand-kept copy does: four composer slots were added to the real map and this
+ * one still did not know them, so emoji-panel — a button next to the input box —
+ * was mounted into the full-window overlay.
+ *
+ * It is derived now, from the same table the runtime uses.
+ */
+function slotTarget(slot: string): string | undefined {
+  return DSH_SLOT_MAP[slot];
+}
 
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "build", ".cache"]);
 
@@ -1243,7 +1252,18 @@ export function mount(root, api) {
   // function and never awaits it, so an async mount would hand back a Promise
   // and lose the disposer. The bundle load is kicked off here and awaited
   // inside, where nobody is waiting on us.
-  const react = globalThis.__wanderReact;
+  /**
+   * The three React modules a bundle can ask for, by the specifier it uses.
+   *
+   * They are different objects and mapping them all to React broke two ways:
+   * a bundle built with the automatic JSX transform called jsx, which React
+   * itself does not export, and one calling createPortal got undefined.
+   */
+  const reactModules = globalThis.__wanderReact ?? {};
+  const react = reactModules.react ?? reactModules;
+  const reactDom = reactModules.reactDom ?? react;
+  const jsxRuntime = reactModules.jsxRuntime ?? react;
+  const jsxDevRuntime = reactModules.jsxDevRuntime ?? jsxRuntime;
   if (!react) {
     api.ui.toast(LABEL + ": 宿主没有提供 React", "error");
     return;
@@ -1362,7 +1382,9 @@ export function mount(root, api) {
   const modules = new ClientModuleSystem({
     modules: {
       react: react,
-      "react-dom": react,
+      "react/jsx-runtime": jsxRuntime,
+      "react/jsx-dev-runtime": jsxDevRuntime,
+      "react-dom": reactDom,
       "react-dom/client": react,
       [DSH_PRIMITIVES_MODULE]: createDshPrimitives(),
     },
