@@ -259,6 +259,14 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   ambient 插件注册被拒。
 - **chunk 加载失败是静默的**。界面正常、只是内容空。每条 bundle 执行都打一行
   `[dsh-chunk] <url> ok|FAILED`，没有这行日志就只能靠猜。
+- **「装得上」不等于「看得出效果」，而且后者可以提前知道**。插件有两种接触界面的方式：
+  `ctx.slots.register`（抽象接口，我们实现了）和 `document.querySelector("dsh 的类名")`
+  （dsh 的具体 DOM，我们永远没有）。后者装完 `status: active`、零错误、界面没变化。
+  `dsh-dom-deps.ts` 在扫描阶段就把这件事测出来并写进兼容性报告，不要等用户装完才发现。
+- **判定 DOM 依赖要防两个方向**。漏判 → 用户装了个什么都不做的插件；误判 → 把能用的
+  插件标成坏的。第一版把 `button:not(:disabled)`（焦点陷阱）当成 dsh 依赖，直接冤枉了
+  `dsh-tiny-aquarium`。含 class / data 属性的选择器才参与判定，而且要区分「插件自己建的
+  节点」和「别人的节点」。两个方向都写了测试。
 
 ### 产物与文件
 

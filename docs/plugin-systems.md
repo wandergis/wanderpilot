@@ -392,6 +392,51 @@ ctx.slots.register({ name: "sidebar.right.pane.tab", key: "plan-note" }, Pane) /
 缺了的话 dsh 组件一 `extends` 就炸，报错指向 bundle 里的行号；在 seam 处检查能把
 它变成一句人话。
 
+### 4.10.5 为什么有的插件装上什么都不发生
+
+`dsh-theme-holo` 装得上、`status: active`、`error` 为空，界面上一点变化都没有。
+它不是坏的，是我们没有它的**挂载面**：
+
+```
+[data-composer-input]          dsh 的输入框
+[data-sidebar-right-panel]     dsh 的右栏
+[data-sidebar-right-guide]     dsh 的引导条
+[class*="sidebarCol"]          dsh 的侧栏列
+```
+
+**这暴露了一条比 slot 更底层的分界线：**
+
+| 插件怎么接触界面 | 我们能接吗 |
+| --- | --- |
+| `ctx.slots.register(...)` | ✅ 能。slot 是抽象接口，谁实现都可以 |
+| `document.querySelector("dsh 的类名")` | ❌ 不能。它美化的是 dsh 那张脸 |
+
+后者不是「插件」，是**给 dsh 的 DOM 做的皮肤**。要支持它就得把我们的节点伪装成 dsh
+的结构（挂 `data-composer-input` 之类），那样每个选择器都要一个个对，而且 dsh 一改版
+就全部失效。
+
+所以做的是**诚实提示**，不是兼容：
+
+```
+1/3 可用 · 已下载
+⚠ 按 dsh 的界面结构写死的（[data-holo-kind]、[data-composer-input]、
+  [class*="sidebarCol"] 等 6 处），这里认不出这些节点
+```
+
+判定用 `packages/pi-bridge/src/dsh-dom-deps.ts`，它区分两种选择器：
+
+- **self**：插件自己 `className = "x"` / `setAttribute("x", …)` 建的节点，不算依赖
+- **foreign**：bundle 里没有任何地方创建它 → 是 dsh 的
+
+两个方向的错都要防，两个方向都写了测试：
+
+- 漏判 → 用户装了个什么都不做的插件
+- 误判 → 把能用的插件标成坏的（第一版就是这么错的：`dsh-tiny-aquarium` 用
+  `button:not(:disabled)` 做焦点陷阱，被算成「依赖 dsh」，一个正常工作的插件被判死）
+
+于是加了通用选择器过滤：不含 class、不含 data 属性的选择器（`button`、`[role=x]` 之外
+的纯标签组合）不参与判定。
+
 ### 4.11 端到端实测（第三轮）：水族箱的场景 chunk 真的加载了
 
 前两轮的「装上就能看到界面」只到挂件为止。点开浮层、场景要按需加载
