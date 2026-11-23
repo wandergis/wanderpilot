@@ -118,9 +118,20 @@ export function withModuleLoader<T>(host: DshModuleLoaderHost, run: () => T): T 
     window?: unknown;
   };
   const previous = scope.__ModuleLoader__;
+  // In a browser `window` is `globalThis` already, and it is a read-only getter
+  // — assigning to it throws "Cannot set property window of #<Window> which has
+  // only a getter", which took down every plugin at load time while passing in
+  // Node (where `window` does not exist, so defining it was harmless).
+  // Defining a window only where there is none is the whole fix.
   const hadWindow = "window" in scope;
-  const previousWindow = scope.window;
-  if (!hadWindow) scope.window = scope;
+  if (!hadWindow) {
+    Object.defineProperty(scope, "window", {
+      value: scope,
+      configurable: true,
+      writable: true,
+      enumerable: false,
+    });
+  }
   scope.__ModuleLoader__ = {
     load(input: unknown) {
       const parsed = z
@@ -152,8 +163,12 @@ export function withModuleLoader<T>(host: DshModuleLoaderHost, run: () => T): T 
   } finally {
     if (previous) scope.__ModuleLoader__ = previous;
     else delete scope.__ModuleLoader__;
-    if (!hadWindow) delete scope.window;
-    else scope.window = previousWindow;
+    // Only undo what this function created. In a browser `window` already
+    // existed and is a getter with no setter, so writing it back throws — the
+    // restore must not touch a property we never replaced.
+    if (!hadWindow && "window" in scope) {
+      delete (scope as { window?: unknown }).window;
+    }
   }
 }
 

@@ -52,6 +52,11 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: resolve("src/main/index.ts"),
+        // esbuild is a devDependency, so externalizeDepsPlugin leaves it alone
+        // and rollup would inline it — which breaks its own JS API ("cannot be
+        // bundled"). It resolves at runtime from node_modules when the app runs
+        // from a checkout, which is the only place dsh importing works anyway.
+        external: ["esbuild"],
       },
     },
   },

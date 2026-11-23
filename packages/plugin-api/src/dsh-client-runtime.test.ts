@@ -350,3 +350,35 @@ describe("events service", () => {
     ).not.toThrow();
   });
 });
+
+describe("browser-shaped globals", () => {
+  it("works when `window` is a getter with no setter", () => {
+    // Exactly what a browser does: window === globalThis, exposed through a
+    // non-configurable getter. Restoring it after the load used to assign to it
+    // and throw "Cannot set property window of #<Window> which has only a
+    // getter" — which killed every plugin at mount time while the Node tests
+    // passed, because Node simply has no `window` to assign to.
+    const scope = globalThis as unknown as { window?: unknown };
+    const had = "window" in scope;
+    const previous = scope.window;
+    Object.defineProperty(globalThis, "window", {
+      get: () => globalThis,
+      configurable: true,
+      enumerable: false,
+    });
+    try {
+      const seen: string[] = [];
+      expect(() =>
+        evaluateDshClient(bundle("demo", `exports.apply = () => {};`), {
+          resolve: () => ({}),
+          onModule: (id) => seen.push(id),
+        }),
+      ).not.toThrow();
+      expect(seen).toEqual(["demo"]);
+    } finally {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- restoring the test harness
+      delete (globalThis as any).window;
+      if (had) scope.window = previous;
+    }
+  });
+});
