@@ -118,6 +118,14 @@ try {
 
   const dir = join(dataDir, "plugins", report.pluginIds?.[0] ?? "unknown");
   console.log("on disk:", (await readdir(dir).catch(() => [])).join(", "));
+  // Which resource did it fail to find? "ERR_FILE_NOT_FOUND" alone says nothing.
+  const missing = await page.evaluate(() =>
+    [...document.querySelectorAll("img")].map((img) => ({
+      src: (img.getAttribute("src") || "").slice(-70),
+      broken: img.naturalWidth === 0,
+    })).filter((entry) => entry.broken),
+  );
+  console.log("broken images:", JSON.stringify(missing).slice(0, 300));
   console.log("chunks:", chunks);
   console.log("errors:", errors.slice(0, 4));
 } finally {

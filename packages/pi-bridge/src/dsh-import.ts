@@ -1733,14 +1733,36 @@ async function bundleShell(input: { dir: string; root: string }): Promise<void> 
  * Only `.js`/`.mjs` files are taken — the rest of a package directory is docs and
  * assets the runtime never asks for.
  */
+/**
+ * Copies everything beside the entry that a bundle might reach for.
+ *
+ * This used to take only `.js`/`.mjs`, so every image, font, stylesheet and
+ * JSON fixture a package shipped was left behind — the plugin loaded, called
+ * URL(...) on a file that was not there, and the window showed a broken image
+ * (`net::ERR_FILE_NOT_FOUND`) with no other symptom.
+ *
+ * Source maps and TypeScript sources are excluded: they are large, useless at
+ * runtime, and one package ships its whole `src/` next to `lib/`.
+ */
+const BUNDLE_SKIP_EXTENSIONS = /\.(map|ts|tsx|md|yml|yaml)$/i;
+
 async function copyBundleDirectory(entry: string, target: string): Promise<void> {
   const sourceDir = dirname(entry);
   await mkdir(target, { recursive: true });
   const entries = await readdir(sourceDir, { withFileTypes: true });
   for (const entryFile of entries) {
+    const from = join(sourceDir, entryFile.name);
+    const to = join(target, entryFile.name);
+    if (entryFile.isDirectory()) {
+      await cp(from, to, {
+        recursive: true,
+        filter: (path) => !SKIP_DIRS.has(basename(path)) && !BUNDLE_SKIP_EXTENSIONS.test(path),
+      });
+      continue;
+    }
     if (!entryFile.isFile()) continue;
-    if (!/\.m?js$/i.test(entryFile.name)) continue;
-    await copyFile(join(sourceDir, entryFile.name), join(target, entryFile.name));
+    if (BUNDLE_SKIP_EXTENSIONS.test(entryFile.name)) continue;
+    await copyFile(from, to);
   }
 }
 
