@@ -1,6 +1,11 @@
 import { existsSync } from "node:fs";
 import { copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import {
+  type DshDomDependency,
+  describeForeignDom,
+  findDomDependencies,
+} from "./dsh-dom-deps";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import {
@@ -447,6 +452,9 @@ export async function inspectDshPackage(input: {
     decorativeTheme,
     flags,
     themeSource: themes[0]?.source,
+    domDeps: clientBundle
+      ? findDomDependencies(await readFile(clientBundle, "utf8").catch(() => ""))
+      : undefined,
   });
 
   if (classification !== "auto") {
@@ -834,6 +842,8 @@ function compatibilityOf(input: {
     client: boolean;
   };
   themeSource?: string;
+  /** DOM selectors the client bundle queries; `foreign` ones break the plugin. */
+  domDeps?: DshDomDependency[];
 }): DshCompatibilityEntry[] {
   const out: DshCompatibilityEntry[] = [];
   const rel = (path: string) => relative(input.root, path) || "package.json";
@@ -874,14 +884,27 @@ function compatibilityOf(input: {
       join(input.root, "client", "index.js"),
       join(input.root, "src", "client.ts"),
     ].find((path) => existsSync(path));
+    // A client bundle is hostable — the shell loads it and implements the ctx
+    // services it asks for. What decides whether the user sees anything is how
+    // it reaches the screen: `ctx.slots.register` is an abstraction we implement,
+    // while a query against dsh's own markup finds nothing here.
+    const foreign = input.domDeps ? describeForeignDom(input.domDeps) : undefined;
     out.push({
       capability: "dsh.client 前端模块",
-      status: input.themeAuto ? "partial" : "none",
+      status: foreign ? "none" : "native",
       source: clientPath ? rel(clientPath) : undefined,
       note: input.themeAuto
-        ? "只取配色；组件、布局、交互需要按 Workbench 插件 API 重写。"
-        : "Cordis 进程内 React 模块，无法加载；需要重写为 Workbench 插件 UI。",
+        ? "只取配色；动画与装饰层按 dsh 的界面结构写死，这里不生效。"
+        : (foreign ??
+          "通过 ctx.slots 注册，界面正常挂载。"),
     });
+    if (foreign && input.domDeps) {
+      out.push({
+        capability: "dsh 界面结构依赖",
+        status: "none",
+        note: `${input.domDeps.filter((dep) => dep.origin === "foreign").length} 处选择器指向 dsh 的节点；它们在这台应用里不存在，插件会运行但界面上看不到变化。`,
+      });
+    }
   }
 
   if (input.flags.tools) {

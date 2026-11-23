@@ -205,12 +205,73 @@ describe("dsh importer", () => {
     const caps = item?.compatibility ?? [];
     expect(caps.length).toBeGreaterThan(0);
 
+    // A client bundle is hostable — the shell loads it and implements the ctx
+    // services it asks for. This used to assert "none" on the belief that a
+    // Cordis in-process module could not be loaded, which turned out to be
+    // wrong: measured against real bundles, the only require is react.
     const client = caps.find((c) => c.capability.includes("dsh.client"));
-    expect(client?.status).toBe("none");
+    expect(client?.status).toBe("native");
     expect(client?.source).toContain("client.js");
+    // And the map names what would stop it, so the report is not just a yes.
+    expect(caps.some((c) => c.capability.includes("界面结构依赖"))).toBe(false);
 
     // A tool registration is one of the few things that maps mechanically.
     expect(caps.find((c) => c.capability === "工具注册")?.status).toBe("native");
+  });
+
+  it("marks a client plugin that paints dsh's own markup as unusable", async () => {
+    // dsh-theme-holo installs cleanly, reports active with an empty error, and
+    // changes nothing: it queries dsh's internal structure, which is not here.
+    // That has to be said on the card, not discovered after installing.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-skin": "1.0.0" });
+    await pkg(dir, "dsh-skin", {
+      "package.json": JSON.stringify({
+        name: "dsh-skin",
+        version: "1.0.0",
+        main: "index.js",
+        dsh: { client: { platform: "web" } },
+      }),
+      "index.js": "export function apply(ctx) {}",
+      "client.js":
+        'export function apply(ctx) { document.querySelector("[data-composer-input]"); document.querySelector("[data-sidebar-right-panel]"); }',
+    });
+
+    const report = await scanDsh({ home });
+    const caps = report.items.find((e) => e.packageName === "dsh-skin")?.compatibility ?? [];
+
+    const client = caps.find((c) => c.capability.includes("dsh.client"));
+    expect(client?.status).toBe("none");
+    expect(client?.note).toContain("[data-composer-input]");
+
+    const dom = caps.find((c) => c.capability.includes("界面结构依赖"));
+    expect(dom?.status).toBe("none");
+    expect(dom?.note).toContain("2 处");
+  });
+
+  it("does not condemn a client plugin that only touches its own nodes", async () => {
+    // The inverse failure: dsh-tiny-aquarium queries button:not(:disabled) for a
+    // focus trap, which our buttons answer too. Marking that as a dsh dependency
+    // would have told the user a working plugin is broken.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-fine": "1.0.0" });
+    await pkg(dir, "dsh-fine", {
+      "package.json": JSON.stringify({
+        name: "dsh-fine",
+        version: "1.0.0",
+        main: "index.js",
+        dsh: { client: { platform: "web" } },
+      }),
+      "index.js": "export function apply(ctx) {}",
+      "client.js":
+        'export function apply(ctx) { ctx.slots.register({ name: "shell.overlay" }, () => null); root.querySelectorAll("button:not(:disabled)"); }',
+    });
+
+    const report = await scanDsh({ home });
+    const caps = report.items.find((e) => e.packageName === "dsh-fine")?.compatibility ?? [];
+
+    expect(caps.find((c) => c.capability.includes("dsh.client"))?.status).toBe("native");
+    expect(caps.some((c) => c.capability.includes("界面结构依赖"))).toBe(false);
   });
 
   it("reports runtime-registered skills as unmappable", async () => {
