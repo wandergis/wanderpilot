@@ -1603,8 +1603,14 @@ export interface PluginMainContext {
       rewind: (entryId: string) => Promise<string | undefined>;
       fork: (entryId: string) => Promise<string>;
     };
+    // This interface is implemented twice: in-process (plugin-host, synchronous)
+    // and across IPC (plugin-runtime, Promise). The plugin-facing shape is the
+    // Promise one, so that is what this declares — a plugin author reading the
+    // types gets the truth, and a caller that forgets `await` gets a type error
+    // instead of "x.find is not a function" at runtime.
     themes: {
-      list: () => WorkbenchTheme[];
+      list: () => Promise<WorkbenchTheme[]>;
+      active: () => Promise<string>;
       apply: (id: string) => Promise<void>;
       cycle: () => Promise<string>;
     };

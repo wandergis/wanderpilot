@@ -111,6 +111,8 @@ export interface DshImportResult {
   skipped: Array<{ id: string; reason: string }>;
   pluginIds: string[];
   warnings: string[];
+  /** Theme ids that landed on disk, in the order they were imported. */
+  themeIds: string[];
 }
 
 interface DshManifest {
@@ -1185,6 +1187,14 @@ export interface StagedDshPlugin {
   dir: string;
   pluginId: string;
   kind: "skill" | "theme" | "plugin";
+  /**
+   * Themes this package contributed, by id.
+   *
+   * A theme lands on disk as a JSON file, which is not the same as being in
+   * effect — the user still has to find it in the theme picker. Reporting the
+   * ids back is what lets the import switch to one and say so.
+   */
+  themeIds?: string[];
 }
 
 /**
@@ -1506,6 +1516,9 @@ export async function stageDshPlugin(
   const dir = join(stagingRoot, pluginId);
   await rm(dir, { recursive: true, force: true });
   await mkdir(dir, { recursive: true });
+  // Filled in below by whichever branch writes theme files; returned so the
+  // caller can put one into effect instead of leaving it on disk unapplied.
+  const stage: { themeIds?: string[] } = {};
   const manifest: Record<string, unknown> = {
     id: pluginId,
     name: item.packageName ?? item.name,
@@ -1534,32 +1547,9 @@ export async function stageDshPlugin(
     // exclusive dropped tiny-aquarium's entire UI and installed only its six
     // skills — the plugin looked imported and did nothing visible.
     manifest.contributes = { skills: ["skills"] };
-    if (item.clientBundle && existsSync(item.clientBundle)) {
-      await mkdir(join(dir, "client"), { recursive: true });
-      await mkdir(join(dir, "ui"), { recursive: true });
-      await copyBundleDirectory(item.clientBundle, join(dir, "client"));
-      const slot = item.clientSlot ?? "overlay.persistent";
-      await writeFile(
-        join(dir, "ui", "mount.mjs"),
-        clientShellModule({
-          slot,
-          label: item.packageName ?? item.name,
-          bundleSource: await readFile(join(dir, "client", basename(item.clientBundle)), "utf8"),
-        }),
-        "utf8",
-      );
-      manifest.contributes = {
-        skills: ["skills"],
-        ui: [
-          {
-            id: "dsh-ui",
-            slot,
-            title: item.packageName ?? item.name,
-            entry: "ui/mount.mjs",
-            order: 50,
-          },
-        ],
-      };
+    const ui = await writeClientShell(item, dir);
+    if (ui) {
+      manifest.contributes = { skills: ["skills"], ui: [ui] };
     }
   } else if (item.kind === "plugin" && item.clientBundle) {
     const bundlePath = item.clientBundle;
@@ -1601,6 +1591,7 @@ export async function stageDshPlugin(
     const themes = item.themes ?? [];
     if (themes.length === 0) throw new Error("No themes to import.");
     await mkdir(join(dir, "themes"), { recursive: true });
+    stage.themeIds = themes.map((theme) => theme.theme.id);
     for (const theme of themes) {
       await writeFile(
         join(dir, "themes", `${theme.theme.id}.json`),
@@ -1609,6 +1600,15 @@ export async function stageDshPlugin(
       );
     }
     manifest.contributes = { themes: ["themes"] };
+    // A theme package can also ship a browser half — dsh-theme-holo's entire
+    // visual layer lives there, injected as a stylesheet and a set of DOM
+    // decorations. Classifying it as a theme and keeping only the palette threw
+    // that half away, which is why it installed, reported active, and changed
+    // nothing.
+    const ui = await writeClientShell(item, dir);
+    if (ui) {
+      manifest.contributes = { themes: ["themes"], ui: [ui] };
+    }
   }
   await writeFile(join(dir, "main.mjs"), "export function activate() {}\n", "utf8");
   // Bundle the shell so it resolves its imports at build time; the runtime has
@@ -1635,7 +1635,45 @@ export async function stageDshPlugin(
     }
   }
   await writeFile(join(dir, "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-  return { dir, pluginId, kind: item.kind };
+  return { dir, pluginId, kind: item.kind, themeIds: stage.themeIds };
+}
+
+/**
+ * Writes the host shell for a package's client bundle, if it has one.
+ *
+ * Shared by the skill branch and the theme branch. Both used to be exclusive —
+ * a package was skills *or* themes *or* a client plugin — and both times that
+ * assumption cost a working plugin: tiny-aquarium lost its UI to its six skills,
+ * and dsh-theme-holo lost its entire visual layer to its palette.
+ *
+ * Returns the `contributes.ui[0]` entry to publish, or undefined when there is
+ * no bundle to host.
+ */
+async function writeClientShell(
+  item: DshImportItem,
+  dir: string,
+): Promise<Record<string, unknown> | undefined> {
+  if (!item.clientBundle || !existsSync(item.clientBundle)) return undefined;
+  await mkdir(join(dir, "client"), { recursive: true });
+  await mkdir(join(dir, "ui"), { recursive: true });
+  await copyBundleDirectory(item.clientBundle, join(dir, "client"));
+  const slot = item.clientSlot ?? "overlay.persistent";
+  await writeFile(
+    join(dir, "ui", "mount.mjs"),
+    clientShellModule({
+      slot,
+      label: item.packageName ?? item.name,
+      bundleSource: await readFile(join(dir, "client", basename(item.clientBundle)), "utf8"),
+    }),
+    "utf8",
+  );
+  return {
+    id: "dsh-ui",
+    slot,
+    title: item.packageName ?? item.name,
+    entry: "ui/mount.mjs",
+    order: 50,
+  };
 }
 
 /**

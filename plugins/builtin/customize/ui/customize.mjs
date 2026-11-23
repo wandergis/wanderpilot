@@ -60,6 +60,8 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-dsh-card input[type="checkbox"] { margin:0; accent-color:var(--color-accent); }
 [data-pw-ui="customize"] .cu-dsh-card-main { min-width:0; }
 [data-pw-ui="customize"] .cu-dsh-group-note { margin:0 0 4px; }
+[data-pw-ui="customize"] .cu-dsh-row-actions { display:flex; gap:4px; align-items:center; flex:none; }
+[data-pw-ui="customize"] .cu-dsh-row-actions .cu-btn { padding:0 7px; height:22px; font-size:10.5px; }
 [data-pw-ui="customize"] .cu-dsh-blocker { display:flex; gap:5px; align-items:flex-start; margin-top:5px; padding:4px 6px; border-left:2px solid var(--color-warning); background:color-mix(in srgb, var(--color-warning) 8%, transparent); font-size:10px; line-height:1.5; color:var(--color-text-dim); border-radius:2px; }
 [data-pw-ui="customize"] .cu-dsh-blocker svg { flex:none; margin-top:1.5px; color:var(--color-warning); }
 [data-pw-ui="customize"] .cu-dsh-reasons { display:flex; flex-direction:column; gap:2px; margin-top:4px; font-size:10px; line-height:1.5; color:var(--color-text-dim); }
@@ -513,7 +515,10 @@ export function mount(root, api) {
     loaded: false,
     loading: false,
     /** Which source the Experimental tab is showing. */
-    source: "local",
+    // dsh-imported plugins belong here rather than in the main plugin tab: the
+    // main tab is about everything the workbench runs, this one is about what
+    // came across from dsh and what state it is in.
+    source: "installed",
     /** Editable dsh home; the main process persists the last accepted value. */
     home: "",
     market: {
@@ -698,6 +703,23 @@ export function mount(root, api) {
    * inside a collapsed breakdown. dsh-theme-holo installs, reports active with
    * no error, and does nothing — every reason was known at scan time.
    */
+  /**
+   * The id a package will have once installed, mirroring dshPluginId in the
+   * importer: `dsh-theme-holo` -> `dsh.theme-holo`.
+   */
+  const dshPluginIdOf = (name) =>
+    `dsh.${String(name).toLowerCase().replace(/^dsh[-.]/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`;
+
+  /**
+   * Ids present in the workbench right now.
+   *
+   * A function, not a Set: `plugins` is reassigned by every load(), and a Set
+   * built once at mount time kept answering with the list from before the
+   * install — which is why the market row went on offering 获取 for a package
+   * that was already on disk.
+   */
+  const installedIds = () => new Set((plugins ?? []).map((plugin) => plugin.id));
+
   const marketBlocker = (caps) => {
     const blockers = (caps ?? []).filter((cap) => cap.status === "none");
     if (blockers.length === 0) return "";
@@ -780,6 +802,40 @@ export function mount(root, api) {
       ${items.map(dshRow).join("")}`;
   };
 
+  /** One row in the 已安装 view: what it is, whether it runs, what to do next. */
+  const dshInstalledRow = (plugin) => {
+    const caps = plugin.capabilities ?? [];
+    const parts = [];
+    if (caps.some((cap) => cap === "ui" || cap?.kind === "ui")) parts.push(t("customize.dsh.installed.hasPanels"));
+    return `
+      <div class="cu-row" data-dsh-installed="${escapeHtml(plugin.id)}">
+        <div class="cu-tile">${monogram(plugin.name)}</div>
+        <div>
+          <div class="cu-name">
+            <span>${escapeHtml(plugin.name)}</span>
+            <span class="cu-name-alt">${escapeHtml(t("customize.dsh.version", { version: plugin.version }))}</span>
+            <span class="cu-tag" data-status="${escapeHtml(plugin.status)}">${escapeHtml(
+              plugin.status === "active"
+                ? t("customize.dsh.installed.active")
+                : plugin.enabled
+                  ? plugin.status
+                  : t("customize.dsh.installed.off"),
+            )}</span>
+          </div>
+          ${plugin.description ? `<div class="cu-desc">${escapeHtml(plugin.description)}</div>` : ""}
+          ${plugin.error ? `<div class="cu-dsh-blocker">${ICONS.warn}<span>${escapeHtml(plugin.error)}</span></div>` : ""}
+          <div class="cu-dsh-contents"><span class="cu-dsh-chip">${escapeHtml(plugin.id)}</span></div>
+        </div>
+        <div class="cu-dsh-row-actions">
+          <button class="cu-btn ghost" type="button" data-dsh-toggle="${escapeHtml(plugin.id)}" data-next="${plugin.enabled ? "off" : "on"}">${escapeHtml(
+            plugin.enabled ? t("customize.dsh.installed.disable") : t("customize.dsh.installed.enable"),
+          )}</button>
+          <button class="cu-btn ghost" type="button" data-dsh-reload="${escapeHtml(plugin.id)}">${escapeHtml(t("customize.dsh.installed.reload"))}</button>
+          <button class="cu-btn ghost" type="button" data-dsh-remove="${escapeHtml(plugin.id)}">${escapeHtml(t("customize.dsh.installed.remove"))}</button>
+        </div>
+      </div>`;
+  };
+
   const dshLocaleText = (value) => {
     if (!value) return "";
     const key = api.i18n.locale === "zh-CN" ? "zh" : "en";
@@ -788,8 +844,9 @@ export function mount(root, api) {
 
   const dshSourceChips = () => `
     <div class="cu-dsh-sources">
-      <button class="cu-chip${dsh.source === "local" ? " active" : ""}" type="button" data-dsh-source="local">${escapeHtml(t("customize.dsh.source.local"))}</button>
+      <button class="cu-chip${dsh.source === "installed" ? " active" : ""}" type="button" data-dsh-source="installed">${escapeHtml(t("customize.dsh.source.installed"))}</button>
       <button class="cu-chip${dsh.source === "market" ? " active" : ""}" type="button" data-dsh-source="market">${escapeHtml(t("customize.dsh.source.market"))}</button>
+      <button class="cu-chip${dsh.source === "local" ? " active" : ""}" type="button" data-dsh-source="local">${escapeHtml(t("customize.dsh.source.local"))}</button>
     </div>`;
 
   const paintDshToolbar = () => {
@@ -836,6 +893,22 @@ export function mount(root, api) {
   };
 
   const paintDshBody = () => {
+    if (dsh.source === "installed") {
+      // What this app is actually running that came from dsh. The main plugin
+      // tab lists everything; this one answers "what did the import give me,
+      // and is it working".
+      const imported = (plugins ?? []).filter((plugin) => plugin.source === "installed");
+      if (imported.length === 0) {
+        body.innerHTML = `<div class="cu-empty">${escapeHtml(t("customize.dsh.installed.empty"))}</div>`;
+        return;
+      }
+      body.innerHTML = `
+        ${dsh.error ? `<p class="cu-note cu-error-message">${escapeHtml(dsh.error)}</p>` : ""}
+        <div class="cu-group">${escapeHtml(t("customize.dsh.installed.group", { count: imported.length }))}</div>
+        ${imported.map(dshInstalledRow).join("")}`;
+      return;
+    }
+
     if (dsh.source === "market") {
       const market = dsh.market;
       const page = market.page;
@@ -883,6 +956,16 @@ export function mount(root, api) {
               // an un-fetched entry shows nothing. Once fetched, say how much of
               // it survives — that is the number worth deciding on.
               const fetched = dsh.market.items.find((item) => item.packageName === entry.name);
+              // An installed package is not something to fetch again.
+              //
+              // `fetched.installed` alone is not enough: an entry that has never
+              // been fetched has no inspection result, so the row kept offering
+              // 获取 for packages that were already on disk — and kept offering
+              // it after every refresh. The plugin id derives from the package
+              // name deterministically, so the live plugin list answers this
+              // without a download.
+              const isInstalled =
+                fetched?.installed === true || installedIds().has(dshPluginIdOf(entry.name));
               const caps = fetched?.compatibility ?? [];
               // "Usable" is native *or* partial: a theme whose colours transfer
               // but whose scanlines do not is still worth installing, and
@@ -911,7 +994,18 @@ export function mount(root, api) {
                     ${compatLine}
                     ${marketBlocker(caps)}
                   </div>
-                  <button class="cu-btn ghost" type="button" data-dsh-fetch="${escapeHtml(entry.name)}" ${dsh.busy ? "disabled" : ""}>${escapeHtml(t("customize.dsh.market.fetch"))}</button>
+                  ${
+                    isInstalled
+                      ? `<span class="cu-tag cu-dsh-auto">${escapeHtml(t("customize.dsh.installed"))}</span>`
+                      : fetched
+                        ? // Downloaded. Import is the next step and used to live
+                          // only in the local view — which scans a dsh profile,
+                          // so the package just fetched was not there. The
+                          // backend already merges market items into the import
+                          // path; only the button was missing.
+                          `<button class="cu-btn" type="button" data-dsh-import="${escapeHtml(fetched.id)}" ${dsh.busy ? "disabled" : ""}>${escapeHtml(t("customize.dsh.market.importNow"))}</button>`
+                        : `<button class="cu-btn ghost" type="button" data-dsh-fetch="${escapeHtml(entry.name)}" ${dsh.busy ? "disabled" : ""}>${escapeHtml(t("customize.dsh.market.fetch"))}</button>`
+                  }
                 </div>`;
             })
             .join("")}
@@ -1049,6 +1143,10 @@ export function mount(root, api) {
     paintPlugins();
     try {
       const result = await api.services.dshImport.import({ ids });
+      // The whole snapshot predates the install, not just the plugin list:
+      // `plugins`, the catalog and the skills all read from it. Refreshing one
+      // field left the counters saying "已安装 · 0" while the host reported 1.
+      await load();
       const target = dsh.home.trim();
       dsh.report = await api.services.dshImport.scan(target ? { home: target } : {});
       dsh.home = dsh.report.home;
@@ -1062,6 +1160,34 @@ export function mount(root, api) {
       );
       if (skipped.length > 0) dsh.error = skipped.join(" · ");
       for (const warning of result.warnings ?? []) api.ui.toast(warning, "info");
+
+      // A theme written to disk is not a theme in effect. Importing one is an
+      // explicit intent, so put it on instead of making the user guess that it
+      // landed in the theme picker — but say what was replaced, and how to get
+      // it back.
+      const themeIds = result.themeIds ?? [];
+      if (themeIds.length > 0) {
+        const [next] = themeIds;
+        try {
+          // `themes.list()` is a Promise — calling `.find` on it threw
+          // "is not a function", which the catch below turned into a friendly
+          // message and the theme was never applied. Ask the service for the
+          // active id instead of guessing it off the list.
+          const back = await api.services.themes.active().catch(() => "");
+          await api.services.themes.apply(next);
+          api.ui.toast(
+            back && back !== next
+              ? t("customize.dsh.themeApplied", { name: next, back })
+              : t("customize.dsh.themeAppliedNoBack", { name: next }),
+            "success",
+          );
+        } catch (error) {
+          // Keep it on screen: a toast is gone before anyone reads it, and this
+          // is the line that explains "imported but nothing looks different".
+          dsh.error = t("customize.dsh.themeApplyFailed", { name: next }) +
+            " · " + (error instanceof Error ? error.message : String(error));
+        }
+      }
     } catch (error) {
       dsh.error = error instanceof Error ? error.message : String(error);
     } finally {
@@ -2015,9 +2141,64 @@ export function mount(root, api) {
     for (const button of body.querySelectorAll("[data-dsh-fetch]")) {
       button.addEventListener("click", () => void fetchDshMarket([button.dataset.dshFetch]));
     }
+    for (const button of body.querySelectorAll("[data-dsh-toggle]")) {
+      button.addEventListener("click", () => {
+        const id = button.getAttribute("data-dsh-toggle");
+        const next = button.getAttribute("data-next") === "on";
+        if (!id) return;
+        dsh.busy = true;
+        button.disabled = true;
+        (next ? api.services.plugins.activate(id) : api.services.plugins.deactivate(id))
+          .then(async () => {
+            plugins = await api.services.plugins.list();
+            api.ui.toast(
+              t("customize.dsh.installed.toggled", { id, state: next ? t("customize.dsh.installed.on") : t("customize.dsh.installed.off") }),
+              "success",
+            );
+          })
+          .catch((error) => {
+            api.ui.toast(error instanceof Error ? error.message : String(error), "error");
+          })
+          .finally(() => {
+            dsh.busy = false;
+            paintPlugins();
+          });
+      });
+    }
     for (const button of body.querySelectorAll("[data-dsh-import]")) {
       button.addEventListener("click", () => void runDshImport([button.dataset.dshImport]));
     }
+    // The three actions on an imported plugin. All three refresh the whole
+    // snapshot rather than patching one field: enable/disable changes the
+    // capability lists too, and a half-updated view lies about what is running.
+    const withPluginAction = (selector, run) => {
+      for (const button of body.querySelectorAll(selector)) {
+        button.addEventListener("click", async () => {
+          const id = button.getAttribute(selector.slice(1, -1));
+          if (!id) return;
+          button.disabled = true;
+          try {
+            await run(id);
+            await load();
+            paintPlugins();
+          } catch (error) {
+            api.ui.toast(error instanceof Error ? error.message : String(error), "error");
+            button.disabled = false;
+          }
+        });
+      }
+    };
+    withPluginAction("[data-dsh-toggle]", (id) => {
+      const button = body.querySelector(`[data-dsh-toggle="${id}"]`);
+      return button?.getAttribute("data-next") === "on"
+        ? api.services.plugins.activate(id)
+        : api.services.plugins.deactivate(id);
+    });
+    withPluginAction("[data-dsh-reload]", (id) => api.services.plugins.reload(id));
+    withPluginAction("[data-dsh-remove]", async (id) => {
+      await api.services.plugins.uninstall(id);
+      api.ui.toast(t("customize.dsh.installed.removed", { id }), "success");
+    });
     for (const button of body.querySelectorAll("[data-dsh-copy]")) {
       button.addEventListener("click", () => void copyDshPrompt(findDsh(button.dataset.dshCopy)));
     }

@@ -1631,7 +1631,11 @@ export class PluginHost extends EventEmitter {
       },
       automations: this.services.automations,
       themes: {
-        list: () => this.themes.list(),
+        // Declared async to match the plugin-facing interface, which is the
+        // shape a plugin actually sees (it comes over IPC). In-process callers
+        // await it like any other, so there is one contract rather than two.
+        list: async () => this.themes.list(),
+        active: async () => this.themes.getActiveId(),
         apply: async (themeId) => {
           await this.applyTheme(themeId);
         },

@@ -1878,6 +1878,7 @@ export class WorkbenchCore {
       skipped: [],
       pluginIds: [],
       warnings: [...report.warnings],
+      themeIds: [],
     };
     const mcpEntries = items.flatMap((item) => item.mcp ?? []);
     if (mcpEntries.length > 0) {
@@ -1941,6 +1942,7 @@ export class WorkbenchCore {
           const snapshot = await this.host.installFromPath(staged.dir);
           result.imported.push(item.id);
           result.pluginIds.push(snapshot.id);
+          for (const id of staged.themeIds ?? []) result.themeIds.push(id);
         } catch (error) {
           result.skipped.push({
             id: item.id,
