@@ -101,6 +101,17 @@ describe("createDshContext", () => {
     expect(trace.used).toContain("locale");
   });
 
+  it("returns null from a call on an unmodelled service, not a proxy", () => {
+    // Plugins guard with `if (!x) return` — a proxy satisfies that check, and
+    // then the plugin subscribes to a store whose getSnapshot allocates a new
+    // object each call. React loops and throws #185: a crash caused entirely by
+    // a service we never had. Returning null lets the guard do its job.
+    const { ctx, trace } = createDshContext({ services: {} });
+    const directories = ctx.modelDirectories as { directoryFor: (id: string) => unknown };
+    expect(directories.directoryFor("session-1")).toBeNull();
+    expect(trace.stubbed).toContain("modelDirectories");
+  });
+
   it("does not throw when a plugin reaches for a service we do not model", () => {
     // The alternative — throwing — aborts `apply` and leaves a half-mounted UI.
     const { ctx, trace } = createDshContext({ services: {} });

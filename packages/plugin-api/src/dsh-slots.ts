@@ -85,6 +85,7 @@ export const DSH_SLOT_MAP: Record<string, string> = {
   // to end up, showing an input-box button in the middle of the window.
   "composer.actions": "composer.actions",
   "conversation.input.left": "composer.actions",
+  "conversation.input.right": "composer.actions",
   "conversation.input.overlay": "composer.actions",
   "conversation.input.dock": "composer.actions",
   "conversation.composer.dock": "composer.actions",

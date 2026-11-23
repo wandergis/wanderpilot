@@ -627,7 +627,18 @@ export function createDshContext(input: {
       },
       apply() {
         stubbed.add(path);
-        return inert(path);
+        // Two shapes of unimplemented call, and they need opposite answers.
+        //
+        // A *lookup* — modelDirectories.directoryFor(id), something the plugin
+        // guards with `if (!x) return` — must return null. Handing back a proxy
+        // satisfied that guard, so dsh-model-quick-selector subscribed to a
+        // getSnapshot that allocated a fresh object per call; React looped and
+        // threw error #185, a crash caused entirely by a service we never had.
+        //
+        // A *fetch* — ctx.get("list"), which returns an object the caller then
+        // uses — must not. There is no null check to satisfy, so null just moves
+        // the crash one line down.
+        return path === "get" ? inert(path) : null;
       },
     });
 
