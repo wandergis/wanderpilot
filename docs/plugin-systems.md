@@ -470,6 +470,30 @@ dsh-tiny-aquarium / dsh-plan-note / dsh-session-bell
 市场索引 6717 个条目；抽样 25 个名字像 UI 的包里 **24 个带 client bundle**。
 所以「客户端插件」是主流形状，不是边缘情况。
 
+**批量验收**（`scripts/check-dsh-batch.mjs`，同一个窗口连续装）：
+
+```
+8/8  OK          零渲染错误
+     落到 5 种 slot：sidebar.primary / composer.actions /
+     right.panel / overlay.persistent
+```
+
+三种桩答案，每一个都是被一次崩溃教出来的：
+
+| 场景 | 返回 | 为什么 |
+| --- | --- | --- |
+| 顶层调用 `directoryFor(id)` | `null` | 插件有 `if (!x) return` 保护 |
+| 嵌套调用 `a.b.c()` | 真 Promise | 它链 `.then/.catch/.finally` |
+| resolve 出来的值 | 桩对象 | 它读字段（`if (result.ok)`） |
+
+手写 thenable 连踩三次（then、catch、finally 各缺一次），
+`Promise.resolve(桩)` 因为桩自身是 thenable 而无限递归到爆栈。
+用真 Promise 一次解决。
+
+**已知救不了的**：`@breey05/dsh-balance-widget` 需要真实的模型目录数据，
+把桩填进去它从 TypeError 变成 React #482 —— 假装服务存在能让组件渲染，
+但不会让它工作。这个边界要认。
+
 ### 4.11 端到端实测（第三轮）：水族箱的场景 chunk 真的加载了
 
 前两轮的「装上就能看到界面」只到挂件为止。点开浮层、场景要按需加载
