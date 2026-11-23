@@ -216,6 +216,82 @@
 没有能力信息。要知道能不能用，必须先下 tarball。所以列表上的这一行是
 「已下载」标签的一部分，不是安装前的预览。
 
+### 4.7 dsh client 插件的加载协议（实测）
+
+之前把 `dsh.client` 一律判成「无法运行」，依据是「它是 Cordis 进程内 React 模块」。
+**这个判断是错的**，实测推翻了它。
+
+一个 dsh client 插件的全部加载约定就是：
+
+```js
+window.__ModuleLoader__.load({
+  id: "dsh-status-rotator",
+  factory: (require) => { … return module.exports; }
+});
+// module.exports = { apply(ctx), inject, name }
+```
+
+测量结果：
+
+| 事实 | 值 |
+| --- | --- |
+| 整包唯一 `require` | `react`（多数）/ 再加 `@deepseek-ai/dsh-client-ui-primitives`（少数） |
+| 该 primitives 库的自述 | 「Cordis-free React primitives styled only through `--dsw-*` tokens」 |
+| 体积 | 653 KB（bundle 后）与 464 KB |
+| 第三方运行时依赖 | **没有** |
+
+也就是说：**不需要 Cordis 容器**。需要一个 `__ModuleLoader__`、一份 React、和一个
+`ctx`。`packages/plugin-api/src/dsh-client-runtime.ts` 实现了这三样。
+
+用真实社区包验证（三个，来自市场不同分类）：
+
+| 插件 | 加载 | `apply(ctx)` |
+| --- | --- | --- |
+| dsh-session-bell | ✔ | ✔ 只差 `slots.inject` |
+| dsh-tiny-aquarium | ✔ | ✔ 只差 `configForms` / `theme` |
+| dsh-status-rotator | ✔ | 需要 DOM（宿主要在渲染进程里给真实 `document`） |
+
+三个**全部加载成功**，两个 `apply` 在不接任何真实服务的情况下就跑通了。
+
+### 4.8 已经实现的服务，和为什么只有这几个
+
+| 服务 | 状态 | 依据 |
+| --- | --- | --- |
+| `locale` | 真实实现 | 三个包全部用到 |
+| `effect` | 真实实现 | 三个包全部用到 |
+| `theme` | 真实实现（只读） | tiny-aquarium 用到；工作台本来就有主题 |
+| 其余 | 惰性占位 | 没有第二个包证明需要 |
+
+规则：**这个文件不给「我们自己插件也需要」的能力加功能。** 那种东西属于
+`PluginUiServiceApi`，两条路径都该受益。兼容层允许不完整，但不允许变成 API 本身。
+
+未建模的服务不会抛错——返回一个可调用、可链式的空实现，并把调用路径记下来。
+这既是「一个坏插件不能拖垮整个 slot」，也是兼容性报告能说清「缺哪一处」的原因。
+
+两个踩到的坑，都是实测出来的：
+
+1. **占位对象被当原始值用时会抛错。** `locale.getLocale`（未实现的成员）被拿去
+   做字符串比较，Proxy 返回的对象没有 `Symbol.toPrimitive`，直接
+   `Cannot convert object to primitive value`，`apply` 整个中断。
+2. **trace 不能在创建时快照。** 第一版在 `createDshContext` 返回时把 `used`
+   复制了一份，于是报告永远显示「没有用到任何服务」——包括那些跑通的插件。
+
+### 4.9 还差什么才能「装上就能用」
+
+按工作量从小到大：
+
+1. **`slots` 桥接**。dsh 用 `ctx.slots.inject(slot, cb)` + `slots.register(...)`；
+   我们是 manifest 静态声明。桥接点可以是：把 dsh 的 slot 名映射到我们最接近的
+   固定 slot，运行时注册的内容作为动态面板挂上去。**这是让 `dsh-session-bell`
+   这类包真正可见的关键一步。**
+2. **`configForms`**。设置表单。我们有插件的设置渲染，但没有「由插件声明表单
+   结构」的通用机制。
+3. **`@deepseek-ai/dsh-client-ui-primitives` 的替代**。这个库是 Cordis-free 的，
+   理论上可以直接打进运行时；代价是 464 KB 和一套我们无法控制的视觉。更稳的做法
+   是提供同名导出、用我们的组件实现，让 `require` 解析到 shim。
+4. **`inject` 的顺序保证**。dsh 的 `inject: ["locale","slots"]` 表示「这些服务
+   就绪后再 apply」。我们是同步给齐的，暂时不需要，但服务变多后需要。
+
 ## 5. 为什么这样取舍
 
 - **复杂度**：Cordis 的 DI、fork/dispose、patch 层与 HMR 是一套完整运行时，复制它
