@@ -295,6 +295,30 @@ export function createDshConfigFormsService(input: {
     for (const listener of listeners.get(name) ?? []) listener();
   };
 
+  // getSnapshot() must return a stable reference between changes. Building a
+  // fresh object each call makes React's useSyncExternalStore see a new value on
+  // every render and loop until it throws "Maximum update depth exceeded"
+  // (error #185) — which is exactly what the aquarium plugin hit.
+  const snapshots = new Map<string, { value: Record<string, unknown>; revision?: number; writable: boolean }>();
+
+  // A shared empty document. `?? {}` inside the snapshot would allocate a new
+  // object every call, and React compares snapshots by identity — so a plugin
+  // reading a config that does not exist yet saw a "change" on every render and
+  // looped until React aborted with #185.
+  const EMPTY: Record<string, unknown> = Object.freeze({});
+
+  const snapshotFor = (name: string) => {
+    const stored = input.read(name);
+    const value = stored?.value ?? EMPTY;
+    const cached = snapshots.get(name);
+    if (cached && cached.value === value && cached.revision === stored?.revision) {
+      return cached;
+    }
+    const next = { value, revision: stored?.revision, writable: true };
+    snapshots.set(name, next);
+    return next;
+  };
+
   const applyOp = (
     document: Record<string, unknown>,
     op: { op?: string; path?: unknown; value?: unknown },
@@ -314,16 +338,8 @@ export function createDshConfigFormsService(input: {
 
   return {
     get: (name: string) => {
-      const snapshot = () => {
-        const stored = input.read(name);
-        return {
-          value: stored?.value ?? {},
-          revision: stored?.revision,
-          writable: true,
-        };
-      };
       return {
-        getSnapshot: snapshot,
+        getSnapshot: () => snapshotFor(name),
         subscribe: (listener: () => void) => {
           const set = listeners.get(name) ?? new Set();
           set.add(listener);
@@ -344,11 +360,13 @@ export function createDshConfigFormsService(input: {
             document = applyOp(document, op as { op?: string; path?: unknown; value?: unknown });
           }
           input.write(name, document);
+          snapshots.delete(name);
           notify(name);
           return true;
         },
         set: (value: Record<string, unknown>) => {
           input.write(name, value);
+          snapshots.delete(name);
           notify(name);
           return true;
         },

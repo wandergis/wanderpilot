@@ -1228,6 +1228,16 @@ export function App() {
         </footer>
       ) : null}
 
+      {/*
+        Always-on layer for ambient plugin UI (aquariums, wallpapers).
+        It covers the window but is inert: `pointer-events: none` here, and a
+        plugin re-enables events on its own elements. Without that, one plugin
+        with a full-window container would make the whole app unclickable.
+      */}
+      <div className="persistent-overlay" data-testid="persistent-overlay">
+        <Slot name="overlay.persistent" plugins={plugins} runtime={runtime} />
+      </div>
+
       {overlay && overlayId && !PAGE_OVERLAYS.has(overlayId) ? (
         <div
           className="overlay-backdrop"

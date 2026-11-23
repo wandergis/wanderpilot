@@ -38,6 +38,18 @@ export const UI_SLOTS = [
   "statusbar.left",
   "statusbar.right",
   "overlay",
+  /**
+   * A layer that stays on screen, unlike `overlay` which is modal.
+   *
+   * dsh has one such slot (`shell.overlay`) and plugins use it for ambient
+   * decoration — a tank in the corner, a wallpaper. Putting those in `overlay`
+   * meant they rendered only while a modal was open, so an aquarium plugin
+   * installed cleanly and then showed nothing.
+   *
+   * The layer is inert by default (`pointer-events: none`) because it covers the
+   * whole window; a plugin that wants clicks opts back in on its own elements.
+   */
+  "overlay.persistent",
 ] as const;
 
 export type UiSlot = (typeof UI_SLOTS)[number];

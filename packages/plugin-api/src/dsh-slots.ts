@@ -47,8 +47,11 @@ interface DshSlotRegistration {
  * "not supported".
  */
 export const DSH_SLOT_MAP: Record<string, string> = {
-  // Full-window decorations (aquariums, wallpapers, floating widgets).
-  "shell.overlay": "overlay",
+  // Ambient full-window decorations (aquariums, wallpapers). dsh keeps these on
+  // screen permanently; our `overlay` slot is modal, so they get their own
+  // always-mounted layer instead of being swallowed by a thing that only shows
+  // while a dialog is open.
+  "shell.overlay": "overlay.persistent",
   // List entries in the left sidebar; the closest thing to a panel list.
   "sidebar.panellist": "sidebar.primary",
   // Small widgets above the composer.

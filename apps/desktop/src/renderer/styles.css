@@ -315,7 +315,36 @@ body.resizing-window .titlebar {
 }
 
 body.resizing-window .floating-toggle,
-body.resizing-window .overlay-backdrop {
+body.resizing-window /*
+ * Layer for plugins that stay on screen (ambient decoration).
+ *
+ * It spans the window so a plugin can position itself against the frame edges,
+ * and it is inert so it cannot swallow clicks meant for the app. A plugin that
+ * wants interaction turns `pointer-events` back on for its own subtree.
+ */
+.persistent-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+/*
+ * Every wrapper is inert, not just the outermost: `pointer-events` is inherited
+ * by default, but a plugin setting `pointer-events: auto` on its own root would
+ * otherwise leave the wrappers blocking clicks. A plugin opts back in on its own
+ * subtree, which is the only place that knows what is meant to be clickable.
+ */
+.persistent-overlay,
+.persistent-overlay .slot,
+.persistent-overlay .plugin-mount,
+.persistent-overlay .plugin-host,
+.persistent-overlay .dsh-slot-item {
+  height: 100%;
+  pointer-events: none;
+  background: transparent;
+}
+
+.overlay-backdrop {
   backdrop-filter: none;
 }
 

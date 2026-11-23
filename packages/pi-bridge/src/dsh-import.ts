@@ -154,15 +154,15 @@ function primaryClientSlot(source: string): string {
   ];
   for (const slot of order) {
     if (source.includes(`"${slot}"`) || source.includes(`'${slot}'`)) {
-      return DSH_SLOT_TARGETS[slot] ?? "overlay";
+      return DSH_SLOT_TARGETS[slot] ?? "overlay.persistent";
     }
   }
-  return "overlay";
+  return "overlay.persistent";
 }
 
 /** Kept in sync with `DSH_SLOT_MAP` in @wanderpilot/plugin-api. */
 const DSH_SLOT_TARGETS: Record<string, string> = {
-  "shell.overlay": "overlay",
+  "shell.overlay": "overlay.persistent",
   "sidebar.panellist": "sidebar.primary",
   "sidebar.right.pane.tab": "right.panel",
   "shell.sidebar": "right.panel",
@@ -1218,23 +1218,51 @@ export function mount(root, api) {
 
   let disposed = false;
   const cleanups = [];
-  const roots = [];
-  const slots = createDshSlotsService({ onChange: () => render() });
+  // Deferred to a microtask: a plugin can register while React is rendering
+  // (its component calls back into ctx during mount), and mounting a new root
+  // inside that render makes React report an infinite loop (#185). Deferring
+  // costs one tick and takes the reentrancy out.
+  let renderQueued = false;
+  const queueRender = () => {
+    if (renderQueued || disposed) return;
+    renderQueued = true;
+    queueMicrotask(() => {
+      renderQueued = false;
+      render();
+    });
+  };
+  const slots = createDshSlotsService({ onChange: queueRender });
+
+  // Mounted React roots keyed by slot:id. Rebuilding them on every change tore
+  // down and recreated the component, which re-ran its effects and re-registered
+  // — React reported that as an infinite loop (#185). Only genuinely new entries
+  // get a root now.
+  const mounted = new Map();
 
   /** Repaints the slot from whatever the plugin registered. */
   function render() {
     if (disposed) return;
-    for (const created of roots.splice(0)) created.unmount();
-    root.replaceChildren();
-    for (const entry of slots.list()) {
-      if (entry.target !== TARGET_SLOT) continue;
+    const wanted = slots.list().filter((entry) => entry.target === TARGET_SLOT);
+    const keep = new Set(wanted.map((entry) => entry.slot + ":" + (entry.id || entry.order)));
+
+    for (const [key, created] of mounted) {
+      if (keep.has(key)) continue;
+      try { created.unmount(); } catch {}
+      created.host.remove();
+      mounted.delete(key);
+    }
+
+    for (const entry of wanted) {
+      const key = entry.slot + ":" + (entry.id || entry.order);
+      if (mounted.has(key)) continue;
       const host = document.createElement("div");
       host.className = "dsh-slot-item";
       host.dataset.dshSlot = entry.slot;
       if (entry.id) host.dataset.dshId = entry.id;
       root.appendChild(host);
       const created = react.createRoot(host);
-      roots.push(created);
+      created.host = host;
+      mounted.set(key, created);
       created.render(
         react.createElement(
           class Boundary extends react.Component {
@@ -1263,9 +1291,10 @@ export function mount(root, api) {
     for (const fn of cleanups.splice(0)) {
       try { fn(); } catch {}
     }
-    for (const created of roots.splice(0)) {
+    for (const created of mounted.values()) {
       try { created.unmount(); } catch {}
     }
+    mounted.clear();
     slots.disposeAll();
     root.replaceChildren();
   };
@@ -1360,7 +1389,7 @@ export function mount(root, api) {
     if (trace.stubbed.length > 0) {
       api.ui.toast(LABEL + ": " + summarizeDshTrace(trace), "warning");
     }
-    render();
+    queueRender();
   });
 
   return dispose;
@@ -1425,7 +1454,7 @@ export async function stageDshPlugin(
       await mkdir(join(dir, "client"), { recursive: true });
       await mkdir(join(dir, "ui"), { recursive: true });
       await copyFile(item.clientBundle, join(dir, "client", "bundle.js"));
-      const slot = item.clientSlot ?? "overlay";
+      const slot = item.clientSlot ?? "overlay.persistent";
       await writeFile(
         join(dir, "ui", "mount.mjs"),
         clientShellModule({
@@ -1458,7 +1487,7 @@ export async function stageDshPlugin(
     await mkdir(join(dir, "client"), { recursive: true });
     await mkdir(join(dir, "ui"), { recursive: true });
     await copyFile(bundlePath, join(dir, "client", "bundle.js"));
-    const slot = item.clientSlot ?? "overlay";
+    const slot = item.clientSlot ?? "overlay.persistent";
     await writeFile(
       join(dir, "ui", "mount.mjs"),
       clientShellModule({

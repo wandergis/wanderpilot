@@ -382,3 +382,34 @@ describe("browser-shaped globals", () => {
     }
   });
 });
+
+describe("configForms snapshot stability", () => {
+  it("returns the same reference while nothing changes", () => {
+    // React's useSyncExternalStore compares by identity: a fresh object per call
+    // makes every render look like a change and loops until #185.
+    const service = createDshConfigFormsService({
+      read: () => undefined,
+      write: () => 1,
+    });
+    const store = (service.get as (n: string) => { getSnapshot: () => unknown })("demo");
+    expect(store.getSnapshot()).toBe(store.getSnapshot());
+  });
+
+  it("gives a new reference only after a write", () => {
+    let stored: { value: Record<string, unknown>; revision: number } | undefined;
+    const service = createDshConfigFormsService({
+      read: () => stored,
+      write: (_n, value) => {
+        stored = { value, revision: (stored?.revision ?? 0) + 1 };
+        return stored.revision;
+      },
+    });
+    const store = (service.get as (n: string) => {
+      getSnapshot: () => unknown;
+      mutate: (ops: unknown) => boolean;
+    })("demo");
+    const before = store.getSnapshot();
+    store.mutate([{ op: "set", path: ["x"], value: 1 }]);
+    expect(store.getSnapshot()).not.toBe(before);
+  });
+});
