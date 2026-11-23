@@ -49,6 +49,12 @@
         "palette": false
       },
       {
+        "id": "providers.refresh-models",
+        "title": "%cmd.providers.refreshModels%",
+        "description": "%cmd.providers.refreshModels.desc%",
+        "palette": false
+      },
+      {
         "id": "providers.import",
         "title": "%cmd.providers.import%",
         "description": "%cmd.providers.import.desc%",

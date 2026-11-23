@@ -507,6 +507,7 @@ export class PluginRuntime {
             return info;
           },
           skills: () => invoke("agent:skills"),
+          refreshModels: () => invoke("agent:refresh-models"),
           skillFile: (baseDir: string) => invoke("agent:skill-file", baseDir),
           setSkillEnabled: (baseDir, enabled) => invoke("agent:set-skill", baseDir, enabled),
           providers: () => invoke("agent:providers"),

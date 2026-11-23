@@ -76,6 +76,53 @@ export async function activate(ctx) {
     return { data: { ok: true, id: provider.id } };
   });
 
+  /**
+   * Re-reads every provider's model list from its endpoint.
+   *
+   * Models are discovered once, when the provider is saved. A provider that
+   * adds a model later — or a gateway that serves a different set — stays
+   * stale until the app restarts, because nothing re-asks. This asks.
+   *
+   * Only `models` is replaced. Everything else on the record (key, base URL,
+   * provenance, enabled flag) is untouched, so a failed probe cannot damage a
+   * working configuration — it just reports and moves on.
+   */
+  ctx.commands.handle("providers.refresh-models", async () => {
+    const current = await readProviders();
+    const probed = await Promise.all(
+      current.map(async (provider) => {
+        try {
+          const result = await probeProvider(provider);
+          if (!result.ok || result.models.length === 0) {
+            return { id: provider.id, ok: false, message: result.message ?? "No models returned." };
+          }
+          return { id: provider.id, ok: true, models: result.models };
+        } catch (error) {
+          return {
+            id: provider.id,
+            ok: false,
+            message: error instanceof Error ? error.message : String(error),
+          };
+        }
+      }),
+    );
+
+    const byId = new Map(probed.filter((entry) => entry.ok).map((entry) => [entry.id, entry.models]));
+    if (byId.size > 0) {
+      const next = current.map((provider) =>
+        byId.has(provider.id) ? { ...provider, models: byId.get(provider.id) } : provider,
+      );
+      await persistProviders(next);
+    }
+    return {
+      data: {
+        ok: true,
+        updated: byId.size,
+        failed: probed.filter((entry) => !entry.ok).map(({ id, message }) => ({ id, message })),
+      },
+    };
+  });
+
   ctx.commands.handle("providers.remove", async ({ args }) => {
     let id;
     try {

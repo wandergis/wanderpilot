@@ -644,6 +644,7 @@ export class WorkbenchCore {
           setThinking: async (level) => this.engine.setThinkingLevel(level),
           skills: async () => this.engine.listSkills(),
           skillFile: async (baseDir) => this.engine.readSkillFile(baseDir),
+          refreshModels: async () => this.refreshModels(),
           setSkillEnabled: async (baseDir, enabled) => {
             const skills = await this.engine.setSkillEnabled(baseDir, enabled);
             this.settings.disabledSkills = skills
@@ -2118,6 +2119,28 @@ export class WorkbenchCore {
 
   async listModels() {
     return this.engine.listModels();
+  }
+
+  /**
+   * Asks every saved provider for its current model list.
+   *
+   * Models were only read when a provider was created, so one that added a
+   * model afterwards stayed invisible until the next launch. This is the
+   * "refresh" the settings page calls when it opens.
+   *
+   * Runs the provider plugin's own command rather than duplicating the probe:
+   * it already knows how to authenticate, which endpoint to hit per protocol,
+   * and how to persist the result.
+   */
+  async refreshModels(): Promise<unknown> {
+    const result = await this.host.invokeCommand("providers.refresh-models", "");
+    const updated = Number((result as { data?: { updated?: number } })?.data?.updated ?? 0);
+    if (updated > 0) {
+      // The provider store changed, so the engine's snapshot of it is stale.
+      await this.engine.syncPluginContributions();
+      this.send({ type: "agent" });
+    }
+    return result;
   }
 
   async setModel(provider: string, id: string): Promise<void> {

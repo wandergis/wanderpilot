@@ -16,6 +16,8 @@
     "cmd.providers.save.desc": "Internal: validates, stores and registers one provider",
     "cmd.providers.remove": "Remove provider",
     "cmd.providers.remove.desc": "Internal: removes one stored provider and its models",
+    "cmd.providers.refreshModels": "Refresh model list",
+    "cmd.providers.refreshModels.desc": "Internal: re-reads each provider's model list from its endpoint",
     "cmd.providers.import": "Import providers",
     "cmd.providers.import.desc": "Internal: copies providers from another local tool"
   },
@@ -36,6 +38,8 @@
     "cmd.providers.save.desc": "内部命令：校验、保存并注册一个提供商",
     "cmd.providers.remove": "移除提供商",
     "cmd.providers.remove.desc": "内部命令：删除一个已保存提供商及其模型",
+    "cmd.providers.refreshModels": "刷新模型列表",
+    "cmd.providers.refreshModels.desc": "内部命令：向每个提供商重新索取模型列表并写回",
     "cmd.providers.import": "导入提供商",
     "cmd.providers.import.desc": "内部命令：从其他本机工具复制提供商"
   }

@@ -436,6 +436,47 @@ export function mount(root, api) {
     if (activeModel && expandedModelGroups.size === 0) {
       expandedModelGroups.add(activeModel.provider);
     }
+    // Fire and forget: the page is already painted from cache.
+    void refreshModelsInBackground();
+  };
+
+  /**
+   * Re-reads model lists from every provider, then repaints if anything moved.
+   *
+   * Models were only fetched when a provider was saved, so a provider that
+   * added one afterwards stayed invisible until the app restarted. Opening
+   * settings is the moment the user is looking at that list, so this is where
+   * asking again makes sense.
+   *
+   * Deliberately not part of `load()`: the page paints from cache first, and
+   * the network round-trip lands whenever it lands. Blocking first paint on
+   * six provider probes would make the window feel broken on a slow network.
+   *
+   * Throttled because the settings page is opened, closed and reopened
+   * constantly; a probe per open would hammer every endpoint for nothing.
+   */
+  let lastModelRefresh = 0;
+  const MODEL_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+  let modelRefreshRunning = false;
+
+  const refreshModelsInBackground = async () => {
+    if (modelRefreshRunning) return;
+    if (Date.now() - lastModelRefresh < MODEL_REFRESH_INTERVAL_MS) return;
+    modelRefreshRunning = true;
+    lastModelRefresh = Date.now();
+    try {
+      const result = await api.services.agent.refreshModels();
+      const updated = Number(result?.data?.updated ?? 0);
+      if (updated > 0) {
+        models = await api.services.agent.models();
+        paint();
+      }
+    } catch {
+      // A provider being unreachable is not a settings-page failure; the cached
+      // list stays on screen and the next open tries again.
+    } finally {
+      modelRefreshRunning = false;
+    }
   };
 
   /** Re-reads the settings snapshot and repaints; used when locale-dependent fields change. */

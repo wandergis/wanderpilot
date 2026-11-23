@@ -571,6 +571,7 @@ beforeEach(async () => {
         }),
         skills: async () => [],
         skillFile: async () => "",
+        refreshModels: async () => ({}),
         setSkillEnabled: async () => [],
         providers: async () => [],
         providerImports: async () => ({ candidates: [], files: [], errors: [], sources: [] }),
