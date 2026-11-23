@@ -259,6 +259,14 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   ambient 插件注册被拒。
 - **chunk 加载失败是静默的**。界面正常、只是内容空。每条 bundle 执行都打一行
   `[dsh-chunk] <url> ok|FAILED`，没有这行日志就只能靠猜。
+- **dsh 插件的依赖有三类，失败长得完全不一样，别混着说「不兼容」**：
+  1. `ctx.slots.register` —— 抽象接口，我们实现了，正常。
+  2. `document.querySelector('dsh 的类名')` —— 运行但界面上没变化，要补 `data-*` 别名。
+  3. `fetch('/route')` 调自己的 host 端 —— 界面完全正确，报错来自插件自己，因为我们不跑 dsh host。
+  第 3 类最容易误判成「插件坏了」，扫描阶段就能测出来（`findHostCalls`）。
+- **未实现的服务：lookup 返 null，fetch 返桩**。`directoryFor(id)` 这类查询，插件会
+  `if (!x) return` 保护，返桩会让它通过检查然后订阅一个每次造新对象的 store，React 抛
+  #185；`ctx.get('x')` 这类取对象的接口没有 null 检查，返 null 只是把崩溃挪到下一行。
 - **「装得上」不等于「看得出效果」，而且后者可以提前知道**。插件有两种接触界面的方式：
   `ctx.slots.register`（抽象接口，我们实现了）和 `document.querySelector("dsh 的类名")`
   （dsh 的具体 DOM，我们永远没有）。后者装完 `status: active`、零错误、界面没变化。

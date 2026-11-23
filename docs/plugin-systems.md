@@ -437,6 +437,39 @@ ctx.slots.register({ name: "sidebar.right.pane.tab", key: "plan-note" }, Pane) /
 于是加了通用选择器过滤：不含 class、不含 data 属性的选择器（`button`、`[role=x]` 之外
 的纯标签组合）不参与判定。
 
+### 4.10.6 社区实测：三类依赖，不是一类
+
+拿真实的社区包跑下来，插件与宿主的关系有三种，**它们的失败长得完全不一样**，
+混在一起说「不兼容」是没用的：
+
+| 依赖 | 界面表现 | 能不能修 | 例子 |
+| --- | --- | --- | --- |
+| `ctx.slots` | 正常 | —— | 大多数 |
+| `document.querySelector` | 运行但看不到变化 | 需要补 `data-*` 别名 | dsh-theme-holo |
+| `fetch('/route')` 调自己的 host 端 | 界面正确，报错是插件自己的 | 需要跑 dsh host | dsh-restart-dock |
+
+第三种最容易误判：它渲染得好好的，只是没人应答。扫描阶段就能测出来，
+所以在卡片上说清楚，而不是让人装完才发现。
+
+**实测通过的包**（全部 `status: active`、零控制台错误）：
+
+```
+dsh-artcraft-preview-panel   sidebar.panellist
+dsh-emoji-panel              conversation.input.*  -> composer.actions
+dsh-plugin-ui-zoom           overlay.persistent
+dsh-quick-send               composer.actions
+dsh-model-quick-selector     conversation.input.right
+dsh-restart-dock             overlay.persistent（host 端缺失，见上）
+dsh-ui-alt                   主题 + 客户端
+dsh-ui-enhancer              改了页面结构（body 多 3 个节点）
+dsh-code-rag-index-panel     composer.actions
+dsh-sidebar-sections         cordis 依赖，仅 client 部分
+dsh-tiny-aquarium / dsh-plan-note / dsh-session-bell
+```
+
+市场索引 6717 个条目；抽样 25 个名字像 UI 的包里 **24 个带 client bundle**。
+所以「客户端插件」是主流形状，不是边缘情况。
+
 ### 4.11 端到端实测（第三轮）：水族箱的场景 chunk 真的加载了
 
 前两轮的「装上就能看到界面」只到挂件为止。点开浮层、场景要按需加载
