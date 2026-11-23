@@ -5,6 +5,7 @@ import {
   type DshDomDependency,
   describeForeignDom,
   findDomDependencies,
+  findHostCalls,
 } from "./dsh-dom-deps";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -457,6 +458,9 @@ export async function inspectDshPackage(input: {
     domDeps: clientBundle
       ? findDomDependencies(await readFile(clientBundle, "utf8").catch(() => ""))
       : undefined,
+    hostRoutes: clientBundle
+      ? findHostCalls(await readFile(clientBundle, "utf8").catch(() => ""))
+      : undefined,
   });
 
   if (classification !== "auto") {
@@ -846,6 +850,8 @@ function compatibilityOf(input: {
   themeSource?: string;
   /** DOM selectors the client bundle queries; `foreign` ones break the plugin. */
   domDeps?: DshDomDependency[];
+  /** Routes the client bundle calls on its own host half, which we do not run. */
+  hostRoutes?: string[];
 }): DshCompatibilityEntry[] {
   const out: DshCompatibilityEntry[] = [];
   const rel = (path: string) => relative(input.root, path) || "package.json";
@@ -900,6 +906,13 @@ function compatibilityOf(input: {
         : (foreign ??
           "通过 ctx.slots 注册，界面正常挂载。"),
     });
+    if (input.hostRoutes && input.hostRoutes.length > 0) {
+      out.push({
+        capability: "宿主 HTTP 接口",
+        status: "none",
+        note: `界面会挂上，但它要向自己的 host 端请求 ${input.hostRoutes.join("、")}；这台应用不运行 dsh host，所以那些请求会失败，界面上是该插件自己的报错。`,
+      });
+    }
     if (foreign && input.domDeps) {
       out.push({
         capability: "dsh 界面结构依赖",

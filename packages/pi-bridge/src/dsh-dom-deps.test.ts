@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeForeignDom, findDomDependencies } from "./dsh-dom-deps";
+import { describeForeignDom, findDomDependencies, findHostCalls } from "./dsh-dom-deps";
 
 /**
  * These fixtures are shapes taken from real bundles, because the whole point of
@@ -73,5 +73,22 @@ describe("dsh DOM dependency scan", () => {
       document.querySelector('.aquarium-root')
     `;
     expect(describeForeignDom(findDomDependencies(source))).toBeUndefined();
+  });
+});
+
+describe("host route scan", () => {
+  it("finds the routes a bundle calls on its own host half", () => {
+    // dsh-restart-dock renders and then fails on file:///dsh-restart-dock/status
+    // — it is asking its own lib/index.js for state, and nothing is serving it.
+    const source = `
+      const status = await fetch(BASE + '/status', { headers: MARK })
+      await fetch(\`\${BASE}/restart\`, { method: 'POST' })
+    `;
+    expect(findHostCalls(source).sort()).toEqual(["/restart", "/status"]);
+  });
+
+  it("says nothing for a bundle that only renders", () => {
+    const source = `const x = await fetch('https://api.example.com/data')`;
+    expect(findHostCalls(source)).toEqual([]);
   });
 });

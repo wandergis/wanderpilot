@@ -67,6 +67,11 @@ try {
   const errors = [];
   const chunks = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
+  // The request URL, not just "a resource failed".
+  page.on("requestfailed", (r) => {
+    const url = r.url();
+    if (!url.startsWith("devtools")) errors.push("requestfailed: " + url.slice(-90));
+  });
   page.on("console", (m) => {
     const text = m.text();
     if (text.includes("[dsh-chunk]")) chunks.push(text.slice(0, 160));

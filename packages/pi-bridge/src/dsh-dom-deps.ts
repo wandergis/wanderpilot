@@ -126,3 +126,24 @@ export function describeForeignDom(deps: DshDomDependency[]): string | undefined
   const more = foreign.length > 3 ? ` 等 ${foreign.length} 处` : "";
   return `按 dsh 的界面结构写死的（${sample}${more}），这里认不出这些节点`;
 }
+
+/**
+ * Detects a client bundle that talks to its own host half over HTTP.
+ *
+ * dsh-restart-dock renders fine and then fails with
+ * `file:///dsh-restart-dock/status` — it is calling a route its own `lib/index.js`
+ * serves on the dsh host, which does not exist here. That is a different gap
+ * from a DOM selector: the UI is correct, there is just nobody answering.
+ */
+export function findHostCalls(source: string): string[] {
+  const routes = new Set<string>();
+  // fetch(BASE + '/status') and fetch(`${BASE}/restart`) both count.
+  // The specifier can sit after a template hole: fetch(`${BASE}/restart`), so the
+  // quoted run has to be allowed to start with `${...}` before the path.
+  for (const match of source.matchAll(
+    /fetch\(\s*[^,;\n]{0,140}?['"`](?!https?:\/\/)[^'"`]{0,40}?(\/[a-z][\w/-]{1,40})['"`]/gi,
+  )) {
+    routes.add(match[1]!);
+  }
+  return [...routes];
+}
