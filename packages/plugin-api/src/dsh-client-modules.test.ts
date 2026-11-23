@@ -166,4 +166,25 @@ describe("client module system", () => {
     await Promise.all([require.async("./client.scene.js"), require.async("./client.scene.js")]);
     expect(loads.filter((u) => u.includes("client.scene.js"))).toHaveLength(1);
   });
+
+  it("reports every bundle it runs, so a silent chunk cannot hide", () => {
+    // A chunk that loads and never registers leaves a blank scene and no error
+    // anywhere. The aquarium's tank stay empty for exactly this reason.
+    const seen: Array<{ url: string; error?: string }> = [];
+    const system = new ClientModuleSystem({
+      onLoad: (url, error) => seen.push({ url, error }),
+      loadBundle: async (url) => {
+        if (url.includes("missing")) throw new Error("404");
+      },
+    });
+    expect(seen).toEqual([]);
+    return system
+      .loadEntry("p", "entry.js")
+      .then(() => {
+        throw new Error("should have failed");
+      })
+      .catch(() => {
+        expect(seen.map((entry) => entry.url)).toEqual(["entry.js"]);
+      });
+  });
 });

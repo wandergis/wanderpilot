@@ -61,6 +61,11 @@ export interface ClientModuleSystemOptions {
   modules?: Record<string, unknown>;
   /** Base URL for chunk requests; the entry's directory. */
   chunkBase?: string;
+  /**
+   * Reports every bundle execution. A chunk that loads without registering is
+   * otherwise invisible — the plugin just renders an empty scene.
+   */
+  onLoad?: (url: string, error?: string) => void;
 }
 
 /** Loads a script the way dsh does, and resolves once it has run. */
@@ -133,6 +138,11 @@ export class ClientModuleSystem {
     const task = this.loadBundle(url)
       .then(() => {
         this.executed.add(url);
+        this.options.onLoad?.(url);
+      })
+      .catch((error: unknown) => {
+        this.options.onLoad?.(url, error instanceof Error ? error.message : String(error));
+        throw error;
       })
       .finally(() => {
         this.inflight.delete(url);

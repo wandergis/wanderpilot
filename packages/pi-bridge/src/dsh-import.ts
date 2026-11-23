@@ -1192,7 +1192,7 @@ function clientShellModule(input: { slot: string; label: string; bundleSource: s
   createDshSessionsService,
   createDshSlotsService,
   createDshThemeService,
-  evaluateDshClientPersistent,
+  ClientModuleSystem,
   summarizeDshTrace,
 } from "@wanderpilot/plugin-api";
 
@@ -1231,6 +1231,7 @@ export function mount(root, api) {
       render();
     });
   };
+  const rightTabs = createDshRightTabsService();
   const slots = createDshSlotsService({ onChange: queueRender });
 
   // Mounted React roots keyed by slot:id. Rebuilding them on every change tore
@@ -1299,6 +1300,7 @@ export function mount(root, api) {
     // outlive the plugin.
     try { uninstallLoader(); } catch {}
     slots.disposeAll();
+    rightTabs.reset();
     root.replaceChildren();
   };
 
@@ -1318,79 +1320,68 @@ export function mount(root, api) {
     } catch {}
   })();
 
-  const captured = {};
-  let uninstallLoader = () => {};
-  try {
-    uninstallLoader = evaluateDshClientPersistent(
-      BUNDLE,
-      {
-        resolve: Object.assign(
-          (name) => {
-            if (name === DSH_PRIMITIVES_MODULE) return createDshPrimitives();
-            if (name === "react" || name === "react-dom" || name === "react-dom/client") {
-              assertDshReact(react, LABEL);
-              return react;
-            }
-            throw new Error("unresolved module: " + name);
-          },
-          {
-            /**
-             * Lazy chunk loading: require.async("./client.scene.js").
-             *
-             * dsh splits a plugin into sibling chunks and loads them on demand —
-             * the aquarium only needs its 2.4 MB scene when the user opens it.
-             * The chunk speaks the same loader protocol as the entry, so
-             * importing it is enough: it calls __ModuleLoader__.load itself and
-             * the loader above captures the result.
-             *
-             * Only same-directory relative paths are allowed. Allowing arbitrary
-             * specifiers would turn this into a way to import anything on disk.
-             */
-            async: async (name) => {
-              // Plain string checks, no regex. The value comes from third-party
-              // code, and only a same-directory .js chunk is legitimate.
-              // Traversal is impossible anyway: the URL resolves against this
-              // module and has to stay in its directory.
-              const sibling =
-                typeof name === "string" &&
-                name.startsWith("./") &&
-                !name.includes("..") &&
-                name.endsWith(".js");
-              if (!sibling) {
-                throw new Error("require.async only accepts a sibling chunk: " + name);
-              }
-              // Chunks live beside the entry in client/, while this module is
-              // bundled into build/. Resolving against import.meta.url therefore
-              // pointed at build/client.scene.js, which does not exist.
-              const url = new URL("../client/" + name.slice(2), import.meta.url);
-              url.search = "?chunk=" + encodeURIComponent(name);
-              // await import() resolves once the chunk has run, and the chunk
-              // registers itself through the loader. Both the entry and the
-              // chunk use the same plugin id, so the later registration is the
-              // chunk's — take a snapshot before and return whatever was added.
-              const before = new Set(Object.keys(captured));
-              before.forEach((_, index) => void index);
-              const snapshot = new Map(Object.entries(captured));
-              await import(url.href);
-              for (const [id, exports] of Object.entries(captured)) {
-                if (snapshot.get(id) !== exports) return exports;
-              }
-              return undefined;
-            },
-          },
-        ),
-        onModule: (id, exports) => {
-          captured[id] = exports;
-        },
-      },
-      LABEL,
-    );
-  } catch (error) {
-    api.ui.toast(LABEL + ": " + (error && error.message ? error.message : error), "error");
-    return;
-  }
+  // dsh's own module system: bundles run as classic scripts, register a factory
+  // through __ModuleLoader__.load, and are materialized on first require. The
+  // previous version guessed at all three and got each one wrong.
+  const ENTRY_ID = LABEL;
+  const ENTRY_URL = "dsh-plugin://" + encodeURIComponent(LABEL) + "/client.js";
+  const chunkBase = new URL("../client/", import.meta.url).href;
+  const modules = new ClientModuleSystem({
+    modules: {
+      react: react,
+      "react-dom": react,
+      "react-dom/client": react,
+      [DSH_PRIMITIVES_MODULE]: createDshPrimitives(),
+    },
+    chunkBase,
+    resolveAsset: (reference) => new URL(reference, chunkBase).href,
+    // A chunk that loads without registering leaves a blank scene with no error
+    // anywhere, so every bundle execution is logged at info level.
+    onLoad: (url, error) => {
+      console.info("[dsh-chunk] " + url + (error ? " FAILED " + error : " ok"));
+    },
+    // The entry is inlined as a string (fetch cannot read wander-plugin://), so
+    // it runs through the same Function transport the tests use. Chunks are real
+    // files and go through a script tag, as upstream does.
+    loadBundle: async (url) => {
+      if (url === ENTRY_URL) {
+        // String.fromCharCode(10) instead of a newline escape: this whole
+        // generator is one big template literal, where a newline escape
+        // becomes a real newline and cuts the generated literal in half.
+        const factory = new Function(BUNDLE + String.fromCharCode(10) + "//# sourceURL=" + LABEL + "-client.js");
+        factory();
+        return;
+      }
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = url;
+      await new Promise((resolve, reject) => {
+        script.addEventListener("load", () => { script.remove(); resolve(); });
+        script.addEventListener("error", () => {
+          script.remove();
+          reject(new Error("chunk failed to load: " + url));
+        });
+        document.head.append(script);
+      });
+    },
+  });
 
-  const exports = Object.values(captured)[0];
+  // The loader goes in synchronously — a plugin must never see its own chunk
+  // arrive at a window that has no __ModuleLoader__ yet — but the entry itself
+  // loads asynchronously, so mount returns its disposer immediately and the
+  // work joins the same promise chain as prime.
+  const previousLoader = window.__ModuleLoader__;
+  window.__ModuleLoader__ = modules.loader();
+  const uninstallLoader = () => {
+    window.__ModuleLoader__ = previousLoader;
+  };
+
+  /** Loads the entry and hands back its exports, or throws with a reason. */
+  const loadEntry = async () => {
+    await modules.loadEntry(ENTRY_ID, ENTRY_URL);
+    return modules.get(ENTRY_ID);
+  };
+
   const { ctx, trace } = createDshContext({
     services: {
       locale: createDshLocaleService({ locale: () => api.i18n.locale, onChange: api.i18n.onChange }),
@@ -1406,7 +1397,7 @@ export function mount(root, api) {
         onChange: (listener) => api.events.on("theme", listener),
       }),
       slots,
-      sidebarRightTabs: createDshRightTabsService(slots),
+      sidebarRightTabs: rightTabs,
       // dsh reads both of these synchronously; the workbench API is async. The
       // caches below are filled ahead of time and refreshed on the matching
       // event, so a plugin's getSnapshot() never returns a Promise.
@@ -1425,23 +1416,42 @@ export function mount(root, api) {
       on: createDshEventsService({
         subscribe: (name, listener) =>
           api.events.on(name === "theme/change" ? "theme" : "session", listener),
+        // dsh handlers read the payload: on("theme/change", (next) =>
+        // next.active.colorScheme). The shape has to match getTheme().
+        payload: (name) =>
+          name === "theme/change"
+            ? {
+                active: {
+                  colorScheme:
+                    document.documentElement.dataset.appearance === "light" ? "light" : "dark",
+                },
+              }
+            : { locale: api.i18n.locale },
       }).on,
     },
   });
 
   // Wait for the caches before apply: a plugin that reads config during apply
   // would otherwise see an empty document and overwrite the user's settings.
-  prime.then(() => applyDshClient(exports || {}, ctx)).then((result) => {
-    if (disposed) return;
-    if (!result.ok) {
-      api.ui.toast(LABEL + ": " + (result.error || "apply 失败"), "error");
-      return;
-    }
-    if (trace.stubbed.length > 0) {
-      api.ui.toast(LABEL + ": " + summarizeDshTrace(trace), "warning");
-    }
-    queueRender();
-  });
+  Promise.all([prime, loadEntry()])
+    .then(async ([, exports]) => applyDshClient(exports || {}, ctx))
+    .then((result) => {
+      if (disposed) return;
+      if (!result.ok) {
+        api.ui.toast(LABEL + ": " + (result.error || "apply 失败"), "error");
+        return;
+      }
+      if (trace.stubbed.length > 0) {
+        api.ui.toast(LABEL + ": " + summarizeDshTrace(trace), "warning");
+      }
+      queueRender();
+    })
+    .catch((error) => {
+      if (disposed) return;
+      // A failed entry load used to disappear into an unhandled rejection, so
+      // the plugin looked installed and simply never appeared.
+      api.ui.toast(LABEL + ": " + (error && error.message ? error.message : error), "error");
+    });
 
   return dispose;
 }
