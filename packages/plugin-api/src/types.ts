@@ -1684,6 +1684,8 @@ export interface PluginMainContext {
       complete: (request: PluginCompletionRequest) => Promise<PluginCompletionResult>;
       setThinking: (level: string) => Promise<AgentContextInfo>;
       skills: () => Promise<SkillSummary[]>;
+      /** The skill's SKILL.md, so the UI can show what it actually does. */
+      skillFile: (baseDir: string) => Promise<string>;
       setSkillEnabled: (baseDir: string, enabled: boolean) => Promise<SkillSummary[]>;
       providers: () => Promise<ProviderSummary[]>;
       providerImports: (sources?: ProviderImportSource[]) => Promise<ProviderImportScan>;
@@ -1893,6 +1895,8 @@ export interface PluginUiApi {
       compact: (instructions?: string) => Promise<AgentContextInfo>;
       setThinking: (level: string) => Promise<AgentContextInfo>;
       skills: () => Promise<SkillSummary[]>;
+      /** The skill's SKILL.md, so the UI can show what it actually does. */
+      skillFile: (baseDir: string) => Promise<string>;
       setSkillEnabled: (baseDir: string, enabled: boolean) => Promise<SkillSummary[]>;
       providers: () => Promise<ProviderSummary[]>;
       providerImports: (sources?: ProviderImportSource[]) => Promise<ProviderImportScan>;

@@ -570,6 +570,7 @@ beforeEach(async () => {
           estimated: false,
         }),
         skills: async () => [],
+        skillFile: async () => "",
         setSkillEnabled: async () => [],
         providers: async () => [],
         providerImports: async () => ({ candidates: [], files: [], errors: [], sources: [] }),

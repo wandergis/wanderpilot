@@ -643,6 +643,7 @@ export class WorkbenchCore {
           compact: async (instructions) => this.engine.compact(instructions),
           setThinking: async (level) => this.engine.setThinkingLevel(level),
           skills: async () => this.engine.listSkills(),
+          skillFile: async (baseDir) => this.engine.readSkillFile(baseDir),
           setSkillEnabled: async (baseDir, enabled) => {
             const skills = await this.engine.setSkillEnabled(baseDir, enabled);
             this.settings.disabledSkills = skills
@@ -2147,6 +2148,11 @@ export class WorkbenchCore {
   async agentSkills() {
     const skills = this.engine.listSkills();
     return this.hideInternals() ? skills.filter((skill) => !skill.bundled) : skills;
+  }
+
+  /** The SKILL.md behind one row of the Skills page. */
+  async readSkillFile(baseDir: string): Promise<string> {
+    return await this.engine.readSkillFile(baseDir);
   }
 
   async agentSetSkill(baseDir: string, enabled: boolean) {

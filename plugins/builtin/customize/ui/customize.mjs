@@ -77,6 +77,34 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-row + .cu-row { margin-top:2px; }
 [data-pw-ui="customize"] .cu-row:hover { background:var(--color-selection); }
 [data-pw-ui="customize"] .cu-row.off { opacity:.6; }
+/* The name is the affordance, so it has to look like one without turning the
+   whole row into a link — the switch and the buttons live here too. */
+[data-pw-ui="customize"] .cu-name-toggle { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left; border-bottom:1px dashed var(--color-border-strong); }
+[data-pw-ui="customize"] .cu-name-toggle:hover { border-bottom-color:var(--color-accent); color:var(--color-accent); }
+[data-pw-ui="customize"] .cu-name-toggle:focus-visible { outline:2px solid var(--color-accent); outline-offset:2px; border-radius:3px; }
+/* A distinctly darker panel than the row behind it, so the body reads as an
+   inset. 240px is roughly a screen of prose — enough to judge the skill without
+   pushing every other row out of view. */
+[data-pw-ui="customize"] .cu-skill-body { margin-top:7px; padding:10px 12px 10px 11px; border:1px solid var(--color-border-strong); border-radius:7px; background:var(--color-panel-raised); font:11px/1.65 var(--font-ui); color:var(--color-text-muted); max-height:240px; overflow:auto; }
+[data-pw-ui="customize"] .cu-skill-body::-webkit-scrollbar { width:7px; }
+[data-pw-ui="customize"] .cu-skill-body h3,
+[data-pw-ui="customize"] .cu-skill-body h4,
+[data-pw-ui="customize"] .cu-skill-body h5 { margin:10px 0 4px; color:var(--color-text); font-size:11.5px; font-weight:600; }
+[data-pw-ui="customize"] .cu-skill-body h3:first-child { margin-top:0; }
+[data-pw-ui="customize"] .cu-skill-body p { margin:0 0 6px; }
+[data-pw-ui="customize"] .cu-skill-body ul,
+[data-pw-ui="customize"] .cu-skill-body ol { margin:0 0 6px; padding-left:16px; }
+[data-pw-ui="customize"] .cu-skill-body li { margin-bottom:2px; }
+[data-pw-ui="customize"] .cu-skill-body code { font-family:var(--font-mono); font-size:10.5px; background:var(--color-selection); border-radius:3px; padding:1px 4px; }
+[data-pw-ui="customize"] .cu-skill-body pre { margin:0 0 6px; padding:7px 9px; border-radius:5px; background:var(--color-panel-raised); overflow:auto; }
+[data-pw-ui="customize"] .cu-skill-body pre code { background:none; padding:0; }
+[data-pw-ui="customize"] .cu-skill-body table { border-collapse:collapse; margin:0 0 8px; font-size:10.5px; width:100%; table-layout:fixed; }
+/* Fixed layout plus word-breaking: a two-column skill table is narrow, and
+   long inline code otherwise pushes the panel wider than the page. */
+[data-pw-ui="customize"] .cu-skill-body th,
+[data-pw-ui="customize"] .cu-skill-body td { border:1px solid var(--color-border); padding:3px 7px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+[data-pw-ui="customize"] .cu-skill-body th { background:var(--color-selection); color:var(--color-text); font-weight:600; }
+[data-pw-ui="customize"] .cu-skill-loading { color:var(--color-text-dim); font-style:italic; }
 [data-pw-ui="customize"] .cu-tile { display:grid; place-items:center; width:32px; height:32px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-code-bg); font:500 12px var(--font-mono); color:var(--color-text-muted); text-transform:uppercase; }
 [data-pw-ui="customize"] .cu-name { display:flex; align-items:center; gap:7px; font:600 12.5px var(--font-ui); }
 [data-pw-ui="customize"] .cu-name-alt { font:400 10.5px var(--font-ui); color:var(--color-text-dim); letter-spacing:.02em; }
@@ -200,6 +228,128 @@ const escapeHtml = (value) =>
     .replaceAll('"', "&quot;");
 
 const monogram = (name) => escapeHtml(String(name ?? "?").trim().slice(0, 1) || "?");
+
+/**
+ * Renders a SKILL.md well enough to read it.
+ *
+ * Deliberately not a markdown library. The point is to answer "what does this
+ * skill actually do", and a SKILL.md is headings, lists, paragraphs, inline
+ * code and fenced blocks — four constructs. Adding a parser (and its update
+ * surface) to show a file that ships inside the app is not a good trade.
+ *
+ * Every branch escapes first and wraps second, so the only HTML that appears is
+ * the tags this function writes. No raw pass-through, which is what makes a
+ * hand-written renderer acceptable here at all.
+ */
+export const renderSkillMarkdown = (source) => {
+  const inline = (text) =>
+    escapeHtml(text)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+
+  const out = [];
+  let list = null;
+  let fence = null;
+  // Tables are collected before emitting because the separator row decides how
+  // many columns the header has; a row-by-row emitter cannot know that yet.
+  let table = null;
+  // Frontmatter is a leading `---` block. Tracking it explicitly beats sniffing
+  // `key: value` lines, which also appear in ordinary prose and in code.
+  const lines = String(source ?? "").split("\n");
+  let start = 0;
+  if (lines[0]?.trim() === "---") {
+    const close = lines.findIndex((line, index) => index > 0 && line.trim() === "---");
+    if (close > 0) start = close + 1;
+  }
+
+  const closeList = () => {
+    if (list) out.push(`</${list}>`);
+    list = null;
+  };
+  const closeTable = () => {
+    if (!table) return;
+    const [head, ...rows] = table;
+    const cells = (line) =>
+      line
+        .replace(/^\||\|$/g, "")
+        .split("|")
+        .map((cell) => cell.trim());
+    out.push(`<table><thead><tr>${cells(head).map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>`);
+    for (const row of rows) {
+      out.push(`<tr>${cells(row).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`);
+    }
+    out.push("</tbody></table>");
+    table = null;
+  };
+
+  const closeFence = () => {
+    if (fence) out.push(`<pre><code>${escapeHtml(fence.join("\n"))}</code></pre>`);
+    fence = null;
+  };
+
+  for (const line of lines.slice(start)) {
+    // `| a | b |` and the `|---|---|` separator. The separator carries no
+    // content, so it is dropped rather than turned into an empty row.
+    if (line.trim().startsWith("|")) {
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) continue;
+      closeList();
+      table = table ?? [];
+      table.push(line.trim());
+      continue;
+    }
+    if (table) closeTable();
+
+    if (line.startsWith("```")) {
+      if (fence) closeFence();
+      else {
+        closeList();
+        fence = [];
+      }
+      continue;
+    }
+    if (fence) {
+      fence.push(line);
+      continue;
+    }
+    if (!line.trim()) {
+      closeList();
+      continue;
+    }
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (heading) {
+      closeList();
+      const level = Math.min(heading[1].length + 2, 6);
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+      continue;
+    }
+    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+    if (bullet) {
+      if (list !== "ul") {
+        closeList();
+        out.push("<ul>");
+        list = "ul";
+      }
+      out.push(`<li>${inline(bullet[1])}</li>`);
+      continue;
+    }
+    const ordered = /^\s*\d+\.\s+(.*)$/.exec(line);
+    if (ordered) {
+      if (list !== "ol") {
+        closeList();
+        out.push("<ol>");
+        list = "ol";
+      }
+      out.push(`<li>${inline(ordered[1])}</li>`);
+      continue;
+    }
+    closeList();
+    out.push(`<p>${inline(line)}</p>`);
+  }
+  closeFence();
+  closeTable();
+  closeList();
+  return out.join("");
+};
 /** English manifest name is the primary label; the localized name becomes a subtitle. */
 const primaryName = (plugin) => plugin.nameEnglish ?? plugin.name;
 const secondaryName = (plugin) =>
@@ -1286,9 +1436,12 @@ export function mount(root, api) {
         <div class="cu-row${skill.enabled ? "" : " off"}">
           <div class="cu-tile">${monogram(skill.name)}</div>
           <div>
-            <div class="cu-name">${escapeHtml(skill.name)}<span class="cu-tag">${escapeHtml(t(`customize.skillTag.${skill.origin}`))}</span>${marketEntry ? '<span class="cu-tag">skills.sh</span>' : ""}${marketEntry?.updateAvailable ? `<span class="cu-tag cu-dsh-partial">${escapeHtml(t("customize.skills.market.hasUpdate"))}</span>` : ""}</div>
+            <div class="cu-name">
+              <button class="cu-name-toggle" type="button" data-skill-open="${escapeHtml(skill.baseDir)}" aria-expanded="false" title="${escapeHtml(t("customize.skills.viewBody"))}">${escapeHtml(skill.name)}</button><span class="cu-tag">${escapeHtml(t(`customize.skillTag.${skill.origin}`))}</span>${marketEntry ? '<span class="cu-tag">skills.sh</span>' : ""}${marketEntry?.updateAvailable ? `<span class="cu-tag cu-dsh-partial">${escapeHtml(t("customize.skills.market.hasUpdate"))}</span>` : ""}
+            </div>
             ${skill.description ? `<div class="cu-desc">${escapeHtml(skill.description)}</div>` : ""}
             <div class="cu-meta" title="${escapeHtml(skill.baseDir)}">${escapeHtml(skill.baseDir)}</div>
+            <div class="cu-skill-body" data-skill-body="${escapeHtml(skill.baseDir)}" hidden></div>
           </div>
           <div class="cu-actions">
             ${marketEntry?.updateAvailable ? `<button class="cu-btn" type="button" data-skill-update="${escapeHtml(skill.baseDir)}">${escapeHtml(t("customize.skills.market.update"))}</button>` : ""}
@@ -2016,6 +2169,37 @@ export function mount(root, api) {
         }
       });
     }
+    // Clicking a skill name opens its SKILL.md inline. The list only carries
+    // the one-line description, which is enough to pick by name but not to
+    // judge what the skill will actually do — the rules live in the body.
+    for (const open of body.querySelectorAll("[data-skill-open]")) {
+      open.addEventListener("click", async () => {
+        const baseDir = open.dataset.skillOpen;
+        const panel = body.querySelector(`[data-skill-body="${CSS.escape(baseDir)}"]`);
+        if (!panel) return;
+        if (!panel.hidden) {
+          panel.hidden = true;
+          open.setAttribute("aria-expanded", "false");
+          return;
+        }
+        open.setAttribute("aria-expanded", "true");
+        panel.hidden = false;
+        if (panel.dataset.loaded === "1") return;
+        panel.innerHTML = `<div class="cu-skill-loading">${escapeHtml(t("customize.skills.loading"))}</div>`;
+        try {
+          const text = await api.services.agent.skillFile(baseDir);
+          panel.innerHTML = renderSkillMarkdown(text);
+          panel.dataset.loaded = "1";
+        } catch (error) {
+          panel.innerHTML = `<div class="cu-skill-loading">${escapeHtml(
+            error instanceof Error ? error.message : String(error),
+          )}</div>`;
+          open.setAttribute("aria-expanded", "false");
+          panel.hidden = true;
+        }
+      });
+    }
+
     for (const toggle of body.querySelectorAll("[data-toggle]")) {
       toggle.addEventListener("click", async () => {
         if (busy) return;

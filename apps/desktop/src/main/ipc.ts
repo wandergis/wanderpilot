@@ -133,6 +133,9 @@ export function registerIpc(core: WorkbenchCore): void {
     core.agentSetThinking(level),
   );
   ipcMain.handle("workbench:agent:skills", () => core.agentSkills());
+  ipcMain.handle("workbench:agent:skill-file", (_event, baseDir: string) =>
+    core.readSkillFile(baseDir),
+  );
   ipcMain.handle("workbench:agent:set-skill", (_event, baseDir: string, enabled: boolean) =>
     core.agentSetSkill(baseDir, enabled),
   );

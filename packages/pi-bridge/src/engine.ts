@@ -1030,6 +1030,26 @@ export class PiEngine {
     return this.allSkills.map((skill) => ({ ...skill }));
   }
 
+  /**
+   * The full SKILL.md of one skill.
+   *
+   * The list only carries a one-line description, which is enough to pick a
+   * skill by name but not to judge what it will actually do — the body is where
+   * the rules live. Reading it here means the UI can show it without knowing
+   * anything about where skills are stored.
+   *
+   * `baseDir` comes from the renderer, so it is checked against the loaded set
+   * first: an arbitrary path would otherwise turn this into a file reader.
+   */
+  async readSkillFile(baseDir: string): Promise<string> {
+    const skill = this.allSkills.find((entry) => entry.baseDir === baseDir);
+    if (!skill) throw new Error(`Unknown skill: ${baseDir}`);
+    const file = join(skill.baseDir, "SKILL.md");
+    // A skill directory without SKILL.md is not a skill; the loader would not
+    // have listed it.
+    return await readFile(file, "utf8");
+  }
+
   /** Re-reads skill roots after the profile or project gained a new skill. */
   async reloadSkills(): Promise<SkillSummary[]> {
     if (this.loader) await this.loader.reload();
