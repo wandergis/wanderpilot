@@ -1,0 +1,30 @@
+{
+  "id": "dsh-cyber-green",
+  "name": "Cyber Green (DSH)",
+  "appearance": "dark",
+  "colors": {
+    "canvas": "#0b100e",
+    "sidebar": "#0d1310",
+    "panel": "#101713",
+    "panelRaised": "#141d17",
+    "border": "rgba(88, 192, 143, 0.24)",
+    "borderStrong": "rgba(88, 192, 143, 0.55)",
+    "text": "#58c08f",
+    "textMuted": "#479a76",
+    "textDim": "#3d9670",
+    "accent": "#2f8f66",
+    "accentContrast": "#08120d",
+    "accentSoft": "rgba(88, 192, 143, 0.10)",
+    "success": "#58c08f",
+    "warning": "#d8a657",
+    "danger": "#e06c75",
+    "codeBg": "#0a1410",
+    "selection": "rgba(88, 192, 143, 0.16)",
+    "shadow": "rgba(0, 0, 0, 0.62)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

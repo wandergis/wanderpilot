@@ -30,6 +30,8 @@
     ],
     "themes": [
       "themes/carbon-ember.json",
+      "themes/dsh-cyber-green.json",
+      "themes/dsh-holo-parchment.json",
       "themes/paper-ink.json",
       "themes/tidepool.json",
       "themes/github-light.json",

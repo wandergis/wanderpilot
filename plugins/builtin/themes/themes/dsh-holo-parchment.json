@@ -1,0 +1,30 @@
+{
+  "id": "dsh-holo-parchment",
+  "name": "Holo Parchment (DSH)",
+  "appearance": "light",
+  "colors": {
+    "canvas": "#FBF7EF",
+    "sidebar": "#F4EBDC",
+    "panel": "#FFFCF5",
+    "panelRaised": "#FFFDF9",
+    "border": "#3A26121F",
+    "borderStrong": "#3A261238",
+    "text": "#33291C",
+    "textMuted": "#6E5D46",
+    "textDim": "#8C7A61",
+    "accent": "#8A5E18",
+    "accentContrast": "#FFFCF5",
+    "accentSoft": "#3A261210",
+    "success": "#4F7A3E",
+    "warning": "#A2701F",
+    "danger": "#B4432F",
+    "codeBg": "#F6EDDE",
+    "selection": "#3A26121F",
+    "shadow": "rgba(58,38,18,0.18)"
+  },
+  "typography": {
+    "ui": "\"IBM Plex Sans\", sans-serif",
+    "mono": "\"IBM Plex Mono\", monospace",
+    "display": "\"Instrument Serif\", serif"
+  }
+}

@@ -28,6 +28,8 @@ describe("builtin theme files", () => {
       themes.filter(({ file }) => !file.startsWith("curated/")).map(({ file }) => file),
     ).toEqual([
       "carbon-ember.json",
+      "dsh-cyber-green.json",
+      "dsh-holo-parchment.json",
       "github-dark.json",
       "github-light.json",
       "paper-ink.json",
