@@ -1243,6 +1243,27 @@ function clientShellModule(input: { slot: string; label: string; bundleSource: s
 } from "@wanderpilot/plugin-api";
 
 const LABEL = ${JSON.stringify(input.label)};
+
+/**
+ * The props every dsh slot component receives.
+ *
+ * dsh composes these at the render site; a plugin written against them reads
+ * props.useProjection and props.renderSlot directly. Handing over only a
+ * translator made dsh-balance-widget throw
+ * "props.useProjection is not a function" on its first render.
+ *
+ * useProjection has to obey the hook rules even when there is nothing to
+ * project: it is called during render, so it must be a stable function that
+ * returns a stable value. Returning a fresh object per call is exactly what
+ * caused React #185 earlier, so the "nothing to project" answer is one frozen
+ * undefined, returned every time.
+ */
+const NO_PROJECTION = undefined;
+const SLOT_PROPS = {
+  t: (key) => api.i18n.t(key),
+  useProjection: () => NO_PROJECTION,
+  renderSlot: () => null,
+};
 const TARGET_SLOT = ${JSON.stringify(input.slot)};
 
 /**
@@ -1335,7 +1356,7 @@ export function mount(root, api) {
               if (this.state.error) {
                 return react.createElement("div", { className: "dsh-slot-error" }, LABEL + ": " + this.state.error);
               }
-              return react.createElement(entry.component, { t: (key) => api.i18n.t(key) });
+              return react.createElement(entry.component, SLOT_PROPS);
             }
           },
         ),

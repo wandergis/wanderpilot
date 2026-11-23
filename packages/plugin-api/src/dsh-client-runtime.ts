@@ -609,11 +609,33 @@ export function createDshContext(input: {
   const used = new Set<string>();
   const stubbed = new Set<string>();
 
-  const inert = (path: string): unknown =>
+  /**
+   * A do-nothing stand-in.
+   *
+   * `then` has to differ between the two uses, and that difference is the whole
+   * reason this takes a flag:
+   *
+   *   a service object   then = undefined, or `await ctx.x` hangs forever on
+   *                      something that looks thenable but never settles
+   *   a call's result    then = a resolve, or `ctx.a.b().then(...)` throws
+   *                      "…then is not a function"
+   */
+  const inert = (path: string, awaitable = false): unknown =>
     new Proxy(function inert() {} as unknown as object, {
       get(_target, key) {
-        // `then` must stay undefined or every `await ctx.x` hangs on a thenable.
-        if (key === "then") return undefined;
+        if (key === "then") {
+          // A real Promise, not a hand-rolled thenable. Plugins chain
+          // .then().catch().finally() on these, and every hand-written version
+          // of that chain has been one method short — the last one cost a
+          // "reading 'catch'" after the same shape had already cost two other
+          // crashes. Resolving to a stub keeps field reads defined too
+          // (`if (result.ok)` must not be undefined.ok).
+          // The resolved value must NOT itself be thenable: Promise.resolve
+          // unwraps thenables, so resolving with one recurses until the stack
+          // overflows. awaitable=false is what makes this terminate.
+          if (awaitable) return Promise.resolve(inert(path, false));
+          return undefined;
+        }
         if (typeof key === "symbol") {
           // Symbol.toPrimitive, valueOf, toString: a plugin sometimes compares or
           // concatenates a service it could not get. Returning another proxy here
@@ -635,10 +657,27 @@ export function createDshContext(input: {
         // getSnapshot that allocated a fresh object per call; React looped and
         // threw error #185, a crash caused entirely by a service we never had.
         //
-        // A *fetch* — ctx.get("list"), which returns an object the caller then
-        // uses — must not. There is no null check to satisfy, so null just moves
-        // the crash one line down.
-        return path === "get" ? inert(path) : null;
+        // A *fetch* — ctx.get("list"), or ctx.remote.session.modelCatalog(),
+        // which returns something the caller immediately chains on — must not.
+        // There is no null check to satisfy, and null just moves the crash one
+        // line down (`Cannot read properties of null (reading 'then')`).
+        //
+        // Which answer is right depends on what the plugin does with it, and
+        // the path already says that:
+        //
+        //   a top-level call      a lookup — the plugin guards it, so null
+        //   anything under it     a fetch   — the plugin chains on it, so a stub
+        //
+        // A lookup that happens to sit one level in (modelDirectories.directoryFor)
+        // is the exception, and it is named explicitly rather than guessed at:
+        // its contract is "the directory, or nothing".
+        if (path === "get") return inert(path);
+        if (path.endsWith(".directoryFor")) return null;
+        // A nested call is a fetch: return a real Promise so .then/.catch/
+        // .finally all exist. `inert(path, true)` alone is still a function —
+        // its `then` property is a Promise, not the object itself, which is why
+        // chaining on it kept failing.
+        return path.includes(".") ? Promise.resolve(inert(path)) : null;
       },
     });
 
