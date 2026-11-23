@@ -108,6 +108,94 @@ export interface DshModuleLoaderHost {
  * source is evaluated, and the previous value is restored. Two dsh plugins
  * mounting at once therefore cannot see each other's loader.
  */
+/**
+ * Evaluates a bundle and keeps the loader installed for its lifetime.
+ *
+ * Use this for plugins that may split into chunks; `evaluateDshClient` is for
+ * one-shot evaluation where nothing can load later. Returns the uninstaller.
+ */
+export function evaluateDshClientPersistent(
+  source: string,
+  host: DshModuleLoaderHost,
+  label = "dsh-client",
+): () => void {
+  const uninstall = installModuleLoader(host);
+  try {
+    // Indirect eval: the bundle is an IIFE that talks to a global, so module
+    // scope would hide it. sourceURL keeps its frames identifiable.
+    new Function(`${source}\n//# sourceURL=wander-dsh/${label}.js`)();
+  } catch (error) {
+    uninstall();
+    throw error;
+  }
+  return uninstall;
+}
+
+/**
+ * Installs the loader and leaves it installed, returning an uninstaller.
+ *
+ * `withModuleLoader` restores the previous value when the synchronous
+ * evaluation finishes, which is right for a single bundle. It is wrong for
+ * plugins that split into chunks: `require.async("./client.scene.js")` runs much
+ * later, and the chunk calls `window.__ModuleLoader__.load(...)` itself — by
+ * then the loader was already gone, and the plugin failed with "Cannot read
+ * properties of undefined (reading 'load')" the first time the user opened it.
+ *
+ * So the loader lives as long as the plugin does. The caller disposes it.
+ */
+export function installModuleLoader(host: DshModuleLoaderHost): () => void {
+  const scope = globalThis as unknown as {
+    __ModuleLoader__?: { load: (input: unknown) => void };
+    window?: unknown;
+  };
+  const previous = scope.__ModuleLoader__;
+  const hadWindow = "window" in scope;
+  if (!hadWindow) {
+    Object.defineProperty(scope, "window", {
+      value: scope,
+      configurable: true,
+      writable: true,
+      enumerable: false,
+    });
+  }
+  scope.__ModuleLoader__ = createLoader(host);
+  return () => {
+    if (previous) scope.__ModuleLoader__ = previous;
+    else delete scope.__ModuleLoader__;
+    if (!hadWindow && "window" in scope) {
+      delete (scope as { window?: unknown }).window;
+    }
+  };
+}
+
+function createLoader(host: DshModuleLoaderHost): { load: (input: unknown) => void } {
+  return {
+    load(input: unknown) {
+      const parsed = z
+        .object({
+          id: z.string().min(1),
+          factory: z.custom<(require: (name: string) => unknown) => unknown>(
+            (value) => typeof value === "function",
+          ),
+        })
+        .safeParse(input);
+      if (!parsed.success) return;
+      try {
+        const exports = parsed.data.factory(host.resolve);
+        if (exports && typeof exports === "object") {
+          host.onModule(parsed.data.id, exports as DshClientExports);
+        }
+      } catch (error) {
+        host.onModule(parsed.data.id, {
+          apply: () => {
+            throw error;
+          },
+        });
+      }
+    },
+  };
+}
+
 export function withModuleLoader<T>(host: DshModuleLoaderHost, run: () => T): T {
   // The bundle calls `window.__ModuleLoader__`; under Node (tests, and any host
   // that is not a renderer) `window` does not exist, so the loader is installed

@@ -12,3 +12,4 @@ export * from "./nls";
 export * from "./dsh-client-runtime";
 export * from "./dsh-slots";
 export * from "./dsh-primitives";
+export * from "./dsh-client-modules";

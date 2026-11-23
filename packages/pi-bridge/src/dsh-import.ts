@@ -1192,7 +1192,7 @@ function clientShellModule(input: { slot: string; label: string; bundleSource: s
   createDshSessionsService,
   createDshSlotsService,
   createDshThemeService,
-  evaluateDshClient,
+  evaluateDshClientPersistent,
   summarizeDshTrace,
 } from "@wanderpilot/plugin-api";
 
@@ -1295,6 +1295,9 @@ export function mount(root, api) {
       try { created.unmount(); } catch {}
     }
     mounted.clear();
+    // The loader stayed installed so async chunks could resolve; it must not
+    // outlive the plugin.
+    try { uninstallLoader(); } catch {}
     slots.disposeAll();
     root.replaceChildren();
   };
@@ -1316,18 +1319,66 @@ export function mount(root, api) {
   })();
 
   const captured = {};
+  let uninstallLoader = () => {};
   try {
-    evaluateDshClient(
+    uninstallLoader = evaluateDshClientPersistent(
       BUNDLE,
       {
-        resolve: (name) => {
-          if (name === DSH_PRIMITIVES_MODULE) return createDshPrimitives();
-          if (name === "react" || name === "react-dom" || name === "react-dom/client") {
-            assertDshReact(react, LABEL);
-            return react;
-          }
-          throw new Error("unresolved module: " + name);
-        },
+        resolve: Object.assign(
+          (name) => {
+            if (name === DSH_PRIMITIVES_MODULE) return createDshPrimitives();
+            if (name === "react" || name === "react-dom" || name === "react-dom/client") {
+              assertDshReact(react, LABEL);
+              return react;
+            }
+            throw new Error("unresolved module: " + name);
+          },
+          {
+            /**
+             * Lazy chunk loading: require.async("./client.scene.js").
+             *
+             * dsh splits a plugin into sibling chunks and loads them on demand —
+             * the aquarium only needs its 2.4 MB scene when the user opens it.
+             * The chunk speaks the same loader protocol as the entry, so
+             * importing it is enough: it calls __ModuleLoader__.load itself and
+             * the loader above captures the result.
+             *
+             * Only same-directory relative paths are allowed. Allowing arbitrary
+             * specifiers would turn this into a way to import anything on disk.
+             */
+            async: async (name) => {
+              // Plain string checks, no regex. The value comes from third-party
+              // code, and only a same-directory .js chunk is legitimate.
+              // Traversal is impossible anyway: the URL resolves against this
+              // module and has to stay in its directory.
+              const sibling =
+                typeof name === "string" &&
+                name.startsWith("./") &&
+                !name.includes("..") &&
+                name.endsWith(".js");
+              if (!sibling) {
+                throw new Error("require.async only accepts a sibling chunk: " + name);
+              }
+              // Chunks live beside the entry in client/, while this module is
+              // bundled into build/. Resolving against import.meta.url therefore
+              // pointed at build/client.scene.js, which does not exist.
+              const url = new URL("../client/" + name.slice(2), import.meta.url);
+              url.search = "?chunk=" + encodeURIComponent(name);
+              // await import() resolves once the chunk has run, and the chunk
+              // registers itself through the loader. Both the entry and the
+              // chunk use the same plugin id, so the later registration is the
+              // chunk's — take a snapshot before and return whatever was added.
+              const before = new Set(Object.keys(captured));
+              before.forEach((_, index) => void index);
+              const snapshot = new Map(Object.entries(captured));
+              await import(url.href);
+              for (const [id, exports] of Object.entries(captured)) {
+                if (snapshot.get(id) !== exports) return exports;
+              }
+              return undefined;
+            },
+          },
+        ),
         onModule: (id, exports) => {
           captured[id] = exports;
         },
@@ -1453,14 +1504,14 @@ export async function stageDshPlugin(
     if (item.clientBundle && existsSync(item.clientBundle)) {
       await mkdir(join(dir, "client"), { recursive: true });
       await mkdir(join(dir, "ui"), { recursive: true });
-      await copyFile(item.clientBundle, join(dir, "client", "bundle.js"));
+      await copyBundleDirectory(item.clientBundle, join(dir, "client"));
       const slot = item.clientSlot ?? "overlay.persistent";
       await writeFile(
         join(dir, "ui", "mount.mjs"),
         clientShellModule({
           slot,
           label: item.packageName ?? item.name,
-          bundleSource: await readFile(join(dir, "client", "bundle.js"), "utf8"),
+          bundleSource: await readFile(join(dir, "client", basename(item.clientBundle)), "utf8"),
         }),
         "utf8",
       );
@@ -1486,14 +1537,19 @@ export async function stageDshPlugin(
     // subdirectory and the shell references it by relative path.
     await mkdir(join(dir, "client"), { recursive: true });
     await mkdir(join(dir, "ui"), { recursive: true });
-    await copyFile(bundlePath, join(dir, "client", "bundle.js"));
+    // The entry file is not the whole plugin: dsh bundles split into sibling
+    // chunks (dsh-tiny-aquarium carries a 2.4 MB client.scene.js) that are
+    // pulled in later with require.async("./client.scene.js"). Copying only the
+    // entry left those unresolvable, and the plugin died the first time the user
+    // clicked it.
+    await copyBundleDirectory(bundlePath, join(dir, "client"));
     const slot = item.clientSlot ?? "overlay.persistent";
     await writeFile(
       join(dir, "ui", "mount.mjs"),
       clientShellModule({
         slot,
         label: item.packageName ?? item.name,
-        bundleSource: await readFile(join(dir, "client", "bundle.js"), "utf8"),
+        bundleSource: await readFile(join(dir, "client", basename(item.clientBundle)), "utf8"),
       }),
       "utf8",
     );
@@ -1532,8 +1588,16 @@ export async function stageDshPlugin(
     } catch (error) {
       // Fail the import rather than ship a shell that cannot load: a plugin that
       // installs and then does nothing is worse than one that refuses.
+      // esbuild's message alone is "Build failed with 1 error"; the location
+      // lives in `errors[]`. Without it a generated-file syntax error is
+      // untraceable, which cost a full round trip the first time.
+      const detail =
+        (error as { errors?: Array<{ text?: string; location?: { line?: number; lineText?: string } }> })
+          .errors?.slice(0, 2)
+          .map((e) => `${e.location?.line ?? "?"}: ${e.text ?? ""} ${e.location?.lineText ?? ""}`.trim())
+          .join("; ") ?? "";
       throw new Error(
-        `dsh 插件外壳打包失败：${error instanceof Error ? error.message : String(error)}`,
+        `dsh 插件外壳打包失败：${error instanceof Error ? error.message : String(error)}${detail ? ` (${detail})` : ""}`,
       );
     }
   }
@@ -1554,14 +1618,16 @@ async function bundleShell(input: { dir: string; root: string }): Promise<void> 
   const entry = join(input.dir, "ui", "mount.mjs");
   const out = join(input.dir, "build", "mount.mjs");
   const apiSrc = join(input.root, "packages", "plugin-api", "src");
-  const { build } = await import("esbuild");
-  await build({
+  const esbuild = await import("esbuild");
+  await esbuild.build({
     entryPoints: [entry],
     outfile: out,
     bundle: true,
     format: "esm",
     platform: "browser",
-    logLevel: "silent",
+    // "error" prints a code frame with the offending line. "silent" only gives
+    // "Build failed with 1 error", which is useless for a generated file.
+    logLevel: "error",
     // The generated shell may import the runtime and the primitives shim; both
     // are workbench-owned source, so they go into the bundle. React is not
     // bundled: the renderer hands its own copy over through globalThis.
@@ -1573,6 +1639,25 @@ async function bundleShell(input: { dir: string; root: string }): Promise<void> 
     },
     external: ["react", "react-dom", "react-dom/client"],
   });
+}
+
+/**
+ * Copies a dsh client entry and every sibling chunk into `target`.
+ *
+ * The entry keeps its original basename so that relative `require.async("./x.js")`
+ * calls inside the bundle resolve against the same layout they were built with.
+ * Only `.js`/`.mjs` files are taken — the rest of a package directory is docs and
+ * assets the runtime never asks for.
+ */
+async function copyBundleDirectory(entry: string, target: string): Promise<void> {
+  const sourceDir = dirname(entry);
+  await mkdir(target, { recursive: true });
+  const entries = await readdir(sourceDir, { withFileTypes: true });
+  for (const entryFile of entries) {
+    if (!entryFile.isFile()) continue;
+    if (!/\.m?js$/i.test(entryFile.name)) continue;
+    await copyFile(join(sourceDir, entryFile.name), join(target, entryFile.name));
+  }
 }
 
 async function copyFiltered(source: string, target: string): Promise<void> {
