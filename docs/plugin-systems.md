@@ -276,7 +276,33 @@ window.__ModuleLoader__.load({
 2. **trace 不能在创建时快照。** 第一版在 `createDshContext` 返回时把 `used`
    复制了一份，于是报告永远显示「没有用到任何服务」——包括那些跑通的插件。
 
-### 4.9 slots 桥接（已实现）
+### 4.9 slots 桥接（改用官方 SlotCore）
+
+**2026-11-24 修正**：这一节原来描述的是我手写的槽位表（250 行）。读上游源码后换成
+官方 `@deepseek-ai/dsh-client-ui-slots` 的 `SlotCore`——**292 行、运行时零 import**
+（实测：`lib/index.js` 里 `import` 语句 0 条、`require` 调用 0 个；`cordis` 只出现在注释文字里）。
+
+换掉的真实理由不是「更干净」，是手写版少了四件事：
+
+| 能力 | 手写版 | 官方 `SlotCore` |
+| --- | --- | --- |
+| 按 `order` 排序 | 自己 sort | 注册即有序 |
+| 往未声明的 slot 注册 | 静默通过 | **抛错**并提示由父 entry 声明 |
+| 重复 id | 覆盖前一个 | **抛错** |
+| 版本号（供 React 订阅） | 无 | `getVersion()` 单调递增 |
+| children 级联清理 | 无 | dispose 递归塌陷 |
+
+声明语义是官方的一条硬规则：**declaring is claiming**——slot 必须先由父 entry 的
+`children` 表声明，才能往里注册。桥接层在构造时把白名单里的 slot 一次性声明在 `root`
+下，插件仍然只调 `ctx.slots.inject/register`，感知不到这层。
+
+同一轮还发现 dsh 自己的 **slot 目录**（`packages/extensions/cordis-client-runner/src/client/slot-catalog.ts`，
+122 个 slot，5 种 kind：44 single / 49 list / 21 keyed / 3 hoc / 5 chain）。
+导出成数据放在 `packages/plugin-api/src/dsh-slot-catalog.json`，桥接层按它推导 kind，
+不再手写猜测——把 `shell.overlay` 写成 `single` 曾导致第二个 ambient 插件注册被拒。
+
+原始用法（仍然有效）：
+
 
 dsh 的扩展点是 `ctx.slots`，用法实测如下（来自 dsh-tiny-aquarium）：
 
@@ -327,8 +353,23 @@ slot 时**不调用回调**，并记进 `unsupported()`，报告里能看到具�
 | `configForms` | 真实实现 | 带 revision 的持久化文档，不是表单渲染器 |
 | `sessions` | 真实实现（只读） | 形状按实测：`sessions.list.getSnapshot().ids` |
 | `on` | 真实实现（白名单） | 只有 `theme/change`、`locale/change`；未知名字接受但不触发 |
-| `sidebarRightTabs` | 真实实现 | 复用到 slots 同一个 store，避免两处注册表 |
+| `sidebarRightTabs` | 真实实现 | **独立台账**：它声明的是 tab 类型，不是 pane 内容（见下） |
 | 其余 | 惰性占位 | 没有包证明需要 |
+
+`sidebarRightTabs` 和 `slots` 不能共用一个表。`dsh-plan-note` 分两步：
+
+```js
+ctx.sidebarRightTabs.register({ id: "plan-note", kind: "plan-note", title })  // 声明 tab 类型
+ctx.slots.register({ name: "sidebar.right.pane.tab", key: "plan-note" }, Pane) // 挂 pane 内容
+```
+
+第一版把两者塞进同一个 keyed slot，第二行就被当成重复 key 拒掉了。类型是声明，
+内容是贡献，两份台账。
+
+`ctx.on(name, handler)` **必须把 payload 交给 handler**，而且形状由我们自己保证。
+宿主 `PluginRuntime.emit("theme", ...)` 发的是主题 id 字符串，而 dsh 插件读的是
+`payload.active.colorScheme`——直接透传会让插件在第一次主题切换时崩掉
+（就是 aquarium 的 `Cannot read properties of undefined (reading 'colorScheme')`）。
 
 **四个真实社区插件的最终结果**（真实 React，服务全部接通）：
 
@@ -350,6 +391,38 @@ slot 时**不调用回调**，并记进 `unsupported()`，报告里能看到具�
 另外加了一道 `assertDshReact`：宿主的 React 必须带 `Component`/`useState` 等。
 缺了的话 dsh 组件一 `extends` 就炸，报错指向 bundle 里的行号；在 seam 处检查能把
 它变成一句人话。
+
+### 4.11 端到端实测（第三轮）：水族箱的场景 chunk 真的加载了
+
+前两轮的「装上就能看到界面」只到挂件为止。点开浮层、场景要按需加载
+`require.async("./client.scene.js")` 那一步一直是坏的，而且**没有任何错误冒出来**——
+界面看起来正常，只是缸里没鱼。
+
+真实 Electron 里的结果（`scripts/check-dsh-aquarium.mjs`）：
+
+```
+imported: [ 'skill:market:dsh-tiny-aquarium' ]   skipped: []
+plugin:   { id: 'dsh.tiny-aquarium', status: 'active' }
+[dsh-chunk] dsh-plugin://dsh-tiny-aquarium/client.js ok
+[dsh-chunk] wander-plugin://dsh.tiny-aquarium/client/client.scene.js ok   ← 2.4 MB
+点开浮层后: buttons 1 → 4, canvases 0 → 1 (2527×1498)
+界面文案: tank / dimensions / stats 0 particles · foodStock 5 scoop / feed / lightOff
+点 feed 后: feed → feeding
+```
+
+这一轮修掉的四个真问题，都不在单测覆盖范围内：
+
+1. **模块系统换成官方的。** bundle 是 classic `<script>` 加载（不是 `import()`、不是
+   `new Function`）；chunk 的模块 id 是 `${ownerId}/${fileName}`；注册与物化分离。
+   旧的「比较前后快照取新增的那个」是猜的，取不到 `createScene`。
+2. **生成器里的反引号和 TS 语法。** `clientShellModule` 整个是模板串，注释里一个
+   反引号就把它截断；`Promise<void>` / `as unknown` 会原样写进 `.mjs`。
+   现在 `scripts/check-shell-generator.mjs` 挂在 `pnpm lint` 里，
+   **反向验证过**：把三种历史 bug 分别注回去，检查器都报红。
+3. **`mount` 必须同步返回 disposer。** 加载本质是异步的，所以 loader 同步装好，
+   入口加载并进 `prime` 那条 Promise 链——`async mount` 会让宿主拿着一个 Promise
+   当清理函数，永远不 await。
+4. **`ctx.on` 的 payload 形状。** 见 4.10。
 
 ### 4.11 端到端实测（第二轮）：两个真实插件
 

@@ -233,6 +233,33 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `todo.clear-done` ✅，`todo.clearDone` ❌。详见
   `plugins/builtin/plugin-dev/skills/plugin-development/SKILL.md`。
 
+#### dsh 插件（`dsh.client`）专属
+
+- **别猜协议，读上游源码**。`deepseek-harness` 是开源的，`packages/client/modules/src/client/system.ts`
+  定义了全部加载语义。我按插件用法反推了三处，全错：bundle 是 classic `<script>`
+  （不是 `import()`/`new Function`）、chunk 的 id 是 `${ownerId}/${fileName}`、
+  注册与物化是分开的（跑脚本只登记 factory）。
+- **`clientShellModule` 是一整个模板串**，里面写的是 `.mjs` 源码。三个坑都踩过：
+  1. **注释里一个反引号就截断整个模板**（踩了 5 次）。
+  2. `Promise<void>` / `as unknown as T` / `satisfies` 会原样写进 `.mjs`。
+  3. `\n` 在模板里是**真的换行**，会把生成的字符串字面量劈成两半；
+     要换行用 `String.fromCharCode(10)`。
+  `scripts/check-shell-generator.mjs` 挂在 `pnpm lint` 里守这三条，
+  **改完务必做反向验证**（把 bug 注回去看它报不报）。
+- **`mount` 必须同步返回 disposer**。宿主把返回值当清理函数，**不会 await**。
+  `async mount` 交出的是 Promise，清理永远不执行。要异步（比如取 bundle），
+  同步装好 loader，把加载并进已有的 Promise 链。
+- **`ctx.on(name, handler)` 的 payload 形状由我们保证**。宿主 `emit("theme", ...)`
+  发的是主题 id 字符串，dsh 插件读的是 `payload.active.colorScheme`。透传会让插件在
+  第一次主题切换时崩（`Cannot read properties of undefined`），而且堆栈指向 bundle 内部。
+- **`sidebarRightTabs` 和 `slots` 是两份台账**。前者声明 tab **类型**，后者挂 pane
+  **内容**；混在一起时第二行注册会被当成重复 key 拒掉（`dsh-plan-note` 就是这样）。
+- **槽位 kind 从官方目录推导，不要手写**。`dsh-slot-catalog.json` 来自上游
+  `slot-catalog.ts`（122 个 slot）。把 `shell.overlay` 写成 `single` 会让第二个
+  ambient 插件注册被拒。
+- **chunk 加载失败是静默的**。界面正常、只是内容空。每条 bundle 执行都打一行
+  `[dsh-chunk] <url> ok|FAILED`，没有这行日志就只能靠猜。
+
 ### 产物与文件
 
 - `referencedArtifacts()` 只做路径规范化，**不检查文件是否存在**。模型说“要不要我生成
