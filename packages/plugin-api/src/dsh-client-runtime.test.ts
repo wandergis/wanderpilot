@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyDshClient,
+  createDshConfigFormsService,
   createDshContext,
   createDshEffectService,
   createDshLocaleService,
@@ -218,6 +219,78 @@ describe("effect service", () => {
 describe("theme service", () => {
   it("reports the active appearance", () => {
     const service = createDshThemeService({ appearance: () => "dark", onChange: () => () => {} });
-    expect((service.getTheme as () => { colorScheme: string })().colorScheme).toBe("dark");
+    // Mirrors the real access path: getTheme().active.colorScheme.
+    const theme = (service.getTheme as () => { active: { colorScheme: string } })();
+    expect(theme.active.colorScheme).toBe("dark");
+  });
+});
+
+describe("configForms service", () => {
+  const makeStore = () => {
+    const data = new Map<string, { value: Record<string, unknown>; revision: number }>();
+    const service = createDshConfigFormsService({
+      read: (name) => data.get(name),
+      write: (name, value) => {
+        const revision = (data.get(name)?.revision ?? 0) + 1;
+        data.set(name, { value, revision });
+        return revision;
+      },
+    });
+    return { service, data };
+  };
+
+  it("reads an empty document before anything is written", () => {
+    const { service } = makeStore();
+    const store = (service.get as (n: string) => { getSnapshot: () => { value: object } })("demo");
+    expect(store.getSnapshot().value).toEqual({});
+  });
+
+  it("applies a set operation at a path", () => {
+    // Verbatim shape: mutate([{ op: "set", path: ["ledger"], value }])
+    const { service, data } = makeStore();
+    const store = (service.get as (n: string) => {
+      mutate: (ops: unknown, rev?: number) => boolean;
+      getSnapshot: () => { value: Record<string, unknown> };
+    })("demo");
+    expect(store.mutate([{ op: "set", path: ["ledger"], value: 42 }])).toBe(true);
+    expect(data.get("demo")?.value).toEqual({ ledger: 42 });
+  });
+
+  it("writes into a nested path", () => {
+    const { service, data } = makeStore();
+    const store = (service.get as (n: string) => { mutate: (o: unknown) => boolean })("demo");
+    store.mutate([{ op: "set", path: ["a", "b"], value: 1 }]);
+    expect(data.get("demo")?.value).toEqual({ a: { b: 1 } });
+  });
+
+  it("rejects a stale revision instead of clobbering", () => {
+    // Two writers must not silently overwrite each other; plugins branch on
+    // the boolean, so it has to be false rather than a throw.
+    const { service } = makeStore();
+    const store = (service.get as (n: string) => {
+      mutate: (o: unknown, rev?: number) => boolean;
+    })("demo");
+    store.mutate([{ op: "set", path: ["x"], value: 1 }]); // revision -> 1
+    expect(store.mutate([{ op: "set", path: ["x"], value: 2 }], 99)).toBe(false);
+    expect(store.mutate([{ op: "set", path: ["x"], value: 2 }], 1)).toBe(true);
+  });
+
+  it("notifies subscribers", () => {
+    const { service } = makeStore();
+    const store = (service.get as (n: string) => {
+      subscribe: (fn: () => void) => () => void;
+      mutate: (o: unknown) => boolean;
+    })("demo");
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.mutate([{ op: "set", path: ["x"], value: 1 }]);
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it("ignores an operation it does not understand", () => {
+    const { service, data } = makeStore();
+    const store = (service.get as (n: string) => { mutate: (o: unknown) => boolean })("demo");
+    store.mutate([{ op: "delete", path: ["x"] }]);
+    expect(data.get("demo")?.value).toEqual({});
   });
 });

@@ -29,6 +29,7 @@
  */
 
 import { z } from "zod";
+import { type DshSlotsService, createDshSlotsService } from "./dsh-slots";
 
 /**
  * The `ctx` members observed in the wild, with what each one is for.
@@ -42,6 +43,7 @@ export const DSH_CONTEXT_SERVICES = {
   effect: "注册副作用与清理函数",
   get: "按名字取服务实例（list / pendingInteractions 等）",
   provide: "向容器注册一个服务",
+  theme: "当前主题与配色",
   configForms: "设置页表单",
   modelDirectories: "模型目录",
   uiSession: "当前会话的 UI 状态",
@@ -195,16 +197,113 @@ export function createDshThemeService(input: {
   onChange: (listener: () => void) => () => void;
   tokens?: () => Record<string, string>;
 }): Record<string, unknown> {
+  // Shape taken from the plugin that consumes it:
+  //   theme.getTheme().active.colorScheme === "dark"
+  // `active` is the current theme; dsh also carries the available list beside
+  // it, which we surface as a single-entry array so `themes[0]` works.
+  const current = () => ({
+    colorScheme: input.appearance(),
+    appearance: input.appearance(),
+    tokens: input.tokens?.() ?? {},
+  });
   return {
-    getTheme: () => ({
-      colorScheme: input.appearance(),
-      appearance: input.appearance(),
-      tokens: input.tokens?.() ?? {},
-    }),
+    getTheme: () => ({ active: current(), themes: [current()] }),
     colorScheme: () => input.appearance(),
     get: () => input.tokens?.() ?? {},
     onChange: (listener: () => void) => input.onChange(listener),
     subscribe: (listener: () => void) => input.onChange(listener),
+  };
+}
+
+/**
+ * `ctx.configForms`: a named config store with read, subscribe and mutate.
+ *
+ * Shape taken from the plugin that uses it:
+ *
+ *     const store = ctx.configForms.get("tiny-aquarium");
+ *     store.getSnapshot().value.ledger          // read
+ *     store.subscribe(listener)                 // re-render on change
+ *     store.mutate([{ op: "set", path: ["ledger"], value }], revision)
+ *
+ * Not a form renderer — the name suggests forms, but what plugins actually use
+ * is a persisted JSON document with optimistic revision checks. Implementing
+ * that is enough for the settings pages these plugins ship themselves.
+ *
+ * `mutate` takes a revision so two writes cannot silently clobber each other.
+ * A stale revision is rejected the way dsh does, returning false rather than
+ * throwing, because plugins branch on the return value.
+ */
+export function createDshConfigFormsService(input: {
+  /** Read the persisted document for one form name. */
+  read: (name: string) => { value: Record<string, unknown>; revision?: number } | undefined;
+  /** Persist a new document; return the new revision. */
+  write: (name: string, value: Record<string, unknown>) => number | undefined;
+}): Record<string, unknown> {
+  const listeners = new Map<string, Set<() => void>>();
+
+  const notify = (name: string) => {
+    for (const listener of listeners.get(name) ?? []) listener();
+  };
+
+  const applyOp = (
+    document: Record<string, unknown>,
+    op: { op?: string; path?: unknown; value?: unknown },
+  ): Record<string, unknown> => {
+    if (op.op !== "set" || !Array.isArray(op.path) || op.path.length === 0) return document;
+    const path = op.path.map(String);
+    const copy = structuredClone(document);
+    let cursor: Record<string, unknown> = copy;
+    for (const step of path.slice(0, -1)) {
+      const next = cursor[step];
+      if (!next || typeof next !== "object") cursor[step] = {};
+      cursor = cursor[step] as Record<string, unknown>;
+    }
+    cursor[path[path.length - 1]!] = op.value;
+    return copy;
+  };
+
+  return {
+    get: (name: string) => {
+      const snapshot = () => {
+        const stored = input.read(name);
+        return {
+          value: stored?.value ?? {},
+          revision: stored?.revision,
+          writable: true,
+        };
+      };
+      return {
+        getSnapshot: snapshot,
+        subscribe: (listener: () => void) => {
+          const set = listeners.get(name) ?? new Set();
+          set.add(listener);
+          listeners.set(name, set);
+          return () => {
+            set.delete(listener);
+          };
+        },
+        mutate: (ops: unknown, revision?: number) => {
+          const current = input.read(name);
+          // A caller that passes a revision is asking for optimistic locking;
+          // one that does not is content with last-write-wins.
+          if (typeof revision === "number" && current?.revision !== undefined && revision !== current.revision) {
+            return false;
+          }
+          let document = current?.value ?? {};
+          for (const op of Array.isArray(ops) ? ops : []) {
+            document = applyOp(document, op as { op?: string; path?: unknown; value?: unknown });
+          }
+          input.write(name, document);
+          notify(name);
+          return true;
+        },
+        set: (value: Record<string, unknown>) => {
+          input.write(name, value);
+          notify(name);
+          return true;
+        },
+      };
+    },
   };
 }
 
@@ -347,4 +446,88 @@ export function summarizeDshTrace(trace: DshContextTrace): string {
     return real.length === 0 ? "没有用到 ctx" : `用到的服务都有实现：${real.join("、")}`;
   }
   return `有 ${trace.stubbed.length} 处落到了空实现：${trace.stubbed.slice(0, 6).join("、")}`;
+}
+/** Everything a host needs to run one dsh client plugin. */
+export interface DshClientMount {
+  /** The `ctx` handed to `apply`. */
+  ctx: Record<string, unknown>;
+  /** Slots the plugin registered, and which of ours they landed in. */
+  slots: DshSlotsService;
+  /** Call on unmount: runs every `ctx.effect` cleanup and empties the slots. */
+  dispose: () => void;
+  /** What the plugin reached for but did not get. */
+  trace: DshContextTrace;
+  /** Result of `apply(ctx)`. */
+  result: { ok: boolean; error?: string };
+}
+
+/**
+ * Assembles a complete dsh runtime: locale, effect, theme, slots, then `apply`.
+ *
+ * This exists so no call site has to remember the wiring order — `slots` has to
+ * be built before `ctx` (the plugin registers into it during `apply`), and
+ * `dispose` has to cover both the effect cleanups and the slot entries, which
+ * are two separate lists.
+ */
+export async function mountDshClient(input: {
+  source: string;
+  label: string;
+  locale: () => string;
+  onLocaleChange: (listener: () => void) => () => void;
+  appearance: () => "light" | "dark";
+  onThemeChange: (listener: () => void) => () => void;
+  dictionary?: (locale: string) => Record<string, string> | undefined;
+  onSlotsChanged?: () => void;
+  /** Backing store for `ctx.configForms`; omit to leave it inert. */
+  config?: {
+    read: (name: string) => { value: Record<string, unknown>; revision?: number } | undefined;
+    write: (name: string, value: Record<string, unknown>) => number | undefined;
+  };
+  /** Extra modules the bundle may `require`, e.g. react. */
+  resolve: (name: string) => unknown;
+}): Promise<DshClientMount> {
+  const slots = createDshSlotsService({ onChange: input.onSlotsChanged });
+  const effects = createDshEffectService();
+
+  const captured: Record<string, unknown> = {};
+  evaluateDshClient(
+    input.source,
+    {
+      resolve: input.resolve,
+      onModule: (id, exports) => {
+        captured[id] = exports;
+      },
+    },
+    input.label,
+  );
+
+  const exports = Object.values(captured)[0] as DshClientExports | undefined;
+  const { ctx, trace } = createDshContext({
+    services: {
+      locale: createDshLocaleService({
+        locale: input.locale,
+        onChange: input.onLocaleChange,
+        dictionary: input.dictionary,
+      }),
+      effect: effects.effect,
+      theme: createDshThemeService({
+        appearance: input.appearance,
+        onChange: input.onThemeChange,
+      }),
+      slots,
+      ...(input.config ? { configForms: createDshConfigFormsService(input.config) } : {}),
+    },
+  });
+
+  const result = await applyDshClient(exports ?? {}, ctx);
+  return {
+    ctx,
+    slots,
+    trace,
+    result,
+    dispose: () => {
+      effects.disposeAll();
+      slots.disposeAll();
+    },
+  };
 }

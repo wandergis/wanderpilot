@@ -10,3 +10,4 @@ export * from "./version";
 export * from "./glob";
 export * from "./nls";
 export * from "./dsh-client-runtime";
+export * from "./dsh-slots";

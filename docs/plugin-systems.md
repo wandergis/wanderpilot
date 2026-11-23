@@ -276,19 +276,72 @@ window.__ModuleLoader__.load({
 2. **trace 不能在创建时快照。** 第一版在 `createDshContext` 返回时把 `used`
    复制了一份，于是报告永远显示「没有用到任何服务」——包括那些跑通的插件。
 
-### 4.9 还差什么才能「装上就能用」
+### 4.9 slots 桥接（已实现）
+
+dsh 的扩展点是 `ctx.slots`，用法实测如下（来自 dsh-tiny-aquarium）：
+
+```js
+ctx.effect(() => ctx.slots.inject("sidebar.panellist", () =>
+  ctx.slots.register(
+    { name: "sidebar.panellist", id, order: 40, label: () => t("title") },
+    Component,          // ← React 组件
+  )));
+```
+
+关键点：**`register` 的第二个参数是 React 组件**。我们的插件 UI 本来就跑在渲染进程里、
+React 可用，所以 dsh 组件可以直接渲染，不用重写——这是整件事便宜的原因。
+
+映射表（`DSH_SLOT_MAP`）是有意做窄的白名单：
+
+| dsh slot | 落到我们的 | 说明 |
+| --- | --- | --- |
+| `shell.overlay` | `overlay` | 整窗装饰、浮动小部件 |
+| `sidebar.panellist` | `sidebar.primary` | 侧栏列表项 |
+| `composer.actions` | `composer.actions` | 同名 |
+| `statusbar.left` / `.right` | 同名 | |
+| `shell.sidebar` | `right.panel` | 右侧检查器 |
+
+**拒绝的 slot 会明说**：`main`、`settings.section`、`chat.composer` 没有等价位置。
+把它们塞进别的地方会得到「能点到但是错的」界面，比诚实拒绝更糟。所以遇到未知
+slot 时**不调用回调**，并记进 `unsupported()`，报告里能看到具体名字。
+
+实测（真实包）：
+
+    dsh-tiny-aquarium  apply ✔   2 处界面已挂载；无法挂载：main
+                                shell.overlay     => overlay        (order -100)
+                                sidebar.panellist => sidebar.primary (order 40)
+    dsh-session-bell   apply ✔   无法挂载：settings.section
+
+`inject` 的语义要注意：在 dsh 里它是「等这个 slot 就绪」的生命周期承诺，在我们这里
+所有支持的 slot 都已存在，所以回调**立即执行**——但它返回的 disposer 仍然要
+精确撤销这次回调注册的那几条，不能误删邻居的（同一 slot 会被多个插件共用）。
+
+### 4.10 服务清单（本轮结束时的实际状态）
+
+| 服务 | 状态 | 依据 |
+| --- | --- | --- |
+| `locale` | 真实实现 | 三个包全部用到 |
+| `effect` | 真实实现 | 三个包全部用到 |
+| `theme` | 真实实现（只读） | 形状按实测：`getTheme().active.colorScheme` |
+| `slots` | 真实实现 | tiny-aquarium 用它挂了 2 处 |
+| `configForms` | 真实实现 | tiny-aquarium 的设置页；是带 revision 的持久化文档，不是表单渲染器 |
+| `sessions` | 未实现 | 用到 `sessions.list.getSnapshot().ids`；我们有会话系统，但需要接真实数据源 |
+| 其余 | 惰性占位 | 没有包证明需要 |
+
+tiny-aquarium 的缺失项从 11 处降到 **5 处**，剩下全是 `sessions`。
+
+### 4.11 还差什么才能「装上就能用」
 
 按工作量从小到大：
 
-1. **`slots` 桥接**。dsh 用 `ctx.slots.inject(slot, cb)` + `slots.register(...)`；
-   我们是 manifest 静态声明。桥接点可以是：把 dsh 的 slot 名映射到我们最接近的
-   固定 slot，运行时注册的内容作为动态面板挂上去。**这是让 `dsh-session-bell`
-   这类包真正可见的关键一步。**
-2. **`configForms`**。设置表单。我们有插件的设置渲染，但没有「由插件声明表单
-   结构」的通用机制。
-3. **`@deepseek-ai/dsh-client-ui-primitives` 的替代**。这个库是 Cordis-free 的，
-   理论上可以直接打进运行时；代价是 464 KB 和一套我们无法控制的视觉。更稳的做法
-   是提供同名导出、用我们的组件实现，让 `require` 解析到 shim。
+1. **`sessions`**。tiny-aquarium 读完会话列表画「养鱼进度」。我们有会话系统，
+   缺的只是把它包成 `sessions.list.getSnapshot()/subscribe` 的形状。
+2. **`@deepseek-ai/dsh-client-ui-primitives` 的替代**。那个库 Cordis-free，理论上
+   可以直接打进运行时；代价是 464 KB 和一套我们控制不了的视觉。更稳的做法是提供
+   同名导出、用我们的组件实现，让 `require` 解析到 shim。
+3. **真正把组件渲染出来**。目前 `slots.register` 收到组件、记下它、算好了映射，
+   但还没有一个宿主渲染器把它挂进真实 DOM。这是最后一段路：在 `Slot.tsx` 里读
+   `dshSlots.list()`，按 `target` 分组渲染。
 4. **`inject` 的顺序保证**。dsh 的 `inject: ["locale","slots"]` 表示「这些服务
    就绪后再 apply」。我们是同步给齐的，暂时不需要，但服务变多后需要。
 
