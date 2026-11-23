@@ -1915,7 +1915,10 @@ export class WorkbenchCore {
           // Merged in one pass above; keep the item visible for refresh.
           continue;
         }
-        if (item.kind === "plugin") {
+        // A client plugin is staged too: its bundle goes in unchanged and a
+        // generated shell hosts it. Only plugins with nothing to copy at all
+        // (no skills, no themes, no bundle) are left to the porting assistant.
+        if (item.kind === "plugin" && !item.clientBundle) {
           result.skipped.push({ id: item.id, reason: "没有可自动导入的数据资产，请用移植助手" });
           continue;
         }
@@ -1926,7 +1929,14 @@ export class WorkbenchCore {
           continue;
         }
         try {
-          const staged = await stageDshPlugin(item, stagingRoot);
+          const staged = await stageDshPlugin(item, stagingRoot, {
+            // The generated shell imports @wanderpilot/plugin-api, which is a
+            // workspace package and only resolvable from the repository root.
+            // A packaged build has no sources on disk, so bundling is skipped
+            // there and the failure surfaces as an import error instead of a
+            // silent no-op.
+            root: process.cwd(),
+          });
           if (existing) await this.host.uninstall(existing.id);
           const snapshot = await this.host.installFromPath(staged.dir);
           result.imported.push(item.id);

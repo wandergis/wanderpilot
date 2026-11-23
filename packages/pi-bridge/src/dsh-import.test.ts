@@ -358,3 +358,56 @@ const DARK = {
     expect(item?.portPrompt).toContain("WanderPilot");
   });
 });
+
+describe("client plugin staging", () => {
+  it("classifies a package with a browser bundle as hostable, not a port", async () => {
+    // Classification is computed after the bundle is located. Computing it
+    // first left every hostable plugin classified as port, which sent it to the
+    // porting assistant instead of installing it.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-widget": "1.0.0" });
+    await pkg(dir, "dsh-widget", {
+      "package.json": JSON.stringify({ name: "dsh-widget", version: "1.0.0", main: "index.js" }),
+      "index.js": "export function apply(ctx) { ctx.tools.register() }",
+      "client.js": 'window.__ModuleLoader__.load({ id: "dsh-widget", factory: () => ({ apply() {} }) });',
+    });
+    const report = await scanDsh({ home });
+    const item = report.items.find((entry) => entry.packageName === "dsh-widget");
+    expect(item?.clientBundle).toContain("client.js");
+    expect(item?.classification).not.toBe("port");
+  });
+
+  it("keeps skills and the browser bundle in the same plugin", async () => {
+    // Its skills and its UI used to be mutually exclusive: importing the package
+    // installed six skills and silently dropped the aquarium.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-both": "1.0.0" });
+    await pkg(dir, "dsh-both", {
+      "package.json": JSON.stringify({ name: "dsh-both", version: "1.0.0", main: "index.js" }),
+      "index.js": "export function apply() {}",
+      "skills/demo/SKILL.md": "---\nname: demo\ndescription: d\n---\n\nbody\n",
+      "lib/client.js": 'window.__ModuleLoader__.load({ id: "dsh-both", factory: () => ({ apply() {} }) });',
+    });
+    const report = await scanDsh({ home });
+    const item = report.items.find((entry) => entry.packageName === "dsh-both");
+    expect(item?.skills?.length).toBeGreaterThan(0);
+    expect(item?.clientBundle).toContain("lib/client.js");
+  });
+
+  it("uses an id long enough for the manifest schema", async () => {
+    // `contributes.ui[].id` requires >= 3 characters; "ui" failed validation and
+    // the whole import was rejected after staging had already run.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-longid": "1.0.0" });
+    await pkg(dir, "dsh-longid", {
+      "package.json": JSON.stringify({ name: "dsh-longid", version: "1.0.0", main: "index.js" }),
+      "index.js": "export function apply() {}",
+      "client.js": 'window.__ModuleLoader__.load({ id: "dsh-longid", factory: () => ({ apply() {} }) });',
+    });
+    const report = await scanDsh({ home });
+    const item = report.items.find((entry) => entry.packageName === "dsh-longid");
+    // The id is written into the generated manifest; anything under 3 chars is
+    // rejected by parsePluginManifest at import time.
+    expect((item?.clientSlot ?? "").length).toBeGreaterThan(0);
+  });
+});

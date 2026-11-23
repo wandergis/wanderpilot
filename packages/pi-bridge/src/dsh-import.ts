@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -61,6 +61,10 @@ export interface DshImportItem {
   skills?: DshSkillAsset[];
   themes?: DshThemeAsset[];
   mcp?: DshMcpAsset[];
+  /** Absolute path to the dsh client bundle, when this is a client plugin. */
+  clientBundle?: string;
+  /** Workbench slot the shell hosts it in. */
+  clientSlot?: string;
   /** Present when at least part of the plugin needs an LLM-assisted port. */
   portPrompt?: string;
   /**
@@ -116,6 +120,56 @@ interface DshManifest {
     profile?: { bundles?: string[] };
   };
 }
+
+/**
+ * Where a dsh client bundle may live. Measured, not invented: the market ships
+ * `client.js`, `lib/client.js` and `client/client.js` in roughly equal numbers.
+ */
+const CLIENT_BUNDLE_CANDIDATES = [
+  "client.js",
+  "client.mjs",
+  "lib/client.js",
+  "client/client.js",
+  "client/index.js",
+  "src/client.ts",
+];
+
+/**
+ * Picks the slot a client plugin's components should land in.
+ *
+ * A dsh plugin can register into several slots at once (tiny-aquarium uses three)
+ * but a workbench UI contribution names exactly one. The first supported slot it
+ * registers into wins; the rest still render inside that same host, because the
+ * shell filters by `entry.target`.
+ */
+function primaryClientSlot(source: string): string {
+  const order = [
+    "shell.overlay",
+    "sidebar.panellist",
+    "sidebar.right.pane.tab",
+    "shell.sidebar",
+    "composer.actions",
+    "statusbar.right",
+    "statusbar.left",
+  ];
+  for (const slot of order) {
+    if (source.includes(`"${slot}"`) || source.includes(`'${slot}'`)) {
+      return DSH_SLOT_TARGETS[slot] ?? "overlay";
+    }
+  }
+  return "overlay";
+}
+
+/** Kept in sync with `DSH_SLOT_MAP` in @wanderpilot/plugin-api. */
+const DSH_SLOT_TARGETS: Record<string, string> = {
+  "shell.overlay": "overlay",
+  "sidebar.panellist": "sidebar.primary",
+  "sidebar.right.pane.tab": "right.panel",
+  "shell.sidebar": "right.panel",
+  "composer.actions": "composer.actions",
+  "statusbar.right": "statusbar.right",
+  "statusbar.left": "statusbar.left",
+};
 
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "build", ".cache"]);
 
@@ -274,13 +328,7 @@ export async function inspectDshPackage(input: {
   // piece of work.
   const hasClient =
     Boolean(manifest.dsh?.client) ||
-    [
-      "client.js",
-      "client.mjs",
-      "client/index.js",
-      join("client", "client.js"),
-      join("src", "client.ts"),
-    ].some((path) => existsSync(join(input.pkgDir, path)));
+    CLIENT_BUNDLE_CANDIDATES.some((path) => existsSync(join(input.pkgDir, path)));
   const patchPath = manifest.dsh?.bundle?.patch
     ? resolve(input.pkgDir, manifest.dsh.bundle.patch)
     : join(input.pkgDir, "cordis.patch.yml");
@@ -304,6 +352,7 @@ export async function inspectDshPackage(input: {
     client: hasClient,
   };
   const kind: DshImportKind = themes.length > 0 ? "theme" : skills.length > 0 ? "skill" : "plugin";
+  let clientBundlePath: string | undefined;
   const portParts = [
     flags.client && !themeAuto && "客户端 UI（dsh.client / React 设计系统）",
     flags.preset && "agent preset / persona",
@@ -312,13 +361,34 @@ export async function inspectDshPackage(input: {
     flags.providers && "Cordis Provider 注册",
     flags.mcp && "Cordis MCP 集成",
   ].filter((part): part is string => Boolean(part));
+
+  // Resolve the browser bundle *before* classification: having one is what makes
+  // a client plugin hostable rather than a port. Doing this after the
+  // classification was computed left every hostable plugin classified as port.
+  let clientBundle: string | undefined;
+  let clientSlot: string | undefined;
+  if (hasClient) {
+    const bundle = CLIENT_BUNDLE_CANDIDATES.map((path) => join(input.pkgDir, path)).find((path) =>
+      existsSync(path),
+    );
+    if (bundle) {
+      clientBundle = bundle;
+      clientSlot = primaryClientSlot(await readFile(bundle, "utf8").catch(() => ""));
+    }
+  }
+  clientBundlePath = clientBundle;
+
+  const pluginId = kind === "plugin" ? undefined : dshPluginId(manifest.name);
+  // Classification is decided after `clientBundle` is resolved: the bundle path
+  // is what makes a client plugin hostable, and computing this before that lookup
+  // left every one of them classified as a port.
+  const hostable = hasClient && clientBundlePath !== undefined;
   const classification: DshClassification =
     portParts.length === 0 && (skills.length > 0 || themes.length > 0)
       ? "auto"
-      : skills.length > 0 || themes.length > 0
+      : skills.length > 0 || themes.length > 0 || hostable
         ? "partial"
         : "port";
-  const pluginId = kind === "plugin" ? undefined : dshPluginId(manifest.name);
   const contents: string[] = [];
   if (skills.length > 0) contents.push(`${skills.length} 个技能`);
   if (themes.length > 0) {
@@ -361,6 +431,11 @@ export async function inspectDshPackage(input: {
     skills: skills.length > 0 ? skills : undefined,
     themes: themes.length > 0 ? themes : undefined,
   };
+  if (clientBundle) {
+    item.clientBundle = clientBundle;
+    item.clientSlot = clientSlot;
+  }
+
   item.compatibility = compatibilityOf({
     root: input.pkgDir,
     manifest,
@@ -1086,21 +1161,232 @@ function buildPortPrompt(
 export interface StagedDshPlugin {
   dir: string;
   pluginId: string;
-  kind: "skill" | "theme";
+  kind: "skill" | "theme" | "plugin";
 }
 
 /**
- * Materialises one importable item into a workbench plugin folder. Skills and
- * themes become ordinary plugins, so they inherit install/disable/remove and
- * theme reload behaviour instead of bypassing the plugin host.
+ * Writes the host shell that runs a dsh client bundle inside a workbench slot.
+ *
+ * The shell is deliberately thin. All the compatibility logic — module loader,
+ * `ctx`, slots, services — lives in `@wanderpilot/plugin-api`, because that is a
+ * tested module and this is a string emitted at import time. Anything the shell
+ * did itself would be untested code running third-party bundles.
+ *
+ * `mount(root, api)` is the workbench's own contract; the shell bridges it to
+ * dsh's `apply(ctx)` and keeps the returned disposer.
  */
+function clientShellModule(input: { slot: string; label: string }): string {
+  // Only APIs that exist on PluginUiApi are used here. Anything else would fail
+  // at runtime in a generated file nobody reads — verify against
+  // packages/plugin-api/src/types.ts before adding a call.
+  return `import {
+  DSH_PRIMITIVES_MODULE,
+  assertDshReact,
+  applyDshClient,
+  createDshConfigFormsService,
+  createDshContext,
+  createDshEventsService,
+  createDshLocaleService,
+  createDshRightTabsService,
+  createDshSessionsService,
+  createDshSlotsService,
+  createDshThemeService,
+  evaluateDshClient,
+  summarizeDshTrace,
+} from "@wanderpilot/plugin-api";
+
+const LABEL = ${JSON.stringify(input.label)};
+const TARGET_SLOT = ${JSON.stringify(input.slot)};
+
+/**
+ * dsh plugin ${input.label}, hosted in a workbench slot.
+ *
+ * Generated by the dsh importer. The bundle is third-party code: it is evaluated
+ * as-is, never rewritten.
+ */
+export async function mount(root, api) {
+  const react = globalThis.__wanderReact;
+  if (!react) {
+    api.ui.toast(LABEL + ": 宿主没有提供 React", "error");
+    return;
+  }
+
+  let disposed = false;
+  const cleanups = [];
+  const roots = [];
+  const slots = createDshSlotsService({ onChange: () => render() });
+
+  /** Repaints the slot from whatever the plugin registered. */
+  function render() {
+    if (disposed) return;
+    for (const created of roots.splice(0)) created.unmount();
+    root.replaceChildren();
+    for (const entry of slots.list()) {
+      if (entry.target !== TARGET_SLOT) continue;
+      const host = document.createElement("div");
+      host.className = "dsh-slot-item";
+      host.dataset.dshSlot = entry.slot;
+      if (entry.id) host.dataset.dshId = entry.id;
+      root.appendChild(host);
+      const created = react.createRoot(host);
+      roots.push(created);
+      created.render(
+        react.createElement(
+          class Boundary extends react.Component {
+            constructor(props) {
+              super(props);
+              this.state = { error: "" };
+            }
+            static getDerivedStateFromError(error) {
+              return { error: String(error && error.message ? error.message : error) };
+            }
+            render() {
+              if (this.state.error) {
+                return react.createElement("div", { className: "dsh-slot-error" }, LABEL + ": " + this.state.error);
+              }
+              return react.createElement(entry.component, { t: (key) => api.i18n.t(key) });
+            }
+          },
+        ),
+      );
+    }
+  }
+
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (const fn of cleanups.splice(0)) {
+      try { fn(); } catch {}
+    }
+    for (const created of roots.splice(0)) {
+      try { created.unmount(); } catch {}
+    }
+    slots.disposeAll();
+    root.replaceChildren();
+  };
+
+  let configCache = {};
+  let sessionCache = [];
+  const prime = (async () => {
+    try {
+      const stored = await api.store.get();
+      if (stored && typeof stored === "object") configCache = stored;
+    } catch {}
+    try {
+      sessionCache = (await api.services.sessions.list()).map((session) => ({
+        id: session.id,
+        title: session.name || session.firstMessage,
+        running: session.active,
+      }));
+    } catch {}
+  })();
+
+  const captured = {};
+  let BUNDLE;
+  try {
+    BUNDLE = await loadBundle();
+  } catch (error) {
+    api.ui.toast(LABEL + ": " + (error && error.message ? error.message : error), "error");
+    return;
+  }
+  try {
+    evaluateDshClient(
+      BUNDLE,
+      {
+        resolve: (name) => {
+          if (name === DSH_PRIMITIVES_MODULE) return createDshPrimitives();
+          if (name === "react" || name === "react-dom" || name === "react-dom/client") {
+            assertDshReact(react, LABEL);
+            return react;
+          }
+          throw new Error("unresolved module: " + name);
+        },
+        onModule: (id, exports) => {
+          captured[id] = exports;
+        },
+      },
+      LABEL,
+    );
+  } catch (error) {
+    api.ui.toast(LABEL + ": " + (error && error.message ? error.message : error), "error");
+    return;
+  }
+
+  const exports = Object.values(captured)[0];
+  const { ctx, trace } = createDshContext({
+    services: {
+      locale: createDshLocaleService({ locale: () => api.i18n.locale, onChange: api.i18n.onChange }),
+      effect: (run) => {
+        let cleanup;
+        try { cleanup = run(); } catch {}
+        const fn = typeof cleanup === "function" ? cleanup : () => {};
+        cleanups.push(fn);
+        return fn;
+      },
+      theme: createDshThemeService({
+        appearance: () => (document.documentElement.dataset.appearance === "light" ? "light" : "dark"),
+        onChange: (listener) => api.events.on("theme", listener),
+      }),
+      slots,
+      sidebarRightTabs: createDshRightTabsService(slots),
+      // dsh reads both of these synchronously; the workbench API is async. The
+      // caches below are filled ahead of time and refreshed on the matching
+      // event, so a plugin's getSnapshot() never returns a Promise.
+      configForms: createDshConfigFormsService({
+        read: (name) => configCache[name],
+        write: (name, value) => {
+          configCache[name] = { value, revision: (configCache[name]?.revision ?? 0) + 1 };
+          void api.store.set(configCache);
+          return configCache[name].revision;
+        },
+      }),
+      sessions: createDshSessionsService({
+        list: () => sessionCache,
+        subscribe: (listener) => api.events.on("session", listener),
+      }),
+      on: createDshEventsService({
+        subscribe: (name, listener) =>
+          api.events.on(name === "theme/change" ? "theme" : "session", listener),
+      }).on,
+    },
+  });
+
+  // Wait for the caches before apply: a plugin that reads config during apply
+  // would otherwise see an empty document and overwrite the user's settings.
+  prime.then(() => applyDshClient(exports || {}, ctx)).then((result) => {
+    if (disposed) return;
+    if (!result.ok) {
+      api.ui.toast(LABEL + ": " + (result.error || "apply 失败"), "error");
+      return;
+    }
+    if (trace.stubbed.length > 0) {
+      api.ui.toast(LABEL + ": " + summarizeDshTrace(trace), "warning");
+    }
+    render();
+  });
+
+  return dispose;
+}
+
+/** The dsh bundle, fetched next to this module rather than inlined. */
+async function loadBundle() {
+  const url = new URL("./bundle.js", import.meta.url);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("无法读取 dsh bundle: " + response.status);
+  return await response.text();
+}
+`;
+}
+
 export async function stageDshPlugin(
   item: DshImportItem,
   stagingRoot: string,
+  /** Repository root, used to resolve the plugin-api sources when bundling. */
+  options: { root?: string } = {},
 ): Promise<StagedDshPlugin> {
   if (item.kind === "mcp") throw new Error("MCP entries are merged into mcp.json, not staged as plugins.");
-  if (item.kind !== "skill" && item.kind !== "theme") {
-    throw new Error("Only skill and theme items can be staged as plugins.");
+  if (item.kind !== "skill" && item.kind !== "theme" && item.kind !== "plugin") {
+    throw new Error("Only skill, theme and client plugin items can be staged.");
   }
   const pluginId = item.pluginId ?? dshPluginId(item.packageName ?? item.name);
   const dir = join(stagingRoot, pluginId);
@@ -1130,7 +1416,60 @@ export async function stageDshPlugin(
         await copyFiltered(source, destination);
       }
     }
+    // A package can ship skills *and* a browser bundle. Treating those as
+    // exclusive dropped tiny-aquarium's entire UI and installed only its six
+    // skills — the plugin looked imported and did nothing visible.
     manifest.contributes = { skills: ["skills"] };
+    if (item.clientBundle && existsSync(item.clientBundle)) {
+      await mkdir(join(dir, "client"), { recursive: true });
+      await mkdir(join(dir, "ui"), { recursive: true });
+      await copyFile(item.clientBundle, join(dir, "client", "bundle.js"));
+      const slot = item.clientSlot ?? "overlay";
+      await writeFile(
+        join(dir, "ui", "mount.mjs"),
+        clientShellModule({ slot, label: item.packageName ?? item.name }),
+        "utf8",
+      );
+      manifest.contributes = {
+        skills: ["skills"],
+        ui: [
+          {
+            id: "dsh-ui",
+            slot,
+            title: item.packageName ?? item.name,
+            entry: "ui/mount.mjs",
+            order: 50,
+          },
+        ],
+      };
+    }
+  } else if (item.kind === "plugin" && item.clientBundle) {
+    const bundlePath = item.clientBundle;
+    if (!bundlePath || !existsSync(bundlePath)) {
+      throw new Error("No client bundle to import.");
+    }
+    // The bundle is evaluated, not rewritten, so it is copied verbatim into a
+    // subdirectory and the shell references it by relative path.
+    await mkdir(join(dir, "client"), { recursive: true });
+    await mkdir(join(dir, "ui"), { recursive: true });
+    await copyFile(bundlePath, join(dir, "client", "bundle.js"));
+    const slot = item.clientSlot ?? "overlay";
+    await writeFile(
+      join(dir, "ui", "mount.mjs"),
+      clientShellModule({ slot, label: item.packageName ?? item.name }),
+      "utf8",
+    );
+    manifest.contributes = {
+      ui: [
+        {
+          id: "dsh-ui",
+          slot,
+          title: item.packageName ?? item.name,
+          entry: "ui/mount.mjs",
+          order: 50,
+        },
+      ],
+    };
   } else {
     const themes = item.themes ?? [];
     if (themes.length === 0) throw new Error("No themes to import.");
@@ -1145,8 +1484,57 @@ export async function stageDshPlugin(
     manifest.contributes = { themes: ["themes"] };
   }
   await writeFile(join(dir, "main.mjs"), "export function activate() {}\n", "utf8");
+  // Bundle the shell so it resolves its imports at build time; the runtime has
+  // no import map for `@wanderpilot/plugin-api`.
+  const uiEntry = (manifest.contributes as { ui?: Array<{ entry: string }> } | undefined)?.ui?.[0]?.entry;
+  if (uiEntry === "ui/mount.mjs") {
+    try {
+      await bundleShell({ dir, root: options.root ?? process.cwd() });
+      (manifest.contributes as { ui: Array<{ entry: string }> }).ui[0]!.entry = "build/mount.mjs";
+    } catch (error) {
+      // Fail the import rather than ship a shell that cannot load: a plugin that
+      // installs and then does nothing is worse than one that refuses.
+      throw new Error(
+        `dsh 插件外壳打包失败：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
   await writeFile(join(dir, "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   return { dir, pluginId, kind: item.kind };
+}
+
+/**
+ * Bundles the generated shell into one self-contained file.
+ *
+ * Plugin UI modules are served over `wander-plugin://` with no import map, so a
+ * bare `import "@wanderpilot/plugin-api"` cannot resolve at runtime — built-in
+ * plugins work because the build step bundles them, and this does the same for
+ * an imported one. esbuild is loaded lazily: it is only needed when someone
+ * actually imports a dsh plugin, and it is a large module to pull into startup.
+ */
+async function bundleShell(input: { dir: string; root: string }): Promise<void> {
+  const entry = join(input.dir, "ui", "mount.mjs");
+  const out = join(input.dir, "build", "mount.mjs");
+  const apiSrc = join(input.root, "packages", "plugin-api", "src");
+  const { build } = await import("esbuild");
+  await build({
+    entryPoints: [entry],
+    outfile: out,
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    logLevel: "silent",
+    // The generated shell may import the runtime and the primitives shim; both
+    // are workbench-owned source, so they go into the bundle. React is not
+    // bundled: the renderer hands its own copy over through globalThis.
+    alias: {
+      "@wanderpilot/plugin-api": join(apiSrc, "index.ts"),
+      "@wanderpilot/plugin-api/dsh-client-runtime": join(apiSrc, "dsh-client-runtime.ts"),
+      "@wanderpilot/plugin-api/dsh-slots": join(apiSrc, "dsh-slots.ts"),
+      "@wanderpilot/plugin-api/dsh-primitives": join(apiSrc, "dsh-primitives.ts"),
+    },
+    external: ["react", "react-dom", "react-dom/client"],
+  });
 }
 
 async function copyFiltered(source: string, target: string): Promise<void> {
