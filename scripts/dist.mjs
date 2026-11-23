@@ -68,10 +68,17 @@ const crossBuild = targetArch() !== hostArch;
 // packs an x64 app on an Intel host and every log line still reads arm64,
 // because nothing upstream told it otherwise.
 const args = ["exec", "electron-builder", flag, `--${targetArch()}`, "--publish", "never"];
-if (!crossBuild) {
-  args.push(`-c.electronDist=${resolve(root, "node_modules", "electron", "dist")}`);
-} else {
+const localElectron = resolve(root, "node_modules", "electron", "dist");
+if (crossBuild) {
   console.log(`Cross build (${hostArch} -> ${targetArch()}): letting electron-builder download Electron.`);
+} else if (!existsSync(localElectron)) {
+  // Electron no longer installs itself on `pnpm install`; the runtime arrives
+  // the first time something requires it. A clean CI checkout therefore has no
+  // `dist/`, and passing a missing path makes electron-builder abort before it
+  // can fall back. Letting it download is slower but always correct.
+  console.log(`No local Electron at ${localElectron}; letting electron-builder download it.`);
+} else {
+  args.push(`-c.electronDist=${localElectron}`);
 }
 
 const result = spawnSync("pnpm", args, { cwd: root, stdio: "inherit", env: process.env });

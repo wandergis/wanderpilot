@@ -184,6 +184,35 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `@ff-labs/pi-fff → @ff-labs/fff-node → ffi-rs` 这条链缺了 `node_modules/ffi-rs/**` 会
   静默退回 `@ff-labs/fff-bun`，报 `Cannot find module 'bun:ffi'`。不需要因此内置 Bun。
 
+### 发布与上传
+
+- **`gh release create <tag> <files…>` 上传失败会留下 draft。** 它先建 release
+  再传文件；传一半失败时那个 release 是 `draft: true` —— `gh release view` 查得到、
+  也能看到 URL，但别人看不到，URL 显示成 `untagged-…`。看到 `untagged-` 就是它，
+  不是显示问题。`scripts/release-local.mjs` 已改成两步：先建空 release，再逐个 POST。
+- **上传必须显式带 `Content-Length`。** 不带的话上传端点在等一个没告诉它大小的
+  请求体，连接空闲被掐就 408。同一仓库实测：`gh release upload` 2.5 KB/s 五分钟
+  超时，`curl -H "Content-Length: N"` 923 KB/s 五分钟传完。
+- 大文件用 `curl -T file`，不要 `--data-binary @file`（后者把整个包读进内存）。
+  `-T` 配 `-X POST` 是有效的组合，实测 201。
+- **Electron 43 不再有 `postinstall`。** `node_modules/electron/index.js` 里的
+  `downloadElectron()` 是在别人 `require('electron')` 时才触发下载。所以全新
+  checkout 上 `node_modules/electron/dist` 是不存在的，而 `electron-builder` 直接读
+  `-c.electronDist` 不会去 require 它 —— CI 报
+  `The specified electronDist does not exist`，本机却没事（跑过 `pnpm dev`）。
+  `dist.mjs` 现在检测到目录缺失就交给 electron-builder 自己下载；
+  `release.yml` 也加了一步 `node -e "require('electron')"` 提前预热。
+  往 `pnpm-workspace.yaml` 加 `onlyBuiltDependencies: [electron]` **没用** ——
+  那个包根本没有 `scripts` 字段。
+- 扩展目录按架构清理是必须的。先打 x64 再打 arm64 时，`duckdb-ext/<version>/`
+  下两个平台都会留着，electron-builder 会把 214 MB 塞进每个包 —— 多出来的那份是
+  **跑不了的二进制**，目录列表看着却正常。注意平台名有两种拼法：
+  release asset 是 `osx-arm64`（连字符），扩展目录是 `osx_arm64`（下划线），
+  写错会静默删掉该保留的那个。
+- 社区扩展按平台各自发布，不要只测一个架构就下结论。`geography` 曾经
+  `osx_arm64` 返回 200 而 `osx_amd64` 是 404，只测 Intel 得出「社区还没跟上 2.x」
+  是错的。哈希按平台分别 pin。
+
 ### 模型与用量
 
 - Pi 的 `cost` 字段是**每百万 token 的单价**，内部还要再除以 `1e6`。网关 `/v1/models`

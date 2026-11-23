@@ -71,6 +71,15 @@ jobs:
       - name: Stage plugins
         run: node scripts/stage-plugins.mjs
 
+      # Electron 43 no longer ships a `postinstall`; `index.js` downloads the
+      # runtime the first time something `require`s it. electron-builder reads
+      # `-c.electronDist` directly and never requires it, so on a clean CI
+      # checkout that directory is empty and packaging dies with "The specified
+      # electronDist does not exist". A developer machine has it only because
+      # `pnpm dev` ran first. One require warms it deliberately.
+      - name: Fetch the Electron runtime
+        run: node -e "require('electron')"
+
       # Obfuscation is opt-in for CI: it makes failures harder to read and the
       # artifacts harder to verify. Set WANDERPILOT_OBFUSCATE=1 to enable it.
       - name: Obfuscate
