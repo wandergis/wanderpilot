@@ -1,5 +1,6 @@
 export const EN = {
   "customize.close": "Close customize",
+  "customize.skills.closeDoc": "Close",
   "customize.searchPlugins": "Search plugins",
   "customize.searchSkills": "Search skills",
   "customize.searchServers": "Search servers",
@@ -249,6 +250,7 @@ export const EN = {
 
 export const ZH_CN = {
   "customize.close": "关闭自定义",
+  "customize.skills.closeDoc": "关闭",
   "customize.searchPlugins": "搜索插件",
   "customize.searchSkills": "搜索技能",
   "customize.searchServers": "搜索服务",

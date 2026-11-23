@@ -54,6 +54,8 @@ describe("renderSkillMarkdown", () => {
     const html = renderSkillMarkdown(
       "---\nname: demo\ndescription: x\n---\n\n# 标题\n\n正文 `code` 结束\n\n- 一\n- 二\n",
     );
+    // `##` maps to h4: the dialog already owns the page title, so skill
+    // headings start two levels down.
     expect(html).toContain("<h3>标题</h3>");
     expect(html).toContain("<code>code</code>");
     expect(html).toContain("<ul><li>一</li><li>二</li></ul>");
@@ -107,5 +109,62 @@ describe("renderSkillMarkdown tables", () => {
   it("renders inline code inside cells", () => {
     const html = renderSkillMarkdown("| 命令 |\n|---|\n| `duckdb -agent` |\n");
     expect(html).toContain("<td><code>duckdb -agent</code></td>");
+  });
+});
+
+describe("renderSkillMarkdown inline", () => {
+  it("renders bold that wraps inline code", () => {
+    // The failing shape from data-analysis: bold containing a backticked word.
+    const html = renderSkillMarkdown("**不要用 `| head` 之类的**\n");
+    expect(html).toContain("<strong>");
+    expect(html).toContain("<code>| head</code>");
+    expect(html).not.toContain("**");
+  });
+
+  it("renders bold without code", () => {
+    const html = renderSkillMarkdown("这是 **重点** 内容\n");
+    expect(html).toContain("<strong>重点</strong>");
+  });
+
+  it("does not let one bold span swallow the rest of the line", () => {
+    const html = renderSkillMarkdown("**甲** 中间 **乙**\n");
+    expect(html).toContain("<strong>甲</strong>");
+    expect(html).toContain("<strong>乙</strong>");
+  });
+});
+
+describe("renderSkillMarkdown soft wrapping", () => {
+  it("closes bold that spans two source lines", () => {
+    // Verbatim shape from data-analysis lines 31-32.
+    const html = renderSkillMarkdown(
+      "**不要用\n`| head` 之类的 shell 方式限制输出** —— 那会切坏表格\n",
+    );
+    expect(html).toContain("<strong>");
+    expect(html).not.toContain("**");
+  });
+
+  it("does not merge a heading into the paragraph above it", () => {
+    const html = renderSkillMarkdown("正文\n## 标题\n");
+    expect(html).toContain("<p>正文</p>");
+    // `##` maps to h4: the dialog owns the title, so skill headings start two
+    // levels down.
+    expect(html).toContain("<h4>标题</h4>");
+  });
+
+  it("does not merge list items", () => {
+    const html = renderSkillMarkdown("- 甲\n- 乙\n");
+    expect(html).toContain("<li>甲</li>");
+    expect(html).toContain("<li>乙</li>");
+  });
+
+  it("does not merge across a blank line", () => {
+    const html = renderSkillMarkdown("第一段\n\n第二段\n");
+    expect(html).toContain("<p>第一段</p>");
+    expect(html).toContain("<p>第二段</p>");
+  });
+
+  it("does not touch fenced code", () => {
+    const html = renderSkillMarkdown("```\n**keep**\nnext\n```\n");
+    expect(html).toContain("**keep**");
   });
 });
