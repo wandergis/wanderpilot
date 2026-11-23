@@ -71,6 +71,120 @@ describe("dsh importer", () => {
     expect(source).toContain("demo-skill");
   });
 
+  it("extracts a theme from a package with no skin.json", async () => {
+    // Verbatim shape of dsh-cyber-green-theme from the community market: no
+    // skin.json, palette in src/theme.css, declared through cordis.patch.yml.
+    // Requiring skin.json made this return [] for every real market theme.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-cyber-green-theme": "1.0.1" });
+    await pkg(dir, "dsh-cyber-green-theme", {
+      "package.json": JSON.stringify({
+        name: "dsh-cyber-green-theme",
+        version: "1.0.1",
+        description: "CRT green theme",
+        main: "index.js",
+      }),
+      "cordis.patch.yml": "- insert:\n    - dsh-cyber-green-theme",
+      "index.js": "export function apply() {}",
+      "src/theme.css": [
+        ":root {",
+        "  --dsw-alias-bg-base: #0b100e;",
+        "  --dsw-alias-bg-layer-1: #101713;",
+        "  --dsw-alias-label-primary: #58c08f;",
+        "  --dsw-alias-label-secondary: #479a76;",
+        "  --dsw-alias-border-l1: rgba(88, 192, 143, 0.24);",
+        "}",
+      ].join("\n"),
+    });
+
+    const report = await scanDsh({ home });
+    const item = report.items.find((entry) => entry.packageName === "dsh-cyber-green-theme");
+    // It used to come back as an opaque `dsh.client` port with no theme.
+    expect(item?.themes?.length).toBeGreaterThan(0);
+    const theme = item?.themes?.[0]?.theme;
+    expect(theme?.colors.canvas).toBe("#0b100e");
+    expect(theme?.colors.text).toBe("#58c08f");
+    // #0b100e is near-black; calling it "light" was the old iteration-order bug.
+    expect(theme?.appearance).toBe("dark");
+    expect(item?.classification).not.toBe("port");
+  });
+
+  it("calls a pale palette light", async () => {
+    // The mirror of the case above: same extraction path, opposite background.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-paper-theme": "1.0.0" });
+    await pkg(dir, "dsh-paper-theme", {
+      "package.json": JSON.stringify({ name: "dsh-paper-theme", version: "1.0.0", main: "index.js" }),
+      "index.js": "export function apply() {}",
+      "src/theme.css": [
+        ":root {",
+        "  --dsw-alias-bg-base: #fbf7ef;",
+        "  --dsw-alias-label-primary: #33291c;",
+        "  --dsw-alias-border-l1: rgba(58, 38, 18, 0.12);",
+        "}",
+      ].join("\n"),
+    });
+
+    const report = await scanDsh({ home });
+    const theme = report.items.find((e) => e.packageName === "dsh-paper-theme")?.themes?.[0]?.theme;
+    expect(theme?.appearance).toBe("light");
+    expect(theme?.colors.canvas).toBe("#fbf7ef");
+  });
+
+  it("extracts a theme whose palette lives in a JS object literal", async () => {
+    // dsh-theme-holo keeps 98 tokens in client.js as `'--dsw-alias-x': 'value'`,
+    // with no stylesheet anywhere. Matching only the CSS shape found nothing.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-theme-holo": "1.0.10" });
+    await pkg(dir, "dsh-theme-holo", {
+      "package.json": JSON.stringify({ name: "dsh-theme-holo", version: "1.0.10", main: "index.js" }),
+      "index.js": "export function apply() {}",
+      "client.js": [
+        "const palette = {",
+        "  '--dsw-alias-bg-base': '#FBF7EF',",
+        "  '--dsw-alias-label-primary': '#33291C',",
+        "  '--dsw-alias-label-secondary': '#6E5D46',",
+        "  '--dsw-alias-border-l1': 'rgba(58, 38, 18, 0.12)',",
+        "};",
+      ].join("\n"),
+    });
+
+    const report = await scanDsh({ home });
+    const theme = report.items.find((e) => e.packageName === "dsh-theme-holo")?.themes?.[0]?.theme;
+    expect(theme?.colors.canvas).toBe("#FBF7EF");
+    expect(theme?.colors.text).toBe("#33291C");
+    expect(theme?.appearance).toBe("light");
+  });
+
+  it("does not collapse the three levels into one", async () => {
+    // A theme that declares only a base colour and one border token used to
+    // produce panel === canvas, borderStrong === border and textDim === textMuted.
+    // Every layer then reads as the same surface, which is what made imported
+    // themes look flat next to the hand-written ones.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-minimal-theme": "1.0.0" });
+    await pkg(dir, "dsh-minimal-theme", {
+      "package.json": JSON.stringify({ name: "dsh-minimal-theme", version: "1.0.0", main: "index.js" }),
+      "index.js": "export function apply() {}",
+      "src/theme.css": [
+        ":root {",
+        "  --dsw-alias-bg-base: #fbf7ef;",
+        "  --dsw-alias-label-primary: #33291c;",
+        "  --dsw-alias-label-secondary: #6e5d46;",
+        "  --dsw-alias-border-l1: rgba(58, 38, 18, 0.06);",
+        "}",
+      ].join("\n"),
+    });
+
+    const report = await scanDsh({ home });
+    const colors = report.items.find((e) => e.packageName === "dsh-minimal-theme")?.themes?.[0]?.theme
+      ?.colors;
+    expect(colors).toBeDefined();
+    expect(colors!.panel).not.toBe(colors!.canvas);
+    expect(colors!.borderStrong).not.toBe(colors!.border);
+    expect(colors!.textDim).not.toBe(colors!.textMuted);
+  });
+
   it("converts both palettes from a dsh skin into workbench themes", async () => {
     const home = await temp();
     const dir = await profile(home, "web", { "demo-theme": "1.0.0" });
