@@ -31,6 +31,7 @@
 import { z } from "zod";
 import {
   type DshSlotsService,
+  type DshRightTabsService,
   createDshRightTabsService,
   createDshSlotsService,
 } from "./dsh-slots";
@@ -530,12 +531,33 @@ export type DshEventName = keyof typeof DSH_EVENTS;
  * `apply` would take the whole plugin down for a missing notification.
  */
 export function createDshEventsService(input: {
-  subscribe: (name: DshEventName, listener: () => void) => () => void;
+  /**
+   * Subscribes to a host event. The listener receives the event payload — dsh
+   * handlers read it: `on("theme/change", (next) => next.active.colorScheme)`.
+   * Passing a bare value here left `next.active` undefined and the aquarium
+   * crashed on the first theme event.
+   */
+  // `listener` is called with no arguments by hosts that only forward a signal;
+  // the payload is filled in below when the host does not supply one.
+  subscribe: (name: DshEventName, listener: (payload?: unknown) => void) => () => void;
+  /**
+   * Builds the payload for one event. Optional: a caller that only forwards a
+   * signal can omit it, and the handler then receives a bare object.
+   */
+  payload?: (name: DshEventName) => unknown;
 }): Record<string, unknown> {
   return {
-    on: (name: string, listener: () => void) => {
+    on: (name: string, listener: (payload: unknown) => void) => {
       if (!(name in DSH_EVENTS)) return () => {};
-      return input.subscribe(name as DshEventName, listener);
+      const event = name as DshEventName;
+      return input.subscribe(event, (payload?: unknown) => {
+        // The host emits its own payload — for `theme` that is a bare theme id
+        // string, not dsh's `{ active: { colorScheme } }`. Handing it straight
+        // to the plugin broke the first theme event with "Cannot read properties
+        // of undefined (reading 'colorScheme')". The shape is this service's
+        // contract, so it is built here and the host payload is ignored.
+        listener(input.payload?.(event) ?? payload ?? {});
+      });
     },
     off: () => {},
     emit: () => {},
@@ -688,6 +710,11 @@ export interface DshClientMount {
   ctx: Record<string, unknown>;
   /** Slots the plugin registered, and which of ours they landed in. */
   slots: DshSlotsService;
+  /**
+   * Tab *types* the plugin declared for the right pane. Separate from `slots`
+   * because a declaration and a pane body are different things.
+   */
+  rightTabs: DshRightTabsService;
   /** Call on unmount: runs every `ctx.effect` cleanup and empties the slots. */
   dispose: () => void;
   /** What the plugin reached for but did not get. */
@@ -738,6 +765,7 @@ export async function mountDshClient(input: {
   // imports them imports the same package, and no host has a reason to override
   // it with something else.
   const primitivesMissing = new Set<string>();
+  const rightTabs = createDshRightTabsService();
   const slots = createDshSlotsService({ onChange: input.onSlotsChanged });
   const effects = createDshEffectService();
 
@@ -779,7 +807,7 @@ export async function mountDshClient(input: {
       ...(input.config ? { configForms: createDshConfigFormsService(input.config) } : {}),
       ...(input.sessions ? { sessions: createDshSessionsService(input.sessions) } : {}),
       ...(input.events ? { on: createDshEventsService(input.events).on } : {}),
-      sidebarRightTabs: createDshRightTabsService(slots),
+      sidebarRightTabs: rightTabs,
     },
   });
 
@@ -787,12 +815,14 @@ export async function mountDshClient(input: {
   return {
     ctx,
     slots,
+    rightTabs,
     trace,
     result,
     primitivesMissing: [...primitivesMissing],
     dispose: () => {
       effects.disposeAll();
       slots.disposeAll();
+      rightTabs.reset();
     },
   };
 }
