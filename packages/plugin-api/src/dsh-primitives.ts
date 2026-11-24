@@ -65,17 +65,21 @@ export function createDshPrimitives(record?: (name: string) => void): Record<str
       if (name === "default") return target;
       if (name === "then") return undefined;
       record?.(name);
-      // A class, not an arrow function: one plugin does `class X extends Dialog`,
-      // and an arrow has no prototype to extend. Building it once per name keeps
-      // identity stable across repeated requires.
-      const placeholder = class DshPrimitivePlaceholder {
-        props: Record<string, unknown>;
-        constructor(props: Record<string, unknown> = {}) {
-          this.props = props;
-        }
-        render() {
-          return null;
-        }
+      // Has to satisfy two callers at once, which rules out both obvious forms:
+      //
+      //   class X extends Dialog   needs a prototype to extend
+      //   <Dialog />               React calls it as a plain function, and a
+      //                            class throws "cannot be invoked without new"
+      //
+      // A function with a prototype does both: React invokes it and gets null,
+      // and `extends` finds something to chain from.
+      function DshPrimitivePlaceholder(this: Record<string, unknown>) {
+        return null;
+      }
+      DshPrimitivePlaceholder.prototype = Object.create(null);
+      // Built once per name, so repeated `require`s see the same identity.
+      const placeholder = DshPrimitivePlaceholder as unknown as {
+        new (props?: Record<string, unknown>): { render: () => null };
       };
       target[name] = placeholder;
       return placeholder;
