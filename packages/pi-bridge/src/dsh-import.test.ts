@@ -421,6 +421,29 @@ const DARK = {
 });
 
 describe("client plugin staging", () => {
+  it("finds a bundle that lives under src/", async () => {
+    // @1e0zj/dsh-plugin-mall declares dsh.client and ships src/client.js. The
+    // candidate list did not include that directory, so the package was
+    // rejected for having "no importable assets" while its bundle sat right
+    // there. A path list is only as good as its coverage.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-mall": "1.0.0" });
+    await pkg(dir, "dsh-mall", {
+      "package.json": JSON.stringify({
+        name: "dsh-mall",
+        version: "1.0.0",
+        main: "src/index.js",
+        dsh: { client: { platform: "web" } },
+      }),
+      "src/index.js": "export function apply(ctx) {}",
+      "src/client.js":
+        'window.__ModuleLoader__.load({ id: "dsh-mall", factory: () => ({ apply() {} }) });',
+    });
+    const report = await scanDsh({ home });
+    const item = report.items.find((entry) => entry.packageName === "dsh-mall");
+    expect(item?.clientBundle).toContain("src/client.js");
+  });
+
   it("classifies a package with a browser bundle as hostable, not a port", async () => {
     // Classification is computed after the bundle is located. Computing it
     // first left every hostable plugin classified as port, which sent it to the

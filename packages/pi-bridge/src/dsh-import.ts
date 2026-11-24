@@ -29,13 +29,24 @@ import type {
   DshScanReport,
 } from "./dsh-import-types";
 
+/**
+ * Where a package's browser bundle can live.
+ *
+ * Ordered by how often each turned up in the market crawl. `src/client.js` was
+ * added after @1e0zj/dsh-plugin-mall was rejected for having "no importable
+ * assets" — it declares `dsh.client` and its bundle is right there, the list
+ * simply did not look in that directory.
+ */
 const CLIENT_BUNDLE_CANDIDATES = [
   "client.js",
   "client.mjs",
   "lib/client.js",
   "client/client.js",
   "client/index.js",
+  "src/client.js",
   "src/client.ts",
+  "src/index/client.js",
+  "dist/client.js",
 ];
 
 /**
