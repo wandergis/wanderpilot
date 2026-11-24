@@ -147,8 +147,16 @@ try {
 
   // The persistent overlay is where a shell.overlay plugin lands.
   await page.waitForTimeout(2500);
-  const overlay = page.locator('[data-testid="persistent-overlay"]');
-  console.log("overlay children:", await overlay.locator("*").count());
+  const placed = await page.evaluate(async () => {
+    const list = await window.workbenchBridge.invoke("plugins:list");
+    const plugin = list.find((p) => p.id?.includes("aquarium"));
+    const slots = [...document.querySelectorAll("[data-slot]")].map((el) => ({
+      slot: el.dataset.slot,
+      children: el.children.length,
+    }));
+    return { plugin: plugin?.id, slots: slots.filter((s) => s.children > 0) };
+  });
+  console.log("placed:", JSON.stringify(placed).slice(0, 300));
 
   // Click the aquarium's own widget to open the full view; that is what forces
   // the chunk load.
@@ -199,6 +207,10 @@ try {
     };
   });
   console.log("after click:", JSON.stringify(afterClick));
+  const hostHtml = await page.evaluate(
+    () => document.querySelector('[data-testid="persistent-overlay"]')?.innerHTML ?? "",
+  );
+  console.log("overlay html:", JSON.stringify(hostHtml.slice(0, 300)));
 
   // The tank starts empty by design; feeding it is what puts fish on screen.
   const fed = await page.evaluate(() => {
