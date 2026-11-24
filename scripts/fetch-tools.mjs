@@ -271,15 +271,36 @@ async function download(url, destination) {
 }
 
 /**
- * Like `download`, but reports a 404 instead of throwing.
+ * Like `download`, but reports "not available" instead of throwing.
  *
- * Only used for optional extensions: "this repository has not built it for
- * this version yet" is an expected answer, not a broken build. Any other
- * failure — DNS, TLS, a 500 — still throws, because those are real problems
- * and silently skipping them would ship an app with missing pieces.
+ * Only used for optional extensions, where two different answers mean the same
+ * thing to the build:
+ *
+ *   - a 404: this repository has not built it for this version yet
+ *   - a transport failure: the route to the mirror is down right now
+ *
+ * Both are "carry on without it". The second one is what a release died on —
+ * ECONNRESET from community-extensions.duckdb.org failed the whole arm64 build
+ * after every required download had already succeeded.
+ *
+ * An HTTP error status still throws: a 500 or a 403 means the request reached
+ * the server and was rejected, which is a real problem rather than a flaky
+ * route, and silently shipping without the extension would hide it.
  */
 async function downloadOptional(url, destination) {
-  const response = await fetch(url, { redirect: "follow" });
+  let response;
+  try {
+    response = await fetch(url, { redirect: "follow" });
+  } catch (error) {
+    // A transport failure is not the same as "this extension does not exist",
+    // but for an optional extension both mean the same thing to the build:
+    // carry on without it. Letting ECONNRESET escape turned a flaky route to
+    // community-extensions.duckdb.org into a failed release — the arm64 build
+    // died at 20:23 on exactly this, after the required downloads had all
+    // succeeded.
+    console.warn(`fetch-tools: ${url} unreachable (${error?.cause?.code ?? error?.code ?? "network"}) — skipped`);
+    return false;
+  }
   if (response.status === 404) return false;
   if (!response.ok || !response.body) {
     throw new Error(`HTTP ${response.status} for ${url}`);
