@@ -245,6 +245,26 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `todo.clear-done` ✅，`todo.clearDone` ❌。详见
   `plugins/builtin/plugin-dev/skills/plugin-development/SKILL.md`。
 
+#### dsh 模块分工
+
+```
+packages/pi-bridge/src/
+  dsh-import.ts        扫描、分类、staging 编排    ~980
+  dsh-shell.ts         生成 ui/mount.mjs          ~385
+  dsh-theme-extract.ts 色板抽取与推导              ~349
+  dsh-mcp.ts           MCP 配置读与合并            ~135
+  dsh-shared.ts        slug / isRecord / readJson
+  dsh-dom-deps.ts      DOM 依赖与 host 路由探测
+packages/plugin-api/src/
+  dsh-client-modules.ts  官方模块系统语义
+  dsh-client-runtime.ts  ctx 服务与测试 helper
+  dsh-slots.ts           SlotCore 桥接
+  dsh-theme-bridge.ts    调色板桥
+```
+
+`dsh-import.ts` 曾经是 1904 行、四件事。拆完 977 行。入口都从 `dsh-import.ts`
+重新导出，所以调用点不用改。
+
 #### dsh 插件（`dsh.client`）专属
 
 - **别猜协议，读上游源码**。`deepseek-harness` 是开源的，`packages/client/modules/src/client/system.ts`
