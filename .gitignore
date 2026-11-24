@@ -21,6 +21,8 @@ resources/runtime/git/
 resources/runtime/lib/
 # Downloaded by `pnpm fetch:tools`, same rule as the binaries above.
 resources/runtime/duckdb-ext/
+# Built by scripts/build-dsh-runtime.mjs at build time.
+resources/runtime/dsh/
 e2e-workbench-proof.txt
 search-e2e-fixture.txt
 packaged-diff-proof.txt

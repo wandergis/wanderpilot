@@ -27,10 +27,24 @@ export function clientShellModule(input: {
   bundleSource: string;
   /** The installed plugin id; wander-plugin:// matches on this, not on the name. */
   pluginId: string;
+  /**
+   * Relative path to the prebuilt plugin-api runtime, from the shell's own
+   * directory.
+   *
+   * The generated shell is an ES module on `wander-plugin://`, which has no
+   * import map, so a bare `@wanderpilot/plugin-api` cannot resolve. The runtime
+   * is copied beside the shell and referenced relatively — an absolute path
+   * would be outside the plugin directory, and that protocol refuses to serve
+   * anything that escapes it.
+   */
+  runtimePath: string;
 }): string {
   // Only APIs that exist on PluginUiApi are used here. Anything else would fail
   // at runtime in a generated file nobody reads — verify against
   // packages/plugin-api/src/types.ts before adding a call.
+  // The import path is replaced at staging time with the bundled runtime's
+  // absolute location (see build-dsh-runtime.mjs). It is spelled as a bare
+  // specifier here because this template is the only place that knows the list.
   return `import {
   DSH_PRIMITIVES_MODULE,
   assertDshReact,
@@ -50,7 +64,7 @@ export function clientShellModule(input: {
   installAssetRetry,
   installHostFetch,
   summarizeDshTrace,
-} from "@wanderpilot/plugin-api";
+} from ${JSON.stringify(`./${input.runtimePath.replace(/^\.\//, "")}`)};
 
 const LABEL = ${JSON.stringify(input.label)};
 const PLUGIN_ID = ${JSON.stringify(input.pluginId)};

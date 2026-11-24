@@ -1948,12 +1948,14 @@ export class WorkbenchCore {
         }
         try {
           const staged = await stageDshPlugin(item, stagingRoot, {
-            // The generated shell imports @wanderpilot/plugin-api, which is a
-            // workspace package and only resolvable from the repository root.
-            // A packaged build has no sources on disk, so bundling is skipped
-            // there and the failure surfaces as an import error instead of a
-            // silent no-op.
-            root: process.cwd(),
+            // The shell imports a prebuilt runtime rather than being bundled
+            // here: a packaged app ships neither esbuild nor the plugin-api
+            // sources, so bundling at import time failed on every release.
+            // In development the same file is read from the repository, so both
+            // paths exercise identical code.
+            runtimePath: this.options.packaged
+              ? join(process.resourcesPath, "runtime", "dsh", "runtime.mjs")
+              : join(this.options.projectRoot, "resources", "runtime", "dsh", "runtime.mjs"),
           });
           if (existing) await this.host.uninstall(existing.id);
           const snapshot = await this.host.installFromPath(staged.dir);

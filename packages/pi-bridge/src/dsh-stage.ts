@@ -13,7 +13,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, cp, link, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { clientShellModule } from "./dsh-shell";
 import { dshPluginId } from "./dsh-shared";
@@ -59,10 +59,25 @@ export interface StagedDshPlugin {
 export async function stageDshPlugin(
   item: DshImportItem,
   stagingRoot: string,
-  /** Repository root, used to resolve the plugin-api sources when bundling. */
-  options: { root?: string } = {},
+  /**
+   * Where the prebuilt plugin-api runtime lives.
+   *
+   * Packaged builds have no plugin-api sources on disk, so the shell cannot be
+   * bundled here. `runtimePath` points at `resources/runtime/dsh/runtime.mjs`,
+   * produced by scripts/build-dsh-runtime.mjs at build time. Development falls
+   * back to the same file after a build, so there is one code path.
+   */
+  options: { runtimePath?: string } = {},
 ): Promise<StagedDshPlugin> {
   if (item.kind === "mcp") throw new Error("MCP entries are merged into mcp.json, not staged as plugins.");
+  const runtimePath = options.runtimePath ?? defaultRuntimePath();
+  if (!existsSync(runtimePath)) {
+    // Fail loudly: a shell whose import cannot resolve loads as a blank slot
+    // with no error the user can act on.
+    throw new Error(
+      `dsh 运行时缺失：${runtimePath}。运行 node scripts/build-dsh-runtime.mjs 生成。`,
+    );
+  }
   if (item.kind !== "skill" && item.kind !== "theme" && item.kind !== "plugin") {
     throw new Error("Only skill, theme and client plugin items can be staged.");
   }
@@ -101,7 +116,7 @@ export async function stageDshPlugin(
     // exclusive dropped tiny-aquarium's entire UI and installed only its six
     // skills — the plugin looked imported and did nothing visible.
     manifest.contributes = { skills: ["skills"] };
-    const ui = await writeClientShell(item, dir, pluginId);
+    const ui = await writeClientShell(item, dir, pluginId, await placeRuntime(join(dir, "build"), runtimePath));
     if (ui) {
       manifest.contributes = { skills: ["skills"], ui: [ui] };
     }
@@ -121,12 +136,14 @@ export async function stageDshPlugin(
     // clicked it.
     await copyBundleDirectory(bundlePath, join(dir, "client"));
     const slot = item.clientSlot ?? "overlay.persistent";
+    const runtimeName = await placeRuntime(join(dir, "build"), runtimePath);
     await writeFile(
-      join(dir, "ui", "mount.mjs"),
+      join(dir, "build", "mount.mjs"),
       clientShellModule({
         slot,
         label: item.packageName ?? item.name,
         pluginId,
+        runtimePath: runtimeName,
         bundleSource: await readFile(join(dir, "client", basename(item.clientBundle)), "utf8"),
       }),
       "utf8",
@@ -137,7 +154,7 @@ export async function stageDshPlugin(
           id: "dsh-ui",
           slot,
           title: item.packageName ?? item.name,
-          entry: "ui/mount.mjs",
+          entry: "build/mount.mjs",
           order: 50,
         },
       ],
@@ -160,7 +177,7 @@ export async function stageDshPlugin(
     // decorations. Classifying it as a theme and keeping only the palette threw
     // that half away, which is why it installed, reported active, and changed
     // nothing.
-    const ui = await writeClientShell(item, dir, pluginId);
+    const ui = await writeClientShell(item, dir, pluginId, await placeRuntime(join(dir, "build"), runtimePath));
     if (ui) {
       manifest.contributes = { themes: ["themes"], ui: [ui] };
     }
@@ -201,31 +218,51 @@ export async function stageDshPlugin(
     }
   }
   await writeFile(join(dir, "main.mjs"), hostMain, "utf8");
-  // Bundle the shell so it resolves its imports at build time; the runtime has
-  // no import map for `@wanderpilot/plugin-api`.
-  const uiEntry = (manifest.contributes as { ui?: Array<{ entry: string }> } | undefined)?.ui?.[0]?.entry;
-  if (uiEntry === "ui/mount.mjs") {
-    try {
-      await bundleShell({ dir, root: options.root ?? process.cwd() });
-      (manifest.contributes as { ui: Array<{ entry: string }> }).ui[0]!.entry = "build/mount.mjs";
-    } catch (error) {
-      // Fail the import rather than ship a shell that cannot load: a plugin that
-      // installs and then does nothing is worse than one that refuses.
-      // esbuild's message alone is "Build failed with 1 error"; the location
-      // lives in `errors[]`. Without it a generated-file syntax error is
-      // untraceable, which cost a full round trip the first time.
-      const detail =
-        (error as { errors?: Array<{ text?: string; location?: { line?: number; lineText?: string } }> })
-          .errors?.slice(0, 2)
-          .map((e) => `${e.location?.line ?? "?"}: ${e.text ?? ""} ${e.location?.lineText ?? ""}`.trim())
-          .join("; ") ?? "";
-      throw new Error(
-        `dsh 插件外壳打包失败：${error instanceof Error ? error.message : String(error)}${detail ? ` (${detail})` : ""}`,
-      );
-    }
-  }
+  // The UI entry already points at the final file: the shell template is
+  // written straight to `build/mount.mjs` with the runtime path baked in, so
+  // there is nothing to bundle here. It used to call esbuild — which cannot work
+  // in a packaged app, because neither esbuild nor the plugin-api source it
+  // aliased is shipped. Every released build failed with
+  // "dsh 插件外壳打包失败：Cannot find module 'esbuild'".
   await writeFile(join(dir, "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   return { dir, pluginId, kind: item.kind, themeIds: stage.themeIds, hostDeps: stage.hostDeps };
+}
+
+/**
+ * The repository's copy of the prebuilt runtime.
+ *
+ * Callers that stage from a packaged app pass the resources path explicitly.
+ * Tests and scripts stage from the repository, so defaulting here keeps them
+ * from having to know the layout.
+ */
+function defaultRuntimePath(): string {
+  return join(import.meta.dirname, "..", "..", "..", "resources", "runtime", "dsh", "runtime.mjs");
+}
+
+/**
+ * Puts the prebuilt runtime inside a plugin directory and returns its name.
+ *
+ * The shell is served over `wander-plugin://`, and that protocol resolver
+ * deliberately refuses any path that escapes the plugin's own directory (a
+ * symlink would be a way to read arbitrary files). So the runtime is copied in
+ * rather than referenced from `resources/`.
+ *
+ * A hard link first: the plugin directory and the app's resources usually share
+ * a volume, and 1 MB per plugin adds up. The copy is the fallback for the case
+ * where they do not (a user-installed plugin on another disk).
+ */
+async function placeRuntime(pluginDir: string, runtimePath: string): Promise<string> {
+  const name = "runtime.mjs";
+  await mkdir(pluginDir, { recursive: true });
+  const target = join(pluginDir, name);
+  await rm(target, { force: true });
+  try {
+    await link(runtimePath, target);
+    return name;
+  } catch {
+    await copyFile(runtimePath, target);
+    return name;
+  }
 }
 
 /**
@@ -286,18 +323,22 @@ async function writeClientShell(
   item: DshImportItem,
   dir: string,
   pluginId: string,
+  runtimePath: string,
 ): Promise<Record<string, unknown> | undefined> {
   if (!item.clientBundle || !existsSync(item.clientBundle)) return undefined;
   await mkdir(join(dir, "client"), { recursive: true });
-  await mkdir(join(dir, "ui"), { recursive: true });
+  // Straight to `build/`: the shell is complete as written, because the runtime
+  // it imports is prebuilt rather than bundled here.
+  await mkdir(join(dir, "build"), { recursive: true });
   await copyBundleDirectory(item.clientBundle, join(dir, "client"));
   const slot = item.clientSlot ?? "overlay.persistent";
   await writeFile(
-    join(dir, "ui", "mount.mjs"),
+    join(dir, "build", "mount.mjs"),
     clientShellModule({
       slot,
       label: item.packageName ?? item.name,
       pluginId,
+      runtimePath,
       bundleSource: await readFile(join(dir, "client", basename(item.clientBundle)), "utf8"),
     }),
     "utf8",
@@ -306,7 +347,7 @@ async function writeClientShell(
     id: "dsh-ui",
     slot,
     title: item.packageName ?? item.name,
-    entry: "ui/mount.mjs",
+    entry: "build/mount.mjs",
     order: 50,
   };
 }
@@ -326,42 +367,6 @@ async function writeClientShell(
  * Written here rather than inside the shell template on purpose: a regex in
  * there crosses two escaping layers and the backslashes never survive both.
  */
-
-/**
- * Bundles the generated shell into one self-contained file.
- *
- * Plugin UI modules are served over `wander-plugin://` with no import map, so a
- * bare `import "@wanderpilot/plugin-api"` cannot resolve at runtime — built-in
- * plugins work because the build step bundles them, and this does the same for
- * an imported one. esbuild is loaded lazily: it is only needed when someone
- * actually imports a dsh plugin, and it is a large module to pull into startup.
- */
-async function bundleShell(input: { dir: string; root: string }): Promise<void> {
-  const entry = join(input.dir, "ui", "mount.mjs");
-  const out = join(input.dir, "build", "mount.mjs");
-  const apiSrc = join(input.root, "packages", "plugin-api", "src");
-  const esbuild = await import("esbuild");
-  await esbuild.build({
-    entryPoints: [entry],
-    outfile: out,
-    bundle: true,
-    format: "esm",
-    platform: "browser",
-    // "error" prints a code frame with the offending line. "silent" only gives
-    // "Build failed with 1 error", which is useless for a generated file.
-    logLevel: "error",
-    // The generated shell may import the runtime and the primitives shim; both
-    // are workbench-owned source, so they go into the bundle. React is not
-    // bundled: the renderer hands its own copy over through globalThis.
-    alias: {
-      "@wanderpilot/plugin-api": join(apiSrc, "index.ts"),
-      "@wanderpilot/plugin-api/dsh-client-runtime": join(apiSrc, "dsh-client-runtime.ts"),
-      "@wanderpilot/plugin-api/dsh-slots": join(apiSrc, "dsh-slots.ts"),
-      "@wanderpilot/plugin-api/dsh-primitives": join(apiSrc, "dsh-primitives.ts"),
-    },
-    external: ["react", "react-dom", "react-dom/client"],
-  });
-}
 
 /**
  * Copies a dsh client entry and every sibling chunk into `target`.
