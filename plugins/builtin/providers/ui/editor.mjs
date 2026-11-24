@@ -271,7 +271,9 @@ export function renderPresetPicker({ t, taken = [] }) {
         <div class="pe-preset-grid">
           ${group.presets
             .map((preset) => {
-              const added = taken.includes(preset.id);
+              // A multi-instance preset stays clickable after the first add: a
+              // second local gateway is a different baseUrl, not a duplicate.
+              const added = !preset.multiInstance && taken.includes(preset.id);
               return `<button class="pe-preset${added ? " added" : ""}" type="button" data-pe-preset="${preset.id}"${
                 added ? " disabled" : ""
               }>
@@ -639,19 +641,41 @@ export function bindProviderForm(
     apiKey: draft.apiKey.trim() || draft.storedApiKey,
   });
 
+  /**
+   * Applies a /models answer to the form.
+   *
+   * Two cases, and the difference matters:
+   *
+   * - The form had no models, or only a preset's placeholder list: the answer
+   *   becomes the model list. A preset is a starting guess about what a service
+   *   offers, not something the user chose; keeping it meant a local gateway
+   *   permanently showed the five entries this app was built with.
+   * - The user built a list by hand: the answer only becomes suggestions. Their
+   *   selection survives a probe.
+   */
   const applyProbe = (data, auto) => {
     const list = Array.isArray(data?.details) && data.details.length
       ? data.details
       : (data?.models ?? []).map((id) => ({ id }));
     const details = list.map((model) => mergeModel(model, draft));
-    if (auto && draft.models.length === 0 && details.length <= 8) {
-      for (const model of details) addModel(model.id, model);
-      suggestions = [];
+    const adopting = auto && details.length > 0 && (draft.models.length === 0 || draft.modelsFromPreset);
+
+    if (adopting) {
+      draft.models = [];
+      draft.modelsFromPreset = false;
+      // Only take them all when the list is short enough to read as chips; a
+      // hundred chips is worse than a suggestion list.
+      if (details.length <= 8) {
+        for (const model of details) addModel(model.id, model);
+        suggestions = [];
+        renderChips();
+        renderSuggestions();
+        setStatus(modelCount());
+        return;
+      }
       renderChips();
-      setStatus(modelCount());
-      renderSuggestions();
-      return;
     }
+
     suggestions = details.filter((model) => !draft.models.some((entry) => entry.id === model.id));
     renderSuggestions();
     setStatus(
@@ -691,7 +715,13 @@ export function bindProviderForm(
 
   const scheduleProbe = () => {
     clearTimeout(timer);
-    if (draft.models.length > 0) return;
+    // A preset's model list is a fallback, not a decision the user made.
+    // Returning early whenever models were present meant a local gateway was
+    // never asked for its real list: magpie ships five hardcoded entries, so the
+    // provider permanently showed whatever the app was built with. Probing over
+    // a preset list is safe — applyProbe replaces it, and a gateway that is down
+    // leaves the fallback in place.
+    if (draft.models.length > 0 && !draft.modelsFromPreset) return;
     timer = setTimeout(() => void runProbe({ auto: true }), 800);
   };
 
@@ -848,6 +878,9 @@ export function bindProviderForm(
       if (!model) return;
       if (button.dataset.remove !== undefined) {
         draft.models = draft.models.filter((entry) => entry.id !== model.id);
+        // Editing by hand ends the "these are just the preset defaults" state:
+        // a later probe must not wipe a choice the user made.
+        draft.modelsFromPreset = false;
         renderChips();
         return;
       }

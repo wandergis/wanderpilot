@@ -30,6 +30,7 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="automations"] input:focus, [data-pw-ui="automations"] textarea:focus, [data-pw-ui="automations"] select:focus { border-color:var(--color-accent); }
 [data-pw-ui="automations"] .au-form-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 [data-pw-ui="automations"] .au-hint { font-size:10.5px; color:var(--color-text-dim); min-width:0; }
+[data-pw-ui="automations"] .au-hint[data-tone="error"] { color:var(--color-danger); }
 [data-pw-ui="automations"] .au-btn { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--color-border-strong);
   background:var(--color-panel-raised); color:var(--color-text); font:600 11px var(--font-ui); padding:5px 10px;
   border-radius:6px; cursor:pointer; white-space:nowrap; }
@@ -349,6 +350,23 @@ export function mount(root, api) {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    // Validate before calling out. The rules live in the main process and a
+    // rejection arrives wrapped in Electron's handler prefix — the user saw
+    // "Error occurred in handler for 'workbench:automations:create': Error:
+    // Give the automation a name." for the ordinary act of submitting an empty
+    // form. Catching it here keeps the message about the form.
+    const missing = !nameInput.value.trim()
+      ? "automations.needName"
+      : !promptInput.value.trim()
+        ? "automations.needPrompt"
+        : undefined;
+    if (missing) {
+      hint.textContent = t(missing);
+      hint.dataset.tone = "error";
+      (missing === "automations.needName" ? nameInput : promptInput).focus();
+      return;
+    }
+    hint.dataset.tone = "";
     submit.disabled = true;
     hint.textContent = t("automations.saving");
     try {

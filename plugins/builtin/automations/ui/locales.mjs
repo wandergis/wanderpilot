@@ -44,6 +44,8 @@ export const EN = {
   "automations.pause": "Pause",
   "automations.resume": "Resume",
   "automations.saving": "Saving…",
+  "automations.needName": "Give the automation a name first.",
+  "automations.needPrompt": "Say what the agent should do.",
   "automations.saved": "Saved. It will run on schedule.",
 };
 
@@ -91,5 +93,7 @@ export const ZH_CN = {
   "automations.pause": "暂停",
   "automations.resume": "恢复",
   "automations.saving": "正在保存…",
+  "automations.needName": "先给这个定时任务起个名字。",
+  "automations.needPrompt": "说明一下要 Agent 做什么。",
   "automations.saved": "已保存，将按计划运行。",
 };

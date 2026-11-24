@@ -83,7 +83,11 @@ const STYLE = `
 [data-pw-ui="git"] .g-line.del { color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 8%, transparent); }
 [data-pw-ui="git"] .g-line.hunk { color:var(--color-accent); padding-top:5px; padding-bottom:3px; }
 [data-pw-ui="git"] .g-line.meta { color:var(--color-text-dim); opacity:.8; }
-[data-pw-ui="git"] .g-empty { padding:26px 12px; text-align:center; color:var(--color-text-dim); font-size:11.5px; line-height:1.7; }
+[data-pw-ui="git"] .g-empty { padding:22px 12px; text-align:center; color:var(--color-text-dim); font-size:11px; line-height:1.55; }
+/* Two sentences at one size read as a paragraph. The first line is the state,
+   the second is what to do about it. */
+[data-pw-ui="git"] .g-empty-title { display:block; color:var(--color-text-muted); }
+[data-pw-ui="git"] .g-empty-note { display:block; margin-top:2px; font-size:10.5px; }
 [data-pw-ui="git"] .g-empty .g-btn { margin:12px auto 0; }
 [data-pw-ui="git"] .g-commit-log { margin-top:12px; border-top:1px solid var(--color-border); padding-top:8px; }
 [data-pw-ui="git"] .g-log-item { border-bottom:1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
@@ -929,7 +933,9 @@ export function mount(root, api) {
     if (!status.repo) {
       const empty = document.createElement("div");
       empty.className = "g-empty";
-      empty.innerHTML = `${t("git.notRepoTitle")}<br />${t("git.notRepoNote")}`;
+      empty.innerHTML = `<span class="g-empty-title"></span><span class="g-empty-note"></span>`;
+      empty.querySelector(".g-empty-title").textContent = t("git.notRepoTitle");
+      empty.querySelector(".g-empty-note").textContent = t("git.notRepoNote");
       const init = document.createElement("button");
       init.type = "button";
       init.className = "g-btn";

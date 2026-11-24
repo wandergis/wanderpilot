@@ -103,6 +103,10 @@ export const PRESETS = [
     group: "Local",
     api: "openai-completions",
     baseUrl: "http://127.0.0.1:3425/v1",
+    // A gateway is a thing you run, not an account you have: two of them on
+    // different ports is a normal setup, and the port is the identity. Marking
+    // this allowed the picker to stop disabling the tile after the first add.
+    multiInstance: true,
     defaultApiKey: "magpie",
     apiKeyHint: "magpie",
     note: "Runs on this machine. Start the gateway first; saving re-reads its /models list.",
@@ -313,6 +317,10 @@ export function presetDraft(preset) {
       ...(model.maxTokens ? { maxTokens: model.maxTokens } : {}),
     })),
     supportsImages: preset.models.some((model) => model.vision),
+    // Marks the list above as a starting guess. The provider form probes the
+    // endpoint anyway when this is set, so a local gateway reports its real
+    // catalogue instead of the entries this file was built with.
+    modelsFromPreset: true,
   };
 }
 
