@@ -114,4 +114,24 @@ if (flag === "--mac") {
       process.exit(1);
     }
   }
+
+  // The main binary above is only half the story. Native modules live unpacked
+  // in app.asar.unpacked and are loaded at runtime, so a bundle whose launcher is
+  // arm64 can still be full of x64 `.node` files. That shipped once: keyring,
+  // ffi-rs and node-pty were all x86_64 inside the arm64 build, and the first two
+  // only surfaced as "Cannot find native binding" once someone actually used
+  // them on Apple Silicon.
+  //
+  // This check existed but lived in scripts/package.mjs, which the release path
+  // never runs — it calls `pnpm dist`, which ends here. Moving it to the script
+  // that actually packages is the fix; a check nobody invokes is decoration.
+  const archCheck = spawnSync(
+    "node",
+    [resolve(root, "scripts", "check-native-arch.mjs"), appDir, targetArch()],
+    { cwd: root, stdio: "inherit", env: process.env },
+  );
+  if (archCheck.status !== 0) {
+    console.error("\nPackaging produced an app that would not start. See above.");
+    process.exit(archCheck.status ?? 1);
+  }
 }

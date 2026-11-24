@@ -110,6 +110,24 @@ for (const file of files) {
     const wantArch = expected === "universal" ? arch : (MAC_ARCH[expected] ?? expected);
     if (plat !== wantPlatform || (expected !== "universal" && arch !== wantArch)) continue;
   }
+  // Two more layouts that carry the target in the path rather than in a
+  // `prebuilds/` directory, and that the check used to flag as broken builds:
+  //
+  //   @napi-rs/keyring-darwin-x64/keyring.darwin-x64.node     (optionalDep split)
+  //   node-pty/bin/darwin-x64-148/node-pty.node               (abi suffix)
+  //
+  // Both are shipped alongside the matching arm64 copy and resolved at runtime,
+  // so an x64 file in an arm64 bundle is dead weight, not a failure. Only the
+  // variant for the target architecture has to be present — which is the check
+  // further down.
+  const splitPkg = /^(?:.*?\/)?(?:[^/]*?-)?(darwin|linux|win32)-(x64|arm64|ia32)(?:-[a-z0-9]+)?\//.exec(
+    relative,
+  );
+  if (splitPkg) {
+    const [, plat, arch] = splitPkg;
+    if (plat !== process.platform) continue;
+    if (expected !== "universal" && arch !== expected) continue;
+  }
   if (wanted === null) {
     // universal: every file must carry both slices, or the app is not universal.
     if (!archs.includes(MAC_ARCH.x64) || !archs.includes(MAC_ARCH.arm64)) {
@@ -126,6 +144,41 @@ if (foreign.length > 0) {
   console.log(`native arch: ${foreign.length} non-Mach-O .node file(s) shipped, unused on macOS:`);
   for (const line of foreign.slice(0, 4)) console.log(`  ${line}`);
   if (foreign.length > 4) console.log(`  …and ${foreign.length - 4} more`);
+}
+
+// Completeness, not just correctness.
+//
+// Skipping the wrong-architecture copies above stops false failures, but on its
+// own it would also pass a bundle that has *only* the wrong copy — which is
+// exactly the bug that shipped in 0.3.0: `@napi-rs/keyring-darwin-x64` was
+// present and `keyring-darwin-arm64` was not, so the arm64 app had no keyring at
+// all and failed with "Cannot find native binding" the first time it was used.
+//
+// Every module that was split per architecture must therefore have a copy for
+// the target. The set to verify is derived from the files actually present: for
+// each `-<platform>-<arch>` leaf, the sibling package name without the arch.
+if (wanted !== null) {
+  const families = new Map();
+  for (const file of files) {
+    const relative = file.slice(unpacked.length + 1);
+    const m = /^(.*?)(?:[^/]*?-)?(darwin|linux|win32)-(x64|arm64|ia32)(?:-[a-z0-9]+)?\//.exec(relative);
+    if (!m) continue;
+    const [, prefix, plat, arch] = m;
+    if (plat !== process.platform) continue;
+    // Identity of the module family: everything before the arch word, with the
+    // arch token itself removed so `keyring-darwin-x64` and `keyring-darwin-arm64`
+    // collapse to one entry.
+    const key = `${prefix}${m[0].slice(prefix.length).replace(`${plat}-${arch}`, "").replace(/-+$/, "")}`;
+    const entry = families.get(key) ?? new Set();
+    entry.add(arch);
+    families.set(key, entry);
+  }
+  for (const [key, present] of families) {
+    if (!present.has(expected)) {
+      const seen = [...present].join(", ");
+      bad.push(`${key}: only ${seen} shipped (expected ${expected} too)`);
+    }
+  }
 }
 
 if (bad.length > 0) {

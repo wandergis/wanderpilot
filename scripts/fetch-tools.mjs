@@ -1,8 +1,20 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
-import { chmod, copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import {
+  chmod,
+  copyFile,
+  cp,
+  mkdir,
+  readFile,
+  readdir,
+  readlink,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { basename, isAbsolute, join, resolve } from "node:path";
 
 /**
  * Builds the self-contained runtime payload: the commands Pi, the terminal and
@@ -427,6 +439,7 @@ async function installGit(extractDir) {
   const destination = join(runtimeDir, "git");
   await rm(destination, { recursive: true, force: true });
   await cp(extractDir, destination, { recursive: true, dereference: false });
+  await rebaseGitSymlinks(join(destination, "libexec", "git-core"));
   await pruneGitLfs(join(destination, "libexec", "git-core"));
   const wrapper = join(binDir, "git");
   await writeFile(
@@ -443,6 +456,56 @@ async function installGit(extractDir) {
   );
   await chmod(wrapper, 0o755);
   return wrapper;
+}
+
+/**
+ * Rewrites git's symlinks as relative paths.
+ *
+ * dugite-native is a relocatable build, but its symlinks are not: every alias in
+ * `libexec/git-core` points at the tarball's absolute extraction path. Copying
+ * the tree (which is what we do — the archive is extracted under
+ * `.workbench/cache` and installed into `resources/runtime`) leaves 148 links
+ * aimed at a directory that does not exist on anyone else's machine.
+ *
+ * The visible consequence was that `git ls-remote https://…` died with
+ * "git: 'remote-https' is not a git command": three of those links are the
+ * `git-remote-http{,s,ftp}` helpers, and `git-remote-https` was dangling.
+ *
+ * Relative links are what a real git install uses, and they survive being moved:
+ *
+ *   git-fetch        -> ../../bin/git
+ *   git-remote-https -> git-remote-http
+ *
+ * Dereferencing instead would be simpler but wrong: 145 links point at one 3.9 MB
+ * binary, so copying them out would add ~312 MB to the bundle.
+ */
+async function rebaseGitSymlinks(gitCoreDir) {
+  const GIT_BINARY = join("..", "..", "bin", "git");
+  let rewritten = 0;
+  for (const entry of await readdir(gitCoreDir, { withFileTypes: true })) {
+    if (!entry.isSymbolicLink()) continue;
+    const linkPath = join(gitCoreDir, entry.name);
+    const target = await readlink(linkPath);
+    // Only absolute targets are broken by relocation; a link that is already
+    // relative was written correctly and is left alone.
+    if (!isAbsolute(target)) continue;
+
+    // The basename tells us which real file inside this same directory the link
+    // means: `.../git-core/git` -> the git binary, `.../git-core/git-remote-http`
+    // -> a helper that lives right here.
+    const base = basename(target);
+    const relative = base === "git" ? GIT_BINARY : base;
+    if (!existsSync(join(gitCoreDir, relative))) {
+      // A target we cannot resolve would become another dangling link; report it
+      // rather than shipping it silently.
+      console.warn(`  ! ${entry.name} -> ${target} (unresolvable, left as-is)`);
+      continue;
+    }
+    await unlink(linkPath);
+    await symlink(relative, linkPath);
+    rewritten += 1;
+  }
+  if (rewritten > 0) console.log(`  git: rewrote ${rewritten} symlink(s) as relative`);
 }
 
 /**
