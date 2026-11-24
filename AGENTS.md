@@ -249,21 +249,30 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 
 ```
 packages/pi-bridge/src/
-  dsh-import.ts        扫描、分类、staging 编排    ~980
-  dsh-shell.ts         生成 ui/mount.mjs          ~385
-  dsh-theme-extract.ts 色板抽取与推导              ~349
-  dsh-mcp.ts           MCP 配置读与合并            ~135
-  dsh-shared.ts        slug / isRecord / readJson
-  dsh-dom-deps.ts      DOM 依赖与 host 路由探测
+  dsh-import.ts        扫描 → 判断每个包是什么      352
+  dsh-stage.ts         写出成工作台插件            337
+  dsh-shell.ts         生成 ui/mount.mjs           385
+  dsh-theme-extract.ts 色板抽取与推导              349
+  dsh-compat.ts        兼容性表 + 移植提示         231
+  dsh-dom-deps.ts      DOM 依赖与 host 路由探测    149
+  dsh-mcp.ts           MCP 配置读与合并            135
+  dsh-skills.ts        读 SKILL.md                 117
+  dsh-import-types.ts  跨模块共享的形状            119
+  dsh-shared.ts        slug / dshPluginId / readJson
+  dsh-market.ts        市场索引与下载
 packages/plugin-api/src/
   dsh-client-modules.ts  官方模块系统语义
   dsh-client-runtime.ts  ctx 服务与测试 helper
   dsh-slots.ts           SlotCore 桥接
-  dsh-theme-bridge.ts    调色板桥
+  dsh-theme-bridge.ts    调色板桥 + 素材重试
+  dsh-primitives.ts      primitives shim
 ```
 
-`dsh-import.ts` 曾经是 1904 行、四件事。拆完 977 行。入口都从 `dsh-import.ts`
-重新导出，所以调用点不用改。
+`dsh-import.ts` 曾经是 1904 行、四件事，现在是 352 行、一件事。所有公开名字仍从
+它导出，所以调用点一行没改过。
+
+**拆分时的一个 TS 坑**：同一个名字既 `import` 又 `export { name }` 是重复标识符。
+想「引入 + 转发」只能写 `export ... from`（它自己会引入），本文件要用就直接用。
 
 #### dsh 插件（`dsh.client`）专属
 
