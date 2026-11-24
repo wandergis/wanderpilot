@@ -144,6 +144,18 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 
 ## 已知坑
 
+### 提交信息
+
+- 格式是 `type(scope): 中文描述`，scope 可选。**CONTRIBUTING.md 里一直写着**，
+  但我有一轮连续 24 个 commit 全写成英文句子 —— 所以现在有检查，不靠记性：
+  `scripts/check-commit-msg.mjs` 挂在 `pnpm lint` 里，查最近 20 条。
+- 新 scope 要先加进那个脚本的白名单。拼错的 scope 比没有 scope 更糟：它看起来
+  在分组，其实什么都没分。
+- 标题是摘要，细节放正文。超过 100 字说明该拆。
+- **改写历史前先跑 `git log origin/main..HEAD` 确认没推送**。推过的 commit 改写
+  会让所有协作者的分支失效。这次 26 条全在本地，所以安全；备份做了两份
+  （分支 + `git bundle`）。
+
 ### 环境与构建
 
 - `@pierre/diffs` 的 Shiki 目录在构建时被裁剪；新界面必须保持

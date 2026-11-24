@@ -99,7 +99,19 @@ Node built-ins.
   platform bug, or a measurement that drove a decision is worth a line; a
   restatement of the code is not.
 - Commit messages follow Conventional Commits and are written in Chinese, with
-  a body that explains the reason for the change.
+  a body that explains the reason for the change. The subject is
+  `type(scope): 中文描述`:
+
+  ```
+  feat(dsh): 让 dsh 主题的调色板进入我们的 token
+  fix: 没选过语言时跟随系统
+  polish(usage): 图表高度 196→148
+  ```
+
+  Scope is optional and comes from the list in `scripts/check-commit-msg.mjs`;
+  add one there rather than inventing it inline, or the typo groups nothing
+  while looking like it does. `pnpm lint` checks the last 20 subjects, so a
+  wrong shape fails before it reaches the log.
 - No new runtime dependency without a reason in the pull request. The app is
   local-only on purpose: no backend, accounts, cloud sync, containers or VMs.
 
