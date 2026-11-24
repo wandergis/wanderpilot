@@ -483,6 +483,8 @@ theme 分支修好之后重新量：
 第三种最容易误判：它渲染得好好的，只是没人应答。扫描阶段就能测出来，
 所以在卡片上说清楚，而不是让人装完才发现。
 
+**第三种已经修掉了** —— 见 4.10.7。它不需要 dsh，需要一个 HTTP server。
+
 **实测通过的包**（全部 `status: active`、零控制台错误）：
 
 ```
@@ -525,6 +527,71 @@ dsh-tiny-aquarium / dsh-plan-note / dsh-session-bell
 **已知救不了的**：`@breey05/dsh-balance-widget` 需要真实的模型目录数据，
 把桩填进去它从 TypeError 变成 React #482 —— 假装服务存在能让组件渲染，
 但不会让它工作。这个边界要认。
+
+### 4.10.7 host 半段：不用装 dsh，一个 http server 就够
+
+4.10.6 里那 19 个「界面对、请求没人应答」的插件，卡点在于主进程没有任何
+东西在监听。读了 dsh 的 `packages/host/webserver` 源码之后，这一层不需要 dsh：
+
+```ts
+register({ kind: 'exact' | 'prefix', path, handler })
+// handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>
+```
+
+`IncomingMessage`/`ServerResponse` 就是 Node 原生的，没有任何 dsh 私有类型。
+所以实现是：一个 127.0.0.1 监听 + 一张路由表（最长前缀匹配、逐条 disposer）。
+
+**提供的服务**（`packages/pi-bridge/src/dsh-host-*.ts`）：
+
+| 服务 | 实现 |
+| --- | --- |
+| `webServer` | 共享 loopback server，`register` 返回 disposer |
+| `settings` | 按命名空间存 `dsh-plugin-settings.json`，读时合并 schema 默认值 |
+| `credentials` | **只读 `process.env`**，碰不到工作台的 provider key |
+| `systemPrompt` | 注册/收集，接进 Pi 的注入点 |
+
+**刻意不做的**：`sessions` / `workspaceRegistry` / `sessionPersistence` / `jobs` /
+`loader` —— 那是 dsh 的 agent 模型，我们的会话是 Pi 的。做个壳子只会给出形状对、
+内容错的答案，比缺席更糟。服务提供不了就不提供，插件用
+`typeof ctx.webServer?.register === 'function'` 自己守卫。
+
+**四个坑，每个都表现为「装上了但什么都没发生」**：
+
+1. **已安装插件走 worker 进程。** host 半段要开 listener、持有 handler，过不了
+   进程边界，`activate` 静默不执行。带 host 半段的插件现在留在主进程。
+2. **包装器 import workspace 包。** 插件目录在 workspace 之外，解析不到。改成
+   主进程把 ctx 通过 `api.dshHostContext` 递进去。
+3. **IPC 通道名。** 注册 `dsh:host-base`，renderer 的 `invoke` 自动加
+   `workbench:` 前缀。拿不到 base、fetch 改写不装，错误还被 catch 吞掉。
+4. **正则又跨两层转义。** `baseURI` 是 `.../index.html`，所以要剥掉文档名，
+   而这条正则经过模板和 esbuild 各一次转义，两次都静默匹配错。改成按 `/` 切分。
+   这是同一个坑的第三次。
+
+**host 半段的 npm 依赖**（`dsh-host-deps.ts`）：
+
+多数 host 半段至少带一个依赖（`yaml`、`schemastery`、`@deepseek-ai/*`），而
+staged 目录没有 `node_modules`。四个坑，每个都是「终端能过、应用里过不了」：
+
+| 坑 | 现象 | 修法 |
+| --- | --- | --- |
+| 只读 `dependencies` | 数出 0，跳过安装 | 连 `peerDependencies` 一起读 |
+| 抄原始 `package.json` | `EUNSUPPORTEDPROTOCOL` | 只写 name/version/type/deps |
+| 抄原始 lockfile | 同上，且污染下次 | 一个都不抄，已有的删掉 |
+| **`cwd` 用 workspace 根** | 同上（根因） | 在插件目录跑 |
+
+最后一条是根因：前三条修完后错误一模一样，直到看了 `.npmrc`——那是给 pnpm 写的
+（`node-linker`、`shamefully-hoist`），npm 读它就崩。
+
+安装是 best-effort：离线、registry 挂了都不该让导入失败，失败原因写进
+`.dsh-deps.json`。
+
+**结果**：`dsh-reasoning-tiers`（原 INACTIVE）、`dsh-vps-manager`（原 ERR）、
+`dsh-shell-wallpaper`、`@zzerx/dsh-plugin-daily-log`、`@ai-galaxy/dsh-sound`、
+`dsh-qq-stack` 全部从 `OK*` 变成 `OK`。
+
+**仍然缺的一类**：插件 import 了自己没声明的包（`dsh-auto-compaction` 用
+`@deepseek-ai/schemastery` 但没写进任何字段），靠 main 的传递依赖碰巧工作。
+这是插件的问题，不是我们的。
 
 ### 4.11 端到端实测（第三轮）：水族箱的场景 chunk 真的加载了
 
