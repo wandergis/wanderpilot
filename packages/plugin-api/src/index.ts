@@ -1,5 +1,6 @@
 export * from "./manifest";
 export * from "./theme";
+export * from "./dsh-theme-bridge";
 export * from "./types";
 export * from "./chat-blocks";
 export * from "./i18n";

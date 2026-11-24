@@ -1221,7 +1221,13 @@ export interface StagedDshPlugin {
  * `mount(root, api)` is the workbench's own contract; the shell bridges it to
  * dsh's `apply(ctx)` and keeps the returned disposer.
  */
-function clientShellModule(input: { slot: string; label: string; bundleSource: string }): string {
+function clientShellModule(input: {
+  slot: string;
+  label: string;
+  bundleSource: string;
+  /** The installed plugin id; wander-plugin:// matches on this, not on the name. */
+  pluginId: string;
+}): string {
   // Only APIs that exist on PluginUiApi are used here. Anything else would fail
   // at runtime in a generated file nobody reads — verify against
   // packages/plugin-api/src/types.ts before adding a call.
@@ -1239,10 +1245,14 @@ function clientShellModule(input: { slot: string; label: string; bundleSource: s
   createDshSlotsService,
   createDshThemeService,
   ClientModuleSystem,
+  dshThemeBridgeCss,
+  hasDshTokens,
+  installAssetRetry,
   summarizeDshTrace,
 } from "@wanderpilot/plugin-api";
 
 const LABEL = ${JSON.stringify(input.label)};
+const PLUGIN_ID = ${JSON.stringify(input.pluginId)};
 
 /**
  * The props every dsh slot component receives.
@@ -1364,9 +1374,33 @@ export function mount(root, api) {
     }
   }
 
+  /**
+   * Points our design tokens at whatever --dsw-* palette the plugin installs.
+   *
+   * dsh theme plugins put 116 --dsw-alias-* properties on <body> and expect
+   * the host's component CSS to read them. Ours reads --color-*, so the
+   * palette arrived intact and changed nothing. Injected only when the plugin
+   * actually supplied a palette — see hasDshTokens.
+   */
+  const bridgeStyle = document.createElement("style");
+  bridgeStyle.dataset.pluginDshBridge = LABEL;
+  const applyThemeBridge = () => {
+    if (!hasDshTokens(document.body)) return;
+    if (bridgeStyle.isConnected) return;
+    bridgeStyle.textContent = dshThemeBridgeCss();
+    document.head.append(bridgeStyle);
+  };
+
+  // Artwork retry lives in installAssetRetry, outside this template: a regex
+  // written here crosses two escaping layers (the template, then the emitted
+  // file) and one of them always wins.
+  const uninstallAssetRetry = installAssetRetry(PLUGIN_ID);
+
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    uninstallAssetRetry();
+    bridgeStyle.remove();
     for (const fn of cleanups.splice(0)) {
       try { fn(); } catch {}
     }
@@ -1524,6 +1558,7 @@ export function mount(root, api) {
       if (trace.stubbed.length > 0) {
         api.ui.toast(LABEL + ": " + summarizeDshTrace(trace), "warning");
       }
+      applyThemeBridge();
       queueRender();
     })
     .catch((error) => {
@@ -1594,7 +1629,7 @@ export async function stageDshPlugin(
     // exclusive dropped tiny-aquarium's entire UI and installed only its six
     // skills — the plugin looked imported and did nothing visible.
     manifest.contributes = { skills: ["skills"] };
-    const ui = await writeClientShell(item, dir);
+    const ui = await writeClientShell(item, dir, pluginId);
     if (ui) {
       manifest.contributes = { skills: ["skills"], ui: [ui] };
     }
@@ -1619,6 +1654,7 @@ export async function stageDshPlugin(
       clientShellModule({
         slot,
         label: item.packageName ?? item.name,
+        pluginId,
         bundleSource: await readFile(join(dir, "client", basename(item.clientBundle)), "utf8"),
       }),
       "utf8",
@@ -1652,7 +1688,7 @@ export async function stageDshPlugin(
     // decorations. Classifying it as a theme and keeping only the palette threw
     // that half away, which is why it installed, reported active, and changed
     // nothing.
-    const ui = await writeClientShell(item, dir);
+    const ui = await writeClientShell(item, dir, pluginId);
     if (ui) {
       manifest.contributes = { themes: ["themes"], ui: [ui] };
     }
@@ -1699,6 +1735,7 @@ export async function stageDshPlugin(
 async function writeClientShell(
   item: DshImportItem,
   dir: string,
+  pluginId: string,
 ): Promise<Record<string, unknown> | undefined> {
   if (!item.clientBundle || !existsSync(item.clientBundle)) return undefined;
   await mkdir(join(dir, "client"), { recursive: true });
@@ -1710,6 +1747,7 @@ async function writeClientShell(
     clientShellModule({
       slot,
       label: item.packageName ?? item.name,
+      pluginId,
       bundleSource: await readFile(join(dir, "client", basename(item.clientBundle)), "utf8"),
     }),
     "utf8",
@@ -1722,6 +1760,22 @@ async function writeClientShell(
     order: 50,
   };
 }
+
+/**
+ * Re-points plugin artwork that asked for a host route.
+ *
+ * A dsh theme often ships its images and expects its own host half to serve
+ * them: dsh-theme-holo has `const ASSET_BASE = "/holo-theme/assets/"` with a
+ * comment saying so. Nothing serves that route here, so every image in an
+ * otherwise perfect theme is a broken icon.
+ *
+ * The files are already in the package and wander-plugin:// can read them — only
+ * the URL is wrong. So a failed image whose path contains /assets/ is retried
+ * against the plugin's own directory.
+ *
+ * Written here rather than inside the shell template on purpose: a regex in
+ * there crosses two escaping layers and the backslashes never survive both.
+ */
 
 /**
  * Bundles the generated shell into one self-contained file.
