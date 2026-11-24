@@ -116,3 +116,63 @@ export function installAssetRetry(label: string): () => void {
   document.addEventListener("error", onError, true);
   return () => document.removeEventListener("error", onError, true);
 }
+
+/**
+ * Sends a plugin's relative fetches to the host server instead of the page.
+ *
+ * dsh client bundles build their URLs as `new URL(path, document.baseURI)`.
+ * In a dsh page that resolves to the harness origin, so `/dsh-auto-update/status`
+ * reaches the plugin's own host half. Here `document.baseURI` is a
+ * `file:///…` URL, so the same code produced `file:///dsh-auto-update/status`
+ * and every request failed with ERR_FILE_NOT_FOUND — the plugin rendered and
+ * appeared broken.
+ *
+ * This rewrites only what would otherwise go nowhere: a request whose URL is a
+ * bare path. Absolute http(s) URLs, data:, and wander-plugin: URLs are passed
+ * through untouched, so a plugin talking to a real remote API keeps working.
+ *
+ * Returns a function that restores the original fetch.
+ */
+export function installHostFetch(baseUrl: string): () => void {
+  const original = globalThis.fetch;
+  if (typeof original !== "function" || !baseUrl) return () => {};
+  const base = baseUrl.replace(/\/+$/, "");
+
+  const patched = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const raw = typeof input === "string" ? input : String(input);
+    let target = input;
+    if (raw.startsWith("/") && !raw.startsWith("//")) {
+      target = base + raw;
+    } else if (raw.startsWith("file:")) {
+      // A plugin's `new URL(path, document.baseURI)` lands here: baseURI is a
+      // file: URL in this window. The path is the route it meant.
+      try {
+        const url = new URL(raw);
+        // baseURI is .../out/renderer/index.html, so the resolved path carries
+        // the page filename and the route sits after it:
+        // /…/index.html/dsh-auto-update/status. Take what follows the document
+        // name, or the whole path when there is no document name.
+        //
+        // Written as a split rather than a regex on purpose: a regex here lost
+        // its escaping twice — once to the shell template, once to esbuild — and
+        // both times it silently matched the wrong thing.
+        const parts = url.pathname.split("/");
+        const documentAt = parts.findIndex((part) => part.endsWith(".html") || part.endsWith(".htm"));
+        const routeParts = documentAt >= 0 ? parts.slice(documentAt + 1) : parts.filter(Boolean);
+        const routePath = "/" + routeParts.join("/");
+        target = base + routePath + url.search;
+      } catch {
+        // Not a URL we can parse; send it as-is and let it fail visibly.
+      }
+    }
+    // A plain relative path (no leading slash) is left alone: it is what the
+    // plugin's own asset loading uses, and rewriting those would break artwork
+    // that already resolves against the plugin host.
+    return original(target as RequestInfo, init);
+  };
+
+  globalThis.fetch = patched as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+  };
+}

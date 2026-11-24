@@ -1,4 +1,4 @@
-import { existsSync, watch } from "node:fs";
+import { existsSync, readFileSync, watch, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
@@ -35,7 +35,12 @@ import {
   removeHarnessPackage,
   sameMarketSkill,
   scanGhosttyThemes,
+  createDshCredentialsService,
+  createDshHostContext,
+  createDshSettingsService,
+  createDshSystemPromptService,
   scanDsh,
+  startDshWebServer,
   searchSkillsMarket,
   saveInstalledMarketSkill,
   stageDshPlugin,
@@ -89,6 +94,7 @@ import type {
   HarnessSnapshot,
   PluginLogEntry,
   PluginSnapshot,
+  PluginMainContext,
   PromptImage,
   ProviderImportSource,
   ReplyLanguage,
@@ -285,6 +291,12 @@ export class WorkbenchCore {
   private usageService?: UsageService;
   /** Lazily scanned Ghostty palettes, shared by the appearance gallery. */
   private ghosttyCatalog?: WorkbenchTheme[];
+  /** Memoised dsh host services; see dshHostServices(). */
+  private dshHostCache?: NonNullable<PluginMainContext["dshHost"]>;
+  /** The shared loopback listener, once it has bound. */
+  private dshServer?: Awaited<ReturnType<typeof startDshWebServer>>;
+  /** Prompt contributions registered by dsh host plugins. */
+  private dshPrompts?: ReturnType<typeof createDshSystemPromptService>;
   /**
    * One engine per live conversation. Switching sessions only moves the active
    * pointer, so a background turn keeps streaming instead of being disposed.
@@ -684,6 +696,11 @@ export class WorkbenchCore {
         auth: {
           oauth: (options) => authorizeOAuth(options),
         },
+        // A dsh plugin's host half answers HTTP for its own client half. One
+        // loopback listener serves all of them; this is where it comes from.
+        // Without it half the market renders and every request fails with
+        // ERR_FILE_NOT_FOUND, which reads as "installed but broken".
+        dshHost: this.dshHostServices(),
         progress: {
           open: (pluginId, options) => {
             const id = randomUUID();
@@ -3776,6 +3793,145 @@ export class WorkbenchCore {
     } catch {
       return { pinned: [], archived: [] };
     }
+  }
+
+  /**
+   * The services a dsh plugin's host half gets.
+   *
+   * Built once and memoised: one loopback listener serves every plugin, which is
+   * what dsh semantics assume (one shared route table, longest path wins).
+   *
+   * Registration is accepted before the socket binds. `startDshWebServer` is
+   * async, but a plugin's `apply()` is called from a synchronous context during
+   * activation, so the service queues registrations and replays them once the
+   * listener is up. A plugin that fetches immediately after registering still
+   * works, because the first request waits for the same promise.
+   */
+  private dshHostServices(): NonNullable<PluginMainContext["dshHost"]> {
+    if (this.dshHostCache) return this.dshHostCache;
+
+    const settingsFile = join(this.options.appDataDir, "dsh-plugin-settings.json");
+    const readSettings = (): Record<string, Record<string, unknown>> => {
+      try {
+        if (!existsSync(settingsFile)) return {};
+        const parsed = JSON.parse(readFileSync(settingsFile, "utf8")) as unknown;
+        return parsed && typeof parsed === "object"
+          ? (parsed as Record<string, Record<string, unknown>>)
+          : {};
+      } catch {
+        // A corrupt file must not stop plugins loading; it is rewritten on the
+        // next save.
+        return {};
+      }
+    };
+
+    type Route = {
+      kind?: "exact" | "prefix";
+      path: string;
+      handler: (req: unknown, res: unknown) => void | Promise<void>;
+    };
+
+    // Routes registered before the socket exists live here, with their
+    // disposers, and are replayed onto the real server in registration order.
+    const pending: Array<{ route: Route; dispose?: () => void; cancelled: boolean }> = [];
+    let server: Awaited<ReturnType<typeof startDshWebServer>> | undefined;
+
+    const ready = startDshWebServer().then(async (started) => {
+      server = started;
+      for (const entry of pending) {
+        if (entry.cancelled) continue;
+        entry.dispose = started.register(entry.route as never);
+      }
+      this.dshServer = started;
+      return started;
+    });
+    // A failure here must not become an unhandled rejection; plugins degrade to
+    // "no webServer" which is the pre-existing behaviour.
+    ready.catch(() => undefined);
+
+    const resolvePort = () => server?.port() ?? 0;
+
+    this.dshHostCache = {
+      webServer: {
+        register: (route) => {
+          const entry = { route: route as Route, cancelled: false, dispose: undefined } as {
+            route: Route;
+            cancelled: boolean;
+            dispose?: () => void;
+          };
+          if (server) {
+            entry.dispose = server.register(route as never);
+          } else {
+            pending.push(entry);
+          }
+          return () => {
+            entry.cancelled = true;
+            entry.dispose?.();
+            entry.dispose = undefined;
+          };
+        },
+        // Reading the port before the listener binds yields 0; the shell reads
+        // this lazily, on the first fetch, by which point it is bound.
+        port: () => resolvePort(),
+        baseUrl: () => `http://127.0.0.1:${resolvePort()}`,
+        close: async () => {
+          pending.length = 0;
+          await server?.close();
+          server = undefined;
+          this.dshServer = undefined;
+        },
+        routes: () => server?.routes() ?? pending.map((entry) => entry.route.path),
+      },
+      settings: createDshSettingsService({
+        read: readSettings,
+        write: (namespace, values) => {
+          const all = readSettings();
+          all[namespace] = values;
+          try {
+            writeFileSync(settingsFile, `${JSON.stringify(all, null, 2)}\n`, "utf8");
+          } catch {
+            // Losing a settings write is better than failing the plugin's apply.
+          }
+        },
+      }),
+      credentials: createDshCredentialsService(),
+      systemPrompt: this.dshPromptService(),
+      // Each plugin gets its own bundle so unloading one runs only its own
+      // effects, and its routes go with it.
+      createContext: () => {
+        const built = createDshHostContext({
+          webServer: this.dshHostCache?.webServer as never,
+          settings: this.dshHostCache?.settings as never,
+          credentials: this.dshHostCache?.credentials as never,
+          systemPrompt: this.dshHostCache?.systemPrompt as never,
+        });
+        return built;
+      },
+    };
+    return this.dshHostCache;
+  }
+
+  /**
+   * Prompt contributions from dsh host plugins.
+   *
+   * Memoised so every plugin shares one collection. A plugin's text is read at
+   * prompt-build time, not registration time, so a plugin that changes its
+   * contribution later still takes effect.
+   */
+  /**
+   * Base URL of the dsh host listener, for the renderer.
+   *
+   * Reading this starts the listener if it is not up yet. The renderer asks
+   * when it mounts a dsh client bundle, which is exactly when the port becomes
+   * necessary, so there is no reason to pay for it at boot.
+   */
+  dshHostBase(): string {
+    return this.dshHostServices().webServer?.baseUrl() ?? "";
+  }
+
+  private dshPromptService(): ReturnType<typeof createDshSystemPromptService> {
+    this.dshPrompts ??= createDshSystemPromptService();
+    return this.dshPrompts;
   }
 
   private async writeSessionMeta(next: SessionMeta): Promise<void> {

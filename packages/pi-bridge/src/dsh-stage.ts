@@ -156,7 +156,19 @@ export async function stageDshPlugin(
       manifest.contributes = { themes: ["themes"], ui: [ui] };
     }
   }
-  await writeFile(join(dir, "main.mjs"), "export function activate() {}\n", "utf8");
+  // Host half: the Node-side `apply(ctx)` that answers HTTP for the client half.
+  // Copied whole (its own files, not just the entry) because a host bundle can
+  // import siblings, and activated through a wrapper that hands it our services
+  // rather than dsh's.
+  let hostMain = "export function activate() {}\n";
+  if (item.hostBundle && existsSync(item.hostBundle)) {
+    const hostDir = join(dir, "host");
+    await mkdir(hostDir, { recursive: true });
+    await copyBundleDirectory(item.hostBundle, hostDir);
+    const entryName = basename(item.hostBundle);
+    hostMain = hostWrapperModule({ entry: `./host/${entryName}` });
+  }
+  await writeFile(join(dir, "main.mjs"), hostMain, "utf8");
   // Bundle the shell so it resolves its imports at build time; the runtime has
   // no import map for `@wanderpilot/plugin-api`.
   const uiEntry = (manifest.contributes as { ui?: Array<{ entry: string }> } | undefined)?.ui?.[0]?.entry;
@@ -182,6 +194,49 @@ export async function stageDshPlugin(
   }
   await writeFile(join(dir, "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   return { dir, pluginId, kind: item.kind, themeIds: stage.themeIds };
+}
+
+/**
+ * The `main.mjs` that activates a dsh host half on our services.
+ *
+ * A dsh host half exports `{ name, inject, apply }` and expects a cordis context
+ * carrying `webServer`, `settings`, `credentials` and friends. We provide the
+ * services we can answer honestly (see dsh-host-context) and this wrapper is
+ * where the plugin's apply meets them.
+ *
+ * It is generated rather than hand-written per plugin because the entry path is
+ * the only thing that varies.
+ */
+function hostWrapperModule(input: { entry: string }): string {
+  return `/**
+ * Generated wrapper for a dsh host half.
+ *
+ * Imports nothing but the plugin itself: the plugin directory lives outside the
+ * workspace, so it cannot resolve @wanderpilot packages. The workbench builds
+ * the context and hands it in as api.dshHostContext.
+ */
+let teardown = async () => {};
+
+export async function activate(api) {
+  const context = api.dshHostContext;
+  if (!context) return;
+  const module = await import(${JSON.stringify(input.entry)});
+  const apply = module.apply ?? module.default?.apply;
+  if (typeof apply !== "function") return;
+  // dsh runs apply inside a guard: a host half that throws must not take the
+  // workbench down, and many of them throw when a service they want is absent.
+  try {
+    await apply(context.ctx);
+  } catch (error) {
+    console.error("[dsh-host] " + (module.name ?? "plugin") + " failed to apply:", error);
+  }
+  teardown = async () => context.dispose();
+}
+
+export async function deactivate() {
+  await teardown();
+}
+`;
 }
 
 /**

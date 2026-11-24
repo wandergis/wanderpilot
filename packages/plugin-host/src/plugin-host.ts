@@ -92,6 +92,14 @@ export interface HostServices {
   auth: {
     oauth: (options: PluginOAuthOptions) => Promise<PluginAuthSession>;
   };
+  /**
+   * Services for a dsh plugin's host half.
+   *
+   * Optional so the host can run without them (tests, headless), and so the
+   * desktop side owns starting the loopback listener rather than the plugin
+   * host discovering it needs one on the first activate.
+   */
+  dshHost?: PluginMainContext["dshHost"];
   progress: {
     open: (
       pluginId: string,
@@ -1010,7 +1018,12 @@ export class PluginHost extends EventEmitter {
     try {
       entry.themes = await this.loadPluginThemes(entry);
       this.themes.setPluginThemes(entry.manifest.id, entry.themes);
-      if (entry.source === "installed" && this.createWorker) {
+      // A plugin that ships a dsh host half must run in this process: its
+      // apply() opens an HTTP listener and holds route handlers, none of which
+      // survive crossing into a worker. Sending it to one silently dropped its
+      // activate — the plugin reported active and served nothing.
+      const needsHost = await this.hasDshHostHalf(entry);
+      if (entry.source === "installed" && this.createWorker && !needsHost) {
         await this.activateWorker(entry);
       } else {
         await this.activateMain(entry);
@@ -1089,6 +1102,18 @@ export class PluginHost extends EventEmitter {
     this.themes.removePluginThemes(entry.manifest.id);
   }
 
+  /** Whether a plugin ships a dsh host bundle that needs this process. */
+  private async hasDshHostHalf(entry: ActivePlugin): Promise<boolean> {
+    const mainPath = this.pluginPath(entry, entry.manifest.main);
+    if (!existsSync(mainPath)) return false;
+    try {
+      const source = await readFile(mainPath, "utf8");
+      return source.includes("dshHostContext");
+    } catch {
+      return false;
+    }
+  }
+
   private async activateMain(entry: ActivePlugin): Promise<void> {
     const currentLocale = () => this.locale;
     const scopedTranslator = (messages: PluginMessages) =>
@@ -1106,6 +1131,10 @@ export class PluginHost extends EventEmitter {
       plugin: entry.manifest,
       dir: entry.dir,
       cwd: this.cwd,
+      dshHost: this.services.dshHost,
+      // Built per plugin so its effects and routes can be torn down without
+      // touching another plugin's. Absent when the workbench has no dsh host.
+      dshHostContext: this.services.dshHost?.createContext?.(),
       i18n: {
         get locale() {
           return currentLocale();

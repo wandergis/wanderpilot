@@ -1499,6 +1499,66 @@ export interface PluginMainContext {
   plugin: PluginManifest;
   dir: string;
   cwd: string;
+  /**
+   * This plugin's own dsh context, built from `dshHost`.
+   *
+   * The generated host wrapper passes it to the plugin's `apply(ctx)`. Present
+   * only for a plugin that ships a host half.
+   */
+  dshHostContext?: { ctx: unknown; dispose: () => void; provided: () => string[] };
+  /**
+   * Services for a dsh plugin's host half.
+   *
+   * A dsh host bundle exports `apply(ctx)` and expects `ctx.webServer`,
+   * `ctx.settings` and `ctx.credentials`. Those are the services the workbench
+   * can answer honestly; the object here is what gets handed to
+   * createDshHostContext. Absent for ordinary plugins, which never look at it.
+   */
+  dshHost?: {
+    webServer?: {
+      register: (route: {
+        kind?: "exact" | "prefix";
+        path: string;
+        handler: (req: never, res: never) => void | Promise<void>;
+      }) => () => void;
+      port: () => number;
+      baseUrl: () => string;
+      close: () => Promise<void>;
+      routes: () => string[];
+    };
+    settings?: {
+      register: (
+        namespace: string,
+        schema?: unknown,
+        options?: { applies?: string },
+      ) => {
+        get: () => Record<string, unknown>;
+        set: (key: string, value: unknown) => unknown;
+        subscribe: (listener: () => void) => () => void;
+      };
+      snapshot: () => Record<string, Record<string, unknown>>;
+    };
+    credentials?: {
+      resolve: (name: string) => Promise<{ value: string; source: string } | undefined>;
+      readRecord: (key: string) => Promise<undefined>;
+    };
+    systemPrompt?: {
+      register: (contribution: { id: string; text: () => string } | string) => () => void;
+      collect: () => string[];
+    };
+    /**
+     * Builds one plugin's dsh context.
+     *
+     * The plugin host does not know how a dsh context is assembled — that lives
+     * in pi-bridge, which the host does not depend on. So the desktop side
+     * passes the constructor in, and the host calls it per plugin.
+     */
+    createContext?: () => {
+      ctx: unknown;
+      dispose: () => void;
+      provided: () => string[];
+    };
+  };
   /** Active locale plus plugin-owned catalogs, mirroring the UI translator. */
   i18n: {
     readonly locale: Locale;
@@ -1818,6 +1878,17 @@ export interface PluginUiApi {
       update: (path: string) => Promise<SkillMarketInstallResult>;
       /** Deletes a tracked skill directory and forgets it. */
       remove: (path: string) => Promise<InstalledMarketSkill[]>;
+    };
+    /**
+     * The dsh host services a client half can reach.
+     *
+     * A dsh client bundle builds its request URLs as `new URL(path, baseURI)`,
+     * and in a dsh page baseURI is the harness origin. Here it is a file: URL,
+     * so the shell rewrites those requests to hostBase() — the loopback server
+     * the plugin's own host half is listening on.
+     */
+    dsh: {
+      hostBase: () => Promise<string>;
     };
     themes: {
       list: () => Promise<WorkbenchTheme[]>;

@@ -385,6 +385,9 @@ export class PluginRuntime {
           list: () => invoke("commands:list"),
           invoke: (id, args) => invoke<CommandResult>("commands:invoke", id, args),
         },
+        dsh: {
+          hostBase: () => invoke("dsh:host-base"),
+        },
         themes: {
           list: () => invoke<WorkbenchTheme[]>("themes:list"),
           ghostty: () => invoke<WorkbenchTheme[]>("themes:ghostty"),

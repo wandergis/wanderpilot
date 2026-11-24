@@ -48,6 +48,7 @@ export function clientShellModule(input: {
   dshThemeBridgeCss,
   hasDshTokens,
   installAssetRetry,
+  installHostFetch,
   summarizeDshTrace,
 } from "@wanderpilot/plugin-api";
 
@@ -200,10 +201,30 @@ export function mount(root, api) {
   // file) and one of them always wins.
   const uninstallAssetRetry = installAssetRetry(PLUGIN_ID);
 
+  // A dsh client bundle builds its request URLs against document.baseURI, which
+  // here is a file: URL — so /dsh-auto-update/status became
+  // file:///dsh-auto-update/status and every request failed. Rewrite those to
+  // the loopback listener the plugin's own host half registered on. Async
+  // because the port is only known once the server binds; requests made in the
+  // meantime fall back to the unpatched fetch, which is the old behaviour.
+  let uninstallHostFetch = () => {};
+  const basePromise = (async () => {
+    try {
+      const dsh = api.services?.dsh;
+      const base = typeof dsh?.hostBase === "function" ? await dsh.hostBase() : "";
+      if (base) uninstallHostFetch = installHostFetch(base);
+    } catch {
+      // No host half available: leave fetch alone so a plugin's absolute URLs
+      // keep working.
+    }
+  })();
+  void basePromise;
+
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     uninstallAssetRetry();
+    uninstallHostFetch();
     bridgeStyle.remove();
     for (const fn of cleanups.splice(0)) {
       try { fn(); } catch {}

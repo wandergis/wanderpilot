@@ -26,6 +26,9 @@ type PromptBridgeInput =
     };
 
 export function registerIpc(core: WorkbenchCore): void {
+  // The loopback origin a dsh plugin's host half listens on. The shell rewrites
+  // the plugin's relative fetches to it; see installHostFetch.
+  ipcMain.handle("workbench:dsh:host-base", () => core.dshHostBase());
   ipcMain.handle("workbench:bootstrap", () => core.bootstrap());
   ipcMain.handle("workbench:snapshot", () => core.snapshot());
   ipcMain.handle("workbench:sessions:list", () => core.listSessions());

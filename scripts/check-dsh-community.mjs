@@ -76,6 +76,10 @@ try {
     const text = m.text();
     if (text.includes("[dsh-chunk]")) chunks.push(text.slice(0, 160));
     if (m.type() === "error" && !text.includes("Security Warning")) errors.push(text.slice(0, 200));
+    // Diagnostics the shell emits (host base, fetch rewriting) are warnings;
+    // they were being dropped, which made "nothing logged" look like "nothing
+    // ran".
+    if (text.includes("[dsh-")) console.log("page:", text.slice(0, 160));
   });
   await page.waitForSelector('[data-testid="app-ready"]', { timeout: 60_000 });
 
