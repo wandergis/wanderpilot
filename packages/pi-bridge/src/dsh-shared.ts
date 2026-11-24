@@ -36,3 +36,15 @@ export async function readJson(path: string): Promise<Record<string, unknown> | 
     return undefined;
   }
 }
+
+/**
+ * The plugin id a dsh package gets on install: `dsh-theme-holo` -> `dsh.theme-holo`.
+ *
+ * Three modules depend on this being identical — the generated shell keys off it,
+ * the theme bridge builds asset URLs from it, and the import report matches
+ * installed plugins by it. One definition.
+ */
+export function dshPluginId(name: string): string {
+  const base = slug(name || "imported").replace(/^dsh[-.]/, "");
+  return `dsh.${base}`;
+}
