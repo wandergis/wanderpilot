@@ -55,6 +55,14 @@ export interface DshImportItem {
   clientBundle?: string;
   /** Workbench slot the shell hosts it in. */
   clientSlot?: string;
+  /**
+   * Absolute path to the dsh host bundle, when the package ships one.
+   *
+   * The host half is what answers HTTP for the client half. Roughly half the
+   * market ships one; without it a plugin renders and every request fails, which
+   * is why so many installed correctly and did nothing.
+   */
+  hostBundle?: string;
   /** Present when at least part of the plugin needs an LLM-assisted port. */
   portPrompt?: string;
   /**

@@ -421,6 +421,50 @@ const DARK = {
 });
 
 describe("client plugin staging", () => {
+  it("records the host half when the package ships one", async () => {
+    // Roughly half the market ships a Node-side half that answers HTTP for the
+    // browser half. Without recording it, the client installs and every fetch
+    // fails — the "installed but nothing works" shape.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-served": "1.0.0" });
+    await pkg(dir, "dsh-served", {
+      "package.json": JSON.stringify({
+        name: "dsh-served",
+        version: "1.0.0",
+        main: "lib/index.js",
+        dsh: { client: { platform: "web" } },
+      }),
+      "lib/index.js":
+        'export const inject = ["webServer"];\nexport function apply(ctx) { ctx.webServer.register({ path: "/x", handler() {} }); }',
+      "client.js":
+        'window.__ModuleLoader__.load({ id: "dsh-served", factory: () => ({ apply() {} }) });',
+    });
+    const report = await scanDsh({ home });
+    const item = report.items.find((entry) => entry.packageName === "dsh-served");
+    expect(item?.hostBundle).toContain("lib/index.js");
+  });
+
+  it("does not mistake a CommonJS helper for a host half", async () => {
+    // `apply` in a file with no ESM export is not a host half; recording it
+    // would only produce a failed import at activate time.
+    const home = await temp();
+    const dir = await profile(home, "web", { "dsh-js": "1.0.0" });
+    await pkg(dir, "dsh-js", {
+      "package.json": JSON.stringify({
+        name: "dsh-js",
+        version: "1.0.0",
+        main: "index.js",
+        dsh: { client: { platform: "web" } },
+      }),
+      "index.js": "module.exports = { apply: function () {} };",
+      "client.js":
+        'window.__ModuleLoader__.load({ id: "dsh-js", factory: () => ({ apply() {} }) });',
+    });
+    const report = await scanDsh({ home });
+    const item = report.items.find((entry) => entry.packageName === "dsh-js");
+    expect(item?.hostBundle).toBeUndefined();
+  });
+
   it("finds a bundle that lives under src/", async () => {
     // @1e0zj/dsh-plugin-mall declares dsh.client and ships src/client.js. The
     // candidate list did not include that directory, so the package was

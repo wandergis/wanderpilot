@@ -10,6 +10,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { readFile, readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
@@ -48,6 +49,37 @@ const CLIENT_BUNDLE_CANDIDATES = [
   "src/index/client.js",
   "dist/client.js",
 ];
+
+/**
+ * Finds the file whose `apply(ctx)` is a package's host half.
+ *
+ * `main` is the declared entry, and for these packages it is the host bundle:
+ * they are dsh plugins, so the Node-facing half is what npm treats as the
+ * package's main. The two fallbacks exist because a few packages point `main` at
+ * a source file or omit the extension.
+ */
+async function resolveHostEntry(pkgDir: string, mainPath: string): Promise<string | undefined> {
+  const candidates = [mainPath, join(pkgDir, "index.js"), join(pkgDir, "lib", "index.js")];
+  for (const candidate of candidates) {
+    if (!existsSync(candidate) || !(await isFile(candidate))) continue;
+    // Only ESM with an `apply` export counts; a CommonJS helper file is not a
+    // host half and would only add a failed import at activate time.
+    const source = await readFile(candidate, "utf8").catch(() => "");
+    if (/export\s+(?:async\s+)?function\s+apply\b|export\s+(?:const|let)\s+apply\b/.test(source)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+/** True when the path is a plain file. A directory named `index.js` is not. */
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Picks the slot a client plugin's components should land in.
@@ -262,6 +294,12 @@ export async function inspectDshPackage(input: {
   }
   clientBundlePath = clientBundle;
 
+  // Where the host half lives, if the package has one. Its `apply(ctx)` is what
+  // registers HTTP routes for the client half; without it the plugin renders and
+  // every fetch fails, which is the failure mode that made half the market look
+  // "installed but broken".
+  const hostEntry = await resolveHostEntry(input.pkgDir, mainPath);
+
   const pluginId = kind === "plugin" ? undefined : dshPluginId(manifest.name);
   // Classification is decided after `clientBundle` is resolved: the bundle path
   // is what makes a client plugin hostable, and computing this before that lookup
@@ -317,6 +355,7 @@ export async function inspectDshPackage(input: {
   };
   if (clientBundle) {
     item.clientBundle = clientBundle;
+    if (hostEntry) item.hostBundle = hostEntry;
     item.clientSlot = clientSlot;
   }
 
