@@ -19,7 +19,9 @@
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
-const SOURCE = "packages/pi-bridge/src/dsh-import.ts";
+// The generator moved out of dsh-import.ts; this guard failed loudly the moment
+// it did, which is the behaviour you want from a path-dependent check.
+const SOURCE = "packages/pi-bridge/src/dsh-shell.ts";
 const text = readFileSync(SOURCE, "utf8");
 
 /** Pulls the template literal body out of `clientShellModule`. */
