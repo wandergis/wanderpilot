@@ -6,6 +6,7 @@ export * from "./dsh-import";
 export * from "./dsh-host-server";
 export * from "./dsh-host-services";
 export * from "./dsh-host-context";
+export * from "./dsh-host-deps";
 export * from "./dsh-market";
 export * from "./skills-market";
 export * from "./events";

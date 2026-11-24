@@ -17,6 +17,7 @@ import { copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile } from "nod
 import { basename, dirname, join } from "node:path";
 import { clientShellModule } from "./dsh-shell";
 import { dshPluginId } from "./dsh-shared";
+import { installHostDependencies, writeDependencyRecord } from "./dsh-host-deps";
 
 /** Directories never worth copying out of a package. */
 const SKIP_DIRS = new Set([".git", "node_modules", "dist", "build", ".cache"]);
@@ -34,6 +35,14 @@ export interface StagedDshPlugin {
    * ids back is what lets the import switch to one and say so.
    */
   themeIds?: string[];
+  /**
+   * Why a host half's dependencies did not install, when that happened.
+   *
+   * Empty when there was nothing to install or the install succeeded. Reported
+   * rather than thrown: the plugin still installs, its UI still renders, and
+   * only the host half is inert.
+   */
+  hostDeps?: string;
 }
 
 /**
@@ -63,7 +72,7 @@ export async function stageDshPlugin(
   await mkdir(dir, { recursive: true });
   // Filled in below by whichever branch writes theme files; returned so the
   // caller can put one into effect instead of leaving it on disk unapplied.
-  const stage: { themeIds?: string[] } = {};
+  const stage: { themeIds?: string[]; hostDeps?: string } = {};
   const manifest: Record<string, unknown> = {
     id: pluginId,
     name: item.packageName ?? item.name,
@@ -167,6 +176,29 @@ export async function stageDshPlugin(
     await copyBundleDirectory(item.hostBundle, hostDir);
     const entryName = basename(item.hostBundle);
     hostMain = hostWrapperModule({ entry: `./host/${entryName}` });
+    // A host half imports ordinary npm packages (yaml, schemastery, dsh's own
+    // modules) and the staged directory has no node_modules, so every such
+    // import fails and the plugin deactivates before apply() runs. Installed
+    // here, best-effort: a failure leaves the host half inert, which is where it
+    // already was, rather than failing the import.
+    const deps = await installHostDependencies({
+      target: dir,
+      source: item.path,
+      registry: process.env.npm_config_registry,
+      // Runs in the plugin directory, not the workspace root: that root carries
+      // a .npmrc written for pnpm (node-linker, shamefully-hoist), and npm
+      // reading it is what produced a protocol error on a dependency set that
+      // installs cleanly on its own.
+      cwd: dir,
+      // process.env already carries the user's registry and proxy choices; the
+      // install inherits them so a proxied network does not look like a broken
+      // plugin.
+      env: process.env,
+    });
+    await writeDependencyRecord(dir, deps);
+    if (!deps.installed && deps.declared > 0) {
+      stage.hostDeps = deps.reason;
+    }
   }
   await writeFile(join(dir, "main.mjs"), hostMain, "utf8");
   // Bundle the shell so it resolves its imports at build time; the runtime has
@@ -193,7 +225,7 @@ export async function stageDshPlugin(
     }
   }
   await writeFile(join(dir, "plugin.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-  return { dir, pluginId, kind: item.kind, themeIds: stage.themeIds };
+  return { dir, pluginId, kind: item.kind, themeIds: stage.themeIds, hostDeps: stage.hostDeps };
 }
 
 /**

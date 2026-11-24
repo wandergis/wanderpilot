@@ -87,11 +87,31 @@ try {
   // Chromium reports a failed fetch twice: once as the request, once as
   // "Failed to load resource". They are one fact, and both belong to the
   // plugin's own missing host half, not to our shell.
+  // A 404 carries no URL in the console message, so it cannot be attributed
+  // without looking at the response itself. Record the URL alongside.
+  const httpMisses = [];
+  page.on("response", (r) => {
+    if (r.status() >= 400) httpMisses.push(r.status() + " " + r.url().slice(-70));
+  });
+
+  // Three different failure shapes, and folding them together hides which one
+  // is ours to fix:
+  //
+  //   requestfailed / ERR_FILE_NOT_FOUND   the client half fetched something and
+  //                                        nothing answered — the plugin's own
+  //                                        host half is missing or did not
+  //                                        register that route
+  //   "404 (Not Found)" with a loopback URL the server is up, the route is not
+  //   anything else                        a real render error, the batch's ERR
+  //
+  // The loopback case is decided by the URL, which the response listener now
+  // records; the console message on its own cannot tell the two apart.
   const isHostGap = (line) =>
     line.includes("reqfail") ||
     line.includes("requestfailed") ||
     line.includes("net::ERR_FILE_NOT_FOUND") ||
-    line.includes("net::ERR_CONNECTION_REFUSED");
+    line.includes("net::ERR_CONNECTION_REFUSED") ||
+    (line.includes("404") && httpMisses.some((miss) => miss.startsWith("404 http://127.0.0.1")));
 
   for (const { name } of staged) {
     // Clear rather than slice from an index: a request that belongs to the

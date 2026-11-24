@@ -67,6 +67,13 @@ try {
   const errors = [];
   const chunks = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
+  // A console 404 says nothing about which URL missed, and the difference
+  // matters: a miss on our loopback server is the plugin's host half failing,
+  // while a miss on wander-plugin:// is a missing asset. Printing the URL keeps
+  // those two from being read as one problem.
+  page.on("response", (r) => {
+    if (r.status() >= 400) console.log("http " + r.status() + ": " + r.url());
+  });
   // The request URL, not just "a resource failed".
   page.on("requestfailed", (r) => {
     const url = r.url();
