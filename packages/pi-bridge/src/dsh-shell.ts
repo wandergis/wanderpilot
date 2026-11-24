@@ -69,11 +69,6 @@ const PLUGIN_ID = ${JSON.stringify(input.pluginId)};
  * undefined, returned every time.
  */
 const NO_PROJECTION = undefined;
-const SLOT_PROPS = {
-  t: (key) => api.i18n.t(key),
-  useProjection: () => NO_PROJECTION,
-  renderSlot: () => null,
-};
 const TARGET_SLOT = ${JSON.stringify(input.slot)};
 
 /**
@@ -94,6 +89,15 @@ export function mount(root, api) {
    * a bundle built with the automatic JSX transform called jsx, which React
    * itself does not export, and one calling createPortal got undefined.
    */
+  // One object for the lifetime of the mount: a fresh one per render is the
+  // shape that caused React #185. Built here rather than at module scope because
+  // api is this function's parameter — referencing it from module scope threw
+  // "api is not defined" the first time a component actually rendered.
+  const SLOT_PROPS = {
+    t: (key) => api.i18n.t(key),
+    useProjection: () => NO_PROJECTION,
+    renderSlot: () => null,
+  };
   const reactModules = globalThis.__wanderReact ?? {};
   const react = reactModules.react ?? reactModules;
   const reactDom = reactModules.reactDom ?? react;
