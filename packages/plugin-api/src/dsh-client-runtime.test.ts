@@ -8,88 +8,9 @@ import {
   createDshSessionsService,
   createDshLocaleService,
   createDshThemeService,
-  evaluateDshClient,
+  mountDshClient,
   summarizeDshTrace,
-  withModuleLoader,
 } from "./dsh-client-runtime";
-
-/** A bundle shaped exactly like the ones the community market ships. */
-const bundle = (id: string, body: string) => `
-window.__ModuleLoader__.load({
-  id: "${id}",
-  factory: (require) => {
-    var module = { exports: {} };
-    var exports = module.exports;
-    ${body}
-    return module.exports;
-  }
-});`;
-
-describe("dsh client runtime", () => {
-  it("evaluates a loader-shaped bundle and returns its exports", () => {
-    const modules: Record<string, unknown> = {};
-    evaluateDshClient(
-      bundle("demo", `exports.apply = (ctx) => { ctx.locale.getLocale(); };`),
-      {
-        resolve: () => ({}),
-        onModule: (id, exports) => {
-          modules[id] = exports;
-        },
-      },
-    );
-    // The whole point: a real dsh bundle runs without a Cordis container.
-    expect(Object.keys(modules)).toEqual(["demo"]);
-    expect(typeof (modules.demo as { apply?: unknown }).apply).toBe("function");
-  });
-
-  it("restores the previous loader afterwards", () => {
-    const scope = globalThis as unknown as { __ModuleLoader__?: unknown };
-    const marker = { load: () => {} };
-    scope.__ModuleLoader__ = marker;
-    evaluateDshClient(bundle("demo", ""), { resolve: () => ({}), onModule: () => {} });
-    expect(scope.__ModuleLoader__).toBe(marker);
-    delete scope.__ModuleLoader__;
-  });
-
-  it("survives a factory that throws", () => {
-    // One broken plugin must not abort the mount of its neighbours.
-    const seen: { id: string; error?: string }[] = [];
-    evaluateDshClient(bundle("broken", `throw new Error("nope");`), {
-      resolve: () => ({}),
-      onModule: (id) => seen.push({ id }),
-    });
-    expect(seen.map((entry) => entry.id)).toEqual(["broken"]);
-  });
-
-  it("ignores a payload that is not the expected shape", () => {
-    const onModule = vi.fn();
-    withModuleLoader({ resolve: () => ({}), onModule }, () => {
-      const scope = globalThis as unknown as { __ModuleLoader__: { load: (i: unknown) => void } };
-      scope.__ModuleLoader__.load({ id: "", factory: "not a function" });
-    });
-    expect(onModule).not.toHaveBeenCalled();
-  });
-
-  it("gives unresolved requires a clear error instead of undefined", () => {
-    let message = "";
-    evaluateDshClient(
-      bundle("demo", `require("@deepseek-ai/dsh-client-ui-primitives");`),
-      {
-        resolve: (name) => {
-          throw new Error(`unresolved: ${name}`);
-        },
-        onModule: (_id, exports) => {
-          try {
-            (exports.apply as () => void)?.();
-          } catch (error) {
-            message = error instanceof Error ? error.message : String(error);
-          }
-        },
-      },
-    );
-    expect(message).toContain("dsh-client-ui-primitives");
-  });
-});
 
 describe("createDshContext", () => {
   it("answers a known service and records it as used", () => {
@@ -363,7 +284,7 @@ describe("events service", () => {
 });
 
 describe("browser-shaped globals", () => {
-  it("works when `window` is a getter with no setter", () => {
+  it("works when `window` is a getter with no setter", async () => {
     // Exactly what a browser does: window === globalThis, exposed through a
     // non-configurable getter. Restoring it after the load used to assign to it
     // and throw "Cannot set property window of #<Window> which has only a
@@ -378,14 +299,20 @@ describe("browser-shaped globals", () => {
       enumerable: false,
     });
     try {
-      const seen: string[] = [];
-      expect(() =>
-        evaluateDshClient(bundle("demo", `exports.apply = () => {};`), {
+      // Through the real load path: ClientModuleSystem installs the loader, so a
+      // restore that assigns to `window` would throw here exactly as it did in
+      // the browser.
+      await expect(
+        mountDshClient({
+          source: `window.__ModuleLoader__.load({ id: "demo", factory: () => ({ apply: () => {} }) });`,
+          label: "demo",
+          locale: () => "zh-CN",
+          onLocaleChange: () => () => {},
+          appearance: () => "dark",
+          onThemeChange: () => () => {},
           resolve: () => ({}),
-          onModule: (id) => seen.push(id),
         }),
-      ).not.toThrow();
-      expect(seen).toEqual(["demo"]);
+      ).resolves.toBeTruthy();
     } finally {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- restoring the test harness
       delete (globalThis as any).window;

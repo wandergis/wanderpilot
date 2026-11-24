@@ -28,7 +28,6 @@
  * shims are allowed to be incomplete; they are not allowed to become the API.
  */
 
-import { z } from "zod";
 import {
   type DshSlotsService,
   type DshRightTabsService,
@@ -36,6 +35,7 @@ import {
   createDshSlotsService,
 } from "./dsh-slots";
 import { createDshPrimitives } from "./dsh-primitives";
+import { ClientModuleSystem } from "./dsh-client-modules";
 
 /** The package dsh plugins import their UI components from. */
 export const DSH_PRIMITIVES_MODULE = "@deepseek-ai/dsh-client-ui-primitives";
@@ -93,190 +93,18 @@ interface DshClientExports {
   inject?: string[];
   name?: string;
 }
-
-/** The host side of `window.__ModuleLoader__.load`. */
-export interface DshModuleLoaderHost {
-  /** Resolve an import the plugin asked for, or throw. */
-  resolve: (name: string) => unknown;
-  /** Called for every module the plugin registers. */
-  onModule: (id: string, exports: DshClientExports) => void;
-}
-
 /**
- * Installs `window.__ModuleLoader__` for the duration of one evaluation.
+ * The module system used to be hand-written here: a global `__ModuleLoader__`,
+ * a `new Function` transport, a snapshot diff to find the chunk that
+ * registered. All of it assumed the contract from reading plugin usage, and
+ * all of it was wrong in the same way — dsh loads bundles as <script> tags,
+ * gives chunks their own `${owner}/${file}` id, and separates register from
+ * materialize.
  *
- * Scoped rather than global-by-convention: the loader is swapped in, the plugin
- * source is evaluated, and the previous value is restored. Two dsh plugins
- * mounting at once therefore cannot see each other's loader.
+ * dsh-client-modules.ts implements those semantics from the upstream source.
+ * The four functions that lived here went unused the day it landed.
  */
-/**
- * Evaluates a bundle and keeps the loader installed for its lifetime.
- *
- * Use this for plugins that may split into chunks; `evaluateDshClient` is for
- * one-shot evaluation where nothing can load later. Returns the uninstaller.
- */
-export function evaluateDshClientPersistent(
-  source: string,
-  host: DshModuleLoaderHost,
-  label = "dsh-client",
-): () => void {
-  const uninstall = installModuleLoader(host);
-  try {
-    // Indirect eval: the bundle is an IIFE that talks to a global, so module
-    // scope would hide it. sourceURL keeps its frames identifiable.
-    new Function(`${source}\n//# sourceURL=wander-dsh/${label}.js`)();
-  } catch (error) {
-    uninstall();
-    throw error;
-  }
-  return uninstall;
-}
 
-/**
- * Installs the loader and leaves it installed, returning an uninstaller.
- *
- * `withModuleLoader` restores the previous value when the synchronous
- * evaluation finishes, which is right for a single bundle. It is wrong for
- * plugins that split into chunks: `require.async("./client.scene.js")` runs much
- * later, and the chunk calls `window.__ModuleLoader__.load(...)` itself — by
- * then the loader was already gone, and the plugin failed with "Cannot read
- * properties of undefined (reading 'load')" the first time the user opened it.
- *
- * So the loader lives as long as the plugin does. The caller disposes it.
- */
-export function installModuleLoader(host: DshModuleLoaderHost): () => void {
-  const scope = globalThis as unknown as {
-    __ModuleLoader__?: { load: (input: unknown) => void };
-    window?: unknown;
-  };
-  const previous = scope.__ModuleLoader__;
-  const hadWindow = "window" in scope;
-  if (!hadWindow) {
-    Object.defineProperty(scope, "window", {
-      value: scope,
-      configurable: true,
-      writable: true,
-      enumerable: false,
-    });
-  }
-  scope.__ModuleLoader__ = createLoader(host);
-  return () => {
-    if (previous) scope.__ModuleLoader__ = previous;
-    else delete scope.__ModuleLoader__;
-    if (!hadWindow && "window" in scope) {
-      delete (scope as { window?: unknown }).window;
-    }
-  };
-}
-
-function createLoader(host: DshModuleLoaderHost): { load: (input: unknown) => void } {
-  return {
-    load(input: unknown) {
-      const parsed = z
-        .object({
-          id: z.string().min(1),
-          factory: z.custom<(require: (name: string) => unknown) => unknown>(
-            (value) => typeof value === "function",
-          ),
-        })
-        .safeParse(input);
-      if (!parsed.success) return;
-      try {
-        const exports = parsed.data.factory(host.resolve);
-        if (exports && typeof exports === "object") {
-          host.onModule(parsed.data.id, exports as DshClientExports);
-        }
-      } catch (error) {
-        host.onModule(parsed.data.id, {
-          apply: () => {
-            throw error;
-          },
-        });
-      }
-    },
-  };
-}
-
-export function withModuleLoader<T>(host: DshModuleLoaderHost, run: () => T): T {
-  // The bundle calls `window.__ModuleLoader__`; under Node (tests, and any host
-  // that is not a renderer) `window` does not exist, so the loader is installed
-  // on `globalThis` too and aliased to `window` for the duration. Restoring both
-  // afterwards keeps repeated mounts from leaving a loader behind.
-  const scope = globalThis as unknown as {
-    __ModuleLoader__?: { load: (input: unknown) => void };
-    window?: unknown;
-  };
-  const previous = scope.__ModuleLoader__;
-  // In a browser `window` is `globalThis` already, and it is a read-only getter
-  // — assigning to it throws "Cannot set property window of #<Window> which has
-  // only a getter", which took down every plugin at load time while passing in
-  // Node (where `window` does not exist, so defining it was harmless).
-  // Defining a window only where there is none is the whole fix.
-  const hadWindow = "window" in scope;
-  if (!hadWindow) {
-    Object.defineProperty(scope, "window", {
-      value: scope,
-      configurable: true,
-      writable: true,
-      enumerable: false,
-    });
-  }
-  scope.__ModuleLoader__ = {
-    load(input: unknown) {
-      const parsed = z
-        .object({
-          id: z.string().min(1),
-          factory: z.custom<(require: (name: string) => unknown) => unknown>(
-            (value) => typeof value === "function",
-          ),
-        })
-        .safeParse(input);
-      if (!parsed.success) return;
-      try {
-        const exports = parsed.data.factory(host.resolve);
-        if (exports && typeof exports === "object") {
-          host.onModule(parsed.data.id, exports as DshClientExports);
-        }
-      } catch (error) {
-        // A plugin that throws during factory time must not take the host down.
-        host.onModule(parsed.data.id, {
-          apply: () => {
-            throw error;
-          },
-        });
-      }
-    },
-  };
-  try {
-    return run();
-  } finally {
-    if (previous) scope.__ModuleLoader__ = previous;
-    else delete scope.__ModuleLoader__;
-    // Only undo what this function created. In a browser `window` already
-    // existed and is a getter with no setter, so writing it back throws — the
-    // restore must not touch a property we never replaced.
-    if (!hadWindow && "window" in scope) {
-      delete (scope as { window?: unknown }).window;
-    }
-  }
-}
-
-/**
- * Evaluates a dsh client bundle and returns what it registered.
- *
- * `Function` rather than `eval`: the bundle only needs *global* scope (it calls
- * `window.__ModuleLoader__.load`), and a Function body never sees the caller's
- * local scope — so a stray identifier in a third-party bundle cannot read this
- * module's variables. That is a strictly smaller surface than the indirect eval
- * it replaces. `sourceURL` is appended so stack traces still name the plugin.
- */
-export function evaluateDshClient(source: string, host: DshModuleLoaderHost, label = "dsh-client"): void {
-  const evaluable = `${source}\n//# sourceURL=wander-dsh/${label}.js`;
-  withModuleLoader(host, () => {
-    // eslint-disable-next-line no-new-func -- deliberate: see the comment above.
-    new Function(evaluable)();
-  });
-}
 
 /** What a stubbed context member did when the plugin touched it. */
 export interface DshContextTrace {
@@ -819,28 +647,54 @@ export async function mountDshClient(input: {
   const slots = createDshSlotsService({ onChange: input.onSlotsChanged });
   const effects = createDshEffectService();
 
-  const captured: Record<string, unknown> = {};
-  evaluateDshClient(
-    input.source,
-    {
-      resolve: (name) => {
-        if (name === DSH_PRIMITIVES_MODULE) {
-          return createDshPrimitives((missing) => primitivesMissing.add(missing));
-        }
-        const resolved = input.resolve(name);
-        if (input.checkReact !== false && name === DSH_REACT_MODULE) {
-          assertDshReact(resolved, input.label);
-        }
-        return resolved;
-      },
-      onModule: (id, exports) => {
-        captured[id] = exports;
-      },
+  // The same module system the shipped shell uses, so this test helper exercises
+  // the real load path rather than a parallel one that drifts from it. The
+  // transport is a Function instead of a <script> tag because a Node test has no
+  // document; the rest of the semantics are identical.
+  const modules = new ClientModuleSystem({
+    modules: {
+      [DSH_PRIMITIVES_MODULE]: createDshPrimitives((missing) => primitivesMissing.add(missing)),
     },
-    input.label,
-  );
-
-  const exports = Object.values(captured)[0] as DshClientExports | undefined;
+    loadBundle: async () => {
+      new Function(input.source)();
+    },
+  });
+  // The bundle talks to a global, so the loader has to be installed before it
+  // runs. The shipped shell does the same thing, for the same reason.
+  const scope = globalThis as Record<string, unknown>;
+  const hadLoader = "window" in scope;
+  const previousWindow = scope.window;
+  if (!hadLoader) {
+    // Node has no window; a browser has one and it may be a getter-only
+    // property, which is why this is defineProperty and not assignment.
+    Object.defineProperty(globalThis, "window", {
+      get: () => globalThis,
+      configurable: true,
+      enumerable: false,
+    });
+  }
+  const previousLoader = (globalThis as Record<string, unknown>).__ModuleLoader__;
+  (globalThis as Record<string, unknown>).__ModuleLoader__ = modules.loader();
+  try {
+    await modules.loadEntry(input.label, "fake://" + input.label + "/client.js");
+  } finally {
+    (globalThis as Record<string, unknown>).__ModuleLoader__ = previousLoader;
+    // Only undo the window we created. Restoring a property that was never ours
+    // threw "Cannot set property window of #<Window> which has only a getter"
+    // in the browser while passing in Node, which is the bug this whole test
+    // exists to catch.
+    // Assignment is what threw: a browser's window has only a getter, so even
+    // "put it back the way it was" has to go through defineProperty.
+    if (!hadLoader) delete scope.window;
+    else {
+      Object.defineProperty(globalThis, "window", {
+        get: () => previousWindow,
+        configurable: true,
+        enumerable: false,
+      });
+    }
+  }
+  const exported = modules.get(input.label) as DshClientExports | undefined;
   const { ctx, trace } = createDshContext({
     services: {
       locale: createDshLocaleService({
@@ -861,7 +715,7 @@ export async function mountDshClient(input: {
     },
   });
 
-  const result = await applyDshClient(exports ?? {}, ctx);
+  const result = await applyDshClient(exported ?? {}, ctx);
   return {
     ctx,
     slots,
