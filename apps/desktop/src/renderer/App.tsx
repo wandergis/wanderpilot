@@ -6,6 +6,8 @@ import {
   ChevronDown,
   ChevronUp,
   Info,
+  MessageSquare,
+  Minimize2,
   PanelLeft,
   PanelRight,
 } from "lucide-react";
@@ -154,6 +156,10 @@ export function App() {
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
   const [inspectorExpanded, setInspectorExpanded] = useState(false);
   const [chatSheetOpen, setChatSheetOpen] = useState(false);
+  // Second fold, outside the first: with the inspector maximized the
+  // conversation is a bottom sheet, and this collapses that sheet all the way
+  // to a corner button so the panel can be seen in full.
+  const [chatSheetMinimized, setChatSheetMinimized] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [railVisible, setRailVisible] = useState(true);
   const [sidebarVisible, setSidebarVisible] = useState(true);
@@ -1037,7 +1043,7 @@ export function App() {
           </aside>
         ) : null}
 
-        <main className="chat">
+        <main className={`chat${inspectorExpanded && chatSheetMinimized ? " chat-minimized" : ""}`}>
           <button
             type="button"
             className="chat-sheet-handle"
@@ -1051,6 +1057,41 @@ export function App() {
             {running ? <span className="chat-sheet-live">{statusLabel(snapshot.status, t)}</span> : null}
             {chatSheetOpen ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
           </button>
+          {/* A sibling of the handle, not a child: a button inside a button is
+              invalid HTML and Electron's parser hoists it out, which silently
+              breaks the click target. */}
+          <button
+            type="button"
+            className="chat-sheet-minimize"
+            data-testid="chat-sheet-minimize"
+            title={t("app.chatPanelMinimize")}
+            aria-label={t("app.chatPanelMinimize")}
+            onClick={() => {
+              setChatSheetOpen(false);
+              setChatSheetMinimized(true);
+            }}
+          >
+            {/* Chevrons-in, not a minus: a bare minus reads as "collapse this
+                row" (which the handle already does) and is nearly invisible at
+                13px. Two arrows pointing into the corner say "put it away". */}
+            <Minimize2 size={13} />
+          </button>
+          {/* The resting state: one pill in the corner. Only reachable while the
+              inspector is maximized, because that is the only layout where the
+              conversation covers the thing the user opened. */}
+          {inspectorExpanded && chatSheetMinimized ? (
+            <button
+              type="button"
+              className="chat-sheet-pill"
+              data-testid="chat-sheet-pill"
+              title={t("app.chatPanelRestore")}
+              aria-label={t("app.chatPanelRestore")}
+              onClick={() => setChatSheetMinimized(false)}
+            >
+              <MessageSquare size={15} />
+              {running ? <span className="chat-sheet-pill-live" aria-hidden="true" /> : null}
+            </button>
+          ) : null}
           <div className="chat-header">
             <div className="chat-heading">
               <span className="chat-title">{title}</span>

@@ -481,9 +481,15 @@ body.resizing-window *::after {
   align-items: center;
   gap: 9px;
   flex: none;
+  /* Anchors the minimize control, which is absolutely positioned so it does not
+     eat into the title's width. */
+  position: relative;
   width: 100%;
   height: 34px;
   padding: 0 12px;
+  /* Room for the minimize control parked on the right edge, so the open/close
+     chevron does not sit underneath it. */
+  padding-right: 38px;
   border: 0;
   border-bottom: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-panel-raised) 82%, transparent);
@@ -516,6 +522,100 @@ body.resizing-window *::after {
 .chat-sheet-live {
   color: var(--color-accent);
   font: 10.5px var(--font-mono);
+}
+
+/* The minimize control rides on the handle's right edge. Positioned rather than
+   laid out inline so it does not steal width from the title, which is the part
+   that has to survive truncation. */
+.chat-sheet-minimize {
+  position: absolute;
+  /* Anchored to the handle row by number, not by percentage. The button is a
+     sibling of the handle rather than a child (a button inside a button is
+     invalid HTML and Electron hoists it out), so `top: 50%` measured against
+     the whole sheet and parked it over the composer. The handle is 34px tall
+     and starts at the sheet's top edge, so its centre is 17px down. */
+  top: 17px;
+  right: 8px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--panel-control-size);
+  height: var(--panel-control-size);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  /* Same reason as the pill: this is an action, not decoration. */
+  color: var(--color-text-dim);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.workspace.inspector-expanded > .chat .chat-sheet-minimize {
+  display: flex;
+}
+
+.chat-sheet-minimize:hover {
+  color: var(--color-text);
+  background: var(--color-selection);
+}
+
+/* Folded away entirely: the panel gets the whole window and the conversation
+   waits in the corner. */
+.workspace.inspector-expanded > .chat.chat-minimized {
+  position: static;
+  display: contents;
+}
+
+.workspace.inspector-expanded > .chat.chat-minimized .chat-sheet-handle,
+.workspace.inspector-expanded > .chat.chat-minimized .chat-header,
+.workspace.inspector-expanded > .chat.chat-minimized .chat-body,
+.workspace.inspector-expanded > .chat.chat-minimized .chat-sheet-minimize {
+  display: none;
+}
+
+.chat-sheet-pill {
+  position: fixed;
+  right: 22px;
+  /* Above the status bar, which is 28px tall: at 22px the pill overlapped it by
+     6px and sat under the model/version text. 28 + 12 keeps the same visual gap
+     from the bar that 22px gave from the window edge. */
+  bottom: 40px;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-panel);
+  /* Not the muted colour: this is the only way back to the conversation, and a
+     muted icon on a panel-coloured circle reads as a disabled control. */
+  color: var(--color-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.chat-sheet-pill:hover {
+  background: var(--color-panel-raised);
+  border-color: var(--color-accent);
+}
+
+/* Present but quiet: a running turn is the one thing worth interrupting a
+   full-screen panel for. */
+.chat-sheet-pill-live {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
 }
 
 .rail {
