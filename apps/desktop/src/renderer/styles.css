@@ -3148,8 +3148,13 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 
 .approval-head {
   display: flex;
+  /* Wraps rather than squeezes. Without this a narrow window compressed every
+     label until "危险命令" and "已拒绝" rendered one character per line, which
+     measured 46×35 and 33×29 instead of 46×14 and 33×14. A settled row is worth
+     two lines; it is not worth being unreadable. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 4px 7px;
   padding: 8px 11px;
   border-bottom: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-warning) 8%, transparent);
@@ -3174,11 +3179,23 @@ button.approval-head:hover {
   filter: brightness(0.97);
 }
 
+/* The shield icon and the "dangerous command" label are fixed-size. Only the
+   rule name and the command summary may give up width. */
+.approval-head > svg,
+.approval-head > span:first-of-type {
+  flex: none;
+  white-space: nowrap;
+}
+
 .approval-card.collapsed .approval-head {
   border-bottom: 0;
 }
 
 .approval-summary {
+  /* The only flexible cell: it ellipsises instead of forcing a wrap, and it
+     claims at least 8rem so the row goes to two lines before the command gets
+     truncated to nothing. */
+  flex: 1 1 8rem;
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-muted);
@@ -3209,6 +3226,7 @@ button.approval-head:hover {
 }
 
 .approval-rule {
+  flex: none;
   color: var(--color-text-muted);
   font: 10.5px var(--font-mono);
   letter-spacing: 0.06em;
@@ -3216,6 +3234,9 @@ button.approval-head:hover {
 }
 
 .approval-state {
+  /* `flex: none` keeps the verb on one line; without it the auto margin still
+     pushes it right but the text itself compresses first. */
+  flex: none;
   margin-left: auto;
   color: var(--color-text-dim);
   font: 10.5px var(--font-mono);

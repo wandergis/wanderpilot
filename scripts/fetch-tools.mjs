@@ -430,26 +430,38 @@ async function installDuckdb(extractDir) {
   await writeFile(
     wrapper,
     [
-    "#!/bin/sh",
-    "# Pre-loads the extensions shipped in ../duckdb-ext, then hands every argument",
-    "# through unchanged. See scripts/fetch-tools.mjs for the reasoning.",
-    "#",
-    "# `set --` appends one argv element at a time, which is the only reliable way",
-    "# to keep \"-cmd\" and its SQL together: plain concatenation splits on the space",
-    "# (\"Table with name LOAD does not exist\"), and quoting the whole string drops",
-    "# the quotes DuckDB needs around the path.",
-    "root=\"$(cd \"$(dirname \"$0\")/..\" && pwd)\"",
-    "found=0",
-    "for ext in \"$root\"/duckdb-ext/*/*/*.duckdb_extension; do",
-    "  [ -f \"$ext\" ] || continue",
-    "  set -- -cmd \"LOAD '$ext';\" \"$@\"",
-    "  found=1",
-    "done",
-    "if [ \"$found\" -eq 0 ]; then",
-    "  exec \"$root/bin/duckdb-bin\" \"$@\"",
-    "fi",
-    "exec \"$root/bin/duckdb-bin\" \"$@\"",
-    "",
+      "#!/bin/sh",
+      "# Pre-loads the extensions shipped in ../duckdb-ext, then hands every argument",
+      "# through unchanged. See scripts/fetch-tools.mjs for the reasoning.",
+      "#",
+      "# `set --` appends one argv element at a time, which is the only reliable way",
+      "# to keep \"-cmd\" and its SQL together: plain concatenation splits on the space",
+      "# (\"Table with name LOAD does not exist\"), and quoting the whole string drops",
+      "# the quotes DuckDB needs around the path.",
+      "#",
+      "# Core extensions are signed by DuckDB and load without special flags.",
+      "# Community extensions are built by their own maintainers and DuckDB refuses",
+      "# them unless `-unsigned` is passed -- that was a real arm64-only failure:",
+      "# geography ships for arm64 only, so only arm64 hit it.",
+      'root="$(cd "$(dirname "$0")/.." && pwd)"',
+      "unsigned=0",
+      "for ext in \"$root\"/duckdb-ext/community/*/*/*.duckdb_extension; do",
+      "  [ -f \"$ext\" ] || continue",
+      "  unsigned=1",
+      "  set -- -cmd \"LOAD '$ext';\" \"$@\"",
+      "done",
+      "for ext in \"$root\"/duckdb-ext/*/*/*.duckdb_extension; do",
+      "  [ -f \"$ext\" ] || continue",
+      "  set -- -cmd \"LOAD '$ext';\" \"$@\"",
+      "done",
+      '# -unsigned has to precede the -cmd switches it governs, so it is prepended',
+      '# last. With no community extension present it is never added, and the',
+      '# signature check stays as strict as before.',
+      'if [ "$unsigned" -eq 1 ]; then',
+      '  set -- -unsigned "$@"',
+      "fi",
+      'exec "$root/bin/duckdb-bin" "$@"',
+      "",
     ].join("\n"),
   );
   await chmod(wrapper, 0o755);
@@ -616,7 +628,12 @@ for (const ext of DUCKDB_EXTENSIONS) {
   // Stored decompressed: the wrapper LOADs this file by absolute path, and
   // DuckDB only accepts the raw `.duckdb_extension` there — a `.gz` sitting in
   // the directory makes the glob match and the LOAD fail.
-  const dir = join(duckdbExtDir, `v${ext.version}`, platform);
+  // Community extensions live in their own subdirectory. The wrapper has to pass
+  // `-unsigned` for those and must not for the signed core ones, so the
+  // distinction has to be visible on disk.
+  const dir = ext.community
+    ? join(duckdbExtDir, "community", `v${ext.version}`, platform)
+    : join(duckdbExtDir, `v${ext.version}`, platform);
   await mkdir(dir, { recursive: true });
   const destination = join(dir, `${ext.name}.duckdb_extension`);
   const gunzip = spawnSync("gunzip", ["-c", archive], { maxBuffer: 512 * 1024 * 1024 });
