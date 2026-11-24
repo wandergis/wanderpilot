@@ -18,8 +18,12 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
   spark:
     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>',
+  // Drawn on a 16-unit grid like the icons beside it. The original used 0 0 24 24
+  // with the glyph pushed into the bottom-right (x 5..20, y 5..20), so at 13px
+  // the outer stroke sat on the viewport edge and got clipped by antialiasing —
+  // the icon looked like a broken fragment.
   copy:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="8" height="8" rx="1.6"/><path d="M3.2 10.4V3.6a1.4 1.4 0 0 1 1.4-1.4h6.8"/></svg>',
   pencil:
     '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 16.4h3l9.2-9.2a2.1 2.1 0 0 0-3-3L3.6 13.4z"/><path d="M12.6 5.4l2 2"/></svg>',
   chevron:
@@ -54,7 +58,7 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-dsh-select { padding:6px 8px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); color:var(--color-text); font:11.5px var(--font-ui); outline:none; }
 [data-pw-ui="customize"] .cu-dsh-select:focus { border-color:var(--color-accent); }
 [data-pw-ui="customize"] .cu-dsh-market-list { display:flex; flex-direction:column; }
-[data-pw-ui="customize"] .cu-dsh-card { display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--color-border); }
+[data-pw-ui="customize"] .cu-dsh-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--color-border); }
 [data-pw-ui="customize"] .cu-dsh-card:last-child { border-bottom:none; }
 [data-pw-ui="customize"] .cu-dsh-card:hover { background:var(--color-selection); }
 [data-pw-ui="customize"] .cu-dsh-card input[type="checkbox"] { margin:0; accent-color:var(--color-accent); }
@@ -528,7 +532,10 @@ export function mount(root, api) {
       loading: false,
       error: "",
       warnings: [],
-      selected: new Set(),
+      // Packages currently being downloaded, by npm name. Per-item rather than a
+      // single flag: with one flag the button that was clicked looks identical
+      // to every other one, so the only feedback was "nothing happened".
+      fetching: new Set(),
       items: [],
     },
   };
@@ -730,7 +737,15 @@ export function mount(root, api) {
     const badge = { auto: "auto", partial: "partial", port: "port" }[item.classification];
     const actions = [];
     if (item.installed) {
-      actions.push(`<span class="cu-tag cu-dsh-auto">${escapeHtml(t("customize.dsh.installed"))}</span>`);
+      // Still installed, and this row has no other action — so without a remove
+      // button here the package could be imported but never taken out again.
+      // That bit hardest on the partially-compatible ones: they install, do
+      // little, and the only place offering "remove" lived in the other view.
+      const id = dshPluginIdOf(item.packageName ?? item.name);
+      actions.push(
+        `<span class="cu-tag cu-dsh-auto">${escapeHtml(t("customize.dsh.installed"))}</span>`,
+        `<button class="cu-btn ghost" type="button" data-dsh-remove="${escapeHtml(id)}">${escapeHtml(t("customize.dsh.installed.remove"))}</button>`,
+      );
     } else if (item.kind === "mcp") {
       actions.push(
         `<button class="cu-btn" type="button" data-dsh-import="${escapeHtml(item.id)}" ${dsh.busy ? "disabled" : ""}>${escapeHtml(t("customize.dsh.mergeMcp"))}</button>`,
@@ -852,7 +867,6 @@ export function mount(root, api) {
   const paintDshToolbar = () => {
     if (dsh.source === "market") {
       const page = dsh.market.page;
-      const selected = dsh.market.selected.size;
       const categories = (page?.categories ?? [])
         .map(
           (category) =>
@@ -868,11 +882,6 @@ export function mount(root, api) {
           ${categories}
         </select>
         <button class="cu-btn ghost" type="button" data-dsh-action="market-refresh" title="${escapeHtml(t("customize.dsh.market.refreshIndex"))}" aria-label="${escapeHtml(t("customize.dsh.market.refreshIndex"))}" ${dsh.market.loading ? "disabled" : ""}>${ICONS.refresh}</button>
-        ${
-          selected > 0
-            ? `<button class="cu-btn" type="button" data-dsh-action="fetch-selected" ${dsh.busy ? "disabled" : ""}>${ICONS.import}<span>${escapeHtml(t("customize.dsh.market.fetchSelected", { count: selected }))}</span></button>`
-            : ""
-        }
       `;
       return;
     }
@@ -981,7 +990,7 @@ export function mount(root, api) {
                 : "";
               return `
                 <div class="cu-dsh-card">
-                  <input type="checkbox" data-dsh-pick="${escapeHtml(entry.name)}" ${market.selected.has(entry.name) ? "checked" : ""} aria-label="${escapeHtml(entry.name)}" />
+
                   <div class="cu-dsh-card-main">
                     <div class="cu-name">
                       <span>${escapeHtml(entry.name)}</span>
@@ -1004,7 +1013,10 @@ export function mount(root, api) {
                           // backend already merges market items into the import
                           // path; only the button was missing.
                           `<button class="cu-btn" type="button" data-dsh-import="${escapeHtml(fetched.id)}" ${dsh.busy ? "disabled" : ""}>${escapeHtml(t("customize.dsh.market.importNow"))}</button>`
-                        : `<button class="cu-btn ghost" type="button" data-dsh-fetch="${escapeHtml(entry.name)}" ${dsh.busy ? "disabled" : ""}>${escapeHtml(t("customize.dsh.market.fetch"))}</button>`
+                        : (() => {
+                            const busy = dsh.market.fetching.has(entry.name);
+                            return `<button class="cu-btn ghost" type="button" data-dsh-fetch="${escapeHtml(entry.name)}" ${busy || dsh.busy ? "disabled" : ""}>${busy ? escapeHtml(t("customize.dsh.market.fetching")) : escapeHtml(t("customize.dsh.market.fetch"))}</button>`;
+                          })()
                   }
                 </div>`;
             })
@@ -1111,18 +1123,28 @@ export function mount(root, api) {
     }
   };
 
+  /**
+   * Downloads one package.
+   *
+   * One at a time on purpose: `npm pack` is already the slow step, and fetching
+   * several made the list show a single global busy flag — the button the user
+   * clicked was indistinguishable from every other one, so the only visible
+   * feedback was "nothing happened" and they clicked again.
+   */
   const fetchDshMarket = async (names) => {
     const targets = [...new Set(names)].filter(Boolean);
     if (targets.length === 0 || dsh.busy) return;
     dsh.busy = true;
     dsh.error = "";
+    for (const name of targets) dsh.market.fetching.add(name);
     paintPlugins();
     try {
       const result = await api.services.dshImport.fetchMarket(targets);
       const merged = new Map(dsh.market.items.map((item) => [item.id, item]));
       for (const item of result.items) merged.set(item.id, item);
       dsh.market.items = [...merged.values()];
-      dsh.market.selected.clear();
+      // The item is downloaded, not selected — the selection set is gone now
+      // that fetching is single-item.
       if (result.warnings.length > 0) dsh.market.warnings = result.warnings;
       api.ui.toast(
         t("customize.dsh.market.fetched", { count: result.items.length }),
@@ -1131,6 +1153,7 @@ export function mount(root, api) {
     } catch (error) {
       dsh.market.error = error instanceof Error ? error.message : String(error);
     } finally {
+      for (const name of targets) dsh.market.fetching.delete(name);
       dsh.busy = false;
       paintPlugins();
     }
@@ -2102,8 +2125,6 @@ export function mount(root, api) {
       .querySelector('[data-dsh-action="market-refresh"]')
       ?.addEventListener("click", () => void loadMarket({ refresh: true }));
     toolbar
-      .querySelector('[data-dsh-action="fetch-selected"]')
-      ?.addEventListener("click", () => void fetchDshMarket([...dsh.market.selected]));
   };
 
   const wire = () => {
@@ -2129,15 +2150,6 @@ export function mount(root, api) {
       paintBody();
     });
     wireDshToolbar();
-    for (const box of body.querySelectorAll("[data-dsh-pick]")) {
-      box.addEventListener("change", () => {
-        const name = box.dataset.dshPick;
-        if (box.checked) dsh.market.selected.add(name);
-        else dsh.market.selected.delete(name);
-        paintDshToolbar();
-        wireDshToolbar();
-      });
-    }
     for (const button of body.querySelectorAll("[data-dsh-fetch]")) {
       button.addEventListener("click", () => void fetchDshMarket([button.dataset.dshFetch]));
     }
