@@ -26,8 +26,8 @@ const ICONS = {
 };
 
 const STYLE = `
-[data-pw-ui="terminal"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:6px; }
-[data-pw-ui="terminal"] .t-head { display:flex; align-items:center; gap:5px; min-height:var(--panel-head-h); padding:0 0 5px; border-bottom:1px solid var(--color-border); }
+[data-pw-ui="terminal"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:3px; }
+[data-pw-ui="terminal"] .t-head { display:flex; align-items:center; gap:5px; min-height:var(--panel-head-h); padding:0 0 3px; border-bottom:1px solid var(--color-border); }
 [data-pw-ui="terminal"] .t-cwd { display:inline-flex; align-items:center; gap:6px; min-width:0; color:var(--color-text-muted); }
 [data-pw-ui="terminal"] .t-cwd svg { flex:none; color:var(--color-accent); }
 [data-pw-ui="terminal"] .t-cwd-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:10.5px var(--font-mono); }
@@ -38,7 +38,7 @@ const STYLE = `
 @keyframes t-pulse { 50% { opacity:.35; } }
 [data-pw-ui="terminal"] .t-icon-btn { flex:none; width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; padding:0; border:1px solid transparent; background:transparent; color:var(--color-text-muted); border-radius:5px; cursor:pointer; }
 [data-pw-ui="terminal"] .t-icon-btn:hover { border-color:var(--color-border); color:var(--color-text); background:var(--color-selection); }
-[data-pw-ui="terminal"] .t-tabs { display:flex; align-items:center; gap:3px; min-height:24px; overflow-x:auto; overflow-y:hidden; padding:0 1px; }
+[data-pw-ui="terminal"] .t-tabs { display:flex; align-items:center; gap:2px; min-height:var(--panel-row-h); overflow-x:auto; overflow-y:hidden; padding:0 1px; }
 [data-pw-ui="terminal"] .t-tabs::-webkit-scrollbar { height:3px; }
 [data-pw-ui="terminal"] .t-tab { flex:none; display:flex; align-items:center; gap:2px; height:var(--panel-row-h); max-width:150px; padding:0 2px 0 7px; border:0; border-radius:5px; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
 [data-pw-ui="terminal"] .t-tab:hover { background:var(--color-selection); color:var(--color-text); }
