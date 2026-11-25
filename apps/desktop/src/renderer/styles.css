@@ -1099,6 +1099,14 @@ body.resizing-inspector {
   padding: 3px 6px 0;
 }
 
+/* At full width the 6px gutter stops reading as breathing room and starts
+   reading as two vertical strips down the window — the pane is the whole
+   app at that point, and a panel's content should reach its own edges. */
+.workspace.inspector-expanded .panel-pane {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 .panel-pane[hidden] {
   display: none;
 }
