@@ -130,6 +130,8 @@ export interface HostServices {
   clipboard: {
     writeText: (text: string) => Promise<void> | void;
     readText: () => Promise<string> | string;
+    /** PNG data URL; resolves false when the bytes do not decode. */
+    writeImageBytes: (dataUrl: string) => Promise<boolean> | boolean;
   };
 }
 
@@ -1284,6 +1286,7 @@ export class PluginHost extends EventEmitter {
           writeText: async (text) => {
             await this.services.clipboard.writeText(text);
           },
+          writeImage: async (dataUrl) => this.services.clipboard.writeImageBytes(dataUrl),
           readText: async () => this.services.clipboard.readText(),
         },
       },

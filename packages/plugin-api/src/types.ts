@@ -408,6 +408,14 @@ export interface PluginUiPrimitives {
   clipboard: {
     writeText: (text: string) => Promise<void>;
     readText: () => Promise<string>;
+    /**
+     * Writes PNG bytes as an image.
+     *
+     * A data URL, not a path: the caller usually has a canvas in hand and no
+     * file. Resolves false when the bytes do not decode, which is the only way
+     * the caller learns the clipboard still holds the previous image.
+     */
+    writeImage: (dataUrl: string) => Promise<boolean>;
   };
 }
 
@@ -758,6 +766,18 @@ export interface BrowserServiceApi {
     tabId?: string,
     options?: { mode?: "content" | "viewport" },
   ) => Promise<{ path: string; bytes: number }>;
+  /**
+   * The visible page as PNG bytes, cropped to `rect` when given.
+   *
+   * Separate from `screenshot` because the destination differs: that one writes
+   * a file and reports a path for the prompt, this one hands the pixels back so
+   * the caller can annotate and copy them. `rect` is in CSS pixels relative to
+   * the guest viewport.
+   */
+  captureImage: (
+    tabId?: string,
+    rect?: { x: number; y: number; width: number; height: number },
+  ) => Promise<{ dataUrl: string; width: number; height: number }>;
   openDevTools: (tabId?: string) => Promise<BrowserStatus>;
   closeDevTools: (tabId?: string) => Promise<BrowserStatus>;
 }

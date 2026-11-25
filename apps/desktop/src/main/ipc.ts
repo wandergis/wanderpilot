@@ -490,6 +490,14 @@ export function registerIpc(core: WorkbenchCore): void {
       core.browserScreenshot(tabId, options),
   );
   ipcMain.handle(
+    "workbench:browser:capture-image",
+    (
+      _event,
+      tabId?: string,
+      rect?: { x: number; y: number; width: number; height: number },
+    ) => core.browserCaptureImage(tabId, rect),
+  );
+  ipcMain.handle(
     "workbench:browser:devtools",
     (_event, action: "open" | "close", tabId?: string) => core.browserDevTools(action, tabId),
   );
@@ -531,6 +539,9 @@ export function registerIpc(core: WorkbenchCore): void {
   );
   ipcMain.handle("workbench:ui:clipboard-write", (_event, text: string) =>
     core.writeClipboard(text),
+  );
+  ipcMain.handle("workbench:ui:clipboard-write-image", (_event, dataUrl: string) =>
+    core.writeClipboardImage(dataUrl),
   );
   ipcMain.handle("workbench:ui:clipboard-read", () => core.readClipboard());
   ipcMain.handle("workbench:ui:openExternal", (_event, url: string) => core.openExternal(url));

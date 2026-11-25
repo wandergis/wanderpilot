@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { nativeImage } from "electron";
 import type { WebContents } from "electron";
 import type { BrowserStatus, BrowserTabStatus } from "@wanderpilot/plugin-api";
 
@@ -343,6 +344,49 @@ export class BrowserService {
     const path = join(this.shotsDir, name);
     await writeFile(path, buffer);
     return { path, bytes: buffer.byteLength };
+  }
+
+  /**
+   * The visible page as PNG bytes, optionally cropped.
+   *
+   * `rect` is in CSS pixels relative to the guest's viewport, which is what a
+   * selection overlay measures. The zoom factor is applied here because CDP
+   * works in device pixels — getting that wrong crops a region scaled by the
+   * page zoom, which looks like the selection drifting away from the pointer.
+   */
+  async captureImage(
+    tabId?: string,
+    rect?: { x: number; y: number; width: number; height: number },
+  ): Promise<{ dataUrl: string; width: number; height: number }> {
+    const guest = this.requireGuest(tabId);
+    let clip: ClipRect | null = null;
+    if (rect && rect.width >= 1 && rect.height >= 1) {
+      let zoom = 1;
+      try {
+        zoom = guest.getZoomFactor();
+      } catch {
+        // Unattached guest: 100% is the safe assumption.
+      }
+      clip = {
+        x: Math.max(0, Math.round(rect.x * zoom)),
+        y: Math.max(0, Math.round(rect.y * zoom)),
+        width: Math.max(1, Math.round(rect.width * zoom)),
+        height: Math.max(1, Math.round(rect.height * zoom)),
+      };
+    }
+    const shot = (await this.cdp(
+      "Page.captureScreenshot",
+      clip ? { format: "png", clip: { ...clip, scale: 1 } } : { format: "png" },
+      tabId,
+    )) as { data?: string };
+    if (!shot.data) throw new Error("CDP returned no screenshot data");
+    const buffer = Buffer.from(shot.data, "base64");
+    const size = nativeImage.createFromBuffer(buffer).getSize();
+    return {
+      dataUrl: `data:image/png;base64,${shot.data}`,
+      width: clip?.width ?? size.width,
+      height: clip?.height ?? size.height,
+    };
   }
 
   openDevTools(tabId?: string): BrowserStatus {

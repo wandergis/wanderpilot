@@ -557,6 +557,7 @@ export class WorkbenchCore {
           type: async (text, selector, tabId) => this.browser.type(text, selector, tabId),
           snapshot: async (limit, tabId) => this.browser.snapshot(limit, tabId),
           screenshot: async (tabId) => this.browser.screenshot(tabId),
+          captureImage: async (tabId, rect) => this.browser.captureImage(tabId, rect),
           openDevTools: async (tabId) => this.browser.openDevTools(tabId),
           closeDevTools: async (tabId) => this.browser.closeDevTools(tabId),
         },
@@ -754,6 +755,15 @@ export class WorkbenchCore {
         clipboard: {
           writeText: (text) => clipboard.writeText(text),
           readText: () => clipboard.readText(),
+          writeImageBytes: async (dataUrl: string) => {
+            // `data:image/png;base64,….` — createFromDataURL takes the whole
+            // string, so nothing is re-encoded on the way through.
+            if (!dataUrl.startsWith("data:image/")) return false;
+            const image = nativeImage.createFromDataURL(dataUrl);
+            if (image.isEmpty()) return false;
+            clipboard.writeImage(image);
+            return true;
+          },
         },
         showOverlay: (id, section) => {
           this.overlayId = id;
@@ -1277,6 +1287,15 @@ export class WorkbenchCore {
 
   writeClipboard(text: string): void {
     clipboard.writeText(text);
+  }
+
+  /** PNG data URL to the clipboard; false when it is not a decodable image. */
+  writeClipboardImage(dataUrl: string): boolean {
+    if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) return false;
+    const image = nativeImage.createFromDataURL(dataUrl);
+    if (image.isEmpty()) return false;
+    clipboard.writeImage(image);
+    return true;
   }
 
   readClipboard(): string {
@@ -3439,6 +3458,13 @@ export class WorkbenchCore {
 
   browserScreenshot(tabId?: string, options?: { mode?: "content" | "viewport" }) {
     return this.browser.screenshot(tabId, options);
+  }
+
+  browserCaptureImage(
+    tabId?: string,
+    rect?: { x: number; y: number; width: number; height: number },
+  ) {
+    return this.browser.captureImage(tabId, rect);
   }
 
   browserDevTools(action: "open" | "close", tabId?: string) {

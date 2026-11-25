@@ -397,6 +397,7 @@ beforeEach(async () => {
         type: async () => {},
         snapshot: async () => "",
         screenshot: async () => ({ path: "", bytes: 0 }),
+        captureImage: async () => ({ dataUrl: "", width: 0, height: 0 }),
         openDevTools: async () => ({
           attached: false,
           url: "",
@@ -646,6 +647,7 @@ beforeEach(async () => {
           clipboardText = text;
         },
         readText: async () => clipboardText,
+        writeImageBytes: () => true,
       },
     },
   });

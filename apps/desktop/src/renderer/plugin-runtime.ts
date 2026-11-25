@@ -378,6 +378,7 @@ export class PluginRuntime {
           type: (text, selector, tabId) => invoke("browser:type", text, selector, tabId),
           snapshot: (limit, tabId) => invoke("browser:snapshot", limit, tabId),
           screenshot: (tabId, options) => invoke("browser:screenshot", tabId, options),
+        captureImage: (tabId, rect) => invoke("browser:capture-image", tabId, rect),
           openDevTools: (tabId) => invoke("browser:devtools", "open", tabId),
           closeDevTools: (tabId) => invoke("browser:devtools", "close", tabId),
         },
@@ -763,6 +764,7 @@ export class PluginRuntime {
           writeText: async (text) => {
             await invoke("ui:clipboard-write", text);
           },
+          writeImage: (dataUrl) => invoke<boolean>("ui:clipboard-write-image", dataUrl),
           readText: () => invoke<string>("ui:clipboard-read"),
         },
         closeOverlay: () => {

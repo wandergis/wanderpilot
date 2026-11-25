@@ -1,5 +1,6 @@
 import { browserSessionKey, sameWorkspace } from "./scope.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
+import { selectRegion } from "./region-select.mjs";
 
 const ICONS = {
   back: '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>',
@@ -134,6 +135,11 @@ const STYLE = `
 [data-pw-ui="browser"] .b-home-title { font:600 12px var(--font-ui); color:var(--color-text); }
 [data-pw-ui="browser"] .b-home-note { font-size:10.5px; line-height:1.7; color:var(--color-text-dim); max-width:32ch; }
 [data-pw-ui="browser"] .b-loading { position:absolute; left:0; right:0; top:0; height:2px; background:var(--color-accent); animation:b-load 1.1s ease-in-out infinite; transform-origin:left; }
+/* Region selection. The dimming is a huge box-shadow rather than a backdrop so
+   the selected pixels stay untouched — the capture reads the page underneath. */
+[data-pw-ui="browser"] .b-region { position:absolute; inset:0; z-index:6; cursor:crosshair; }
+[data-pw-ui="browser"] .b-region-box { position:absolute; box-shadow:0 0 0 9999px rgba(0,0,0,0.42); border:1px solid var(--color-accent); pointer-events:none; }
+[data-pw-ui="browser"] .b-region-hint { position:absolute; top:8px; left:50%; transform:translateX(-50%); padding:3px 9px; border-radius:999px; background:rgba(0,0,0,0.72); color:#fff; font:10.5px var(--font-ui); pointer-events:none; white-space:nowrap; }
 @keyframes b-load { 0% { transform:scaleX(.1); opacity:.4; } 50% { transform:scaleX(.7); opacity:1; } 100% { transform:scaleX(1); opacity:.2; } }
 [data-pw-ui="browser"] .b-error { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:22px; text-align:center; background:var(--color-panel); }
 [data-pw-ui="browser"] .b-error-title { font:600 12px var(--font-ui); color:var(--color-danger); }
@@ -724,6 +730,7 @@ export function mount(root, api) {
         <button class="b-menu-item" data-action="fit" role="menuitemcheckbox" aria-checked="true">${t("browser.fit")}<span class="b-menu-check" data-role="fit-check">${ICONS.check}</span></button>
         <div class="b-menu-sep"></div>
         <button class="b-menu-item" data-action="screenshot" role="menuitem">${t("browser.screenshot")}</button>
+        <button class="b-menu-item" data-action="region" role="menuitem">${t("browser.captureRegion")}</button>
         <button class="b-menu-item" data-action="devtools" role="menuitem">${t("browser.devtools")}</button>
       </div>
     </div>
@@ -1581,6 +1588,38 @@ export function mount(root, api) {
     view.print();
     setMenu(false);
   });
+  /**
+   * Capture a region of the page, then copy it.
+   *
+   * Two steps, because they answer different things: the selection is geometry
+   * (where on the page), the copy is pixels (what to put on the clipboard). Doing
+   * it in one gesture would mean the user cannot see what they selected before
+   * it lands on the clipboard, and a mis-drag would silently replace whatever
+   * they copied earlier.
+   */
+  root.querySelector('[data-action="region"]').addEventListener("click", () => {
+    const tab = activeTab();
+    if (!tab?.bound || !tab.view) {
+      api.ui.toast(t("browser.noPage"), "error");
+      return;
+    }
+    setMenu(false);
+    void (async () => {
+      const rect = await selectRegion(tab.view, { t });
+      if (!rect) return;
+      try {
+        const shot = await api.services.browser.captureImage(tab.id, rect);
+        const ok = await api.ui.clipboard.writeImage(shot.dataUrl);
+        api.ui.toast(
+          t(ok ? "browser.regionCopied" : "browser.regionCopyFailed"),
+          ok ? "success" : "error",
+        );
+      } catch (error) {
+        api.ui.toast(error instanceof Error ? error.message : String(error), "error");
+      }
+    })();
+  });
+
   root.querySelector('[data-action="screenshot"]').addEventListener("click", () => {
     const tab = activeTab();
     if (!tab?.bound) {
