@@ -110,6 +110,26 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 「放在侧边栏」，问清楚是**会话列表那一栏**（`sidebar.header` / `sidebar.bottom`）
 还是**右侧面板**（`right.panel`）——这两个是最常被混为一谈的。
 
+### 一个插件可以有好几个位置
+
+`contributes.ui` 是**数组**（上限 20），不是只能挑一个。面板 + 状态栏摘要、
+图标栏入口 + 右侧面板，都是正常的形状 —— 各自给一个 `id`、指向各自的 `entry`：
+
+```json
+"ui": [
+  { "id": "demo.panel",  "slot": "right.panel",    "entry": "ui/panel.mjs" },
+  { "id": "demo.status", "slot": "statusbar.right", "entry": "ui/status.mjs" }
+]
+```
+
+所以问用户位置时，**可以多选**。常见的组合：
+
+- 右侧面板放主体，状态栏放一行摘要
+- 图标栏放入口，对话区侧边放实际内容
+- 对话区头部放开关，右侧面板放面板本体
+
+真要拆成两个插件是错的：同一个功能拆开就没有共享的 `store` 和 `rpc` 了。
+
 ### 用户说「随便」的时候
 
 按功能选**最不影响现有布局**的那个：
@@ -268,19 +288,22 @@ export function mount(root, api) {
 
 ### 热更新语义
 
-`reload()` 只做 deactivate → activate，**不重新读取 `plugin.json`**。清单（manifest）在进程
-启动时只读一次（`discover()` 只在 `initialize()` 调一次，之后不会再跑）。
+`reload()` 做 deactivate → activate，并**重新 import 一次主模块**（URL 带时间戳，不吃缓存）。
+但它**不重新读取 `plugin.json`**：manifest 在进程启动时只读一次，之后仍用内存里那份。
 
 | 你改了什么 | 需要的动作 |
 | --- | --- |
-| `main.mjs` 里的代码（命令实现、工具逻辑） | Reload 够用 |
-| 新增/改名命令 id、改 slot、改 entry、改 version | **必须完全重启应用** |
-| `ui/*.mjs` 的样式或结构 | 实践中也要重启（缓存键是 `version + dir`，version 取自内存里的 manifest） |
-| `plugin.nls.json` | 语言切换会重新 localize，但增删键最好重启 |
+| `main.mjs` 的代码（命令实现、工具逻辑） | **Reload 够用** |
+| `ui/*.mjs` 的样式或结构 | **Reload 够用** |
+| `plugin.nls.json` 的文案 | Reload 够用 |
+| 增删命令 / 改 slot / 改 entry / 改 version / 加贡献点 | **必须完全重启** |
 
-UI 模块缓存键 = `version + dir`。改了 UI 文件但没升 `version`，缓存键不变，命中旧模块。
-升了 `version` 但没重启 → 缓存键里的 version 还是内存里的旧值 → 同样命中旧模块。所以
-**改 UI 既要升 version 也要重启**。
+UI 模块的 URL 现在是 `?v=<version>-<dir>-<revision>`，`revision` 每次 reload 自增，
+所以改 UI 不用再升 version、也不用重启 —— 这是之前的一个 bug（缓存键只有
+`version + dir`，开发时两者都不变，reload 拿到的是缓存里的旧模块，看起来像重载没生效）。
+
+**改 manifest 仍然必须重启**，因为 manifest 不在 reload 的读取范围内。判断方法：
+你改的是**代码**还是**清单**。代码 → reload；清单 → 重启。
 
 ### 自动禁用
 

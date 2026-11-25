@@ -220,11 +220,11 @@ export class PluginRuntime {
     plugin: PluginSnapshot,
     contribution: { id: string; entry: string },
   ): Promise<ContextProvider> {
-    const key = `${plugin.id}:${plugin.dir}:${plugin.version}:${contribution.entry}`;
+    const key = `${plugin.id}:${plugin.dir}:${plugin.version}:${plugin.revision ?? 0}:${contribution.entry}`;
     const cached = this.contextProviders.get(key);
     if (cached) return cached;
     const url = `wander-plugin://${plugin.id}/${contribution.entry}?v=${encodeURIComponent(
-      `${plugin.version}-${plugin.dir}`,
+      `${plugin.version}-${plugin.dir}-${plugin.revision ?? 0}`,
     )}`;
     const created = import(/* @vite-ignore */ url).then((module: unknown) => {
       const factory = (module as Partial<ContextProviderModule>).createProvider;
@@ -643,7 +643,7 @@ export class PluginRuntime {
           );
           if (!plugin) throw new Error(`Unknown plugin ${viewer.pluginId}`);
           const url = `wander-plugin://${plugin.id}/${viewer.entry}?v=${encodeURIComponent(
-            `${plugin.version}-${plugin.dir}`,
+            `${plugin.version}-${plugin.dir}-${plugin.revision ?? 0}`,
           )}`;
           const module = (await import(/* @vite-ignore */ url)) as {
             mount?: (root: HTMLElement, api: unknown, context: unknown) => void | (() => void);
@@ -699,7 +699,7 @@ export class PluginRuntime {
           );
           if (!plugin) throw new Error(`Unknown plugin ${renderer.pluginId}`);
           const url = `wander-plugin://${plugin.id}/${renderer.entry}?v=${encodeURIComponent(
-            `${plugin.version}-${plugin.dir}`,
+            `${plugin.version}-${plugin.dir}-${plugin.revision ?? 0}`,
           )}`;
           const module = (await import(/* @vite-ignore */ url)) as {
             mount?: (root: HTMLElement, api: unknown, context: unknown) => void | (() => void);

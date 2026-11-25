@@ -49,7 +49,7 @@ export function PluginMount({
     setError(undefined);
 
     const url = `wander-plugin://${plugin.id}/${contribution.entry}?v=${encodeURIComponent(
-      `${plugin.version}-${plugin.dir}`,
+      `${plugin.version}-${plugin.dir}-${plugin.revision ?? 0}`,
     )}`;
 
     (async () => {
@@ -111,7 +111,11 @@ export function Slot({
     <div className={`slot slot-${name.replace(".", "-")} ${className}`} data-slot={name}>
       {contributions.map(({ plugin, contribution }) => (
         <PluginMount
-          key={`${plugin.id}:${contribution.id}`}
+          // The revision is part of the key so a reload remounts the plugin
+          // instead of reusing the instance. Reusing it kept the same effect
+          // closure alive, so the module was never re-imported and the edit
+          // never appeared — the reload looked like it did nothing.
+          key={`${plugin.id}:${contribution.id}:${plugin.revision ?? 0}`}
           plugin={plugin}
           contribution={contribution}
           runtime={runtime}
@@ -341,7 +345,9 @@ export function PanelDock({
       <div className="panel-stack">
         {contributions.map((entry) => (
           <div
-            key={keyOf(entry)}
+            // Same reason as the slot key above: without the revision a reload
+            // keeps the instance and the module is never re-imported.
+            key={`${keyOf(entry)}:${entry.plugin.revision ?? 0}`}
             className="panel-pane"
             hidden={keyOf(entry) !== keyOf(current)}
             data-panel-pane={entry.contribution.id}

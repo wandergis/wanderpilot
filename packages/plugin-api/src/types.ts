@@ -35,6 +35,16 @@ export interface PluginSnapshot {
   source: PluginSource;
   /** True when `dir` is a symlink to the plugin's source folder. */
   linked?: boolean;
+  /**
+   * Bumped on every reload.
+   *
+   * The renderer imports a plugin's UI entry as an ES module, and module
+   * identity is the URL. Keying that URL on version+dir meant a reload produced
+   * the same URL as the previous load, so the browser handed back the cached
+   * module and the edit never appeared — the reload looked like a no-op and only
+   * a full restart worked. This is what makes the URL change.
+   */
+  revision?: number;
   enabled: boolean;
   status: PluginStatus;
   error?: string;

@@ -185,6 +185,8 @@ interface ActivePlugin {
   source: "builtin" | "installed";
   /** True when `dir` is a symlink to the source folder rather than a copy. */
   linked?: boolean;
+  /** Bumped on each reload so the renderer's module URL changes. */
+  revision?: number;
   enabled: boolean;
   status: "active" | "inactive" | "disabled" | "error";
   error?: string;
@@ -508,12 +510,18 @@ export class PluginHost extends EventEmitter {
     const plugin = this.plugins.get(id);
     if (!plugin) throw new Error(`Unknown plugin: ${id}`);
     const wasEnabled = plugin.enabled;
+    // Bump before the cycle so the new snapshot — and the module URL the
+    // renderer derives from it — differs from the previous one. Without this a
+    // dev-mode reload re-imports a cached ES module and nothing changes.
+    const revision = (plugin.revision ?? 0) + 1;
     if (plugin.status === "active" || plugin.status === "error") {
       await this.setEnabled(id, false);
     }
     if (wasEnabled) await this.setEnabled(id, true);
     const next = this.plugins.get(id);
     if (!next) throw new Error(`Plugin ${id} disappeared while reloading`);
+    next.revision = revision;
+    this.emit("changed");
     return this.snapshot(next);
   }
 
@@ -1894,6 +1902,7 @@ export class PluginHost extends EventEmitter {
       dir: plugin.dir,
       source: plugin.source,
       linked: plugin.linked,
+      revision: plugin.revision ?? 0,
       enabled: plugin.enabled,
       status: plugin.status,
       error: plugin.error,
