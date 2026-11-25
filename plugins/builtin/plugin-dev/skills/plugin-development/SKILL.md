@@ -23,7 +23,7 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 | 需求 | 贡献点 |
 | --- | --- |
 | 可执行动作、快捷键 | `contributes.commands` + `ctx.commands.handle` |
-| 常驻面板/状态条/浮动区 | `contributes.ui` + `slot` |
+| 常驻面板/状态条/浮动区 | `contributes.ui` + `slot`（**先问位置，见 §2.5**） |
 | 接管某个工具的输出 | `contributes.chatBlocks` |
 | `@` 文件/上下文来源 | `contributes.context` |
 | 右键菜单 | `contributes.menus` + `when` |
@@ -44,6 +44,83 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 开发时可以直接把文件夹放进去，也可以走 Customize → Plugins → Add plugin 选择目录。
 启停、安装、卸载都是热插拔，不需要重启应用。插件目录内的入口、主题和技能路径必须是
 相对路径，不能逃出插件目录。
+
+## 2.5 界面放在哪：先问，再写 manifest
+
+带界面的插件，**写 `contributes.ui` 之前必须问用户位置**。猜一个 slot 出来的东西，
+十有八九和在错的地方——用户要的是「右下角一个小面板」，你写了 `sidebar.primary`，
+那是把整个会话列表挤开。
+
+### 怎么问
+
+**不要**把全部 slot 列成一堆让用户选。用户不知道 `chat.aside` 是什么，
+也不该知道。按下面两步：
+
+1. **看懂功能，先推荐 2–3 个位置**，说明各自的取舍。
+2. 用户选完，你才写 `slot` 字段。
+
+给用户的选项用**位置描述 + 括号里的技术名**，例如：
+
+> 这个插件有三个合适的位置：
+>
+> - **右侧面板**（`right.panel`）——和浏览器、终端并列，空间最大，适合要看很久的东西
+> - **对话区侧边**（`chat.aside`）——贴在对话旁边，只在当前会话可见，适合和上下文相关的
+> - **左侧图标栏**（`app.rail.top`）——只放一个图标，点开才展开，最不占地方
+>
+> 你更想要哪种？
+
+### 按功能推荐的对照表
+
+用这张表决定**推荐哪几个**，不是把整张表给用户看。
+
+| 插件在做什么 | 推荐 | 为什么 |
+|---|---|---|
+| 常驻的工作面板（日志、文件树、调试器） | `right.panel` | 和现有面板并列，空间最大，用户熟悉 |
+| 和当前会话强相关（记忆、待办、计划） | `chat.aside` | 切会话跟着换，不会串到别的对话 |
+| 全局功能入口（工具集合、快捷命令） | `app.rail.top` / `app.rail.bottom` | 一个图标，点开展开，最省地方 |
+| 状态显示（模型、token、网络） | `statusbar.left` / `statusbar.right` | 一行文字，永远可见，不占布局 |
+| 输入框旁边的快捷动作 | `composer.actions` | 贴着输入框，发送前顺手点 |
+| 对话顶部的切换/工具栏 | `chat.header` | 只影响当前会话的头部 |
+| 会话列表顶部的筛选/搜索 | `sidebar.header` | 和列表本身是一体的 |
+| 临时弹窗（确认、向导、设置） | `overlay` | 模态，遮住全屏，用完就关 |
+| 常驻装饰（角落动画、壁纸、氛围） | `overlay.persistent` | 一直显示且不挡点击，`overlay` 做不到这点 |
+
+### 完整 slot 清单（写代码时查，不要给用户看）
+
+| slot | 位置 | 适合 | 注意 |
+|---|---|---|---|
+| `titlebar.right` | 标题栏右侧 | 全局按钮 | 空间很窄，只放图标 |
+| `app.rail.top` | 左侧图标栏，上半 | 主功能入口 | 只有图标，没有文字 |
+| `app.rail.bottom` | 左侧图标栏，下半 | 设置、帮助类 | 同上 |
+| `sidebar.header` | 会话列表顶部 | 筛选、搜索 | 高度有限 |
+| `sidebar.primary` | 会话列表主体 | **不要用** | 这是会话列表本身 |
+| `sidebar.bottom` | 会话列表底部 | 统计、账户 | 高度有限 |
+| `chat.header` | 对话区顶部 | 会话级工具栏 | 和标题抢空间 |
+| `chat.aside` | 对话区侧边 | 会话相关内容 | 窄，切会话会换内容 |
+| `chat.floating` | 对话区悬浮层 | 可拖动的浮窗 | 会遮住内容，谨慎用 |
+| `chat.activity` | 对话区活动条 | 进度、状态 | 只在跑任务时出现 |
+| `composer.actions` | 输入框按钮区 | 快捷动作 | 一行，放不下几个 |
+| `right.panel` | 右侧面板 | 主力工作面板 | 和浏览器/终端共用标签栏 |
+| `statusbar.left` | 状态栏左侧 | 状态文字 | 一行，长度有限 |
+| `statusbar.right` | 状态栏右侧 | 状态文字 | 同上 |
+| `overlay` | 模态浮层 | 弹窗、向导 | 模态，会挡住操作 |
+| `overlay.persistent` | 常驻图层 | 装饰、氛围 | 默认 `pointer-events: none` |
+
+`sidebar.primary` 是会话列表本体，插件放进去会把列表挤变形。如果用户说
+「放在侧边栏」，问清楚是**会话列表那一栏**（`sidebar.header` / `sidebar.bottom`）
+还是**右侧面板**（`right.panel`）——这两个是最常被混为一谈的。
+
+### 用户说「随便」的时候
+
+按功能选**最不影响现有布局**的那个：
+
+- 看的多、待得久 → `right.panel`
+- 和对话相关 → `chat.aside`
+- 只是个开关 → `app.rail.top`
+- 一行信息 → `statusbar.right`
+
+选完告诉用户你选了哪里，让他有机会纠正。
+
 
 ## 3. 最小骨架
 
