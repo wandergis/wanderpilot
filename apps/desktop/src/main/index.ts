@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   Menu,
   screen,
   shell,
@@ -10,6 +11,7 @@ import { createTranslator, resolveLocale, type LocalePreference } from "@wanderp
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Diagnostics } from "./diagnostics";
+import { describeRunning, shouldConfirmQuit } from "./quit-guard";
 import { isPreviewableGuestSrc } from "./browser";
 import { ensureDataLink } from "./data-link";
 import { registerIpc } from "./ipc";
@@ -34,6 +36,8 @@ if (/^\d+$/.test(process.env.WANDERPILOT_CDP_PORT ?? "")) {
 
 let core: WorkbenchCore | undefined;
 let shuttingDown = false;
+/** Set once the user accepts losing the running turns. */
+let quitConfirmed = false;
 
 /**
  * Update check for an unsigned build.
@@ -323,11 +327,53 @@ app.whenReady().then(async () => {
   });
 });
 
-app.on("before-quit", () => {
+app.on("before-quit", (event) => {
   if (shuttingDown) return;
+
+  // `before-quit` is synchronous, so the check has to happen before deciding.
+  // Quitting with a turn in flight kills it mid-stream and the user never gets
+  // the chance to finish or stop it first.
+  const running = core?.runningSessions() ?? [];
+  if (shouldConfirmQuit({ running: running.length, shuttingDown, confirmed: quitConfirmed })) {
+    event.preventDefault();
+    void confirmQuit(running);
+    return;
+  }
+
   shuttingDown = true;
   void core?.dispose();
 });
+
+/**
+ * Asks before abandoning in-flight turns.
+ *
+ * Re-entering `app.quit()` after a confirmation must not ask again, hence
+ * `quitConfirmed`; without it the dialog would loop.
+ */
+let quitConfirming = false;
+async function confirmQuit(running: Array<{ sessionId: string; title: string }>): Promise<void> {
+  if (quitConfirming) return;
+  quitConfirming = true;
+  try {
+    const detail = describeRunning(running, (_more, total) => ` 等 ${total} 个`);
+    const locale = resolveLocale(undefined, app.getLocale());
+    const t = createTranslator(locale);
+    const { response } = await dialog.showMessageBox({
+      type: "warning",
+      buttons: [t("app.quit.cancel"), t("app.quit.confirm")],
+      defaultId: 0,
+      cancelId: 0,
+      message: t("app.quit.running", { count: String(running.length) }),
+      detail: t("app.quit.runningDetail", { names: detail }),
+    });
+    // 0 is Cancel, so the safe choice is the default and the Escape key.
+    if (response !== 1) return;
+    quitConfirmed = true;
+    app.quit();
+  } finally {
+    quitConfirming = false;
+  }
+}
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

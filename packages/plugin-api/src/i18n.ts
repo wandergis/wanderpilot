@@ -14,6 +14,10 @@ export type MessageParams = Record<string, string | number>;
 
 export const EN_MESSAGES = {
   "app.untitled": "Untitled conversation",
+  "app.quit.running": "{count} conversation(s) are still running",
+  "app.quit.runningDetail": "{names} will be stopped if you quit now.",
+  "app.quit.cancel": "Keep running",
+  "app.quit.confirm": "Quit anyway",
   "app.workspace": "Workspace",
   "menu.settings": "Settings…",
   "menu.checkUpdates": "Check for Updates…",
@@ -845,6 +849,10 @@ export type MessageKey = keyof typeof EN_MESSAGES;
 
 export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
   "app.untitled": "未命名会话",
+  "app.quit.running": "还有 {count} 个会话正在运行",
+  "app.quit.runningDetail": "现在退出会中断 {names}。",
+  "app.quit.cancel": "继续运行",
+  "app.quit.confirm": "仍然退出",
   "app.workspace": "工作区",
   "menu.settings": "设置…",
   "menu.checkUpdates": "检查更新…",

@@ -997,6 +997,25 @@ export class WorkbenchCore {
     this.scheduleState();
   }
 
+  /**
+   * Sessions with a turn in flight.
+   *
+   * Used by the quit guard: disposing while a turn runs kills it mid-stream,
+   * and the user gets no chance to finish or stop it first.
+   */
+  runningSessions(): Array<{ sessionId: string; title: string }> {
+    const running: Array<{ sessionId: string; title: string }> = [];
+    for (const engine of this.runtime.list()) {
+      const state = engine.getState();
+      if (state.status !== "running" || !state.sessionId) continue;
+      running.push({
+        sessionId: state.sessionId,
+        title: state.sessionName ?? state.sessionId.slice(0, 8),
+      });
+    }
+    return running;
+  }
+
   async dispose(): Promise<void> {
     if (this.stateTimer) clearTimeout(this.stateTimer);
     for (const notification of this.notifications) notification.close();
