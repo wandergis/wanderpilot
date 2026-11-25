@@ -3098,6 +3098,21 @@ export class WorkbenchCore {
     return result.filePath;
   }
 
+  /**
+   * Puts an image on the clipboard from bytes the renderer produced.
+   *
+   * The renderer cannot call `clipboard.writeImage` — that is a main-process
+   * API. It can produce a PNG (a canvas `toBlob`, or the original file), so the
+   * bytes come across and become a native image here.
+   */
+  copyImageBytes(bytes: Uint8Array): boolean {
+    if (bytes.byteLength === 0) return false;
+    const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+    if (image.isEmpty()) return false;
+    clipboard.writeImage(image);
+    return true;
+  }
+
   /** Copies a rendered region (for example a widget iframe) as a PNG image. */
   async copyScreenshot(rect: CaptureRect): Promise<boolean> {
     if (!this.window || rect.width < 1 || rect.height < 1) return false;

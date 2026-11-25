@@ -2090,6 +2090,58 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   color: var(--color-text);
 }
 
+/* Drawing overlay. Fixed positioning because the picture's box is measured and
+   mirrored here every frame; going through the grid would fight the centring. */
+.image-lightbox-marks {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.image-lightbox-stage.is-annotating {
+  cursor: crosshair;
+}
+
+.image-lightbox-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-left: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
+}
+
+.image-lightbox-icon.is-active {
+  background: var(--color-selection);
+  color: var(--color-text);
+}
+
+.image-lightbox-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+}
+
+.image-lightbox-swatch {
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.image-lightbox-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.image-lightbox-width-dot {
+  display: block;
+  border-radius: 999px;
+  background: currentColor;
+}
+
 .image-lightbox-stage {
   display: grid;
   flex: 1;

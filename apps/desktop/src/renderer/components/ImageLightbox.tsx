@@ -4,10 +4,37 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Loader2, Scan, X, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Loader2,
+  Pencil,
+  Scan,
+  Square,
+  Trash2,
+  Undo2,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import {
+  isMeaningfulDrag,
+  markFromDrag,
+  MARK_COLORS,
+  MARK_WIDTHS,
+  paintMarks,
+  pointInImage,
+  type Mark,
+  type MarkKind,
+  type Point,
+} from "../image-annotations";
+import { invoke } from "../bridge";
 import { useT } from "../i18n";
 
 export interface LightboxAction {
@@ -56,6 +83,21 @@ export function ImageLightbox({
   /** `null` keeps the viewer on fit; a number is a user-chosen zoom. */
   const [zoom, setZoom] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  /**
+   * Annotation state.
+   *
+   * `tool` is null while the viewer is just a viewer — pointer drags then pan
+   * the image, which is the common case and must not be captured by a drawing
+   * mode the user forgot was on.
+   */
+  const [tool, setTool] = useState<MarkKind | null>(null);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const [color, setColor] = useState(MARK_COLORS[0]);
+  const [width, setWidth] = useState(MARK_WIDTHS[1]);
+  const [draft, setDraft] = useState<Mark | null>(null);
+  const markStart = useRef<Point | null>(null);
+  const markPath = useRef<Point[]>([]);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const panRef = useRef<{
@@ -92,6 +134,142 @@ export function ImageLightbox({
       active = false;
     };
   }, [item?.key, item?.src]);
+
+  /** Where the picture is drawn, in viewport coordinates. */
+  const imageRect = useCallback(() => {
+    const image = imageRef.current;
+    if (!image) return null;
+    const r = image.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  }, []);
+
+  /**
+   * Repaints the overlay canvas.
+   *
+   * The canvas is sized to the natural image and then laid over the displayed
+   * picture, so drawing uses image pixels while the viewer shows any zoom. It
+   * must run whenever the marks change and whenever the image resizes, which is
+   * why it keys off `natural` and `scale` as well.
+   */
+  const paint = useCallback(() => {
+    const canvas = canvasRef.current;
+    const r = imageRect();
+    if (!canvas || !r || !natural) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.round(r.width * dpr));
+    canvas.height = Math.max(1, Math.round(r.height * dpr));
+    canvas.style.width = `${r.width}px`;
+    canvas.style.height = `${r.height}px`;
+    canvas.style.left = `${r.left}px`;
+    canvas.style.top = `${r.top}px`;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, r.width, r.height);
+    // Marks are fractions of the picture, so paint into a viewport-sized frame.
+    paintMarks(ctx, [...marks, ...(draft ? [draft] : [])], { width: r.width, height: r.height });
+  }, [draft, imageRect, marks, natural]);
+
+  // No `scale` dependency: `paint` reads the picture's live bounding box, so a
+  // zoom change is already reflected by the time it runs.
+  useLayoutEffect(() => {
+    paint();
+  }, [paint]);
+
+  useEffect(() => {
+    if (natural) return undefined;
+    const onResize = () => paint();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [natural, paint]);
+
+  const startMark = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!tool) return;
+    const r = imageRect();
+    if (!r) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const start = pointInImage(event.clientX, event.clientY, r);
+    markStart.current = start;
+    markPath.current = [start];
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const moveMark = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = markStart.current;
+    if (!tool || !start) return;
+    const r = imageRect();
+    if (!r) return;
+    const current = pointInImage(event.clientX, event.clientY, r);
+    if (tool === "pen") markPath.current = [...markPath.current, current];
+    setDraft(
+      markFromDrag({
+        id: "draft",
+        kind: tool,
+        start,
+        end: current,
+        path: markPath.current,
+        color,
+        width,
+      }),
+    );
+  };
+
+  const endMark = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = markStart.current;
+    markStart.current = null;
+    if (!tool || !start) return;
+    const r = imageRect();
+    if (r) {
+      const end = pointInImage(event.clientX, event.clientY, r);
+      // A click that did not move is not a mark; it would leave a stray dot.
+      if (isMeaningfulDrag(start, end)) {
+        setMarks((previous) => [
+          ...previous,
+          markFromDrag({
+            id: `m${previous.length + 1}-${Date.now()}`,
+            kind: tool,
+            start,
+            end,
+            path: markPath.current,
+            color,
+            width,
+          }),
+        ]);
+      }
+    }
+    markPath.current = [];
+    setDraft(null);
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+  };
+
+  /** Flattens the picture and its marks into PNG bytes. */
+  const exportBytes = useCallback(async (): Promise<Uint8Array | undefined> => {
+    const image = imageRef.current;
+    if (!image || !src) return undefined;
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
+    ctx.drawImage(image, 0, 0);
+    paintMarks(ctx, marks, { width: canvas.width, height: canvas.height });
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return undefined;
+    return new Uint8Array(await blob.arrayBuffer());
+  }, [marks, src]);
+
+  const copyImage = async () => {
+    const bytes = await exportBytes();
+    if (!bytes) return;
+    const ok = await invoke<boolean>("ui:copy-image-bytes", bytes).catch(() => false);
+    await invoke(
+      "ui:toast",
+      t(ok ? "chat.turnResult.copiedImage" : "chat.turnResult.copyImageFailed"),
+      ok ? "success" : "error",
+    ).catch(() => {});
+  };
 
   /**
    * A data URL that the message already decoded can be `complete` before React
@@ -311,6 +489,108 @@ export function ImageLightbox({
             </span>
           ) : null}
           <span className="image-lightbox-actions">
+            {/* Annotation tools. `tool` null means "viewer only", which is why
+                the first button toggles rather than selecting a mode. */}
+            {src ? (
+              <>
+                <button
+                  type="button"
+                  className={`image-lightbox-icon${tool ? " is-active" : ""}`}
+                  title={t("chat.turnResult.annotate")}
+                  aria-label={t("chat.turnResult.annotate")}
+                  aria-pressed={tool !== null}
+                  data-testid="lightbox-annotate"
+                  onClick={() => {
+                    setTool(tool ? null : "arrow");
+                    setDraft(null);
+                    markStart.current = null;
+                  }}
+                >
+                  <Pencil size={13} />
+                </button>
+                {tool ? (
+                  <span className="image-lightbox-tools">
+                    {([
+                      ["arrow", ArrowUpRight, "chat.turnResult.toolArrow"],
+                      ["rect", Square, "chat.turnResult.toolRect"],
+                      ["pen", Pencil, "chat.turnResult.toolPen"],
+                    ] as const).map(([kind, Icon, label]) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={`image-lightbox-icon${tool === kind ? " is-active" : ""}`}
+                        title={t(label)}
+                        aria-label={t(label)}
+                        aria-pressed={tool === kind}
+                        onClick={() => setTool(kind)}
+                      >
+                        <Icon size={13} />
+                      </button>
+                    ))}
+                    <span className="image-lightbox-swatches">
+                      {MARK_COLORS.map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={`image-lightbox-swatch${color === value ? " is-active" : ""}`}
+                          style={{ background: value }}
+                          title={t("chat.turnResult.markColor")}
+                          aria-label={t("chat.turnResult.markColor")}
+                          aria-pressed={color === value}
+                          onClick={() => setColor(value)}
+                        />
+                      ))}
+                    </span>
+                    {MARK_WIDTHS.map((value, i) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`image-lightbox-icon${width === value ? " is-active" : ""}`}
+                        title={t("chat.turnResult.markWidth")}
+                        aria-label={`${t("chat.turnResult.markWidth")} ${i + 1}`}
+                        aria-pressed={width === value}
+                        onClick={() => setWidth(value)}
+                      >
+                        <span
+                          className="image-lightbox-width-dot"
+                          style={{ width: `${4 + i * 3}px`, height: `${4 + i * 3}px` }}
+                        />
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="image-lightbox-icon"
+                      title={t("chat.turnResult.undoMark")}
+                      aria-label={t("chat.turnResult.undoMark")}
+                      disabled={marks.length === 0}
+                      onClick={() => setMarks((previous) => previous.slice(0, -1))}
+                    >
+                      <Undo2 size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="image-lightbox-icon"
+                      title={t("chat.turnResult.clearMarks")}
+                      aria-label={t("chat.turnResult.clearMarks")}
+                      disabled={marks.length === 0}
+                      onClick={() => setMarks([])}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className="image-lightbox-icon"
+                  title={t("chat.turnResult.copyImage")}
+                  aria-label={t("chat.turnResult.copyImage")}
+                  data-testid="lightbox-copy"
+                  onClick={() => void copyImage()}
+                >
+                  <Copy size={13} />
+                </button>
+              </>
+            ) : null}
             {item.actions?.map((action) => (
               <button
                 type="button"
@@ -336,12 +616,16 @@ export function ImageLightbox({
           </span>
         </header>
         <div
-          className={`image-lightbox-stage${dragging ? " is-dragging" : ""}`}
+          className={`image-lightbox-stage${dragging ? " is-dragging" : ""}${
+            tool ? " is-annotating" : ""
+          }`}
           ref={stageRef}
-          onPointerDown={startPan}
-          onPointerMove={movePan}
-          onPointerUp={endPan}
-          onPointerCancel={endPan}
+          // In annotation mode the pointer draws instead of panning: a drag that
+          // both moved the picture and drew on it would be impossible to aim.
+          onPointerDown={tool ? startMark : startPan}
+          onPointerMove={tool ? moveMark : movePan}
+          onPointerUp={tool ? endMark : endPan}
+          onPointerCancel={tool ? endMark : endPan}
         >
           {src ? (
             <img
@@ -375,6 +659,9 @@ export function ImageLightbox({
               {t("chat.turnResult.loadingImage")}
             </span>
           )}
+          {/* Absolutely positioned over the picture. Kept out of the layout so
+              zooming and panning are unaffected by it. */}
+          <canvas ref={canvasRef} className="image-lightbox-marks" aria-hidden="true" />
         </div>
         {items.length > 1 ? (
           <>

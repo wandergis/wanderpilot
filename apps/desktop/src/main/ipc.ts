@@ -507,6 +507,11 @@ export function registerIpc(core: WorkbenchCore): void {
   ipcMain.handle("workbench:ui:copy-screenshot", (_event, rect: CaptureRect) =>
     core.copyScreenshot(rect),
   );
+  // Bytes arrive as a Uint8Array from the renderer; structured clone keeps it
+  // typed rather than turning it into a plain object.
+  ipcMain.handle("workbench:ui:copy-image-bytes", (_event, bytes: Uint8Array) =>
+    core.copyImageBytes(bytes),
+  );
   ipcMain.handle(
     "workbench:ui:copy-document-screenshot",
     (_event, input: { document: string; script?: string; width?: number }) =>
