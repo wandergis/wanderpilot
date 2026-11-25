@@ -1,3 +1,4 @@
+import { transformImage } from "./image-transform";
 import { ipcMain, shell } from "electron";
 import type {
   AutomationInput,
@@ -519,6 +520,13 @@ export function registerIpc(core: WorkbenchCore): void {
   // typed rather than turning it into a plain object.
   ipcMain.handle("workbench:ui:copy-image-bytes", (_event, bytes: Uint8Array) =>
     core.copyImageBytes(bytes),
+  );
+  // Runs in the main process because photon's wasm loader is a node build —
+  // `require("util")` at the top — so it cannot be loaded in a sandboxed
+  // renderer. Returning the encoded result rather than bytes keeps the preview
+  // and the payload from being built twice.
+  ipcMain.handle("workbench:ui:prepare-image", (_event, bytes: Uint8Array) =>
+    transformImage(bytes),
   );
   ipcMain.handle(
     "workbench:ui:copy-document-screenshot",

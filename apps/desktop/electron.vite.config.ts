@@ -4,6 +4,10 @@ import react from "@vitejs/plugin-react";
 
 const workspaceAliases = [
   {
+    find: "@wanderpilot/plugin-api/image-rules",
+    replacement: resolve("../../packages/plugin-api/src/image-rules.ts"),
+  },
+  {
     find: "@wanderpilot/plugin-api/artifact-refs",
     replacement: resolve("../../packages/plugin-api/src/artifact-refs.ts"),
   },
