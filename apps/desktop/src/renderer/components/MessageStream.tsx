@@ -7,6 +7,7 @@ import {
   Brain,
   Check,
   ChevronDown,
+  MousePointer2,
   ChevronRight,
   Command,
   Copy,
@@ -38,6 +39,7 @@ import {
 import { useI18n, useT } from "../i18n";
 import { invoke } from "../bridge";
 import { hasLaterAssistantText, runIntentKind } from "../run-intent";
+import { parseAnnotationMessage, type AnnotationMessage } from "../annotation-message";
 import {
   collapseStateTools,
   groupConversation,
@@ -182,6 +184,48 @@ function UserMessage({ text }: { text: string }) {
           {isExpanded ? "Show less" : "Show more"}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * A browser annotation prompt, shown as one chip instead of its twenty lines.
+ *
+ * The prompt itself is unchanged — only the transcript view is. Collapsed it is a
+ * single capsule; expanded it lists each mark with its comment, which is what the
+ * user needs to check before sending anyway.
+ */
+function AnnotationMessageView({ message }: { message: AnnotationMessage }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const count = message.entries.length;
+  const host = message.page ? message.page.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : "";
+
+  return (
+    <div className="annotation-message" data-testid="annotation-message">
+      <button
+        type="button"
+        className="annotation-chip"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <MousePointer2 size={12} />
+        <span className="annotation-chip-label">
+          {t("chat.annotation.chip", { count: String(count) })}
+        </span>
+        {host ? <span className="annotation-chip-host">{host}</span> : null}
+        <ChevronDown size={11} className={`annotation-chip-caret${open ? " open" : ""}`} />
+      </button>
+      {open ? (
+        <ol className="annotation-list">
+          {message.entries.map((entry, index) => (
+            <li key={index} className="annotation-item">
+              <code className="annotation-selector">{entry.selector}</code>
+              <span className="annotation-comment">{entry.comment}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
     </div>
   );
 }
@@ -1543,6 +1587,10 @@ function MessageStreamView({
               const command = item.text
                 ? splitUserCommand(item.text, snapshot.piCommands)
                 : undefined;
+              // An annotation prompt renders as a chip; anything the parser does
+              // not recognise falls through to the normal bubble unchanged.
+              const annotation =
+                !command && item.text ? parseAnnotationMessage(item.text) : undefined;
               return (
                 <article
                   className="message user-message"
@@ -1565,7 +1613,15 @@ function MessageStreamView({
                       <UserImages id={item.id} images={item.images} />
                     ) : null}
                     {item.text ? (
-                      <div className={command ? "user-bubble user-bubble-command" : "user-bubble"}>
+                      <div
+                        className={
+                          command
+                            ? "user-bubble user-bubble-command"
+                            : annotation
+                              ? "user-bubble user-bubble-plain"
+                              : "user-bubble"
+                        }
+                      >
                         {command ? (
                           <>
                             <span
@@ -1579,6 +1635,8 @@ function MessageStreamView({
                               <span className="user-token-body">{command.body}</span>
                             ) : null}
                           </>
+                        ) : annotation ? (
+                          <AnnotationMessageView message={annotation} />
                         ) : (
                           <UserMessage text={item.text} />
                         )}

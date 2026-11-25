@@ -132,6 +132,7 @@ describe("browser annotation prompt", () => {
     expect(lines).toContain("   comment: Primary action should be blue");
   });
 
+
   it("flags remote pages so the model does not invent a source", () => {
     const remote = annotationPrompt("https://shop.example.com/cart", [
       { selector: "button", text: "Pay", comment: "Make it wider" },
