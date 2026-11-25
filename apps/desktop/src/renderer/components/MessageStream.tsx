@@ -24,6 +24,7 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  SlidersHorizontal,
   Square,
   Terminal,
 } from "lucide-react";
@@ -44,7 +45,7 @@ import {
 } from "../chat-grouping";
 import { duplicatedScreenshotPaths, hidesBrowserScreenshot } from "../chat-artifacts";
 import { slashLabel, splitUserCommand } from "../slash";
-import { actionableError } from "../actionable-error";
+import { actionableError, missingModelId } from "../actionable-error";
 import type { PluginRuntime } from "../plugin-runtime";
 import { SlashIcon } from "./SlashIcon";
 import { pickAnchor, recallScroll, rememberScroll } from "../scroll-memory";
@@ -935,6 +936,9 @@ function AssistantMessage({
   final: boolean;
 }) {
   const t = useT();
+  // Only meaningful for the model-missing card; the raw provider body is several
+  // thousand characters and stays collapsed until asked for.
+  const [rawOpen, setRawOpen] = useState(false);
   return (
     <article className="message assistant-message" data-testid="assistant-message">
       <div className="message-main">
@@ -953,6 +957,40 @@ function AssistantMessage({
           </div>
         ) : null}
         {item.error ? (
+          (() => {
+            // A provider's JSON body is not an error message. When the failure is
+            // "this model is gone", say that in one line and offer the place to
+            // fix it; the original stays behind a disclosure.
+            const missingModel = missingModelId(item.error);
+            if (!missingModel) return null;
+            return (
+              <div className="inline-error" data-testid="model-missing">
+                <AlertTriangle size={13} />
+                <span>{t("chat.modelMissing", { model: missingModel })}</span>
+                <button
+                  type="button"
+                  className="inline-error-retry"
+                  data-testid="error-open-providers"
+                  onClick={() => void invoke("commands:invoke", "settings.open-models").catch(() => {})}
+                >
+                  <SlidersHorizontal size={11} />
+                  <span>{t("chat.openProviders")}</span>
+                </button>
+                <button
+                  type="button"
+                  className="inline-error-detail"
+                  title={t("chat.showRawError")}
+                  aria-expanded={rawOpen}
+                  onClick={() => setRawOpen((value) => !value)}
+                >
+                  {t("chat.showRawError")}
+                </button>
+                {rawOpen ? <pre className="inline-error-raw">{item.error}</pre> : null}
+              </div>
+            );
+          })()
+        ) : null}
+        {item.error && !missingModelId(item.error) ? (
           <div className="inline-error">
             <AlertTriangle size={13} />
             <span>{item.error}</span>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionableError } from "./actionable-error";
+import { actionableError, missingModelId } from "./actionable-error";
 
 describe("actionableError", () => {
   it("recognises the missing-credentials shapes Pi emits", () => {
@@ -39,5 +39,31 @@ describe("actionableError", () => {
     // Anchored at the start on purpose: a tool output that merely mentions the
     // string should not become a configuration prompt.
     expect(actionableError("Tool failed: No API key found for openai")).toBeUndefined();
+  });
+});
+describe("missingModelId", () => {
+  it("pulls the id out of magpie's 404 body", () => {
+    // The real failure: a JSON body from the provider, several thousand
+    // characters of "did you mean" followed by every model it does serve. The
+    // conversation rendered all of it inline.
+    const raw =
+      '404: {"code":null,"message":"magpie knows no model \\"qwen-token-plan/deepseek-v4.1-flash-1017\\"; did you mean ' +
+      'a/b, c/d? Name a model as provider/model","type":"not_found_error"}';
+    expect(missingModelId(raw)).toBe("qwen-token-plan/deepseek-v4.1-flash-1017");
+  });
+
+  it("works on the bare sentence too", () => {
+    expect(missingModelId('magpie knows no model "a/b"; did you mean')).toBe("a/b");
+  });
+
+  it("returns undefined for unrelated failures", () => {
+    expect(missingModelId("No API key found for openai")).toBeUndefined();
+    expect(missingModelId("")).toBeUndefined();
+    expect(missingModelId(undefined)).toBeUndefined();
+  });
+
+  it("does not fire on a model name mentioned in passing", () => {
+    // Guessing here would replace a real diagnostic with the wrong advice.
+    expect(missingModelId('Switched to model "glm-5"')).toBeUndefined();
   });
 });

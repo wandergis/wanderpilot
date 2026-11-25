@@ -36,3 +36,40 @@ export function actionableError(text: string | undefined): ActionableError | und
   if (!AUTH_PATTERNS.some((re) => re.test(text.trim()))) return undefined;
   return { summary: "chat.noProvider", detail: text.trim() };
 }
+/**
+ * A configured model that the provider no longer serves.
+ *
+ * The raw text is a JSON body from the provider, and magpie's version appends
+ * every model it does serve — in the reported case about four thousand
+ * characters of `provider/model` names, rendered inline in the conversation. The
+ * `404:` prefix is the transport's; the useful part is one sentence.
+ *
+ * Recognised shapes:
+ *   magpie knows no model "x"; …
+ *   404: {"code":null,"message":"magpie knows no model \"x\"…"}
+ *   model_not_found / "does not exist" with a quoted id
+ */
+// The id may sit inside a JSON string, where the quotes arrive escaped
+// (`\"x\"`), so every pattern allows an optional backslash before the quote.
+const Q = String.raw`\\?"`;
+const MODEL_MISSING_PATTERNS = [
+  new RegExp(`knows no model ${Q}([^"\\\\]+)${Q}`, "i"),
+  new RegExp(`model[^"]{0,40}${Q}([^"\\\\]+)${Q}[^.]{0,60}(?:not found|does not exist|no longer)`, "i"),
+  new RegExp(`${Q}(?:model|model_id)${Q}\\s*:\\s*${Q}([^"\\\\]+)${Q}[^}]{0,80}(?:not_found|not found)`, "i"),
+];
+
+/**
+ * Pulls the model id out of a model-missing failure, or returns undefined.
+ *
+ * Separate from `actionableError` because the caller needs the id: the useful
+ * action is "open the provider settings pointed at this model", not a generic
+ * message.
+ */
+export function missingModelId(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  for (const pattern of MODEL_MISSING_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match?.[1]) return match[1];
+  }
+  return undefined;
+}
