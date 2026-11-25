@@ -100,11 +100,11 @@ export function activate(ctx) {
     parameters: { type: "object", properties: {}, additionalProperties: false },
     async execute(_input, runtime) {
       const state = (await ctx.store.get()) ?? {};
-      if (!state.startedAt) return { content: "No focus block is running." };
+      if (!state.startedAt) return { text: "No focus block is running." };
       const left = state.minutes * 60_000 - (Date.now() - state.startedAt);
       const text = left > 0 ? `${Math.ceil(left / 60_000)} minutes left.` : "The block is done.";
       runtime?.onUpdate?.(text);
-      return { content: text };
+      return { text, details: { minutes: Math.max(0, Math.ceil(left / 60_000)) } };
     },
   });
 

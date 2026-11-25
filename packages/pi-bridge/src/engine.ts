@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { repairSessionFile } from "./session-repair";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
@@ -204,6 +205,36 @@ export type EngineDialogRequest = WorkbenchDialogRequest & { id: string };
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 
+/**
+ * Pulls a usable string out of whatever a plugin tool returned.
+ *
+ * The plugin API documented `{ content }` for a while while the host read
+ * `{ text }`, so both shapes exist in the wild. `onUpdate` already took
+ * `{ text }`. Anything that is not a string becomes a placeholder rather than
+ * `undefined`: a `text` block with no `text` poisons the transcript permanently,
+ * because pi's token estimator reads `block.text.length` on every later request.
+ */
+export function coerceToolText(result: unknown): string {
+  const source = (result ?? {}) as Record<string, unknown>;
+  for (const key of ["text", "content", "output", "message"]) {
+    const value = source[key];
+    if (typeof value === "string") return value;
+  }
+  // Some plugins return a bare string, or a content array like pi's own tools.
+  if (typeof result === "string") return result;
+  if (Array.isArray(source.content)) {
+    const parts = (source.content as unknown[])
+      .map((block) => {
+        if (typeof block === "string") return block;
+        const text = (block as { text?: unknown } | undefined)?.text;
+        return typeof text === "string" ? text : "";
+      })
+      .filter((part) => part.length > 0);
+    if (parts.length > 0) return parts.join("\n");
+  }
+  return "(no tool output)";
+}
+
 function normalizePromptInput(input: string | PromptInput): PromptInput {
   return typeof input === "string"
     ? { text: input }
@@ -349,6 +380,12 @@ export class PiEngine {
       );
       if (existing) {
         this.sessionSurfaced = true;
+        // A transcript written by an older build can contain a text block with
+        // no `text`. pi's token estimator reads `block.text.length` on every
+        // request, so such a session fails forever — and the record is already
+        // on disk by the time anyone notices. Repairing before the manager
+        // reads it is the only place that can fix an existing conversation.
+        await repairSessionFile(existing.path).catch(() => undefined);
         const manager = SessionManager.open(existing.path, this.sessionDir, this.cwd);
         this.manager = manager;
         // Paint the stored conversation immediately; the loader and agent
@@ -2174,9 +2211,20 @@ export class PiEngine {
                 onUpdate?.({ content: [{ type: "text", text }], details: {} });
               },
             });
+            // A plugin tool's return value goes straight into the transcript, and
+            // pi's token estimator reads `block.text.length` on every request
+            // afterwards (estimate.js). A block without `text` therefore does not
+            // fail once — it fails every subsequent turn, and the session can only
+            // be recovered by editing its jsonl. The documented shape was
+            // `{ content }` while this read `{ text }`, so any plugin written
+            // against the docs produced exactly that.
+            //
+            // Accept both, and never emit a block without a string.
+            const text = coerceToolText(result);
+            if (!text) console.warn(`[workbench] plugin tool ${tool.name} returned no text`);
             return {
-              content: [{ type: "text", text: result.text }],
-              details: result.details ?? {},
+              content: [{ type: "text", text }],
+              details: result?.details ?? {},
             };
           },
         });

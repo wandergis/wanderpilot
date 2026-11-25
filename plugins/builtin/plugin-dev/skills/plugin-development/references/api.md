@@ -299,6 +299,26 @@ export function deactivate() {}
 - 插件间：`rpc.handle/invoke/emit/on`、`exports.provide/consume`；数据必须可结构化克隆。
 - Agent：`agent.registerTool`（JSON Schema 参数、`execute` 收到 `cwd`、`signal`、`onUpdate`）、
   `agent.registerProvider`、`agent.unregisterProvider`、`agent.refreshProviders`。
+
+#### `execute` 的返回值
+
+**必须是 `{ text: string, details?: object }`。**
+
+```js
+async execute(input, runtime) {
+  return { text: "3 files changed", details: { count: 3 } };
+}
+```
+
+`text` 会成为 toolResult 的内容。`details` 是可选的元数据，UI 侧能拿到，不进模型上下文。
+
+- `text` 只接受字符串。返回 `undefined`、数字或对象都会被替换成占位文本 —— 这次没有报错，
+  但插件作者看不到自己的输出。
+- `runtime.onUpdate?(text)` 用于流式中间结果，参数是**字符串**，不是对象。
+- 返回值**不要**写成 `{ content: ... }`。旧版文档这么写过，宿主读的是 `text`，
+  结果 `text` 为 `undefined`，会话会在之后每一次请求里崩掉（`Cannot read properties of
+  undefined (reading 'length')`），只能手改 jsonl 才能恢复。宿主现在两种都接受，但新插件
+  请用 `text`。
 - Agent 钩子：`agent.hooks.on(name, handler)`，内置与 worker 插件通用，单个 handler 2 秒超时、
   失败开放。可用 `context`（`{ messages, model? }` → `{ append: [{ role: "user", text }] }`，
   只进当次请求）、`beforeProviderRequest`（改写 payload）、`beforeProviderHeaders`（返回补丁，
