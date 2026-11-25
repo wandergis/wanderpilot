@@ -127,6 +127,7 @@ import { buildProjects, type ProjectRow } from "./workspace";
 import { checkForUpdate, type UpdateStatus } from "./updates";
 import { scanProviderImports } from "./provider-import";
 import { catalogEntryPath, readCatalog, verifyCatalogChecksums } from "./catalog";
+import { Diagnostics } from "./diagnostics";
 import { GitService } from "./git";
 import { externalTarget } from "./external";
 import { summarizeMcpServers } from "./mcp-config";
@@ -317,6 +318,7 @@ export class WorkbenchCore {
   private terminal: TerminalService;
   private readonly browser: BrowserService;
   private readonly memory: MemoryStore;
+  readonly diagnostics: Diagnostics;
   private secrets!: SecretStore;
   private automations!: AutomationService;
   private settings: AppSettings = {};
@@ -346,8 +348,13 @@ export class WorkbenchCore {
   /** Market packages fetched but not imported yet, keyed by importer item id. */
   private readonly marketItems = new Map<string, DshImportItem>();
 
-  constructor(options: WorkbenchCoreOptions) {
+  constructor(options: WorkbenchCoreOptions, diagnostics?: Diagnostics) {
     this.options = options;
+    // Injected so the instance that caught startup errors is the one the panel
+    // reads — creating a second one here would split the log in two.
+    this.diagnostics =
+      diagnostics ??
+      new Diagnostics({ dir: join(options.appDataDir, ".."), version: "0.0.0" });
     this.git = new GitService(options.cwd);
     this.terminal = this.createTerminal(options.cwd);
     this.browser = new BrowserService(options.cwd, options.appDataDir);
@@ -543,6 +550,15 @@ export class WorkbenchCore {
           stopSession: async (id) => this.terminal.stopSession(id),
           closeSession: async (id) => this.terminal.closeSession(id),
           restartSession: async (id) => this.terminal.restartSession(id),
+        },
+        diagnostics: {
+          list: async () => this.diagnostics.snapshot(),
+          report: async () => this.diagnostics.buildReport(),
+          export: async () => this.diagnostics.writeReport(),
+          clear: async () => this.diagnostics.clear(),
+          record: async (input) => {
+            this.diagnostics.record({ ...input, source: "plugin" });
+          },
         },
         browser: {
           tabs: async () => this.browser.tabsList(),

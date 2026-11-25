@@ -9,6 +9,7 @@ import {
 import { createTranslator, resolveLocale, type LocalePreference } from "@wanderpilot/plugin-api";
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { Diagnostics } from "./diagnostics";
 import { isPreviewableGuestSrc } from "./browser";
 import { ensureDataLink } from "./data-link";
 import { registerIpc } from "./ipc";
@@ -270,6 +271,24 @@ function createWindow(appDataDir: string): BrowserWindow {
   return window;
 }
 
+// Installed before anything else runs: an exception during startup is exactly
+// the kind of failure that used to leave no trace at all, because the window
+// that would have shown it did not exist yet.
+// Same source as resolveOptions, so a test run with WANDERPILOT_DATA_DIR set
+// never writes into the real user's log.
+const bootDataDir =
+  process.env.WANDERPILOT_DATA_DIR ?? join(app.getPath("userData"), "workbench");
+const bootDiagnostics = new Diagnostics({
+  dir: bootDataDir,
+  version: app.getVersion(),
+});
+process.on("uncaughtException", (error) => {
+  bootDiagnostics.recordError(error, { source: "main" });
+});
+process.on("unhandledRejection", (reason) => {
+  bootDiagnostics.recordError(reason, { source: "main" });
+});
+
 app.whenReady().then(async () => {
   if (!app.isPackaged && process.platform === "darwin") {
     // Squircle asset, not the square one: setIcon skips the OS icon pipeline.
@@ -283,7 +302,7 @@ app.whenReady().then(async () => {
     ensureDataLink(app.getPath("userData"));
   }
   await prepareRuntimePaths({ projectRoot: options.projectRoot, packaged: app.isPackaged });
-  core = new WorkbenchCore(options);
+  core = new WorkbenchCore(options, bootDiagnostics);
   handlePluginProtocol(() => core?.pluginSnapshots() ?? []);
   handleMediaProtocol((path) => core?.isMediaPath(path) ?? false);
   registerIpc(core);

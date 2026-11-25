@@ -259,6 +259,13 @@ beforeEach(async () => {
     statePath: join(temp, "state.json"),
     cwd: temp,
     services: {
+      diagnostics: {
+        list: async () => ({ entries: [], path: join(temp, "diagnostics.log"), total: 0 }),
+        report: async () => "",
+        export: async () => "",
+        clear: async () => {},
+        record: async () => {},
+      },
       workspace: {
         state: async () => ({ cwd: temp, home: temp, recent: [] }),
         snapshot: async () => ({ cwd: temp, projects: [], sessions: [] }),

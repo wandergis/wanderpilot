@@ -80,6 +80,33 @@ correct course, and you end up reading a summary and hoping.
 Full list in [docs/features.md](docs/features.md). Builtin plugins are documented in
 [docs/plugins.md](docs/plugins.md).
 
+## Privacy: nothing about you is collected
+
+**This is a hard line, not a setting.**
+
+WanderPilot has no telemetry, no crash reporting, no usage analytics, no device
+fingerprinting. The app never sends your data to any server. There are no accounts,
+no sign-in, and no network connection is needed to start.
+
+- **Not collected**: usage patterns, crash data, error logs, feature preferences,
+  device information
+- **Not reported**: there is no backend, no instrumentation, no reporting endpoint
+  anywhere in the code
+- **Not shared**: conversations, files, secrets and logs stay on this machine.
+  Credentials live in the system keychain, and one plugin cannot read another's data
+- **Works offline**: network requests only happen when you invoke a model, check for
+  updates, or browse the web — and only to addresses you configured
+
+### When something goes wrong
+
+Diagnostics are **written locally only**. You read them, you export them. If you
+choose to report a bug, you decide what to send:
+
+Settings → Diagnostics → Copy diagnostics (or export the file), then paste it into
+an issue.
+
+We do not take it, and we do not upload it quietly.
+
 ## Quick start
 
 Requires **Node 24** and **pnpm 10**. Electron 43 runs Node 24, so the tests and the app

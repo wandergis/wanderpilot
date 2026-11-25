@@ -60,6 +60,7 @@ export interface HostServices {
   browser: PluginMainContext["services"]["browser"];
   sessions: PluginMainContext["services"]["sessions"];
   memory: PluginMainContext["services"]["memory"];
+  diagnostics: PluginMainContext["services"]["diagnostics"];
   runtime: PluginMainContext["services"]["runtime"];
   harness: PluginMainContext["services"]["harness"];
   dshImport: PluginMainContext["services"]["dshImport"];
@@ -1708,7 +1709,25 @@ export class PluginHost extends EventEmitter {
   }
 
   private pluginServices(pluginId: string): PluginMainContext["services"] {
+    const diagnostics = this.services.diagnostics;
     return {
+      // Wrapped so every entry a plugin records carries its id — otherwise the
+      // panel cannot tell which plugin is failing. Guarded because a test host
+      // legitimately supplies only the services its plugins touch; reading
+      // `.list` off undefined would fail every such test on any new service.
+      diagnostics: diagnostics
+        ? {
+            list: diagnostics.list,
+            report: diagnostics.report,
+            export: diagnostics.export,
+            clear: diagnostics.clear,
+            record: (input) =>
+              diagnostics.record({
+                ...input,
+                context: { ...input.context, plugin: pluginId },
+              }),
+          }
+        : (undefined as never),
       auth: this.services.auth,
       workspace: this.services.workspace,
       files: this.services.files,

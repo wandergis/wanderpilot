@@ -1054,6 +1054,24 @@ export interface RegistryProbeReport {
   npm: RegistryProbe[];
 }
 
+/** One collected error, as the diagnostics panel sees it. */
+export interface DiagnosticEntryView {
+  at: string;
+  level: "error" | "warn" | "info";
+  source: string;
+  message: string;
+  detail?: string;
+  context?: Record<string, string>;
+}
+
+export interface DiagnosticsSnapshotView {
+  entries: DiagnosticEntryView[];
+  /** Absolute path of the log file. */
+  path: string;
+  /** Entries recorded this session, including ones aged out of the ring. */
+  total: number;
+}
+
 export interface RuntimeReport {
   tools: RuntimeToolReport[];
   bundledDir: string;
@@ -1660,6 +1678,24 @@ export interface PluginMainContext {
     auth: {
       oauth: (options: PluginOAuthOptions) => Promise<PluginAuthSession>;
     };
+    /**
+     * Error log, local only.
+     *
+     * Same surface in both processes: a UI plugin reporting its own failure
+     * should land in the same place as a main-module one.
+     */
+    diagnostics: {
+      list: () => Promise<DiagnosticsSnapshotView>;
+      report: () => Promise<string>;
+      export: () => Promise<string>;
+      clear: () => Promise<void>;
+      record: (input: {
+        level?: "error" | "warn" | "info";
+        message: string;
+        detail?: string;
+        context?: Record<string, string>;
+      }) => Promise<void>;
+    };
     workspace: {
       state: () => Promise<WorkspaceState>;
       /** cwd + projects + sessions from one generation, for the session tree. */
@@ -1843,6 +1879,19 @@ export interface PluginUiApi {
     onChange: (listener: () => void) => () => void;
   };
   services: {
+    /** Error log, local only. Same surface the main module sees. */
+    diagnostics: {
+      list: () => Promise<DiagnosticsSnapshotView>;
+      report: () => Promise<string>;
+      export: () => Promise<string>;
+      clear: () => Promise<void>;
+      record: (input: {
+        level?: "error" | "warn" | "info";
+        message: string;
+        detail?: string;
+        context?: Record<string, string>;
+      }) => Promise<void>;
+    };
     workspace: {
       state: () => Promise<WorkspaceState>;
       /** cwd + projects + sessions from one generation, for the session tree. */

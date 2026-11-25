@@ -286,6 +286,23 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .set-field-inline { align-items:center; gap:8px; margin-top:8px; }
 [data-pw-ui="settings"] .set-action { border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); color:var(--color-text); font:11px var(--font-ui); padding:4px 10px; cursor:pointer; }
 [data-pw-ui="settings"] .set-action:hover:not(:disabled) { border-color:var(--color-accent); color:var(--color-accent); }
+[data-pw-ui="settings"] .diag-bar { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+[data-pw-ui="settings"] .diag-count { flex:1; font:var(--panel-subtab-weight) var(--panel-subtab-size) var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="settings"] .diag-privacy { margin:0 0 8px; font:11px/1.5 var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="settings"] .diag-list { display:flex; flex-direction:column; gap:2px; max-height:52vh; overflow:auto; }
+[data-pw-ui="settings"] .diag-row { border:1px solid var(--color-border); border-radius:5px; padding:5px 7px; background:var(--color-code-bg); }
+[data-pw-ui="settings"] .diag-row[data-level="error"] { border-color:color-mix(in srgb, var(--color-danger, #e5534b) 40%, var(--color-border)); }
+[data-pw-ui="settings"] .diag-line { display:flex; align-items:baseline; gap:6px; min-width:0; }
+[data-pw-ui="settings"] .diag-level { flex:none; font:600 9.5px var(--font-ui); text-transform:uppercase; letter-spacing:.06em; color:var(--color-text-dim); }
+[data-pw-ui="settings"] .diag-row[data-level="error"] .diag-level { color:var(--color-danger, #e5534b); }
+[data-pw-ui="settings"] .diag-source { flex:none; font:10px var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="settings"] .diag-msg { flex:1; min-width:0; font:11.5px/1.45 var(--font-ui); overflow-wrap:anywhere; }
+[data-pw-ui="settings"] .diag-time { flex:none; font:10px var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="settings"] .diag-context { margin-top:2px; font:10px var(--font-mono); color:var(--color-text-dim); overflow-wrap:anywhere; }
+[data-pw-ui="settings"] .diag-detail { margin-top:3px; }
+[data-pw-ui="settings"] .diag-detail summary { cursor:pointer; font:10px var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="settings"] .diag-pre { margin:4px 0 0; padding:6px; border-radius:4px; background:var(--color-bg, #1a1a1a); font:var(--panel-code-size)/1.5 var(--font-mono); white-space:pre-wrap; overflow-wrap:anywhere; max-height:240px; overflow:auto; }
+
 [data-pw-ui="settings"] .set-action:disabled { opacity:.6; cursor:default; }
 [data-pw-ui="settings"] .set-field .font-combo { width:240px; }
 `;
@@ -297,6 +314,7 @@ const SECTIONS = [
   ["models", "settings.nav.models"],
   ["tools", "settings.nav.tools"],
   ["runtime", "settings.nav.runtime"],
+  ["diagnostics", "settings.nav.diagnostics"],
   ["shortcuts", "settings.nav.shortcuts"],
   ["about", "settings.nav.about"],
 ];
@@ -2462,6 +2480,109 @@ export function mount(root, api) {
     );
   };
 
+  /**
+   * Diagnostics: the errors that used to leave no trace.
+   *
+   * Every row is expandable and copyable — a stack trace you cannot get out of
+   * the app is the same as no stack trace. The privacy line is part of the UI on
+   * purpose: this page exists so a user can hand a bug report to the developer,
+   * and it should be obvious that handing it over is their decision.
+   */
+  const renderDiagnostics = async () => {
+    let snapshot;
+    try {
+      snapshot = await api.services.diagnostics.list();
+    } catch (error) {
+      content.innerHTML = `${head(
+        t("settings.diagnostics.title"),
+        t("settings.diagnostics.desc"),
+      )}<div class="set-block"><div class="set-empty">${escapeHtml(String(error))}</div></div>`;
+      return;
+    }
+    if (active !== "diagnostics") return;
+
+    const entries = Array.isArray(snapshot?.entries) ? snapshot.entries : [];
+    const total = typeof snapshot?.total === "number" ? snapshot.total : entries.length;
+
+    const rows = entries.length
+      ? [...entries]
+          .reverse()
+          .map((entry, index) => {
+            const context = entry.context
+              ? Object.entries(entry.context)
+                  .map(([key, value]) => `${escapeHtml(key)}=${escapeHtml(String(value))}`)
+                  .join(" ")
+              : "";
+            const detail = entry.detail
+              ? `<details class="diag-detail"><summary>${t("settings.diagnostics.showDetail")}</summary><pre class="diag-pre">${escapeHtml(entry.detail)}</pre></details>`
+              : "";
+            return `
+              <div class="diag-row" data-level="${escapeHtml(entry.level)}">
+                <div class="diag-line">
+                  <span class="diag-level">${escapeHtml(entry.level)}</span>
+                  <span class="diag-source">${escapeHtml(entry.source)}</span>
+                  <span class="diag-msg">${escapeHtml(entry.message)}</span>
+                  <time class="diag-time">${escapeHtml(String(entry.at).slice(11, 19))}</time>
+                </div>
+                ${context ? `<div class="diag-context">${context}</div>` : ""}
+                ${detail}
+              </div>`;
+          })
+          .join("")
+      : `<div class="set-empty">${t("settings.diagnostics.empty")}</div>`;
+
+    content.innerHTML = `
+      ${head(t("settings.diagnostics.title"), t("settings.diagnostics.desc"))}
+      <div class="set-block">
+        <div class="diag-bar">
+          <span class="diag-count">${t("settings.diagnostics.count", { count: String(total) })}</span>
+          <button type="button" class="set-action" data-diag="copy">${t("settings.diagnostics.copy")}</button>
+          <button type="button" class="set-action" data-diag="export">${t("settings.diagnostics.export")}</button>
+          <button type="button" class="set-action" data-diag="reload">${t("settings.diagnostics.reload")}</button>
+          <button type="button" class="set-action" data-diag="clear">${t("settings.diagnostics.clear")}</button>
+        </div>
+        <p class="diag-privacy">${t("settings.diagnostics.privacy")}</p>
+        <div class="diag-list">${rows}</div>
+      </div>
+    `;
+
+    const report = async () => {
+      try {
+        return await api.services.diagnostics.report();
+      } catch {
+        return "";
+      }
+    };
+
+    content.querySelectorAll("[data-diag]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const action = button.getAttribute("data-diag");
+        if (action === "copy") {
+          const text = await report();
+          await api.ui.clipboard.writeText(text).catch(() => {});
+          api.notify(t("settings.diagnostics.copied"), "success");
+          return;
+        }
+        if (action === "export") {
+          try {
+            const path = await api.services.diagnostics.export();
+            api.notify(t("settings.diagnostics.exported", { path }), "success");
+          } catch (error) {
+            api.notify(String(error), "error");
+          }
+          return;
+        }
+        if (action === "clear") {
+          await api.services.diagnostics.clear().catch(() => {});
+          api.notify(t("settings.diagnostics.cleared"), "success");
+          void renderDiagnostics();
+          return;
+        }
+        void renderDiagnostics();
+      });
+    });
+  };
+
   const renderAbout = () => {
     const distribution = data.distribution ?? { hideInternals: false, author: "wandergis" };
     const internal = distribution.hideInternals === true;
@@ -2513,6 +2634,8 @@ export function mount(root, api) {
     else if (active === "models") renderModels();
     else if (active === "tools") renderTools();
     else if (active === "runtime") void renderRuntime();
+    else if (active === "diagnostics") void renderDiagnostics();
+    else if (active === "diagnostics") void renderDiagnostics();
     else if (active === "shortcuts") renderShortcuts();
     else if (active === "about") renderAbout();
     else renderGeneral();

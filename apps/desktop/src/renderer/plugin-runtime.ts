@@ -433,6 +433,13 @@ export class PluginRuntime {
         exports: {
           consume: (id, exportId) => invoke("pluginExports:consume", id, exportId),
         },
+        diagnostics: {
+          list: () => invoke("diagnostics:list"),
+          report: () => invoke("diagnostics:report"),
+          export: () => invoke("diagnostics:export"),
+          clear: () => invoke("diagnostics:clear"),
+          record: (input) => invoke("diagnostics:record", { ...input, source: "plugin" }),
+        },
         memory: {
           list: () => invoke("memory:list"),
           projects: () => invoke("memory:projects"),

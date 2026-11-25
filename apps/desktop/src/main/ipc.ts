@@ -277,6 +277,19 @@ export function registerIpc(core: WorkbenchCore): void {
 
   ipcMain.handle("workbench:plugins:list", () => core.listPlugins());
   ipcMain.handle("workbench:plugins:install", (_event, path: string) => core.installPlugin(path));
+  // Diagnostics are local-only by design. There is no upload handler here and
+  // there must never be one — see the privacy section in the README.
+  ipcMain.handle("workbench:diagnostics:list", () => core.diagnostics.snapshot());
+  ipcMain.handle("workbench:diagnostics:clear", () => core.diagnostics.clear());
+  ipcMain.handle("workbench:diagnostics:report", () => core.diagnostics.buildReport());
+  ipcMain.handle("workbench:diagnostics:export", () => core.diagnostics.writeReport());
+  ipcMain.handle("workbench:diagnostics:record", (_event, input: {
+    level?: "error" | "warn" | "info";
+    source?: "renderer" | "browser" | "terminal" | "plugin" | "agent";
+    message: string;
+    detail?: string;
+    context?: Record<string, string>;
+  }) => core.diagnostics.record(input));
   // Same as install, but symlinks instead of copying, so `plugins:reload` sees
   // edits made in the source folder. This is what the agent's plugin_install
   // tool uses while it is iterating.

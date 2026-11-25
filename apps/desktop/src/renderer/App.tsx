@@ -483,6 +483,37 @@ export function App() {
     runtime.emit("chat", { sessionId: sessionRef.current, items: transcript });
   }, [runtime, transcript]);
 
+  // Nothing used to catch an uncaught renderer error: it went to a console the
+  // packaged app never shows, and the user saw a frozen UI with no explanation.
+  // These land in the diagnostics log, which is the only place a bug report can
+  // start from.
+  useEffect(() => {
+    const report = (message: string, detail?: string) => {
+      void invoke("diagnostics:record", {
+        level: "error",
+        source: "renderer",
+        message,
+        detail,
+      }).catch(() => {});
+    };
+    const onError = (event: ErrorEvent) => {
+      report(event.message || "Uncaught error", event.error instanceof Error ? event.error.stack : undefined);
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      report(
+        reason instanceof Error ? reason.message : String(reason),
+        reason instanceof Error ? reason.stack : undefined,
+      );
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
     const unsubscribe = window.workbenchBridge.onEvent((event: WorkbenchEvent) => {
