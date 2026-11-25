@@ -1,6 +1,7 @@
 import { ICONS, STYLE, button, totals } from "./shared.mjs";
 import { mountDiff } from "./diff-view.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
+import { baseNameOf, groupByDirectory, groupStat } from "./group-files.mjs";
 
 const STATUS_LABEL = { created: "A", modified: "M", deleted: "D" };
 
@@ -36,6 +37,7 @@ export function mount(root, api) {
   const keys = document.createElement("span");
   keys.className = "cr-keys";
   keys.textContent = t("changes.keys");
+
   head.append(title, sub, keys, close);
 
   const body = document.createElement("div");
@@ -49,7 +51,41 @@ export function mount(root, api) {
   root.append(head, body);
 
   let changes = [];
+  /**
+   * `flat` lists every file in one column; `grouped` adds a heading per
+   * directory. Both stay available: grouping is the better default once a
+   * change spans several areas, flat is better when it touches a handful of
+   * files in one — and which case you are in is not something the app can
+   * reliably guess.
+   */
+  let viewMode = "grouped";
   let selectedPath;
+  /** Two-state switch: a tree-ish list, or one flat column. */
+  const viewToggle = document.createElement("button");
+  viewToggle.type = "button";
+  viewToggle.className = "cr-view-toggle";
+  viewToggle.dataset.action = "toggle-view";
+  viewToggle.dataset.testid = "review-view-toggle";
+  const syncToggle = () => {
+    viewToggle.dataset.mode = viewMode;
+    const next = viewMode === "grouped" ? t("changes.viewFlat") : t("changes.viewGrouped");
+    viewToggle.title = next;
+    viewToggle.setAttribute("aria-label", next);
+    viewToggle.innerHTML = viewMode === "grouped" ? ICONS.grouped : ICONS.flat;
+  };
+  viewToggle.addEventListener("click", () => {
+    viewMode = viewMode === "grouped" ? "flat" : "grouped";
+    storeData = { ...storeData, viewMode };
+    void api.store.set(storeData).catch(() => {});
+    syncToggle();
+    // `render` is defined below; this only runs after a click, by which point
+    // the module has finished evaluating.
+    render();
+  });
+  syncToggle();
+  head.insertBefore(viewToggle, keys);
+
+
   let disposeDiff;
   const commentsByPath = new Map();
   let selection;
@@ -74,6 +110,9 @@ export function mount(root, api) {
       api.services.sessions.list().catch(() => []),
     ]);
     if (data && typeof data === "object") storeData = data;
+    if (storeData.viewMode === "flat" || storeData.viewMode === "grouped") {
+      viewMode = storeData.viewMode;
+    }
     sessionKey = sessions.find((session) => session.active)?.id ?? "scratch";
     const saved = storeData.comments?.[sessionKey];
     commentsByPath.clear();
@@ -169,7 +208,14 @@ export function mount(root, api) {
       selectedPath = changes[0].path;
     }
 
-    for (const change of changes) {
+    /**
+     * One file row.
+     *
+     * `name` is passed separately because the grouped view shows the file name
+     * only — the directory is in the heading — while the flat view shows the
+     * whole relative path.
+     */
+    const fileRow = (change, name) => {
       const row = document.createElement("button");
       row.type = "button";
       row.className = `cr-file${change.path === selectedPath ? " selected" : ""}`;
@@ -180,7 +226,7 @@ export function mount(root, api) {
       badge.textContent = STATUS_LABEL[change.status] ?? "M";
       const path = document.createElement("span");
       path.className = "cr-path";
-      path.textContent = change.relativePath;
+      path.textContent = name;
       const stat = document.createElement("span");
       stat.className = "cr-stat";
       const add = document.createElement("span");
@@ -194,10 +240,33 @@ export function mount(root, api) {
       row.addEventListener("click", () => {
         select(change.path);
       });
-      list.append(row);
       if (change.path === selectedPath) {
         requestAnimationFrame(() => row.scrollIntoView({ block: "nearest" }));
       }
+      return row;
+    };
+
+    if (viewMode === "grouped") {
+      // Heading per directory. The heading carries the count and the summed
+      // diff so a collapsed-looking area still says how much it changed.
+      for (const group of groupByDirectory(changes)) {
+        const heading = document.createElement("div");
+        heading.className = "cr-group";
+        heading.dataset.testid = "review-group";
+        const label = document.createElement("span");
+        label.className = "cr-group-name";
+        label.textContent = group.label === "" ? t("changes.rootFiles") : group.label;
+        label.title = group.label === "" ? t("changes.rootFiles") : group.label;
+        const stat = groupStat(group);
+        const meta = document.createElement("span");
+        meta.className = "cr-group-stat";
+        meta.textContent = `${stat.count} · +${stat.additions} -${stat.deletions}`;
+        heading.append(label, meta);
+        list.append(heading);
+        for (const change of group.items) list.append(fileRow(change, baseNameOf(change.relativePath)));
+      }
+    } else {
+      for (const change of changes) list.append(fileRow(change, change.relativePath));
     }
 
     const current = changes.find((change) => change.path === selectedPath) ?? changes[0];

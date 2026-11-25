@@ -11,6 +11,12 @@ export const ICONS = {
     '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5.5H2V3.5"/><path d="M2.4 5.4A5.5 5.5 0 1 1 2.5 10"/></svg>',
   close:
     '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m5 5 10 10M15 5 5 15"/></svg>',
+  /** Folder + file: the grouped list. */
+  grouped:
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.2a1.2 1.2 0 0 1 1.2-1.2h3l1.4 1.6h6.2A1.2 1.2 0 0 1 16 7.8v6a1.2 1.2 0 0 1-1.2 1.2H4.2A1.2 1.2 0 0 1 3 13.8z"/><path d="M6.6 11h6.8"/></svg>',
+  /** Three stacked rows: the flat list. */
+  flat:
+    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.6 6h12.8M3.6 10h12.8M3.6 14h12.8"/></svg>',
   comment:
     '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 5.2a1.7 1.7 0 0 1 1.7-1.7h9.6a1.7 1.7 0 0 1 1.7 1.7v6.6a1.7 1.7 0 0 1-1.7 1.7H8l-3.4 2.6v-2.6h-.1z"/></svg>',
   send:
@@ -131,6 +137,14 @@ html[data-appearance="light"] .wander-diff-host {
 .cr-empty { padding:48px 16px; text-align:center; color:var(--color-text-dim); font-size:12px; line-height:1.8; }
 .cr-file { display:flex; align-items:center; gap:8px; width:100%; padding:8px 9px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--color-text); cursor:pointer; text-align:left; }
 .cr-file:hover { background:var(--color-selection); }
+/* Directory heading. Sticky so scrolling a long group keeps the folder name in
+   view — the whole point of grouping is knowing which area you are in. */
+.cr-group { position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:8px; padding:7px 9px 4px; background:var(--color-panel); color:var(--color-text-muted); font:600 10.5px var(--font-ui); }
+.cr-group:not(:first-child) { margin-top:6px; }
+.cr-group-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:rtl; text-align:left; }
+.cr-group-stat { flex:none; color:var(--color-text-dim); font:10px var(--font-mono); }
+.cr-view-toggle { flex:none; display:inline-flex; align-items:center; justify-content:center; width:var(--panel-control-size); height:var(--panel-control-size); padding:0; border:1px solid transparent; border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+.cr-view-toggle:hover { background:var(--color-selection); color:var(--color-text); }
 .cr-file.selected { background:var(--color-panel-raised); border-color:var(--color-border-strong); }
 .cr-badge { width:17px; height:17px; display:grid; place-items:center; border-radius:4px; font:700 10.5px var(--font-mono); flex:none; }
 .cr-badge.created { background:color-mix(in srgb, var(--color-success) 18%, transparent); color:var(--color-success); }
