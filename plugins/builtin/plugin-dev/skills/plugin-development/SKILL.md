@@ -9,7 +9,85 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 依赖应用内部的构建脚本。本技能只讲插件契约与开发流程；字段细节以
 `references/api.md` 为准，完整可运行示例见 `references/example.md`。
 
-## 0. 边界
+## 0. 开工前先问清楚
+
+**不要从一句「帮我做个插件」直接开始写 `plugin.json`。** 猜错的代价不是改一行，
+而是整个骨架推翻——贡献点选错，`main.mjs` 和 UI 都得重写。
+
+按下面的顺序问，每一轮**只问会在下一秒挡住你的那几个**，不要一次抛十个问题。
+
+### 第一轮：它做什么（必问）
+
+用户通常说的是「我想要一个能 XX 的东西」，这还不够。要问出**输入和输出**：
+
+- 它在什么时候被触发？用户点一下、跑完一个回合、还是常驻看着？
+- 它的结果给谁看？只给人看、只给 Agent 用、还是两边都要？
+- 它有没有需要记住的状态？（跨会话、跨工作区，还是用完就丢）
+
+这三个决定**贡献点**，而贡献点是第一个岔路：
+
+| 回答 | 贡献点 |
+| --- | --- |
+| 「我点一下它做件事」 | `contributes.commands` |
+| 「Agent 应该能自己调它」 | `ctx.agent.registerTool` |
+| 「我要一直看着它的状态」 | `contributes.ui` |
+| 「两边都要」 | 命令/工具 + UI，**同一个插件** |
+
+### 第二轮：要不要界面（有界面才问）
+
+如果需要界面，才进入 **§4** 问位置。**可以多选**——右侧面板 + 状态栏是常见组合。
+
+同时要问清楚：
+
+- **界面里要能操作，还是只是展示？** 只展示可以做得极简；要操作就得有命令或工具兜底。
+- **数据从哪来？** 插件自己算、调外部 API、还是读工作区文件？调外部 API 就要问密钥怎么给
+  （`ctx.secrets`，不是写死在代码里）。
+
+### 第三轮：什么时候激活（容易被忽略）
+
+```json
+"activationEvents": ["onStartup"]
+```
+
+- 声明了 **工具或 Provider** 的插件**必须** `onStartup`，否则激活前它们不存在，
+  Agent 根本看不到。
+- 只是命令的插件可以用 `["onCommand:todo.clear"]`，平时不占内存。
+- 常驻面板必须 `onStartup`。
+
+问「这个插件应该一直待命，还是用到才加载」，把它翻成上面的规则。
+
+### 第四轮：数据放哪（只要存东西就问）
+
+三种作用域，选错会互相污染：
+
+| 用哪个 | 适合 | 不适合 |
+| --- | --- | --- |
+| `ctx.store` | 插件自己的状态（设置、最后位置） | 大数据、二进制 |
+| `ctx.settings` | 用户在设置界面能改的配置项 | 需要保密的值 |
+| `ctx.secrets` | API key、令牌 | 普通配置 |
+
+问「这个值用户需要自己改吗 / 是密钥吗」，就能定位到哪一个。
+
+### 开工前的自检
+
+写完 `plugin.json` 之前，你应该能回答这四句：
+
+1. 它做什么，触发条件是什么
+2. 结果给谁看，要不要界面，界面在哪
+3. 什么时候激活
+4. 有没有要持久化的东西，放哪个作用域
+
+**答不上就别写代码**——这四句里的每一句，改起来都比写新代码贵。
+
+### 什么时候可以不问
+
+- 用户已经把上面四句说清楚了（常见于他自己就是开发者）
+- 只是改现有插件的一个小地方（改文案、调间距、修一个 bug）
+- 用户明确说「你先按你的想法做，我再看」
+
+这几种情况直接动手，别为了流程而流程。
+
+## 1. 边界
 
 - 只使用公开插件 API；不要修改、fork 或依赖 Pi 的内部实现。
 - 不写用户的 `~/.pi`、`~/.agents`；插件自己的状态用插件 store、settings 和 secrets。
@@ -18,12 +96,12 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 - 图标用应用自带的图标体系或内联 SVG，禁止 emoji；颜色与间距用主题 token，不硬编码品牌色。
 - `capabilities` 是安装披露，不是权限边界；不要把插件描述成沙箱。
 
-## 1. 先选贡献点
+## 2. 先选贡献点
 
 | 需求 | 贡献点 |
 | --- | --- |
 | 可执行动作、快捷键 | `contributes.commands` + `ctx.commands.handle` |
-| 常驻面板/状态条/浮动区 | `contributes.ui` + `slot`（**先问位置，见 §2.5**） |
+| 常驻面板/状态条/浮动区 | `contributes.ui` + `slot`（**先问位置，见 §4**） |
 | 接管某个工具的输出 | `contributes.chatBlocks` |
 | `@` 文件/上下文来源 | `contributes.context` |
 | 右键菜单 | `contributes.menus` + `when` |
@@ -36,7 +114,7 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 
 一个插件可以同时声明多种贡献；不要为每个小功能拆一个插件。
 
-## 2. 放哪里
+## 3. 放哪里
 
 安装后的插件位于应用数据目录的 `plugins/<id>/`。macOS 默认是
 `~/Library/Application Support/WanderPilot/workbench/plugins/<id>/`。
@@ -45,7 +123,7 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 启停、安装、卸载都是热插拔，不需要重启应用。插件目录内的入口、主题和技能路径必须是
 相对路径，不能逃出插件目录。
 
-## 2.5 界面放在哪：先问，再写 manifest
+## 4. 界面放在哪：先问，再写 manifest
 
 带界面的插件，**写 `contributes.ui` 之前必须问用户位置**。猜一个 slot 出来的东西，
 十有八九和在错的地方——用户要的是「右下角一个小面板」，你写了 `sidebar.primary`，
@@ -142,7 +220,7 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 选完告诉用户你选了哪里，让他有机会纠正。
 
 
-## 3. 最小骨架
+## 5. 最小骨架
 
 ```text
 <plugin-id>/
@@ -197,7 +275,7 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 只要技能或主题的插件可以用 `activationEvents: ["onCommand:..."]` 保持惰性；声明工具或
 Provider 的插件必须 `onStartup`，否则激活前它们不存在。
 
-## 4. 主模块
+## 6. 主模块
 
 ```js
 export function activate(ctx) {
@@ -219,7 +297,7 @@ export function activate(ctx) {
 - `ctx.watch()` 监听工作区，工作区切换或停用时自动释放。
 - 跨进程/跨插件的数据必须可结构化克隆，函数和类实例传不过去。
 
-## 5. UI 模块
+## 7. UI 模块
 
 ```js
 export function mount(root, api) {
@@ -284,7 +362,7 @@ export function mount(root, api) {
 面板之外的容器（整页、模态浮层）各有自己的头部尺寸，不要拿面板的阶梯去套：
 整页标题 20px/600，浮层沿用页面标题。真正的分界是——面板是工具，页面是文档。
 
-## 6. 开发循环与热更新
+## 8. 开发循环与热更新
 
 ### 热更新语义
 
@@ -355,7 +433,7 @@ UI 是普通 ES 模块 + DOM，可以脱离应用运行。写一个假 `api`（m
 i18n/events/ui.toast），在浏览器里 `mount(root, api)`，样式和交互都能验证，不用碰
 应用。比重启一次一次调快一个数量级。
 
-## 7. 常见错误
+## 9. 常见错误
 
 - 没有插件入口的概念，把功能硬编码进应用外壳。
 - 只声明 `onCommand` 却贡献工具或 Provider。
@@ -369,14 +447,14 @@ i18n/events/ui.toast），在浏览器里 `mount(root, api)`，样式和交互�
 - 活动态加边框（`border: 1px solid ...`）。内置面板用纯底色，混在一起像两套控件体系。
 - 面板根节点自己再加一圈左右 padding。宿主已给 6px，层层叠加会吃掉窄面板的宽度。
 
-## 8. 分发
+## 10. 分发
 
 - 交付物就是插件目录：清单、主模块、打包后的 UI、主题、技能、`plugin.nls.json`。
 - 发布前升 `version`，更新 `description` 与 `capabilities` 披露。
 - 安装方式：Customize → Plugins → Add plugin 选择目录。需要市场条目时，由宿主目录提供
   `checksums` 与 `minAppVersion` 校验；插件作者只需保证目录内容与版本一致。
 
-## 9. 参考
+## 11. 参考
 
 - `references/api.md`：清单字段、贡献点、`ctx`/UI API、服务、主题、隔离与分发规则。
 - `references/example.md`：从零到可安装的完整插件（命令、面板、工具、技能、主题）。
