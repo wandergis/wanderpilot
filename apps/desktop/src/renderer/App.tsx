@@ -659,6 +659,18 @@ export function App() {
           if (event.sessionId && event.sessionId !== sessionRef.current) break;
           setDialogs((current) => ({ ...current, [event.request.id]: event.request }));
           break;
+        case "dialog-timeout":
+          if (event.sessionId && event.sessionId !== sessionRef.current) break;
+          // Say which way the run went. Continuing on the first option looks
+          // exactly like a answered question otherwise, and stopping silently
+          // looks like a crash.
+          pushToast(
+            event.answer
+              ? t("chat.dialogTimeout.continued", { answer: event.answer })
+              : t("chat.dialogTimeout.stopped"),
+            "warning",
+          );
+          break;
         case "extension-dialog-resolved":
           if (event.sessionId && event.sessionId !== sessionRef.current) break;
           setDialogs((current) => {
@@ -743,7 +755,7 @@ export function App() {
       active = false;
       unsubscribe();
     };
-  }, [runtime, pushToast]);
+  }, [runtime, pushToast, t]);
 
   useEffect(() => {
     if (!snapshot) return;

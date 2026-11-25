@@ -134,6 +134,32 @@ import {
   type WorkbenchDialogRequest,
 } from "./ui-context";
 
+/**
+ * How long an unanswered dialog waits before the turn is released.
+ *
+ * Two minutes: long enough to read a question and answer it, short enough that a
+ * stuck run is obvious rather than silent. The approval prompt has its own
+ * five-minute budget because approving a destructive command deserves more care.
+ */
+export const DIALOG_TIMEOUT_MS = 2 * 60_000;
+
+/**
+ * What to answer when nobody answers.
+ *
+ * A `select` with options has a recommended first option, and continuing with it
+ * keeps a run moving. Everything else — a free-text input, a confirmation, a
+ * select with no options — has no defensible default, so the dialog is abandoned
+ * and the agent is told nothing was chosen. Guessing which of two destructive
+ * options was meant would be worse than stopping.
+ */
+export function dialogTimeoutAnswer(
+  request: WorkbenchDialogRequest,
+): string | boolean | undefined {
+  if (request.kind !== "select") return undefined;
+  const first = request.options?.[0];
+  return typeof first === "string" && first.length > 0 ? first : undefined;
+}
+
 export interface ActiveModel {
   provider: string;
   id: string;
@@ -196,6 +222,14 @@ export interface PiEngineOptions {
   onChanges?: (changes: SessionChange[]) => void;
   onExtensionDialog?: (request: EngineDialogRequest) => void;
   onExtensionDialogResolved?: (id: string) => void;
+  /**
+   * A dialog expired unanswered.
+   *
+   * `answer` is what was used instead — the recommended option for a select,
+   * `undefined` when the run is being abandoned. The UI uses this to say so
+   * instead of leaving the card looking like it is still waiting.
+   */
+  onDialogTimedOut?: (id: string, answer: string | boolean | undefined) => void;
   onApprovalRequest?: (
     request: ApprovalRequest,
     signal?: AbortSignal,
@@ -270,6 +304,7 @@ export class PiEngine {
     | "onChanges"
     | "onExtensionDialog"
     | "onExtensionDialogResolved"
+    | "onDialogTimedOut"
     | "onApprovalRequest"
   >;
   private native!: NativePiResources;
@@ -1718,16 +1753,37 @@ export class PiEngine {
     // renderer through webContents.send. Keep it on the main-process side and
     // forward only the plain dialog fields.
     const { signal, ...payload } = withQuestionnaire;
+    // A dialog nobody answers used to block the turn forever: the promise only
+    // settled on an answer, an abort, or a session switch. In an end-to-end run
+    // that is a hang with no output at all.
+    const fallback = dialogTimeoutAnswer(withQuestionnaire);
     return new Promise((resolve) => {
-      this.pendingDialogs.set(id, resolve);
+      // Guarded by a flag rather than the map: `respondToUiRequest` removes the
+      // entry before calling the resolver, so a delete-based check here would
+      // silently drop every real answer.
+      let settled = false;
+      const finish = (value: string | boolean | undefined) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.pendingDialogs.delete(id);
+        this.dialogQuestions.delete(id);
+        resolve(value);
+        this.callbacks.onExtensionDialogResolved?.(id);
+      };
+      const timer = setTimeout(() => {
+        if (!this.pendingDialogs.has(id)) return;
+        this.callbacks.onDialogTimedOut?.(id, fallback);
+        finish(fallback);
+      }, DIALOG_TIMEOUT_MS);
+      // Older callers still hold a resolver; route it through `finish` so the
+      // timer is always cleared.
+      this.pendingDialogs.set(id, (value) => finish(value));
       this.callbacks.onExtensionDialog?.({ ...payload, id });
       signal?.addEventListener(
         "abort",
         () => {
-          if (!this.pendingDialogs.delete(id)) return;
-          this.dialogQuestions.delete(id);
-          resolve(undefined);
-          this.callbacks.onExtensionDialogResolved?.(id);
+          finish(undefined);
         },
         { once: true },
       );

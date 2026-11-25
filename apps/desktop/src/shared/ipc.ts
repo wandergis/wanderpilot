@@ -72,7 +72,19 @@ export type WorkbenchEvent =
       request: import("@wanderpilot/pi-bridge").EngineDialogRequest;
       sessionId?: string;
     }
-  | { type: "extension-dialog-resolved"; id: string; sessionId?: string };
+  | { type: "extension-dialog-resolved"; id: string; sessionId?: string }
+  | {
+      /**
+       * A dialog expired unanswered.
+       *
+       * `answer` is the recommended option that was used instead; absent when
+       * nothing defensible could be chosen and the run stopped.
+       */
+      type: "dialog-timeout";
+      id: string;
+      sessionId?: string;
+      answer?: string;
+    };
 
 export interface WorkbenchBridge {
   invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;

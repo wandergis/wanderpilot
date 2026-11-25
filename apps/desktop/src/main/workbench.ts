@@ -893,6 +893,18 @@ export class WorkbenchCore {
       onExtensionDialogResolved: (id) => {
         this.send({ type: "extension-dialog-resolved", id, sessionId: engine.sessionId });
       },
+      onDialogTimedOut: (id, answer) => {
+        this.send({ type: "extension-dialog-resolved", id, sessionId: engine.sessionId });
+        // Say what happened rather than letting the card vanish. A run that
+        // continued on the first option looks identical to one the user
+        // answered, which is worse than being told.
+        this.send({
+          type: "dialog-timeout",
+          id,
+          sessionId: engine.sessionId,
+          answer: typeof answer === "string" ? answer : undefined,
+        });
+      },
       onApprovalRequest: (request, signal) => this.requestApproval(engine, request, signal),
     });
     return engine;
