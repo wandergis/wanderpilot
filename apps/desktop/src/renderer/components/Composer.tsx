@@ -29,6 +29,7 @@ import type {
   WorkbenchSnapshot,
 } from "@wanderpilot/plugin-api";
 import { invoke } from "../bridge";
+import { looksLikeImage, prepareImage } from "../image-intake";
 import { FileTypeIcon } from "../file-icons";
 import { ProviderBrandMark } from "./ProviderBrandMark";
 import { CapabilityMark } from "./CapabilityMark";
@@ -81,7 +82,6 @@ interface QueuedPrompt {
   images: PromptImage[];
 }
 
-const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const TEXT_EXTENSIONS = new Set([
   "c",
   "cc",
@@ -680,39 +680,51 @@ export function Composer({
     textarea.current?.focus();
   };
 
-  const addImageFiles = (incoming: File[]) => {
-    const accepted = incoming.filter(
-      (file) => IMAGE_TYPES.has(file.type) && file.size <= MAX_IMAGE_BYTES,
-    );
-    if (accepted.length < incoming.length) {
+  /**
+   * Accepts whatever was pasted or dropped, re-encoding each image.
+   *
+   * Two things changed from the original:
+   *
+   * - The filter is `looksLikeImage`, not a MIME whitelist. A clipboard entry
+   *   from Raycast arrives with an empty `type`, and the old check dropped it
+   *   silently — the image just never appeared.
+   * - Each image goes through `prepareImage`, which caps the long side at 2048
+   *   and re-encodes as JPEG. That is what makes the size limit stop mattering:
+   *   a 10 MB retina screenshot lands at about 1.5 MB.
+   */
+  const addImageFiles = async (incoming: File[]) => {
+    const candidates = incoming.filter((file) => looksLikeImage(file));
+    if (candidates.length < incoming.length) {
       void invoke("ui:toast", t("composer.imageTypes"), "warning");
     }
     const room = MAX_IMAGES - images.length;
-    if (accepted.length > room) {
+    if (candidates.length > room) {
       void invoke("ui:toast", t("composer.tooManyImages", { count: MAX_IMAGES }), "warning");
     }
-    for (const file of accepted.slice(0, Math.max(0, room))) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const preview = String(reader.result ?? "");
-        const comma = preview.indexOf(",");
-        if (comma === -1) return;
-        setImages((current) =>
-          current.length >= MAX_IMAGES
-            ? current
-            : [
-                ...current,
-                {
-                  id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                  name: file.name || "pasted-image",
-                  mimeType: file.type,
-                  preview,
-                  data: preview.slice(comma + 1),
-                },
-              ],
-        );
-      };
-      reader.readAsDataURL(file);
+    for (const file of candidates.slice(0, Math.max(0, room))) {
+      const prepared = await prepareImage(file).catch(() => undefined);
+      if (!prepared) {
+        void invoke("ui:toast", t("composer.imageUnreadable"), "warning");
+        continue;
+      }
+      if (prepared.bytes > MAX_IMAGE_BYTES) {
+        void invoke("ui:toast", t("composer.imageTooLarge"), "warning");
+        continue;
+      }
+      setImages((current) =>
+        current.length >= MAX_IMAGES
+          ? current
+          : [
+              ...current,
+              {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                name: file.name || "pasted-image",
+                mimeType: prepared.mimeType,
+                preview: prepared.preview,
+                data: prepared.data,
+              },
+            ],
+      );
     }
   };
 
@@ -747,9 +759,12 @@ export function Composer({
   };
 
   const addFiles = (incoming: File[]) => {
-    const imageFiles = incoming.filter((file) => IMAGE_TYPES.has(file.type));
+    // Same predicate as the paste path. Using the MIME whitelist here meant a
+    // dropped file with no type was classified as "unsupported" while the very
+    // same bytes pasted into the box went through.
+    const imageFiles = incoming.filter((file) => looksLikeImage(file));
     const textFiles = incoming.filter(
-      (file) => !IMAGE_TYPES.has(file.type) && isTextFile(file),
+      (file) => !looksLikeImage(file) && isTextFile(file),
     );
     const unsupported = incoming.length - imageFiles.length - textFiles.length;
     if (unsupported > 0) {
@@ -759,7 +774,7 @@ export function Composer({
         "warning",
       );
     }
-    if (imageFiles.length > 0) addImageFiles(imageFiles);
+    if (imageFiles.length > 0) void addImageFiles(imageFiles);
     if (textFiles.length > 0) void addTextFiles(textFiles);
   };
   addFilesRef.current = addFiles;
@@ -1322,7 +1337,7 @@ export function Composer({
               hidden
               data-testid="image-input"
               onChange={(event) => {
-                addImageFiles(Array.from(event.target.files ?? []));
+                void addImageFiles(Array.from(event.target.files ?? []));
                 event.target.value = "";
               }}
             />
