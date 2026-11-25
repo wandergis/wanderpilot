@@ -47,8 +47,16 @@ const STYLE = `
 [data-pw-ui="terminal"] .t-tab-ro { flex:none; padding:0 3px; border:1px solid var(--color-warning); border-radius:3px; color:var(--color-warning); font:8.5px/1.4 var(--font-mono); text-transform:uppercase; }
 [data-pw-ui="terminal"] .t-tab-close { flex:none; width:17px; height:17px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="terminal"] .t-tab-close:hover { background:var(--color-panel); color:var(--color-text); }
-[data-pw-ui="terminal"] .t-terms { position:relative; flex:1; min-height:0; display:flex; }
-[data-pw-ui="terminal"] .t-term { flex:1; min-width:0; min-height:0; border:1px solid var(--color-border); border-radius:7px; overflow:hidden; background:var(--color-code-bg); padding:4px 4px 4px 8px; }
+[data-pw-ui="terminal"] .t-terms { position:relative; flex:1; min-height:0; display:flex; container-type:inline-size; }
+/* A collapsed panel is a zero-width track, but the terminal box still occupies
+   its own padding + border — 14px, which is the thin strip that showed up while
+   the inspector was hidden. Below this width there is nothing to show, so the
+   box stops reserving space entirely. */
+/* Set from fitNow when the panel has no usable width. The box's padding and
+   border still occupy 14px in a zero-width track, which is the thin strip that
+   appeared while the inspector was hidden. */
+[data-pw-ui="terminal"] .t-terms[data-collapsed="true"] .t-term { display:none; }
+[data-pw-ui="terminal"] .t-term { flex:1; min-width:0; min-height:0; border:1px solid var(--color-border); border-radius:7px; overflow:hidden; background:var(--color-code-bg); padding:2px 4px 2px 8px; }
 [data-pw-ui="terminal"] .t-term[hidden] { display:none; }
 [data-pw-ui="terminal"] .t-term .xterm { height:100%; }
 [data-pw-ui="terminal"] .t-term .xterm-viewport { background:transparent !important; }
@@ -209,6 +217,24 @@ export function mount(root, api) {
   const fitNow = () => {
     const entry = activeEntry();
     if (!entry) return;
+    // A hidden panel is a zero-width grid track: `offsetParent` is null and the
+    // width reads 0. Fitting to it resizes the terminal to one or two columns,
+    // and xterm then reflows every line to that width — the text stays shredded
+    // after the panel returns, because only the geometry is restored, not the
+    // wrapping.
+    //
+    // Checked two ways because the observer can fire on the frame where the
+    // track is collapsing but the box has not reached zero yet, and a width
+    // check alone let that frame through.
+    const width = termsEl.getBoundingClientRect().width;
+    // Below this the panel is collapsing or collapsed: there is nothing to draw,
+    // and the box's own padding + border would still reserve a 14px strip down
+    // the window. `hidden` keeps that strip out of the layout entirely.
+    if (termsEl.offsetParent === null || width < 40) {
+      termsEl.dataset.collapsed = "true";
+      return;
+    }
+    delete termsEl.dataset.collapsed;
     try {
       entry.fit.fit();
     } catch {
@@ -524,7 +550,15 @@ export function mount(root, api) {
     fitNow();
   };
 
-  const observer = new ResizeObserver(() => fitNow());
+  // The panel's width animates over 240ms, so a resize fires on every frame of a
+  // collapse and a fit on each one reflows the text a little narrower — by the
+  // time it settles the lines are shredded and only the geometry comes back.
+  // Waiting for the width to stop changing means one fit, at the final size.
+  let fitTimer;
+  const observer = new ResizeObserver(() => {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(() => fitNow(), 180);
+  });
   observer.observe(termsEl);
 
   const boot = async () => {
