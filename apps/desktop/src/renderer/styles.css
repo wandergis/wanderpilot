@@ -432,12 +432,15 @@ body.resizing-window *::after {
   display: none;
 }
 
-/* Full-screen panel keeps the conversation as a bottom sheet, like Codex. */
+/* Full-screen panel keeps the conversation as a bottom sheet, like Codex.
+   The sheet is draggable: `--chat-sheet-dx/dy` hold how far the user moved it,
+   so the centred/bottom position stays the default and drag is an offset on top
+   of it. Using transform keeps the drag off the layout path. */
 .workspace.inspector-expanded > .chat {
   position: fixed;
   left: 50%;
   bottom: 22px;
-  transform: translateX(-50%);
+  transform: translate(calc(-50% + var(--chat-sheet-dx, 0px)), var(--chat-sheet-dy, 0px));
   width: min(860px, calc(100vw - 72px));
   max-height: min(78vh, 720px);
   z-index: 45;
@@ -496,12 +499,22 @@ body.resizing-window *::after {
   color: var(--color-text-muted);
   font: 11px var(--font-ui);
   text-align: left;
-  cursor: pointer;
+  /* Grab, not pointer: the handle both toggles and drags, and the drag is the
+     less discoverable of the two. */
+  cursor: grab;
+  /* The pointer may leave the handle mid-drag; capture keeps the events coming
+     so the sheet does not stop following the cursor. */
+  touch-action: none;
+  user-select: none;
 }
 
 .chat-sheet-handle:hover {
   color: var(--color-text);
   background: var(--color-selection);
+}
+
+.chat-sheet-handle:active {
+  cursor: grabbing;
 }
 
 .chat-sheet-grip {

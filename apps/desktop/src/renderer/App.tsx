@@ -11,6 +11,7 @@ import {
   PanelLeft,
   PanelRight,
 } from "lucide-react";
+import { isMoved, offsetFromDrag, type DragOffset } from "./drag-sheet";
 import { createTranslator, resolveLocale, themeToCssVars } from "@wanderpilot/plugin-api";
 import type {
   ChatItem,
@@ -160,6 +161,22 @@ export function App() {
   // conversation is a bottom sheet, and this collapses that sheet all the way
   // to a corner button so the panel can be seen in full.
   const [chatSheetMinimized, setChatSheetMinimized] = useState(false);
+  // How far the user has dragged the floating sheet from its resting place.
+  // Applied as a transform offset so a window resize keeps it anchored.
+  const [chatSheetOffset, setChatSheetOffset] = useState<DragOffset>({ dx: 0, dy: 0 });
+  const chatSheetRef = useRef<HTMLElement | null>(null);
+  // Drag bookkeeping lives in a ref: the pointermove handler must not be
+  // re-created on every pixel of movement.
+  /** Set when the last interaction was a drag or a reset, so the click it also
+   * produced does not toggle the sheet. */
+  const sheetSuppressClick = useRef(false);
+  const sheetDrag = useRef<{
+    startX: number;
+    startY: number;
+    origin: DragOffset;
+    bounds: Parameters<typeof offsetFromDrag>[0]["bounds"];
+    moved: boolean;
+  } | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [railVisible, setRailVisible] = useState(true);
   const [sidebarVisible, setSidebarVisible] = useState(true);
@@ -167,6 +184,83 @@ export function App() {
   // Mount the dock on first reveal, then keep it mounted while hidden so
   // previews and browser guests survive layout toggles.
   const [inspectorMounted, setInspectorMounted] = useState(false);
+
+  /**
+   * Starts a drag of the floating sheet.
+   *
+   * The handle is a button that toggles the sheet, so a press is not yet a drag:
+   * the first few pixels decide. Below the threshold the click still lands;
+   * beyond it the sheet moves and the click is suppressed.
+   */
+  const startSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!inspectorExpanded || chatSheetMinimized) return;
+    if (event.button !== 0) return;
+    const sheet = chatSheetRef.current;
+    if (!sheet) return;
+    const rect = sheet.getBoundingClientRect();
+    sheetDrag.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      // The rect already includes the current offset; subtracting it recovers
+      // the resting position the clamp math expects.
+      origin: chatSheetOffset,
+      bounds: {
+        width: rect.width,
+        height: rect.height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        baseLeft: rect.left - chatSheetOffset.dx,
+        baseTop: rect.top - chatSheetOffset.dy,
+      },
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const moveSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = sheetDrag.current;
+    if (!drag) return;
+    const next = offsetFromDrag({
+      startX: drag.startX,
+      startY: drag.startY,
+      currentX: event.clientX,
+      currentY: event.clientY,
+      origin: drag.origin,
+      bounds: drag.bounds,
+    });
+    if (!drag.moved && !isMoved({ dx: next.dx - drag.origin.dx, dy: next.dy - drag.origin.dy })) {
+      return;
+    }
+    drag.moved = true;
+    setChatSheetOffset(next);
+  };
+
+  const endSheetDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = sheetDrag.current;
+    sheetDrag.current = null;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    // A drag must not also fire the toggle. React's click still arrives after
+    // pointerup, so it is suppressed here rather than fought at the call site.
+    if (drag?.moved) {
+      event.preventDefault();
+      event.stopPropagation();
+      sheetSuppressClick.current = true;
+      // The click lands after this handler, so the flag is cleared on the next
+      // task rather than immediately.
+      setTimeout(() => {
+        sheetSuppressClick.current = false;
+      }, 0);
+    }
+  };
+
+  /**
+   * Puts the sheet back where it started.
+   *
+   * Bound to the handle's context menu rather than double-click: the handle
+   * already toggles on click, and a double-click therefore also expanded the
+   * sheet, which moved its own anchor as the reset landed.
+   */
+  const resetSheetOffset = () => setChatSheetOffset({ dx: 0, dy: 0 });
   const [autoPanels, setAutoPanels] = useState<AutoPanelState>(() =>
     nextAutoPanels({ sidebar: false, inspector: false }, window.innerWidth),
   );
@@ -1043,14 +1137,49 @@ export function App() {
           </aside>
         ) : null}
 
-        <main className={`chat${inspectorExpanded && chatSheetMinimized ? " chat-minimized" : ""}`}>
+        <main
+          ref={chatSheetRef}
+          className={`chat${inspectorExpanded && chatSheetMinimized ? " chat-minimized" : ""}`}
+          style={
+            chatSheetOffset.dx === 0 && chatSheetOffset.dy === 0
+              ? undefined
+              : ({
+                  "--chat-sheet-dx": `${chatSheetOffset.dx}px`,
+                  "--chat-sheet-dy": `${chatSheetOffset.dy}px`,
+                } as CSSProperties)
+          }
+        >
           <button
             type="button"
             className="chat-sheet-handle"
             data-testid="chat-sheet-toggle"
             aria-expanded={chatSheetOpen}
-            title={chatSheetOpen ? t("app.chatPanelCollapse") : t("app.chatPanelExpand")}
-            onClick={() => setChatSheetOpen((value) => !value)}
+            title={
+              chatSheetOpen
+                ? t("app.chatPanelCollapse")
+                : t("app.chatPanelExpand")
+            }
+            onClick={() => {
+              if (sheetSuppressClick.current) {
+                sheetSuppressClick.current = false;
+                return;
+              }
+              setChatSheetOpen((value) => !value);
+            }}
+            onPointerDown={startSheetDrag}
+            onPointerMove={moveSheetDrag}
+            onPointerUp={endSheetDrag}
+            onPointerCancel={endSheetDrag}
+            onContextMenu={(event) => {
+              // Right-click resets the drag. Double-click cannot: the handle
+              // already toggles on click, so a double-click also expanded the
+              // sheet and moved the anchor the reset was landing on.
+              if (chatSheetOffset.dx === 0 && chatSheetOffset.dy === 0) return;
+              event.preventDefault();
+              event.stopPropagation();
+              sheetSuppressClick.current = true;
+              resetSheetOffset();
+            }}
           >
             <span className="chat-sheet-grip" aria-hidden="true" />
             <span className="chat-sheet-name">{title}</span>
