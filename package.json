@@ -80,7 +80,7 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
-    "@aliou/pi-processes": "0.13.7",
+    "@aliou/pi-processes": "0.13.8",
     "@earendil-works/pi-coding-agent": "1.6.0",
     "@ff-labs/pi-fff": "0.11.0",
     "@juicesharp/rpiv-ask-user-question": "2.15.0",
@@ -89,7 +89,7 @@
     "@pierre/trees": "^1.0.0",
     "@pierre/words": "0.2.2",
     "@silvia-odwyer/photon-node": "0.3.4",
-    "@tintinweb/pi-subagents": "0.26.2",
+    "@tintinweb/pi-subagents": "0.26.3",
     "@wanderpilot/plugin-api": "workspace:*",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
