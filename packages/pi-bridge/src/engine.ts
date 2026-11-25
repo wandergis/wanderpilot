@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { createPluginTools } from "./plugin-tools";
 import { repairSessionFile } from "./session-repair";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -2231,6 +2232,24 @@ export class PiEngine {
       }
       for (const { provider } of contributions.providers) {
         this.registerProvider(pi, provider);
+      }
+      // Plugin management, so the agent can close its own development loop:
+      // write, install, reload, read the error, fix. Without these the loop
+      // needs a human to click "Add plugin" and to paste errors back.
+      for (const tool of createPluginTools(this.pluginHost)) {
+        pi.registerTool({
+          name: tool.name,
+          label: tool.label,
+          description: tool.description,
+          parameters: Type.Unsafe(tool.parameters),
+          execute: async (_toolCallId, params) => {
+            const result = await tool.execute((params ?? {}) as Record<string, unknown>);
+            return {
+              content: [{ type: "text" as const, text: result.text }],
+              details: result.isError ? { isError: true } : {},
+            };
+          },
+        });
       }
     };
   }

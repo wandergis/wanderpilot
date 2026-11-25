@@ -33,6 +33,8 @@ export interface PluginSnapshot {
   configuration?: PluginConfiguration;
   dir: string;
   source: PluginSource;
+  /** True when `dir` is a symlink to the plugin's source folder. */
+  linked?: boolean;
   enabled: boolean;
   status: PluginStatus;
   error?: string;

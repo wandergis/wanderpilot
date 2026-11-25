@@ -277,6 +277,10 @@ export function registerIpc(core: WorkbenchCore): void {
 
   ipcMain.handle("workbench:plugins:list", () => core.listPlugins());
   ipcMain.handle("workbench:plugins:install", (_event, path: string) => core.installPlugin(path));
+  // Same as install, but symlinks instead of copying, so `plugins:reload` sees
+  // edits made in the source folder. This is what the agent's plugin_install
+  // tool uses while it is iterating.
+  ipcMain.handle("workbench:plugins:link", (_event, path: string) => core.linkPlugin(path));
   ipcMain.handle("workbench:plugins:uninstall", (_event, id: string) => core.uninstallPlugin(id));
   ipcMain.handle("workbench:plugins:enable", (_event, id: string) =>
     core.setPluginEnabled(id, true),

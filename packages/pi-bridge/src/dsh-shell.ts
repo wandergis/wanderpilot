@@ -64,7 +64,7 @@ export function clientShellModule(input: {
   installAssetRetry,
   installHostFetch,
   summarizeDshTrace,
-} from ${JSON.stringify(`./${input.runtimePath.replace(/^\.\//, "")}`)};
+} from ${JSON.stringify("./" + input.runtimePath.replace(/^\.\//, ""))};
 
 const LABEL = ${JSON.stringify(input.label)};
 const PLUGIN_ID = ${JSON.stringify(input.pluginId)};

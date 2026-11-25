@@ -2343,6 +2343,19 @@ export class WorkbenchCore {
     return plugin;
   }
 
+  /**
+   * Installs by symlink, for the agent's development loop.
+   *
+   * Relative paths resolve against the workspace, same as `installPlugin`:
+   * the agent writes the plugin inside the project, then names it relatively.
+   */
+  async linkPlugin(path: string): Promise<PluginSnapshot> {
+    const source = path.startsWith("/") ? path : resolve(this.options.cwd, path);
+    const plugin = await this.host.linkFromPath(source);
+    this.send({ type: "plugins", plugins: this.host.list() });
+    return plugin;
+  }
+
   async uninstallPlugin(id: string): Promise<void> {
     await this.host.uninstall(id);
     this.send({ type: "plugins", plugins: this.host.list() });

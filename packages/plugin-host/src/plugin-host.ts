@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -183,6 +183,8 @@ interface ActivePlugin {
   manifest: PluginManifest;
   dir: string;
   source: "builtin" | "installed";
+  /** True when `dir` is a symlink to the source folder rather than a copy. */
+  linked?: boolean;
   enabled: boolean;
   status: "active" | "inactive" | "disabled" | "error";
   error?: string;
@@ -755,6 +757,60 @@ export class PluginHost extends EventEmitter {
     return this.snapshot(plugin);
   }
 
+  /**
+   * Installs by symlink instead of copying, for iterating on a plugin in place.
+   *
+   * `installFromPath` copies, which is right for something you are handing to
+   * someone else: the installed plugin keeps working after the source folder is
+   * deleted. It is wrong for development, where every edit would need a
+   * reinstall. A symlink means `reload` picks up the new source directly.
+   *
+   * The link lives in the plugin directory, so everything downstream — resolving
+   * entries, reading assets, the asarUnpack path rules — behaves the same as a
+   * copied install. Walking `plugins/<id>/` still works because a symlink to a
+   * directory reads as a directory.
+   */
+  async linkFromPath(sourcePath: string): Promise<PluginSnapshot> {
+    const source = resolve(sourcePath);
+    const { manifest, rawManifest, nls } = await this.readManifest(source);
+    const existing = this.plugins.get(manifest.id);
+    if (existing) {
+      // Re-linking an already-linked plugin is how you recover from a moved
+      // folder; re-linking a copied one would silently change its meaning.
+      if (!existing.linked) throw new Error(`Plugin already exists: ${manifest.id}`);
+      await this.deactivateEntry(existing);
+      this.plugins.delete(manifest.id);
+      await rm(existing.dir, { recursive: true, force: true });
+    }
+    const target = join(this.userDir, manifest.id);
+    if (existsSync(target)) await rm(target, { recursive: true, force: true });
+    await mkdir(this.userDir, { recursive: true });
+    await symlink(source, target, "dir");
+    this.state.disabled = this.state.disabled.filter((id) => id !== manifest.id);
+    await this.saveState();
+    const entry: ActivePlugin = {
+      manifest,
+      rawManifest,
+      nls,
+      dir: target,
+      source: "installed",
+      linked: true,
+      enabled: true,
+      status: this.startupStatus(manifest),
+      commandHandlers: new Map(),
+      tools: [],
+      toolMiddleware: [],
+      hooks: new Map(),
+      providers: [],
+      themes: [],
+    };
+    if (entry.status === "inactive") this.plugins.set(manifest.id, entry);
+    const plugin = entry.status === "inactive" ? entry : await this.activateEntry(entry);
+    this.emit("changed");
+    this.emit("agent-changed");
+    return this.snapshot(plugin);
+  }
+
   async uninstall(id: string): Promise<void> {
     const plugin = this.plugins.get(id);
     if (!plugin) throw new Error(`Unknown plugin: ${id}`);
@@ -952,7 +1008,10 @@ export class PluginHost extends EventEmitter {
     try {
       raw = JSON.parse(await readFile(manifestPath, "utf8"));
     } catch (error) {
-      throw new Error(`Cannot read ${manifestPath}: ${error instanceof Error ? error.message : error}`);
+      throw new Error(
+        `Cannot read ${manifestPath}: ${error instanceof Error ? error.message : error}`,
+        { cause: error },
+      );
     }
     const result = validateManifest(raw);
     if (!result.ok || !result.manifest) {
@@ -1834,6 +1893,7 @@ export class PluginHost extends EventEmitter {
       configuration: plugin.manifest.contributes.configuration,
       dir: plugin.dir,
       source: plugin.source,
+      linked: plugin.linked,
       enabled: plugin.enabled,
       status: plugin.status,
       error: plugin.error,
