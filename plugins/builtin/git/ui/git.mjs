@@ -1239,11 +1239,19 @@ export function mount(root, api) {
       ]);
       if (disposed) return;
       status = nextStatus;
-      commits = nextLog;
       worktrees = nextWorktrees;
       submodules = nextSubmodules;
-      openCommits = new Set();
-      commitCache.clear();
+      // A poll that finds nothing new must not collapse what the user opened.
+      // Compare by hash and only discard the expansion when the history really
+      // moved — dropping it every five seconds would make the panel unusable.
+      const sameHistory =
+        nextLog.length === commits.length &&
+        nextLog.every((entry, index) => entry.hash === commits[index]?.hash);
+      commits = nextLog;
+      if (!sameHistory) {
+        openCommits = new Set();
+        commitCache.clear();
+      }
       error = "";
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
@@ -1365,10 +1373,29 @@ export function mount(root, api) {
   };
   root.addEventListener("keydown", onEscape, true);
 
+  /**
+   * External commits were invisible until the panel remounted.
+   *
+   * `refresh` was only driven by the agent's `changes` event, which fires from
+   * the active engine — a subagent commits in its own worktree, and a commit
+   * made from a terminal or another tool fires nothing at all. The panel then
+   * showed whatever it read the first time it opened.
+   *
+   * Polled rather than watched: `.git` internals are not a stable contract, and
+   * a stale panel is a worse failure than a few stat calls. Five seconds and
+   * skipped while hidden keeps it cheap; `refresh` already refuses to overlap.
+   */
+  const POLL_MS = 5000;
+  const poll = window.setInterval(() => {
+    if (disposed || root.hidden || loading) return;
+    void refresh();
+  }, POLL_MS);
+
   void refresh();
 
   return () => {
     disposed = true;
+    window.clearInterval(poll);
     window.clearTimeout(timer);
     window.removeEventListener("workbench:git-refresh", onExternalRefresh);
     root.removeEventListener("keydown", onEscape, true);
