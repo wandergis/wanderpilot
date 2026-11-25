@@ -111,9 +111,19 @@ const STYLE = `
 [data-pw-ui="browser"] .b-zoom-pill span { min-width:36px; text-align:center; font:10px var(--font-mono); color:var(--color-text-muted); }
 [data-pw-ui="browser"] .b-cdp { font:700 10.5px var(--font-mono); letter-spacing:.08em; color:var(--color-accent); border:1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); border-radius:3px; padding:1px 4px; flex:none; }
 [data-pw-ui="browser"] .b-frame { position:relative; flex:1; min-height:0; border:1px solid var(--color-border); border-radius:8px; overflow:hidden; background:var(--color-code-bg); }
-[data-pw-ui="browser"] .b-annotate-bar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:4; display:flex; align-items:center; gap:5px; padding:5px 6px 5px 12px; border-radius:10px; background:rgba(22,22,22,.95); color:#f2f2f2; box-shadow:0 14px 34px rgba(0,0,0,.45); font:11px var(--font-ui); }
 [data-pw-ui="browser"] .b-annotate-bar[hidden] { display:none; }
-[data-pw-ui="browser"] .b-annotate-count { min-width:0; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d6d6d6; }
+[data-pw-ui="browser"] .b-annotate-bar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:4; display:flex; align-items:center; gap:5px; padding:5px 6px 5px 12px; border-radius:10px; background:rgba(22,22,22,.95); color:#f2f2f2; box-shadow:0 14px 34px rgba(0,0,0,.45); font:11px var(--font-ui); flex-wrap:wrap; max-width:min(520px, calc(100% - 20px)); }
+[data-pw-ui="browser"] .b-annotate-count { min-width:0; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d6d6d6; background:transparent; border:0; padding:0 2px; font:inherit; cursor:pointer; display:flex; align-items:center; gap:4px; }
+[data-pw-ui="browser"] .b-annotate-count:hover { color:#fff; }
+[data-pw-ui="browser"] .b-annotate-count[aria-expanded="true"] .b-annotate-caret { transform:rotate(180deg); }
+[data-pw-ui="browser"] .b-annotate-caret { display:inline-block; transition:transform .14s ease; font-size:8px; opacity:.7; }
+[data-pw-ui="browser"] .b-annotate-list { flex-basis:100%; display:flex; flex-direction:column; gap:1px; max-height:180px; overflow:auto; padding-top:4px; border-top:1px solid rgba(255,255,255,.12); }
+[data-pw-ui="browser"] .b-annotate-list[hidden] { display:none; }
+[data-pw-ui="browser"] .b-annotate-item { display:flex; align-items:baseline; gap:6px; padding:3px 4px; border-radius:4px; cursor:default; min-width:0; }
+[data-pw-ui="browser"] .b-annotate-item:hover { background:rgba(255,255,255,.1); }
+[data-pw-ui="browser"] .b-annotate-index { flex:none; width:15px; height:15px; border-radius:50%; background:#2563eb; color:#fff; display:grid; place-items:center; font:600 9px var(--font-ui); }
+[data-pw-ui="browser"] .b-annotate-tag { flex:none; font:10px var(--font-mono); color:#9aa4b2; }
+[data-pw-ui="browser"] .b-annotate-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#e6e6e6; }
 [data-pw-ui="browser"] .b-annotate-btn { flex:none; width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; padding:0; border:0; border-radius:5px; background:transparent; color:#bdbdbd; cursor:pointer; }
 [data-pw-ui="browser"] .b-annotate-btn:hover { background:rgba(255,255,255,.12); color:#fff; }
 [data-pw-ui="browser"] .b-annotate-send { flex:none; height:24px; padding:0 10px; border:0; border-radius:6px; background:var(--color-accent); color:#fff; font:600 11px var(--font-ui); cursor:pointer; }
@@ -497,14 +507,29 @@ const annotateScript = (commentPlaceholder) => String.raw`
     editing = null;
   };
 
+  /**
+   * Places the comment box beside the chosen element, always inside the viewport.
+   *
+   * The old version only clamped the *left* edge. When the target sat partly
+   * above the fold — a tall block, or anything after a scroll — below was
+   * negative and the condition still chose it, so the box was positioned off
+   * screen with no way to reach it. From the user's side that reads as "the input
+   * disappeared".
+   */
   const placeCard = (el) => {
     const rect = el.getBoundingClientRect();
     card.style.display = "flex";
     const size = card.getBoundingClientRect();
-    const below = rect.bottom + 8;
-    const above = rect.top - size.height - 8;
-    card.style.top = (below + size.height <= window.innerHeight - 4 ? below : Math.max(4, above)) + "px";
-    card.style.left = clamp(rect.left, 4, window.innerWidth - size.width - 4) + "px";
+    const gap = 8;
+    const margin = 4;
+    const below = rect.bottom + gap;
+    const above = rect.top - size.height - gap;
+    // Prefer below, fall back to above, then clamp: whichever edge is out of
+    // view, the box stays reachable.
+    const preferred = below + size.height <= window.innerHeight - margin ? below : above;
+    const top = clamp(preferred, margin, Math.max(margin, window.innerHeight - size.height - margin));
+    card.style.top = top + "px";
+    card.style.left = clamp(rect.left, margin, window.innerWidth - size.width - margin) + "px";
   };
 
   const openCard = (el, comment, index) => {
@@ -662,7 +687,46 @@ const annotateScript = (commentPlaceholder) => String.raw`
       return { active, count: 0 };
     },
     snapshot() {
-      return { active, count: annotations.length };
+      // The list is what the panel expands into: without a short label per mark
+      // there is no way to tell which one a note belongs to.
+      return {
+        active,
+        count: annotations.length,
+        items: annotations.map((item, index) => ({
+          index,
+          tag: item.info.tag,
+          text: item.info.text,
+          comment: item.comment,
+        })),
+      };
+    },
+    /**
+     * Flashes one annotation's element, so hovering the list in the panel shows
+     * where that note applies. Passing null clears it.
+     */
+    highlight(index) {
+      if (!active) return false;
+      for (const item of annotations) {
+        if (item.box) item.box.style.display = "none";
+      }
+      if (index === null || index === undefined) return true;
+      const item = annotations[index];
+      if (!item) return false;
+      if (!item.box) {
+        // A reusable outline per annotation, created on first highlight.
+        item.box = make(
+          "div",
+          "position:fixed;display:none;border-style:solid;border-color:#f59e0b;background:rgba(245,158,11,.16);border-radius:2px;pointer-events:none;z-index:2147483646;",
+        );
+        layer.appendChild(item.box);
+      }
+      const rect = item.el.getBoundingClientRect();
+      item.box.style.display = "block";
+      item.box.style.left = rect.left + "px";
+      item.box.style.top = rect.top + "px";
+      item.box.style.width = rect.width + "px";
+      item.box.style.height = rect.height + "px";
+      return true;
     },
     exportJSON() {
       return annotations.map((item) => ({
@@ -677,6 +741,20 @@ const annotateScript = (commentPlaceholder) => String.raw`
   window.__wanderAnnotate = api;
   return "ready";
 })()`;
+
+/**
+ * Escapes text for interpolation into `innerHTML`.
+ *
+ * The annotation list renders page-derived strings (tag names, element text,
+ * the user's own note), so this is required — not a tidy-up.
+ */
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
 export function mount(root, api) {
   root.dataset.pwUi = "browser";
@@ -736,7 +814,8 @@ export function mount(root, api) {
     </div>
     <div class="b-frame" data-role="frame">
       <div class="b-annotate-bar" data-role="annotate-bar" hidden>
-        <span class="b-annotate-count" data-role="annotate-count"></span>
+        <button class="b-annotate-count" data-action="annotate-list" data-role="annotate-count" aria-expanded="false"></button>
+        <div class="b-annotate-list" data-role="annotate-list" hidden></div>
         <button class="b-annotate-btn" data-action="annotate-clear" title="${t("browser.clearAnnotations")}" aria-label="${t("browser.clearAnnotations")}">${ICONS.trash}</button>
         <button class="b-annotate-send" data-action="annotate-send">${t("browser.send")}</button>
         <button class="b-annotate-btn" data-action="annotate-exit" title="${t("browser.exitAnnotate")}" aria-label="${t("browser.exitAnnotate")}">${ICONS.close}</button>
@@ -762,6 +841,7 @@ export function mount(root, api) {
   const cdpBadge = root.querySelector('[data-role="cdp"]');
   const annotateButton = root.querySelector('[data-action="annotate"]');
   const annotateBar = root.querySelector('[data-role="annotate-bar"]');
+  const annotateList = root.querySelector('[data-role="annotate-list"]');
   const annotateCount = root.querySelector('[data-role="annotate-count"]');
   const tabs = new Map();
   const order = [];
@@ -924,7 +1004,27 @@ export function mount(root, api) {
       .catch(() => undefined);
   };
 
+  /** Last annotation snapshot, kept so toggling the list does not need a round trip. */
+  let annotateSnapshot = null;
+
+  /**
+   * Asks the page to outline one annotation's element.
+   *
+   * Called on hover, so it must stay cheap and must never throw into the panel —
+   * a page that has navigated away simply has no `__wanderAnnotate`.
+   */
+  const highlightAnnotation = (index) => {
+    const tab = activeTab();
+    if (!tab?.bound || !tab.annotateOn) return;
+    const arg = index === null ? "null" : String(index);
+    void runAnnotation(
+      tab,
+      `window.__wanderAnnotate && window.__wanderAnnotate.highlight(${arg}); true`,
+    ).catch(() => undefined);
+  };
+
   const syncAnnotate = (snapshot) => {
+    annotateSnapshot = snapshot ?? null;
     const tab = activeTab();
     const on = Boolean(tab?.annotateOn);
     annotateButton.classList.toggle("active", on);
@@ -932,11 +1032,44 @@ export function mount(root, api) {
     annotateButton.title = on ? t("browser.annotateStop") : t("browser.annotate");
     annotateButton.setAttribute("aria-label", annotateButton.title);
     annotateBar.hidden = !on;
-    if (on) {
-      const count = snapshot?.count ?? tab?.annotateCount ?? 0;
-      annotateCount.textContent =
-        count > 0 ? t("browser.annotating", { count }) : t("browser.annotateHint");
+    if (!on) {
+      annotateList.hidden = true;
+      annotateCount.setAttribute("aria-expanded", "false");
+      return;
     }
+    const count = snapshot?.count ?? tab?.annotateCount ?? 0;
+    const label = count > 0 ? t("browser.annotating", { count }) : t("browser.annotateHint");
+    // The caret is what tells the user the count is clickable.
+    annotateCount.innerHTML =
+      escapeHtml(label) + (count > 0 ? `<span class="b-annotate-caret">▼</span>` : "");
+
+    // Render the expanded list only when it is open; the snapshot arrives on a
+    // timer, so rebuilding it while closed would be wasted work.
+    if (annotateList.hidden) return;
+    const items = Array.isArray(snapshot?.items) ? snapshot.items : [];
+    if (items.length === 0) {
+      annotateList.innerHTML = `<div class="b-annotate-item">${escapeHtml(t("browser.annotateEmpty"))}</div>`;
+      return;
+    }
+    annotateList.innerHTML = items
+      .map(
+        (item) => `
+        <div class="b-annotate-item" data-annotate-index="${item.index}">
+          <span class="b-annotate-index">${item.index + 1}</span>
+          <span class="b-annotate-tag">${escapeHtml(item.tag ?? "")}</span>
+          <span class="b-annotate-text" title="${escapeHtml(item.comment ?? "")}">${escapeHtml(item.comment ?? "")}</span>
+        </div>`,
+      )
+      .join("");
+
+    // Hovering a row outlines the element it refers to. This is the whole point
+    // of the list: with several notes there is otherwise no way to tell which
+    // box a line belongs to.
+    annotateList.querySelectorAll("[data-annotate-index]").forEach((row) => {
+      const index = Number(row.getAttribute("data-annotate-index"));
+      row.addEventListener("pointerenter", () => highlightAnnotation(index));
+      row.addEventListener("pointerleave", () => highlightAnnotation(null));
+    });
   };
 
   const exitAnnotate = async (tab = activeTab()) => {
@@ -1507,7 +1640,24 @@ export function mount(root, api) {
   annotateButton.addEventListener("click", () => {
     void toggleAnnotate();
   });
+  // The count doubles as the disclosure for the annotation list. Re-rendering
+  // from the last snapshot keeps the toggle instant instead of waiting for the
+  // next poll.
+  annotateCount.addEventListener("click", () => {
+    if (annotateCount.getAttribute("aria-expanded") === "true") {
+      annotateList.hidden = true;
+      annotateCount.setAttribute("aria-expanded", "false");
+      highlightAnnotation(null);
+      return;
+    }
+    if (!annotateSnapshot || (annotateSnapshot.count ?? 0) === 0) return;
+    annotateList.hidden = false;
+    annotateCount.setAttribute("aria-expanded", "true");
+    syncAnnotate(annotateSnapshot);
+  });
   root.querySelector('[data-action="annotate-clear"]').addEventListener("click", () => {
+    annotateList.hidden = true;
+    annotateCount.setAttribute("aria-expanded", "false");
     void clearAnnotations();
   });
   root.querySelector('[data-action="annotate-send"]').addEventListener("click", () => {
@@ -1627,9 +1777,18 @@ export function mount(root, api) {
       return;
     }
     setMenu(false);
+    // Same destination as the region capture: the clipboard. Writing a file
+    // meant the user had to go find it, and the two menu items behaved
+    // differently for no reason the user could see.
     void api.services.browser
       .screenshot(tab.id)
-      .then((shot) => api.ui.toast(t("browser.screenshotSaved", { path: shot.path })))
+      .then(async (shot) => {
+        const ok = await api.ui.clipboard.writeImage(shot.dataUrl);
+        api.ui.toast(
+          t(ok ? "browser.screenshotCopied" : "browser.screenshotCopyFailed"),
+          ok ? "success" : "error",
+        );
+      })
       .catch((error) => api.ui.toast(String(error), "error"));
   });
   const closeMenuOutside = (event) => {

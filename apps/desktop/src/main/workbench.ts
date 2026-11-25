@@ -999,6 +999,8 @@ export class WorkbenchCore {
     this.terminal.dispose();
     this.browser.dispose();
     await Promise.all(this.runtime.list().map((engine) => engine.dispose()));
+    // Last, so anything the shutdown path itself logs still reaches disk.
+    await this.diagnostics.flush();
     if (this.engine) this.runtime.detach(this.engine);
     await this.host?.destroy();
   }

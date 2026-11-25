@@ -11,7 +11,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(dir, { recursive: true, force: true });
+  // Writes are queued; removing the directory first would race the chain and
+  // fail with ENOTEMPTY.
+  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 });
 });
 
 describe("recording", () => {
@@ -164,6 +166,7 @@ describe("subscribe", () => {
     await diag.clear();
     off();
     diag.record({ message: "b" });
+    await diag.flush();
     expect(seen).toEqual([1, 0]);
   });
 

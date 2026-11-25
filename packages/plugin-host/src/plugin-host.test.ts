@@ -403,7 +403,7 @@ beforeEach(async () => {
         click: async () => ({ x: 0, y: 0 }),
         type: async () => {},
         snapshot: async () => "",
-        screenshot: async () => ({ path: "", bytes: 0 }),
+        screenshot: async () => ({ path: "", bytes: 0, dataUrl: "" }),
         captureImage: async () => ({ dataUrl: "", width: 0, height: 0 }),
         openDevTools: async () => ({
           attached: false,

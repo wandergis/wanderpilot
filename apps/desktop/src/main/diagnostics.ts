@@ -242,6 +242,17 @@ export class Diagnostics {
     }
   }
 
+  /**
+   * Waits for queued writes to finish.
+   *
+   * Without this, a test that removes its temp directory can race the write
+   * chain and fail with ENOTEMPTY — and on quit, the last error before a crash
+   * could be lost the same way.
+   */
+  async flush(): Promise<void> {
+    await this.writeChain.catch(() => undefined);
+  }
+
   /** Reads the on-disk log. Used by the export action. */
   async readFile(): Promise<string> {
     const current = await readFile(this.path, "utf8").catch(() => "");

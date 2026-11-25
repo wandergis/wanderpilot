@@ -777,7 +777,18 @@ export interface BrowserServiceApi {
   screenshot: (
     tabId?: string,
     options?: { mode?: "content" | "viewport" },
-  ) => Promise<{ path: string; bytes: number }>;
+  ) => Promise<{
+    path: string;
+    bytes: number;
+    /**
+     * The same image as a data URL.
+     *
+     * Present so a caller can put the shot on the clipboard without reading the
+     * file back — the panel does exactly that rather than sending the user to
+     * Finder after a screenshot.
+     */
+    dataUrl: string;
+  }>;
   /**
    * The visible page as PNG bytes, cropped to `rect` when given.
    *

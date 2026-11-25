@@ -41,6 +41,7 @@ const SCOPES = [
   "models",
   "plugins",
   "plugin-api",
+  "diagnostics",
   "browser",
   "lightbox",
   "packaging",

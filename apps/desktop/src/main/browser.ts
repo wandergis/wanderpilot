@@ -312,7 +312,7 @@ export class BrowserService {
   async screenshot(
     tabId?: string,
     options?: { mode?: ScreenshotMode },
-  ): Promise<{ path: string; bytes: number }> {
+  ): Promise<{ path: string; bytes: number; dataUrl: string }> {
     const guest = this.requireGuest(tabId);
     let clip: ClipRect | null = null;
     if ((options?.mode ?? "content") === "content") {
@@ -343,7 +343,14 @@ export class BrowserService {
     const name = `browser-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
     const path = join(this.shotsDir, name);
     await writeFile(path, buffer);
-    return { path, bytes: buffer.byteLength };
+    // The data URL travels with the file path so the caller can put the shot on
+    // the clipboard without reading the file back. Both are returned because a
+    // caller may want either — the browser panel copies, the agent path links.
+    return {
+      path,
+      bytes: buffer.byteLength,
+      dataUrl: `data:image/png;base64,${shot.data}`,
+    };
   }
 
   /**
