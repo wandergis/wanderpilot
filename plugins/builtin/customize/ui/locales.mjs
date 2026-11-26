@@ -1,6 +1,8 @@
 export const EN = {
   "customize.close": "Close customize",
   "customize.skills.closeDoc": "Close",
+  "customize.skills.copyPath": "Copy this path",
+  "customize.skills.copiedPath": "Path copied",
   "customize.searchPlugins": "Search plugins",
   "customize.searchSkills": "Search skills",
   "customize.searchServers": "Search servers",
@@ -272,6 +274,8 @@ export const EN = {
 export const ZH_CN = {
   "customize.close": "关闭自定义",
   "customize.skills.closeDoc": "关闭",
+  "customize.skills.copyPath": "复制这个路径",
+  "customize.skills.copiedPath": "路径已复制",
   "customize.searchPlugins": "搜索插件",
   "customize.searchSkills": "搜索技能",
   "customize.searchServers": "搜索服务",

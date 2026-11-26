@@ -125,7 +125,13 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-doc-title { flex:1; min-width:0; font:600 13px var(--font-ui); color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 [data-pw-ui="customize"] .cu-doc-close { display:inline-flex; align-items:center; justify-content:center; width:var(--panel-control-size,20px); height:var(--panel-control-size,20px); border:0; border-radius:5px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
 [data-pw-ui="customize"] .cu-doc-close:hover { background:var(--color-selection); color:var(--color-text); }
-[data-pw-ui="customize"] .cu-doc-meta { padding:6px 16px; border-bottom:1px solid var(--color-border); font:10px var(--font-mono); color:var(--color-text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* The path is the only thing here that says which skill this is, so it is a
+   readable row rather than a caption: full width, click-to-copy, and the name never
+   truncates. Hover says it is copyable; the toast confirms it happened. */
+[data-pw-ui="customize"] .cu-doc-meta { display:flex; align-items:center; gap:0; width:100%; min-width:0; padding:7px 16px; border:0; border-bottom:1px solid var(--color-border); background:transparent; font:10.5px var(--font-mono); color:var(--color-text-muted); text-align:left; cursor:pointer; }
+[data-pw-ui="customize"] .cu-doc-meta:hover { background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="customize"] .cu-doc-dir { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-text-muted); }
+[data-pw-ui="customize"] .cu-doc-name { flex:none; color:var(--color-text); }
 [data-pw-ui="customize"] .cu-doc-body { flex:1; min-height:0; overflow:auto; padding:14px 18px 16px; font:11.5px/1.7 var(--font-ui); color:var(--color-text-muted); }
 [data-pw-ui="customize"] .cu-doc-body h3,
 [data-pw-ui="customize"] .cu-doc-body h4,
@@ -2799,6 +2805,19 @@ export function mount(root, api) {
     return true;
   };
 
+  /**
+   * Splits a skill path so the part that matters survives a narrow window.
+   *
+   * A skill's identity is its last segment; truncating from the right turns
+   * `…/skills/design-playful-app-icons` into `…/skills/design-playful-app-ic…`, which
+   * names nothing. The directory may ellipsize, the name may not.
+   */
+  const parentOf = (path) => {
+    const cut = path.lastIndexOf("/");
+    return cut > 0 ? `${path.slice(0, cut)}/` : "";
+  };
+  const baseName = (path) => path.slice(path.lastIndexOf("/") + 1) || path;
+
   const openSkillDocument = async (baseDir) => {
     const skill = skills.find((entry) => entry.baseDir === baseDir);
     closeSkillDialog();
@@ -2811,7 +2830,9 @@ export function mount(root, api) {
           <div class="cu-doc-title">${escapeHtml(skill?.name ?? "")}</div>
           <button class="cu-doc-close" type="button" data-doc-close aria-label="${escapeHtml(t("customize.skills.closeDoc"))}">${ICONS.close}</button>
         </div>
-        <div class="cu-doc-meta" title="${escapeHtml(baseDir)}">${escapeHtml(baseDir)}</div>
+        <button class="cu-doc-meta" type="button" data-doc-path title="${escapeHtml(t("customize.skills.copyPath"))}" aria-label="${escapeHtml(t("customize.skills.copyPath"))}">
+          <span class="cu-doc-dir">${escapeHtml(parentOf(baseDir))}</span><span class="cu-doc-name">${escapeHtml(baseName(baseDir))}</span>
+        </button>
         <div class="cu-doc-body"><div class="cu-skill-loading">${escapeHtml(t("customize.skills.loading"))}</div></div>
       </div>`;
     root.append(layer);
@@ -2819,6 +2840,10 @@ export function mount(root, api) {
 
     const bodyEl = layer.querySelector(".cu-doc-body");
     layer.querySelector("[data-doc-close]").addEventListener("click", closeSkillDialog);
+    layer.querySelector("[data-doc-path]")?.addEventListener("click", async () => {
+      await api.ui.clipboard.writeText(baseDir);
+      api.ui.toast(t("customize.skills.copiedPath"), "success");
+    });
     // Clicking the backdrop closes; clicks inside the sheet must not.
     layer.addEventListener("click", (event) => {
       if (event.target === layer) closeSkillDialog();
