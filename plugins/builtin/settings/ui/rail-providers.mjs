@@ -1,5 +1,5 @@
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
-import { Cpu } from "lucide";
+import { Cloud } from "lucide";
 /**
  * Providers entry on the rail footer.
  *
@@ -9,11 +9,11 @@ import { Cpu } from "lucide";
  */
 import { EN, ZH_CN } from "./locales.mjs";
 
-// A chip outline with a pin on each side: reads as "a thing you plug a model
-// into" without borrowing the electrical-plug metaphor, which at 18px looks like
-// a USB cable.
 const ICON =
-  iconSvg(Cpu, { size: 18 });
+  // Cloud, not Cpu: a provider is a service on the other end of the network, and a
+  // processor glyph reads as "this machine's hardware". Cloud is also the one
+  // candidate that does not collide with an icon already on the rail.
+  iconSvg(Cloud, { size: 18 });
 
 const STYLE = `
 [data-pw-ui="rail-providers"] { display:flex; justify-content:center; width:100%; }
