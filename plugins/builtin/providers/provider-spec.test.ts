@@ -44,7 +44,9 @@ describe("provider spec", () => {
     expect(formatTokenCount(128_000)).toBe("128k");
     expect(formatTokenCount(1_000_000)).toBe("1m");
     expect(formatTokenCount(1_500_000)).toBe("1.5m");
-    expect(formatTokenCount(8192)).toBe("8192");
+    // 8192 is 8 × 1024. It used to print as a raw integer because only decimal
+    // divisions were recognised, which is the same reason 262144 did.
+    expect(formatTokenCount(8192)).toBe("8k");
     expect(formatTokenCount(undefined)).toBe("");
   });
 
@@ -654,5 +656,33 @@ describe("the bundled models.dev catalogue", () => {
     expect(vision("qwen2.5-vl-72b")).toBe(true);
     expect(vision("llava-next")).toBe(true);
     expect(vision("totally-unknown-9000")).toBe(false);
+  });
+});
+
+describe("formatTokenCount", () => {
+  it("renders a power-of-two context window in k", () => {
+    // 262144 is 256 × 1024, and 202752 is 198 × 1024 — neither divides by 1000,
+    // which is why these chips used to print the raw integer next to "1m".
+    expect(formatTokenCount(262_144)).toBe("256k");
+    expect(formatTokenCount(202_752)).toBe("198k");
+    expect(formatTokenCount(196_608)).toBe("192k");
+    expect(formatTokenCount(131_072)).toBe("128k");
+    expect(formatTokenCount(32_768)).toBe("32k");
+  });
+
+  it("renders a round decimal limit in k or m", () => {
+    expect(formatTokenCount(1_000_000)).toBe("1m");
+    expect(formatTokenCount(128_000)).toBe("128k");
+    expect(formatTokenCount(200_000)).toBe("200k");
+    expect(formatTokenCount(1_000)).toBe("1k");
+  });
+
+  it("counts the deadline in binary only when decimal does not divide", () => {
+    expect(formatTokenCount(1_048_576)).toBe("1m");
+  });
+
+  it("leaves a number that is neither alone", () => {
+    expect(formatTokenCount(512)).toBe("512");
+    expect(formatTokenCount(0)).toBe("");
   });
 });

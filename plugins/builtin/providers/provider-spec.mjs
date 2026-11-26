@@ -58,13 +58,57 @@ export function parseTokenCount(value) {
   return asPositiveInt(Math.round(Number.parseFloat(match[1]) * scale));
 }
 
-/** Renders tokens the way people type them: 128k, 1m, or a raw count. */
+/**
+ * Renders a token count the way people quote them: 128k, 1m, 256k.
+ *
+ * Context windows are powers of two, not round decimals — 262144 and 202752 are
+ * 256×1024 and 198×1024. Dividing by 1000 therefore produced a remainder, the
+ * function fell through to the raw number, and the chip read "kimi-k2.5 262144"
+ * next to "qwen3.5-plus 1m". Both are 262144 and 1000000; only the second happened
+ * to be divisible by a thousand.
+ *
+ * So: scale by 1024 first, and accept the result when it lands close to a whole
+ * number. `128k` is a claim about a round number of *kibi*-tokens, which is what
+ * every provider actually ships.
+ */
 export function formatTokenCount(value) {
   const tokens = asPositiveInt(value);
   if (!tokens) return "";
-  if (tokens % 1_000_000 === 0) return `${tokens / 1_000_000}m`;
-  if (tokens >= 1_000_000 && tokens % 100_000 === 0) return `${(tokens / 1_000_000).toFixed(1)}m`;
-  if (tokens % 1000 === 0) return `${tokens / 1000}k`;
+
+  const round = (scaled) => {
+    const nearest = Math.round(scaled);
+    // 0.5% is inside the rounding noise of quoting a window in k or m; anything
+    // looser starts inventing numbers.
+    return Math.abs(scaled - nearest) / nearest < 0.005 ? nearest : undefined;
+  };
+
+  // Both conventions, because providers mix them: a context window is usually a
+  // power of two (262144 = 256 × 1024) while a max-output limit is often a round
+  // decimal (1000000 = 1 × 10⁶). Checking only one of them turned the other into a
+  // raw integer, which is how one chip read "1m" and the next read "202752".
+  const exact = (size) => {
+    const whole = round(tokens / size);
+    return whole !== undefined && whole >= 1 ? whole : undefined;
+  };
+  // Division test first: `128000 / 1000` is exactly 128, while `128000 / 1024` is
+  // 125 — the same number quoted two ways, and only one of them is what the
+  // provider meant. The tolerance check then picks up the powers of two that no
+  // integer division produces (262144 / 1000 is 262.144).
+  const pick = (number, size) => {
+    if (tokens % number === 0 && tokens / number >= 1) return tokens / number;
+    return exact(size);
+  };
+  // Million first, including fractions: 1.5m reads as a size, 1500k reads as a
+  // count. The k branch would otherwise swallow it, since 1500000 divides by 1000.
+  const millions = pick(1_000_000, 1024 * 1024);
+  if (millions !== undefined) return `${millions}m`;
+  if (tokens >= 1_000_000) {
+    const fractional = Math.round((tokens / 1_000_000) * 10) / 10;
+    if (fractional >= 1) return `${fractional}m`;
+  }
+
+  const thousands = pick(1000, 1024);
+  if (thousands !== undefined) return `${thousands}k`;
   return String(tokens);
 }
 
