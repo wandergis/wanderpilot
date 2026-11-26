@@ -219,6 +219,14 @@ export interface PiEngineOptions {
   includeNative?: boolean;
   disabledSkills?: string[];
   defaultModel?: { provider: string; id: string };
+  /**
+   * Thinking level to restore on boot.
+   *
+   * It was never persisted: the composer's picker called `agent:set-thinking`, which
+   * only reached the live session. Every restart, and every reinstall, silently reset
+   * the level to `off` — and the model went back to answering without reasoning.
+   */
+  defaultThinking?: string;
   /** Attach this engine straight to an existing session instead of a fresh one. */
   initialSessionId?: string;
   /**
@@ -395,6 +403,7 @@ export class PiEngine {
     this.checkpointDir = join(this.appDataDir, "checkpoints");
     this.profileDir = join(this.appDataDir, "agent");
     this.pluginHost = options.pluginHost;
+    this.restoredThinking = options.defaultThinking;
     this.includeNative = options.includeNative ?? true;
     this.defaultModel = options.defaultModel;
     this.replyLanguage = options.replyLanguage;

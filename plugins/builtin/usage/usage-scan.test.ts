@@ -18,10 +18,21 @@ afterEach(async () => {
 /** Builds a session file the way Pi writes one. */
 const line = (entry: Record<string, unknown>) => JSON.stringify(entry) + "\n";
 
-function sessionBody(over: { usage?: Record<string, unknown>; cwd?: string; model?: string } = {}) {
+function sessionBody(
+  over: { usage?: Record<string, unknown>; cwd?: string; model?: string; userText?: string } = {},
+) {
   return (
     line({ type: "session", id: "s1", timestamp: "2026-11-21T10:00:00.000Z", cwd: over.cwd ?? "/work/app" }) +
     line({ type: "model_change", provider: "magpie", modelId: over.model ?? "deepseek-flash" }) +
+    line({
+      type: "message",
+      id: "u1",
+      timestamp: "2026-11-21T10:00:02.000Z",
+      message: {
+        role: "user",
+        content: [{ type: "text", text: over.userText ?? "Refactor the auth middleware to use the new token" }],
+      },
+    }) +
     line({
       type: "message",
       id: "m1",
@@ -172,6 +183,64 @@ describe("scanSessions index", () => {
     await writeFile(join(dir, "a.jsonl"), sessionBody());
     const result = await scanSessions({ sessionDir: dir });
     expect(result.samples).toHaveLength(1);
+  });
+
+  it("keeps the first user message as the session name", async () => {
+    const file = join(dir, "a.jsonl");
+    await writeFile(file, sessionBody({ userText: "Why does the diff panel scroll jump" }));
+    const [sample] = await scanSessionFile(file);
+    expect(sample.userText).toBe("Why does the diff panel scroll jump");
+  });
+
+  it("joins multi-part user text and collapses whitespace", async () => {
+    const file = join(dir, "a.jsonl");
+    await writeFile(
+      file,
+      line({ type: "session", id: "s1", timestamp: "2026-11-21T10:00:00.000Z", cwd: "/work/app" }) +
+        line({
+          type: "message",
+          id: "u1",
+          timestamp: "2026-11-21T10:00:02.000Z",
+          message: {
+            role: "user",
+            content: [
+              { type: "text", text: "first part" },
+              { type: "image", data: "…" },
+              { type: "text", text: "  second\n part " },
+            ],
+          },
+        }) +
+        line({
+          type: "message",
+          id: "m1",
+          timestamp: "2026-11-21T10:00:05.000Z",
+          message: { role: "assistant", usage: { input: 10, output: 5, cost: { total: 0.001 } } },
+        }),
+    );
+    const [sample] = await scanSessionFile(file);
+    expect(sample.userText).toBe("first part second part");
+  });
+
+  it("leaves userText unset when the first turn is not text", async () => {
+    const file = join(dir, "a.jsonl");
+    await writeFile(
+      file,
+      line({ type: "session", id: "s1", timestamp: "2026-11-21T10:00:00.000Z", cwd: "/work/app" }) +
+        line({
+          type: "message",
+          id: "u1",
+          timestamp: "2026-11-21T10:00:02.000Z",
+          message: { role: "user", content: [{ type: "image", data: "…" }] },
+        }) +
+        line({
+          type: "message",
+          id: "m1",
+          timestamp: "2026-11-21T10:00:05.000Z",
+          message: { role: "assistant", usage: { input: 10, output: 5, cost: { total: 0.001 } } },
+        }),
+    );
+    const [sample] = await scanSessionFile(file);
+    expect(sample.userText).toBeUndefined();
   });
 
   it("aggregates across several session files", async () => {

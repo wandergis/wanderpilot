@@ -14,7 +14,14 @@ import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Bumped when the sample shape changes, so an old cache is discarded. */
-const INDEX_VERSION = 1;
+/**
+ * Bumped when the cached sample shape changes, because a stale index is silently
+ * used as-is.
+ *
+ * 2 added `userText`. Without the bump, an existing index kept the old samples and
+ * the top-sessions table stayed labelled with timestamps.
+ */
+const INDEX_VERSION = 2;
 
 /**
  * Parses one session file into samples.
@@ -22,12 +29,39 @@ const INDEX_VERSION = 1;
  * Streamed rather than read whole: a long session is tens of megabytes of JSONL
  * and only the `message` lines matter.
  */
+/**
+ * The visible text of a message, joined across parts and collapsed to one line.
+ *
+ * Content is an array of typed parts; a user turn can carry images or nothing at
+ * all, and only the text parts name the conversation.
+ */
+function textOf(message) {
+  const content = message.content;
+  if (typeof content === "string") return content.replace(/\s+/g, " ").trim() || undefined;
+  if (!Array.isArray(content)) return undefined;
+  const parts = [];
+  for (const part of content) {
+    if (part && part.type === "text" && typeof part.text === "string") parts.push(part.text);
+  }
+  const joined = parts.join(" ").replace(/\s+/g, " ").trim();
+  return joined || undefined;
+}
+
 export async function scanSessionFile(file) {
   const samples = [];
   let sessionCwd;
   let provider;
   let model;
   let thinking;
+  /**
+   * The first thing the user said, which is the name the session list shows.
+   *
+   * The usage page used to label these rows with the file's timestamp, because the
+   * scan only kept assistant messages and a session file records no title. The
+   * timestamp is a legitimate identifier and a useless name: it tells you when a
+   * conversation happened, not what it was about.
+   */
+  let firstUserText;
 
   let buffer = "";
   const handle = (line) => {
@@ -61,7 +95,12 @@ export async function scanSessionFile(file) {
     if (entry.type !== "message") return;
 
     const message = entry.message;
-    if (!message || message.role !== "assistant" || !message.usage) return;
+    if (!message || typeof message !== "object") return;
+    if (message.role === "user" && firstUserText === undefined) {
+      const text = textOf(message);
+      if (text) firstUserText = text;
+    }
+    if (message.role !== "assistant" || !message.usage) return;
     if (typeof message.provider === "string") provider = message.provider;
     if (typeof message.model === "string") model = message.model;
 
@@ -77,6 +116,7 @@ export async function scanSessionFile(file) {
       session: file,
       requestId: message.responseId,
       thinking: message.thinkingLevel ?? thinking,
+      userText: firstUserText,
       durationMs: typeof message.durationMs === "number" ? message.durationMs : undefined,
     });
     if (sample) samples.push(sample);

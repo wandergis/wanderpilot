@@ -180,6 +180,15 @@ interface AppSettings {
   /** Explorer tree: show dot-entries and honour .gitignore. */
   fileTree?: { showHidden?: boolean; respectGitignore?: boolean };
   model?: { provider: string; id: string };
+  /**
+   * Thinking level the composer last picked.
+   *
+   * Stored per installation, not per session: it describes how this person wants
+   * the models to answer, which does not change when they open a different
+   * conversation. Without it the level fell back to `off` on every launch and after
+   * every reinstall.
+   */
+  thinking?: string;
   terminal?: { fontFamily?: string; fontSize?: number };
   disabledSkills?: string[];
   notifications?: { enabled?: boolean; onlyWhenUnfocused?: boolean };
@@ -921,6 +930,7 @@ export class WorkbenchCore {
       initialSessionId,
       lazyRestore,
       disabledSkills: this.settings.disabledSkills,
+      defaultThinking: this.settings.thinking,
       // The model the user last picked is the only honest default: passing
       // `undefined` makes the engine fall back to the first catalog entry, which
       // is whatever provider sorts first, not what this machine uses.
@@ -2360,6 +2370,12 @@ export class WorkbenchCore {
 
   async agentSetThinking(level: string) {
     const info = await this.engine.setThinkingLevel(level);
+    // Remembered across launches. The level used to live only in the live session,
+    // so a restart — or a reinstall — quietly put the model back on `off`.
+    if (this.settings.thinking !== level) {
+      this.settings.thinking = level;
+      await this.writeSettings();
+    }
     // Commands and IPC can change the level outside the composer's own
     // controls; broadcast so every surface repaints from one snapshot.
     this.send({ type: "ui-event", name: "workbench:agent-context", payload: info });

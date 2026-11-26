@@ -250,6 +250,9 @@ export function toSample(usage, meta) {
     ...(meta.session ? { session: meta.session } : {}),
     ...(meta.requestId ? { requestId: meta.requestId } : {}),
     ...(meta.thinking ? { thinking: meta.thinking } : {}),
+    // Carried on every sample so the label survives the scan cache: the cache stores
+    // samples, not file text, and the top-sessions table needs a name.
+    ...(meta.userText ? { userText: meta.userText } : {}),
     input,
     output,
     cacheRead,

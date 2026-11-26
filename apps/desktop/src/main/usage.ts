@@ -175,13 +175,20 @@ export class UsageService {
       costFromProvider:
         inRange.length > 0 && inRange.every((sample: any) => sample.priced && sample.fromProvider),
     };
-    // The file name is `<isoTimestamp>_<uuid>.jsonl`; the ISO half is at least
-    // readable as a date, and dropping the uuid keeps the row from wrapping.
+    // The name of a conversation is its first user message — the same thing the
+    // session list shows. Falling back to the file's timestamp labelled every row
+    // with a date, which says when the conversation happened and nothing about what
+    // it was about.
+    const firstText = new Map<string, string | undefined>();
+    for (const sample of samples) {
+      const key = sample.session;
+      if (key && sample.userText && !firstText.has(key)) firstText.set(key, sample.userText);
+    }
     for (const row of stats.topSessions) {
       const name = (String(row.key).split(/[\\/]/).pop() ?? String(row.key)).replace(/\.jsonl$/, "");
       const at = parseSessionStamp(name.split("_")[0]);
       stats.sessionLabels[row.key] = sessionTitle(
-        undefined,
+        firstText.get(row.key),
         at === undefined ? name : formatSessionStamp(at),
       );
     }

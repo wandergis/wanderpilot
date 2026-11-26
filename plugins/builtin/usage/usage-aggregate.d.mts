@@ -14,6 +14,8 @@ export interface UsageSample {
   session?: string;
   requestId?: string;
   thinking?: string;
+  /** First user message in the session, used as its display name. */
+  userText?: string;
   input: number;
   output: number;
   cacheRead: number;
@@ -107,6 +109,7 @@ export function toSample(
     session?: string;
     requestId?: string;
     thinking?: string;
+    userText?: string;
     durationMs?: number;
   },
 ): UsageSample | undefined;
