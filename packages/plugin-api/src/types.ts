@@ -1632,6 +1632,17 @@ export interface PluginMainContext {
     get: () => Promise<unknown>;
     set: (value: unknown) => Promise<void>;
   };
+  /**
+   * Absolute locations of things a plugin sometimes has to name.
+   *
+   * The provider importer reads a drop folder another agent wrote into, and the
+   * onboarding guide tells that agent where to put it — both need a real path, and
+   * neither can reconstruct one from `~` reliably.
+   */
+  paths: {
+    /** App data directory: `plugin-state.json`, `settings.json`, and `import/`. */
+    dataDir: string;
+  };
   log: PluginLogger;
   output: {
     createChannel: (name: string) => PluginOutputChannel;

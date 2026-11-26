@@ -19,7 +19,9 @@
     "cmd.providers.refreshModels": "Refresh model list",
     "cmd.providers.refreshModels.desc": "Internal: re-reads each provider's model list from its endpoint",
     "cmd.providers.import": "Import providers",
-    "cmd.providers.import.desc": "Internal: copies providers from another local tool"
+    "cmd.providers.import.desc": "Internal: copies providers from another local tool",
+    "cmd.providers.reload": "Reload providers",
+    "cmd.providers.reload.desc": "Internal: re-read the store after an import"
   },
   "zh-CN": {
     "name": "模型提供商",
@@ -41,6 +43,8 @@
     "cmd.providers.refreshModels": "刷新模型列表",
     "cmd.providers.refreshModels.desc": "内部命令：向每个提供商重新索取模型列表并写回",
     "cmd.providers.import": "导入提供商",
-    "cmd.providers.import.desc": "内部命令：从其他本机工具复制提供商"
+    "cmd.providers.import.desc": "内部命令：从其他本机工具复制提供商",
+    "cmd.providers.reload": "重新读取提供商",
+    "cmd.providers.reload.desc": "内部命令：导入后重新读取存储"
   }
 }

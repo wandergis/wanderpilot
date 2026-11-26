@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { cp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { basename, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   PLUGIN_HOOK_NAMES,
@@ -1229,6 +1229,10 @@ export class PluginHost extends EventEmitter {
       store: {
         get: async () => this.getData(id),
         set: async (next) => this.setData(id, next),
+      },
+      paths: {
+        // `statePath` is `<dataDir>/plugin-state.json`; the directory is its home.
+        dataDir: dirname(this.statePath),
       },
       log: this.createLogger(id),
       output: {

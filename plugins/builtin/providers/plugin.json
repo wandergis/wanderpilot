@@ -59,6 +59,12 @@
         "title": "%cmd.providers.import%",
         "description": "%cmd.providers.import.desc%",
         "palette": false
+      },
+      {
+        "id": "providers.reload",
+        "title": "%cmd.providers.reload%",
+        "description": "%cmd.providers.reload.desc%",
+        "palette": false
       }
     ]
   }

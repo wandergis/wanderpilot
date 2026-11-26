@@ -1,5 +1,9 @@
 import { existsSync, readFileSync, watch, writeFileSync } from "node:fs";
 import { nextOverlayState } from "./overlay-toggle";
+import { archiveImports, readImport } from "./import-drop";
+// The plugin owns this store, but the validator it uses is a plain module —
+// reusing it here is what keeps the import path and the settings page agreeing.
+import { normalizeProvider } from "../../../../plugins/builtin/providers/provider-spec.mjs";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
@@ -283,6 +287,9 @@ const TEXT_EXTENSIONS = new Set([
 const IGNORED_DIRS = new Set(["node_modules", ".git", "out", "dist", "release", ".deploy"]);
 /** Idle background engines keep their Pi session warm this long before disposal. */
 const BACKGROUND_ENGINE_TTL = 30 * 60_000;
+
+/** The store key the providers plugin owns. */
+const PROVIDERS_PLUGIN = "builtin.providers";
 const MEMORY_CAPTURE_DELAY = Number(process.env.WANDERPILOT_MEMORY_DELAY_MS ?? 15_000);
 
 export class WorkbenchCore {
@@ -838,6 +845,12 @@ export class WorkbenchCore {
 
     await this.host.initialize();
 
+    // Another agent may have dropped provider config for us (the onboarding guide
+    // hands the person a prompt that writes it). Do it here rather than inside the
+    // providers plugin: `activate()` runs before the host store it would have to
+    // touch is settled, and a failure there is silent — the file never moves.
+    await this.applyProviderImport();
+
     let booted: PiEngine | undefined;
     try {
       // Capture before initialize: the fresh session Pi creates emits a state
@@ -1067,6 +1080,62 @@ export class WorkbenchCore {
   }
 
   /** Recent workspaces with per-folder conversation counts for the sidebar list. */
+  /**
+   * Consume anything another agent dropped in `<dataDir>/import/`.
+   *
+   * Never overwrites: an id that already exists is skipped and reported. The write
+   * goes through `host.setData`, which is the same store the providers plugin owns,
+   * and the plugin is asked to re-read it afterwards — so the settings page and this
+   * path can never disagree about what is installed.
+   */
+  private async applyProviderImport(): Promise<void> {
+    try {
+      const store = (this.host.getData(PROVIDERS_PLUGIN) ?? {}) as {
+        version?: number;
+        providers?: unknown[];
+      };
+      const current = Array.isArray(store.providers) ? store.providers : [];
+      const existing = current
+        .map((entry) => (entry as { id?: unknown })?.id)
+        .filter((id): id is string => typeof id === "string");
+
+      const { outcome, providers } = await readImport({
+        dataDir: this.options.appDataDir,
+        existing,
+        // Same gate the settings page runs, so a file that passes here is a file
+        // the page would have accepted.
+        normalize: (raw) => normalizeProvider(raw),
+      });
+
+      if (outcome.changed) {
+        await this.host.setData(PROVIDERS_PLUGIN, {
+          ...store,
+          version: store.version ?? 1,
+          providers: [...current, ...providers],
+        });
+        // The plugin activated against the old store; ask it to re-read so the new
+        // providers register before the first engine boots.
+        await this.host
+          .invokeCommand("providers.reload", "")
+          .catch(() => undefined);
+        await Promise.all(this.runtime.list().map((engine) => engine.syncPluginContributions()));
+        this.send({ type: "plugins", plugins: this.host.list() });
+      }
+
+      for (const error of outcome.errors) {
+        this.diagnostics.record({ level: "warn", source: "main", message: `provider import: ${error}` });
+      }
+      await archiveImports(this.options.appDataDir, outcome.files);
+    } catch (error) {
+      this.diagnostics.record({
+        level: "error",
+        source: "main",
+        message: "provider import failed",
+        detail: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   async listProjects(): Promise<ProjectRow[]> {
     const recent = this.workspaceState().recent;
     const stats = new Map<string, { sessions: number; latest?: string }>();

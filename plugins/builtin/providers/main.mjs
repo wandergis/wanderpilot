@@ -17,6 +17,7 @@ export async function activate(ctx) {
   const persistProviders = async (providers) => {
     await ctx.store.set({ version: 1, providers });
     await sync();
+
     ctx.agent.refreshProviders();
   };
 
@@ -50,6 +51,11 @@ export async function activate(ctx) {
   // The settings page manages providers inline; these commands keep validation,
   // persistence and live registration inside the plugin that owns the store.
   ctx.commands.handle("providers.list", async () => ({ data: await readProviders() }));
+
+  // Re-read the store and re-register. The main process writes imported providers
+  // after this plugin has already activated, so without this the new entries sit in
+  // the store unused until the next launch.
+  ctx.commands.handle("providers.reload", async () => ({ data: { count: await sync() } }));
 
   ctx.commands.handle("providers.save", async ({ args }) => {
     let payload;
