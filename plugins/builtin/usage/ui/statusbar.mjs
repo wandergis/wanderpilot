@@ -42,6 +42,11 @@ const STYLE = `
 /* One step brighter than the words around it — enough to separate the number
    from "today", not enough to look like a different kind of control. */
 [data-pw-ui="usage-statusbar"] .usb-value { font-weight:400; color:var(--color-text); opacity:.82; }
+/* The hidden attribute loses to the display rule above, and an empty inline
+   span still takes the parent's gap — so the zero state would leave a double
+   gap where the number used to be. (No backticks here: this block lives inside
+   a template literal and one would end the string.) */
+[data-pw-ui="usage-statusbar"] .usb-value[hidden] { display:none; }
 /* Only a hair heavier than the label: a bold, near-black number in a row of
    9.5px muted text reads as a different kind of control rather than a readout. */
 [data-pw-ui="usage-statusbar"] .usb-label { color:var(--color-text-dim); }
@@ -77,7 +82,7 @@ export async function mount(root, api) {
 
   root.dataset.pwUi = "usage-statusbar";
   root.innerHTML = `<style>${STYLE}</style>
-    <button class="usb-btn" type="button" data-role="chip" hidden>
+    <button class="usb-btn" type="button" data-role="chip">
       <span class="usb-icon">${GAUGE}</span>
       <span class="usb-label">${t("usage.chip")}</span>
       <span class="usb-value" data-role="value"></span>
@@ -99,11 +104,13 @@ export async function mount(root, api) {
       const stats = await api.services.agent.usage();
       if (disposed) return;
       const today = stats?.windows?.today?.tokens ?? 0;
-      // Hidden until there is something to show: a permanent "0 tok" is noise
-      // on a fresh install, and this row is already dense.
-      const worthShowing = today > 0;
-      chip.hidden = !worthShowing;
-      if (worthShowing) value.textContent = formatChipTokens(today);
+      // Zero tokens suppresses the *number*, not the chip. Hiding the whole chip
+      // on a fresh install also hid the only entry point to the usage overlay,
+      // so the panel became unreachable exactly when someone would want to look
+      // at it. The chip stays; a zero just reads as blank rather than "0".
+      value.textContent = today > 0 ? formatChipTokens(today) : "";
+      value.hidden = today <= 0;
+      chip.dataset.empty = today > 0 ? "" : "true";
     } catch {
       // A failed read leaves the last number in place rather than blanking it.
     }

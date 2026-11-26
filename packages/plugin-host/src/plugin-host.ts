@@ -581,8 +581,19 @@ export class PluginHost extends EventEmitter {
       if (result && typeof result === "object") {
         if (result.toast) this.services.notify(result.toast, "success");
         if (result.overlay) {
-          this.services.showOverlay(result.overlay, result.section);
-          this.emit("overlay", { id: result.overlay, section: result.section });
+          // No showOverlay() call here: the emitter decides whether this opens or
+          // dismisses, and calling both meant every repeat request opened and then
+          // immediately closed — the button looked dead.
+          //
+          // `repeatable` tells the workbench this request may dismiss the overlay
+          // it targets. Results that also carry a toast are actions ("run this
+          // automation"), not navigation: closing their panel would delete the
+          // user's context mid-task, so they always open.
+          this.emit("overlay", {
+            id: result.overlay,
+            section: result.section,
+            repeatable: !result.toast,
+          });
         }
         if (result.closeOverlay) {
           this.services.closeOverlay();
@@ -1228,7 +1239,7 @@ export class PluginHost extends EventEmitter {
             append: (text) => this.appendLog(id, "info", String(text).replace(/\n$/, ""), undefined, channel),
             appendLine: (text) => this.appendLog(id, "info", String(text), undefined, channel),
             clear: () => this.clearLogs(id, channel),
-            show: () => this.services.showOverlay("plugins"),
+            show: () => this.emit("overlay", { id: "plugins", repeatable: false }),
             dispose: () => {},
           };
         },
@@ -1335,9 +1346,12 @@ export class PluginHost extends EventEmitter {
         },
       },
       ui: {
+        // The emitter owns the open/close decision; calling showOverlay here too
+        // made every repeat request open and then immediately close.
         showOverlay: (overlayId, section) => {
-          this.services.showOverlay(overlayId, section);
-          this.emit("overlay", { id: overlayId, section });
+          // Programmatic navigation always opens: a plugin moving the user between
+          // panels must not accidentally close the one it names.
+          this.emit("overlay", { id: overlayId, section, repeatable: false });
         },
         closeOverlay: () => {
           this.services.closeOverlay();
@@ -1538,8 +1552,7 @@ export class PluginHost extends EventEmitter {
         if (action === "showOverlay") {
           const overlayId = String(args[0] ?? "");
           const section = args[1] as string | undefined;
-          this.services.showOverlay(overlayId, section);
-          this.emit("overlay", { id: overlayId, section });
+          this.emit("overlay", { id: overlayId, section, repeatable: false });
           return undefined;
         }
         if (action === "closeOverlay") {

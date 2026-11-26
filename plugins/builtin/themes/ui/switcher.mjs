@@ -223,9 +223,15 @@ export function mount(root, api) {
 
   button.addEventListener("click", (event) => {
     event.stopPropagation();
-    open = !open;
-    if (open) renderMenu();
-    else close();
+    // `close()` refuses when `open` is already false, so flipping the flag before
+    // calling it made the second click a no-op: the state said closed, the menu
+    // stayed. Branch on the current value and let close() do the clearing.
+    if (open) {
+      close();
+      return;
+    }
+    open = true;
+    renderMenu();
   });
   const onDocumentClick = () => close();
   const onKeyDown = (event) => {
