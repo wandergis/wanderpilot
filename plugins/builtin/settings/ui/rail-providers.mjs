@@ -1,5 +1,5 @@
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
-import { Cloud } from "lucide";
+import { Router } from "lucide";
 /**
  * Providers entry on the rail footer.
  *
@@ -10,10 +10,10 @@ import { Cloud } from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const ICON =
-  // Cloud, not Cpu: a provider is a service on the other end of the network, and a
-  // processor glyph reads as "this machine's hardware". Cloud is also the one
-  // candidate that does not collide with an icon already on the rail.
-  iconSvg(Cloud, { size: 18 });
+  // Router: a provider is not "a machine" and not "the cloud", it is the thing that
+  // sends each request to whichever upstream serves it — the gateway is literally a
+  // router. Cloud was the previous pick and it only said "somewhere else".
+  iconSvg(Router, { size: 18 });
 
 const STYLE = `
 [data-pw-ui="rail-providers"] { display:flex; justify-content:center; width:100%; }
