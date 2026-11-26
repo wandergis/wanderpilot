@@ -48,10 +48,43 @@
   --panel-subtab-pad: 3px 7px;
   --panel-subtab-tracking: 0.07em;
   --panel-control-size: 20px;
+  /* The glyph inside a --panel-control-size button. Buttons are 20px, so the
+     icon sits at 15px with 2.5px of air on each side; anything smaller reads as
+     a speck, anything larger touches the border. Panels that hardcode their own
+     width on the SVG drift away from this the moment one of them is retuned. */
+  --panel-icon-size: 15px;
   --panel-row-h: 22px;
   --panel-code-size: 12.5px;
   --panel-code-line: 1.55;
 
+  /* One left edge for the whole session column.
+     Every block in the sidebar starts its content here — the compose icon, the
+     search glyph, the chevron, the folder, the project name and the session
+     title. They used to land at 65/70/71/85/94/105 by accident, one padding at
+     a time, which reads as "not aligned" without anyone being able to say which
+     element is wrong. Anything that adds an inset in this column should offset
+     from this number rather than inventing its own. */
+  --sidebar-inset: 10px;
+  /* Four steps, not seven.
+     The sidebar grew 9/10/10.5/11/11.5/12/12.5 one property at a time, and no
+     two neighbours 0.5px apart can read as a hierarchy — they read as a mistake.
+     Every text element in this column picks one of these:
+       heading  the one thing the column is about (compose row)
+       group    a section label ("项目", "隐藏已归档") and folder names
+       body     a row's primary text (session title)
+       meta     counts, ages, ids — anything the row is *about* rather than says */
+  --sidebar-text-heading: 13px;
+  --sidebar-text-group: 12.5px;
+  /* Sessions are the most repeated thing in the column, so they sit a step below
+     the folders that group them — and they carry 500 rather than 400. Weight is
+     doing the separating here, not size: 12 against 12.5 is not a hierarchy on
+     its own, but 12/500 against 12.5/600 is. */
+  --sidebar-text-body: 12px;
+  --sidebar-text-meta: 10px;
+  --sidebar-weight-heading: 600;
+  --sidebar-weight-group: 600;
+  --sidebar-weight-body: 500;
+  --sidebar-weight-meta: 400;
   --sidebar-w: 268px;
   --inspector-w: 330px;
   --titlebar-h: 46px;
@@ -728,6 +761,10 @@ body.resizing-inspector .workspace {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  /* The turn timeline is `position: absolute` and lives here. Without a
+     positioned ancestor it anchors to the viewport — it drifted 320px to the
+     right and sat on top of the inspector, blocking the panel toggle. */
+  position: relative;
 }
 
 .chat-header {
@@ -800,6 +837,10 @@ body.resizing-inspector .workspace {
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
+  /* The header's 22px gutter is shared with the panel divider; a little more
+     space here keeps the toggle clearly inside the conversation column instead
+     of reading as the first control of the panel next to it. */
+  margin-right: 4px;
 }
 
 .floating-toggle {
@@ -808,11 +849,14 @@ body.resizing-inspector .workspace {
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--color-panel) 84%, transparent);
-  color: var(--color-text-muted);
-  backdrop-filter: blur(8px);
+  /* No border, no fill: a bordered 30px square sitting at the same height as the
+     inspector's tab strip read as one of that panel's tool buttons rather than
+     as part of the conversation header. It still needs a hover target, so the
+     box exists — it just stops advertising itself. */
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text-dim);
   transition: color .14s ease, border-color .14s ease, background .14s ease;
 }
 
@@ -2528,6 +2572,20 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   color: var(--color-text-dim);
   font: 11px var(--font-mono);
   overflow-wrap: anywhere;
+}
+
+/* The element's own text, quoted and de-emphasised: it is the evidence for which
+   element was picked, not the instruction. Truncated to one line — the full value
+   is in the title, and a long paragraph would swamp the comment beside it. */
+.annotation-element {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 38%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-dim);
+  font-style: italic;
 }
 
 .annotation-comment {
@@ -5501,11 +5559,44 @@ kbd {
   font: 10.5px var(--font-ui);
 }
 
+/* Not a "nothing here" caption — a state the user has to resolve before anything
+   can run. It replaces the results column, so it fills it: why the list is empty,
+   and the one button that fixes it. */
 .model-empty {
-  padding: 16px 10px;
-  color: var(--color-text-dim);
-  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 34px 24px 30px;
   text-align: center;
+}
+
+.model-empty-title {
+  color: var(--color-text);
+  font: 600 12.5px var(--font-ui);
+}
+
+.model-empty-hint {
+  max-width: 260px;
+  color: var(--color-text-muted);
+  font: 11.5px/1.55 var(--font-ui);
+}
+
+.model-empty-action {
+  margin-top: 3px;
+  padding: 5px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-panel-raised);
+  color: var(--color-text);
+  font: 600 11.5px var(--font-ui);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.model-empty-action:hover {
+  border-color: var(--color-accent);
+  background: var(--color-selection);
 }
 
 .send-hint {

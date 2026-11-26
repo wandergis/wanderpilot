@@ -1,5 +1,5 @@
 import { isProjectOpen, projectKey, switchProject, toggleProject } from "./expansion.mjs";
-import { isActiveProject, projectRows } from "./tree.mjs";
+import { archivedDrawerRows, isActiveProject, projectOfSession, projectRows } from "./tree.mjs";
 
 const ICONS = {
   plus: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4v12M4 10h12"/></svg>',
@@ -24,23 +24,42 @@ const ICONS = {
 
 const STYLE = `
 [data-pw-ui="sessions"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:10px; }
-[data-pw-ui="sessions"] .s-search { position:relative; }
-[data-pw-ui="sessions"] .s-search svg { position:absolute; left:9px; top:50%; transform:translateY(-50%); color:var(--color-text-dim); }
-[data-pw-ui="sessions"] .s-search input { width:100%; box-sizing:border-box; padding:8px 10px 8px 30px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); color:var(--color-text); font:12px/1.4 var(--font-ui); outline:none; }
+/* Inset the whole field, glyph included, instead of padding the wrapper: the
+   glyph is absolutely positioned against this box, so moving only the input
+   shrank the gap between the magnifier and the frame from 9px to 6px. */
+[data-pw-ui="sessions"] .s-search { position:relative; margin-right:4px; }
+/* left = the field's own inset (4px) + the column inset, so the glyph still
+   lines up with the compose icon even though the box moved in. */
+/* The field is inset by 4px, and an absolutely positioned child resolves
+   against the padding box — so subtract that 4px to keep the glyph on the same
+   line as the compose icon above it. */
+/* The wrapper sits 4px in from the column, so 6 here lands the glyph on the
+   same line as the compose icon (4 + 6 = the column inset). */
+[data-pw-ui="sessions"] .s-search svg { position:absolute; left:var(--sidebar-inset, 10px); top:50%; transform:translateY(-50%); color:var(--color-text-dim); }
+[data-pw-ui="sessions"] .s-search input { width:100%; box-sizing:border-box; padding:5px 9px 5px 28px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); color:var(--color-text); font:400 var(--sidebar-text-body)/1.3 var(--font-ui); outline:none; }
 [data-pw-ui="sessions"] .s-search input:focus { border-color:var(--color-border-strong); box-shadow:0 0 0 2px var(--color-accent-soft); }
 [data-pw-ui="sessions"] .s-list { display:flex; flex-direction:column; gap:3px; overflow:auto; min-height:0; padding-right:2px; }
-[data-pw-ui="sessions"] .s-item { position:relative; padding:8px 9px 7px 10px; border-radius:8px; border:1px solid transparent; cursor:pointer; transition:background .14s ease, border-color .14s ease; }
+[data-pw-ui="sessions"] .s-item { position:relative; padding:4px 8px 4px 9px; border-radius:7px; border:1px solid transparent; cursor:pointer; transition:background .14s ease, border-color .14s ease; }
 [data-pw-ui="sessions"] .s-item.active { background:color-mix(in srgb, var(--color-text) 7%, var(--color-sidebar)); }
 [data-pw-ui="sessions"] .s-item:hover { background:var(--color-selection); }
-[data-pw-ui="sessions"] .s-name { font-size:12.5px; font-weight:600; color:var(--color-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Two levels, not one: the folder is the heading (12.5/600) and the conversation
+   is its content (12.5/400). Matching weights made every session look like a
+   heading and every group divider look like a caption. */
+[data-pw-ui="sessions"] .s-name { font:var(--sidebar-weight-body) var(--sidebar-text-body) var(--font-ui); color:var(--color-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 [data-pw-ui="sessions"] .s-item.needs-room:hover, [data-pw-ui="sessions"] .s-item.needs-room:focus-within { padding-right:92px; }
 [data-pw-ui="sessions"] .s-item:hover .s-name[data-marquee="true"] { text-overflow:clip; animation:s-marquee var(--s-marquee-duration, 4s) linear infinite alternate; }
 @keyframes s-marquee { from { text-indent:0; } to { text-indent:var(--s-marquee-shift, 0); } }
 @media (prefers-reduced-motion: reduce) { [data-pw-ui="sessions"] .s-item:hover .s-name[data-marquee="true"] { animation:none; } }
 [data-pw-ui="sessions"] .s-pin { display:inline-grid; place-items:center; width:12px; margin-right:5px; color:var(--color-accent); vertical-align:-2px; }
-[data-pw-ui="sessions"] .s-archive-toggle { display:flex; align-items:center; gap:6px; margin:10px 2px 2px; padding:6px; border:0; background:transparent; color:var(--color-text-dim); font:11px var(--font-ui); cursor:pointer; border-radius:6px; }
+/* A section label, not a row: smaller than a conversation, but medium weight so
+   it reads as a control rather than a disabled caption. */
+/* A group heading, peer to the projects label — not a caption under it. It was
+   smaller than the session titles it introduces, so the drawer read as disabled
+   furniture. Same size and weight as a folder name; the icon and the toggle
+   behaviour are what say it is a control. */
+[data-pw-ui="sessions"] .s-archive-toggle { display:flex; align-items:center; gap:6px; align-self:flex-start; margin:8px 2px 2px calc(var(--sidebar-inset, 10px) - 6px); padding:4px 6px; border:0; background:transparent; color:var(--color-text); font:var(--sidebar-weight-group) var(--sidebar-text-group) var(--font-ui); cursor:pointer; border-radius:6px; }
 [data-pw-ui="sessions"] .s-archive-toggle:hover { color:var(--color-text); background:var(--color-selection); }
-[data-pw-ui="sessions"] .s-meta { display:flex; gap:6px; align-items:center; min-width:0; margin-top:4px; white-space:nowrap; font:10.5px/1 var(--font-mono); color:var(--color-text-dim); transition:opacity .12s ease; }
+[data-pw-ui="sessions"] .s-meta { display:flex; gap:6px; align-items:center; min-width:0; margin-top:1px; white-space:nowrap; font:var(--sidebar-weight-meta) var(--sidebar-text-meta)/1.15 var(--font-mono); color:var(--color-text-dim); transition:opacity .12s ease; }
 [data-pw-ui="sessions"] .s-meta .s-count, [data-pw-ui="sessions"] .s-meta .s-dot { flex:none; }
 [data-pw-ui="sessions"] .s-meta .s-time { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 [data-pw-ui="sessions"] .s-item:hover .s-meta, [data-pw-ui="sessions"] .s-item:focus-within .s-meta { opacity:.55; }
@@ -54,41 +73,62 @@ const STYLE = `
 [data-pw-ui="sessions"] .s-icon-btn { position:relative; display:grid; place-items:center; width:24px; height:24px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-muted); cursor:pointer; }
 [data-pw-ui="sessions"] .s-icon-btn svg { width:15px; height:15px; }
 [data-pw-ui="sessions"] .s-icon-btn:hover { color:var(--color-text); }
-[data-pw-ui="sessions"] .s-empty { padding:22px 8px; text-align:center; color:var(--color-text-dim); font-size:12px; line-height:1.6; }
-[data-pw-ui="sessions"] .s-rename { width:100%; box-sizing:border-box; border:1px solid var(--color-accent); border-radius:4px; padding:3px 5px; background:var(--color-code-bg); color:var(--color-text); font:600 12px var(--font-ui); outline:none; }
+[data-pw-ui="sessions"] .s-empty { padding:22px 8px; text-align:center; color:var(--color-text-dim); font-size:var(--sidebar-text-body); line-height:1.6; }
+[data-pw-ui="sessions"] .s-rename { width:100%; box-sizing:border-box; border:1px solid var(--color-accent); border-radius:4px; padding:3px 5px; background:var(--color-code-bg); color:var(--color-text); font:var(--sidebar-weight-group) var(--sidebar-text-group) var(--font-ui); outline:none; }
 [data-pw-ui="sessions"] .s-item.editing .s-name, [data-pw-ui="sessions"] .s-item.editing .s-meta { display:none; }
 [data-pw-ui="sessions"] .s-menu { position:fixed; z-index:80; min-width:160px; padding:3px; border:1px solid var(--color-border-strong); border-radius:7px; background:var(--color-panel); box-shadow:0 16px 44px var(--color-shadow); }
-[data-pw-ui="sessions"] .s-menu-item { display:flex; align-items:center; gap:7px; width:100%; padding:4px 7px; border:0; border-radius:4px; background:transparent; color:var(--color-text); font:12px/1.35 var(--font-ui); text-align:left; cursor:pointer; }
+[data-pw-ui="sessions"] .s-menu-item { display:flex; align-items:center; gap:7px; width:100%; padding:4px 7px; border:0; border-radius:4px; background:transparent; color:var(--color-text); font:400 var(--sidebar-text-body)/1.35 var(--font-ui); text-align:left; cursor:pointer; }
 [data-pw-ui="sessions"] .s-menu-item svg { flex:none; color:var(--color-text-dim); }
 [data-pw-ui="sessions"] .s-menu-item:hover { background:var(--color-selection); }
 [data-pw-ui="sessions"] .s-menu-item.danger { color:var(--color-danger); }
 [data-pw-ui="sessions"] .s-menu-item.danger svg { color:var(--color-danger); }
 [data-pw-ui="sessions"] .s-menu-sep { height:1px; margin:3px 5px; background:var(--color-border); }
 [data-pw-ui="sessions"] .s-projects { display:flex; flex-direction:column; gap:2px; }
-[data-pw-ui="sessions"] .s-project { display:flex; align-items:center; gap:2px; border-radius:7px; }
+/* The chevron is the tree's leftmost mark, so it sets this column's start line.
+   Without the inset the row was flush with the panel edge and the folder glyph
+   landed 14px right of the compose icon above it. */
+[data-pw-ui="sessions"] .s-project { display:flex; align-items:center; gap:2px; padding-left:8.5px; border-radius:7px; }
 [data-pw-ui="sessions"] .s-project:hover { background:var(--color-selection); }
-[data-pw-ui="sessions"] .s-project-toggle { flex:none; display:grid; place-items:center; width:20px; height:26px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
-[data-pw-ui="sessions"] .s-project-toggle:hover { background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="sessions"] .s-project-toggle { flex:none; display:grid; place-items:center; width:14px; height:26px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+/* No background of its own: the whole row already tints on hover, so a second
+   layer on the chevron painted the same colour twice and the chevron looked like
+   a separate control floating inside the highlight. Only the icon brightens. */
+[data-pw-ui="sessions"] .s-project-toggle:hover { color:var(--color-text); }
 [data-pw-ui="sessions"] .s-project-chevron { display:grid; place-items:center; transition:transform .13s ease; }
 [data-pw-ui="sessions"] .s-project.active .s-project-chevron { color:var(--color-accent); }
 [data-pw-ui="sessions"] .s-project[data-open="true"] .s-project-chevron { transform:rotate(90deg); }
-[data-pw-ui="sessions"] .s-project-select { flex:1; min-width:0; display:flex; align-items:center; gap:7px; padding:4px 6px 4px 1px; border:0; background:transparent; color:var(--color-text); cursor:pointer; text-align:left; font:inherit; }
-[data-pw-ui="sessions"] .s-project-new { flex:none; display:grid; place-items:center; width:22px; height:22px; margin-right:4px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); opacity:.55; cursor:pointer; transition:opacity .12s ease, background .12s ease, color .12s ease; }
+[data-pw-ui="sessions"] .s-project-select { flex:1; min-width:0; display:flex; align-items:center; gap:7px; padding:4px 6px 4px 0; border:0; background:transparent; color:var(--color-text); cursor:pointer; text-align:left; font:inherit; }
+[data-pw-ui="sessions"] .s-project-new { flex:none; display:grid; place-items:center; width:22px; height:22px; margin-right:4px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); opacity:.55; cursor:pointer; transition:opacity .12s ease, color .12s ease; }
 [data-pw-ui="sessions"] .s-project:hover .s-project-new, [data-pw-ui="sessions"] .s-project:focus-within .s-project-new { opacity:1; }
-[data-pw-ui="sessions"] .s-project-new:hover { background:var(--color-selection); color:var(--color-text); }
-[data-pw-ui="sessions"] .s-project-more { flex:none; display:grid; place-items:center; width:22px; height:22px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); opacity:0; cursor:pointer; transition:opacity .12s ease, background .12s ease, color .12s ease; }
+/* Same rule as the "more" button: the row is already tinted, so only the glyph
+   changes on hover. */
+[data-pw-ui="sessions"] .s-project-new:hover { color:var(--color-text); }
+[data-pw-ui="sessions"] .s-project-more { flex:none; display:grid; place-items:center; width:22px; height:22px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); opacity:0; cursor:pointer; transition:opacity .12s ease, color .12s ease; }
 [data-pw-ui="sessions"] .s-project:hover .s-project-more, [data-pw-ui="sessions"] .s-project:focus-within .s-project-more { opacity:.85; }
-[data-pw-ui="sessions"] .s-project-more:hover { opacity:1; background:var(--color-selection); color:var(--color-text); }
+/* No background of its own — the row already tints on hover, and a second layer
+   of the same colour made the button look like a control floating inside the
+   highlight. Only the glyph brightens. */
+[data-pw-ui="sessions"] .s-project-more:hover { opacity:1; color:var(--color-text); }
 [data-pw-ui="sessions"] .s-project-folder { flex:none; display:grid; place-items:center; color:var(--color-text-dim); }
 [data-pw-ui="sessions"] .s-project.active .s-project-folder { color:var(--color-accent); }
-[data-pw-ui="sessions"] .s-project .w-project-name { flex:1; min-width:0; font:600 12.5px var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-[data-pw-ui="sessions"] .s-project-alias { flex:1; min-width:0; height:23px; margin-right:6px; padding:2px 6px; font:600 12.5px var(--font-ui); }
+[data-pw-ui="sessions"] .s-project .w-project-name { flex:1; min-width:0; font:var(--sidebar-weight-group) var(--sidebar-text-group) var(--font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-pw-ui="sessions"] .s-project-alias { flex:1; min-width:0; height:23px; margin-right:6px; padding:2px 6px; font:var(--sidebar-weight-group) var(--sidebar-text-group) var(--font-ui); }
 [data-pw-ui="sessions"] .s-project-warn { flex:none; display:grid; place-items:center; width:18px; height:18px; color:var(--color-warning); cursor:help; }
-[data-pw-ui="sessions"] .s-project-attention { flex:none; display:inline-flex; align-items:center; justify-content:center; min-width:15px; height:15px; padding:0 4px; border-radius:999px; font:600 9px var(--font-mono); }
+[data-pw-ui="sessions"] .s-project-attention { flex:none; display:inline-flex; align-items:center; justify-content:center; min-width:15px; height:15px; padding:0 4px; border-radius:999px; font:600 var(--sidebar-text-meta) var(--font-mono); }
 [data-pw-ui="sessions"] .s-project-attention.done { background:color-mix(in srgb, var(--color-success) 15%, transparent); color:var(--color-success); }
 [data-pw-ui="sessions"] .s-project-attention.error { background:color-mix(in srgb, var(--color-danger) 15%, transparent); color:var(--color-danger); }
 [data-pw-ui="sessions"] .s-project-body { display:flex; flex-direction:column; gap:2px; margin:1px 0 5px 13px; padding-left:9px; border-left:1px solid var(--color-border); }
-[data-pw-ui="sessions"] .s-project-empty { padding:9px 8px 11px; color:var(--color-text-dim); font:11px/1.5 var(--font-ui); text-align:left; }
+/* The drawer spans projects, so it hangs off the panel edge rather than any one
+   folder's rail — and its rows keep the same indent as a project's sessions so
+   the eye reads them as conversations, not as another level. */
+[data-pw-ui="sessions"] .s-archive-drawer { display:flex; flex-direction:column; gap:2px; margin:1px 0 0 13px; padding-left:9px; border-left:1px solid var(--color-border); }
+/* Pinned to the foot of the column: the session list above it scrolls, this does
+   not. It grows only while the drawer is open, and caps itself so a large archive
+   can never push the toggle off the bottom. */
+[data-pw-ui="sessions"] .s-footer { flex:none; display:flex; flex-direction:column; min-height:0; margin-top:auto; }
+[data-pw-ui="sessions"] .s-footer[data-open="true"] .s-archive-drawer { overflow-y:auto; max-height:40vh; }
+[data-pw-ui="sessions"] .s-owner { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--color-text-dim); opacity:.8; }
+[data-pw-ui="sessions"] .s-project-empty { padding:9px 8px 11px; color:var(--color-text-dim); font:var(--sidebar-weight-meta) var(--sidebar-text-meta)/1.5 var(--font-ui); text-align:left; }
 `;
 
 export function mount(root, api) {
@@ -98,9 +138,11 @@ export function mount(root, api) {
     <style>${STYLE}</style>
     <label class="s-search">${ICONS.search}<input data-role="search" placeholder="${t("sessions.search")}" spellcheck="false" /></label>
     <div class="s-list" data-role="list"></div>
+    <div class="s-footer" data-role="archive"></div>
   `;
 
   const list = root.querySelector('[data-role="list"]');
+  const archiveHost = root.querySelector('[data-role="archive"]');
   const search = root.querySelector('[data-role="search"]');
   const offLocale = api.i18n.onChange(() => {
     search.placeholder = t("sessions.search");
@@ -144,11 +186,22 @@ export function mount(root, api) {
     if (remoteLoads.get(key) === seq) remoteSessions.set(key, rows);
   };
 
-  const paintArchived = (container, archived) => {
+  /**
+   * The archive drawer, once for the whole list.
+   *
+   * It used to render inside each project body, so archiving three sessions in
+   * three projects grew three separate "Hide archived (n)" rows — each one a
+   * different count, all sharing one open/closed flag, so opening the first
+   * also opened the others. Archiving is a cross-project concept; the drawer
+   * belongs at the foot of the column, not under every folder.
+   */
+  const paintArchivedDrawer = (container, archived) => {
+    container.dataset.open = String(archived.length > 0 && (showArchived || Boolean(filter)));
     if (archived.length === 0) return;
     const toggle = document.createElement("button");
     toggle.className = "s-archive-toggle";
     toggle.dataset.action = "toggle-archived";
+    toggle.setAttribute("aria-expanded", String(showArchived));
     toggle.innerHTML = `${ICONS.archive}<span>${t(
       showArchived ? "sessions.hideArchived" : "sessions.showArchived",
       { count: archived.length },
@@ -158,26 +211,52 @@ export function mount(root, api) {
       render();
     });
     container.appendChild(toggle);
-    if (showArchived || filter) {
-      for (const session of archived) container.appendChild(renderSession(session));
+    if (!showArchived && !filter) return;
+    const drawer = document.createElement("div");
+    drawer.className = "s-archive-drawer";
+    for (const session of archived) {
+      // Say where each row came from: the drawer spans every project, so a bare
+      // title under the last folder reads as a session of that folder.
+      const owner = projectOfSession({
+        id: session.id,
+        cwd: activePath,
+        sessions,
+        sessionsPath,
+        remote: remoteSessions,
+      });
+      drawer.appendChild(renderSession(session, undefined, owner ? projectName(owner) : undefined));
     }
+    container.appendChild(drawer);
   };
 
   const paintActiveList = (container, rows) => {
     const available = rows.filter((session) => !session.archived);
-    const archived = rows.filter((session) => session.archived);
     for (const session of available.filter((session) => session.pinned)) {
       container.appendChild(renderSession(session));
     }
     for (const session of available.filter((session) => !session.pinned)) {
       container.appendChild(renderSession(session));
     }
-    paintArchived(container, archived.filter(matches));
   };
 
   let sessionMenu = null;
+  /**
+   * What the open menu is about — a session id, or `project:<path>`.
+   *
+   * Element identity does not work as the toggle key: the row is re-rendered
+   * between clicks, so `anchor === previousAnchor` is always false and every
+   * re-click looked like a fresh open.
+   */
+  let sessionMenuKey = null;
   const onMenuOutside = (event) => {
-    if (sessionMenu && !sessionMenu.contains(event.target)) closeSessionMenu();
+    if (!sessionMenu) return;
+    if (sessionMenu.contains(event.target)) return;
+    // mousedown runs before click. Closing here when the press lands on the
+    // trigger means the click that follows always sees "no menu open" and
+    // re-creates it, so the button can never dismiss its own menu. The trigger
+    // is marked with data-menu-trigger for exactly this check.
+    if (event.target instanceof Element && event.target.closest("[data-menu-trigger]")) return;
+    closeSessionMenu();
   };
   const onMenuKey = (event) => {
     if (event.key !== "Escape") return;
@@ -189,6 +268,7 @@ export function mount(root, api) {
     if (!sessionMenu) return;
     sessionMenu.remove();
     sessionMenu = null;
+    sessionMenuKey = null;
     document.removeEventListener("mousedown", onMenuOutside, true);
     document.removeEventListener("keydown", onMenuKey, true);
     window.removeEventListener("scroll", closeSessionMenu, true);
@@ -229,7 +309,12 @@ export function mount(root, api) {
     refresh();
   };
   const openSessionMenu = (session, anchor) => {
+    // Toggle on the session id, not the element: the row is re-rendered between
+    // clicks, so an identity check is always false and never closes.
+    const key = `session:${session.id}`;
+    const reopening = sessionMenuKey === key;
     closeSessionMenu();
+    if (reopening) return;
     const menu = document.createElement("div");
     menu.className = "s-menu";
     menu.setAttribute("role", "menu");
@@ -247,6 +332,7 @@ export function mount(root, api) {
     menu.style.top = "-9999px";
     root.appendChild(menu);
     sessionMenu = menu;
+    sessionMenuKey = key;
     const rect = anchor.getBoundingClientRect();
     const left = Math.max(
       8,
@@ -293,7 +379,11 @@ export function mount(root, api) {
    * list, so disk and transcripts stay put and it is safe to re-add later.
    */
   const openProjectMenu = (project, anchor) => {
+    // Same toggle contract, keyed on the project rather than the button.
+    const key = `project:${project.path}`;
+    const reopening = sessionMenuKey === key;
     closeSessionMenu();
+    if (reopening) return;
     const menu = document.createElement("div");
     menu.className = "s-menu";
     menu.setAttribute("role", "menu");
@@ -319,6 +409,7 @@ export function mount(root, api) {
     menu.style.top = "-9999px";
     root.appendChild(menu);
     sessionMenu = menu;
+    sessionMenuKey = key;
     const rect = anchor.getBoundingClientRect();
     const left = Math.max(
       8,
@@ -407,14 +498,12 @@ export function mount(root, api) {
         open ? "sessions.hideConversations" : "sessions.showConversations",
       )}"><span class="s-project-chevron">${ICONS.chevron}</span></button>
       ${selectMarkup}
-      <button class="s-project-more" type="button" data-action="more" title="${escapeHtml(
-        t("sessions.projectMenu", { name: project.name }),
-      )}" aria-label="${escapeHtml(
+      <button class="s-project-more" type="button" data-menu-trigger data-action="more" aria-label="${escapeHtml(
         t("sessions.projectMenu", { name: project.name }),
       )}" aria-haspopup="menu">${ICONS.more}</button>
-      <button class="s-project-new" type="button" data-action="new" title="${escapeHtml(
+      <button class="s-project-new" type="button" data-action="new" aria-label="${escapeHtml(
         t("sessions.newIn", { name: project.name }),
-      )}" aria-label="${escapeHtml(t("sessions.newIn", { name: project.name }))}">${ICONS.plus}</button>
+      )}">${ICONS.plus}</button>
     `;
     container.appendChild(header);
     header.querySelector('[data-action="toggle"]').addEventListener("click", async () => {
@@ -514,7 +603,11 @@ export function mount(root, api) {
     const scrollTop = list.scrollTop;
     try {
       list.innerHTML = "";
+      archiveHost.innerHTML = "";
       const matched = sessions.filter(matches);
+      // Every archived session in every project, so the drawer at the foot of
+      // the column counts once instead of once per folder.
+      const archived = archivedDrawerRows(sessions, matches);
       if (projects.length === 0) {
         if (matched.length === 0) {
           list.innerHTML = `<div class="s-empty">${
@@ -525,6 +618,7 @@ export function mount(root, api) {
           return;
         }
         paintActiveList(list, matched);
+        paintArchivedDrawer(archiveHost, archived);
         return;
       }
       // Order is the user's project order, not recency: switching into a group
@@ -533,12 +627,21 @@ export function mount(root, api) {
       container.className = "s-projects";
       list.appendChild(container);
       for (const project of projects) paintProject(container, project);
+      paintArchivedDrawer(archiveHost, archived);
     } finally {
       if (list.scrollTop !== scrollTop) list.scrollTop = scrollTop;
     }
   };
 
-  const renderSession = (session, projectPath) => {
+  /**
+   * One conversation row.
+   *
+   * `projectPath` marks a row that lives under *another* project's folder (click
+   * it and the workspace switches). `ownerLabel` is the different job the archive
+   * drawer needs: the row is yours, but it came from somewhere, and the drawer
+   * lists several projects at once.
+   */
+  const renderSession = (session, projectPath, ownerLabel) => {
     const foreign = Boolean(projectPath);
     const item = document.createElement("div");
     item.className = `s-item${foreign ? " foreign" : ""}${session.active ? " active" : ""}${
@@ -568,14 +671,18 @@ export function mount(root, api) {
       }<span class="s-count">${t(
         `sessions.msg.${session.messageCount === 1 ? "one" : "other"}`,
         { count: session.messageCount },
-      )}</span><span class="s-dot">·</span><span class="s-time">${relative(session.modified)}</span></div>
+      )}</span><span class="s-dot">·</span><span class="s-time">${relative(session.modified)}</span>${
+        ownerLabel
+          ? `<span class="s-dot">·</span><span class="s-owner">${escapeHtml(ownerLabel)}</span>`
+          : ""
+      }</div>
       ${
         foreign
           ? ""
           : `<div class="s-actions">
         <button class="s-icon-btn" data-action="pin" title="${t(session.pinned ? "sessions.unpin" : "sessions.pin")}" aria-label="${t(session.pinned ? "sessions.unpin" : "sessions.pin")}">${ICONS.pin}</button>
         <button class="s-icon-btn" data-action="archive" title="${t(session.archived ? "sessions.restore" : "sessions.archive")}" aria-label="${t(session.archived ? "sessions.restore" : "sessions.archive")}">${ICONS.archive}</button>
-        <button class="s-icon-btn" data-action="more" title="${t("sessions.more")}" aria-label="${t("sessions.more")}" aria-haspopup="menu">${ICONS.more}</button>
+        <button class="s-icon-btn" data-menu-trigger data-action="more" title="${t("sessions.more")}" aria-label="${t("sessions.more")}" aria-haspopup="menu">${ICONS.more}</button>
       </div>`
       }
     `;

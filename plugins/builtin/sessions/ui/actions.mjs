@@ -9,12 +9,15 @@ const ICONS = {
 
 const STYLE = `
 [data-pw-ui="sessions-actions"] { display:flex; align-items:center; gap:2px; }
-[data-pw-ui="sessions-actions"] .a-new { flex:1; min-width:0; display:flex; align-items:center; gap:8px; height:32px; padding:0 9px; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--color-text); font:600 12.5px var(--font-ui); cursor:pointer; text-align:left; transition:background .12s ease, border-color .12s ease; }
+[data-pw-ui="sessions-actions"] .a-new { flex:1; min-width:0; display:flex; align-items:center; gap:8px; height:32px; padding:0 var(--sidebar-inset, 9px); border:1px solid transparent; border-radius:7px; background:transparent; color:var(--color-text); font:var(--sidebar-weight-heading) var(--sidebar-text-heading) var(--font-ui); cursor:pointer; text-align:left; transition:background .12s ease, border-color .12s ease; }
 [data-pw-ui="sessions-actions"] .a-new:hover { background:var(--color-selection); }
 [data-pw-ui="sessions-actions"] .a-new-icon { display:grid; place-items:center; flex:none; color:var(--color-text-dim); }
 [data-pw-ui="sessions-actions"] .a-new:hover .a-new-icon { color:var(--color-accent); }
 [data-pw-ui="sessions-actions"] .a-label { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-[data-pw-ui="sessions-actions"] .a-key { font:10px var(--font-mono); color:var(--color-text-dim); }
+/* Same chip as search / quick-open / session-switcher use for a key hint. Bare
+   text next to a 12.5px label read as part of the label; a bordered chip says
+   "this is a key" at a glance. */
+[data-pw-ui="sessions-actions"] .a-key { flex:none; font:10px var(--font-mono); color:var(--color-text-dim); border:1px solid var(--color-border); border-radius:4px; padding:1px 4px; }
 [data-pw-ui="sessions-actions"] .a-history { flex:none; display:grid; place-items:center; width:26px; height:26px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="sessions-actions"] .a-history:hover { background:var(--color-selection); color:var(--color-text); }
 `;
