@@ -15,7 +15,12 @@ const ICONS = {
 
 const STYLE = `
 [data-pw-ui="models-context"] { position:relative; display:inline-flex; align-items:center; }
-[data-pw-ui="models-context"] .cx-pill { display:inline-flex; flex:none; align-items:center; gap:5px; height:24px; padding:0 8px 0 6px; border:1px solid var(--color-border); border-radius:999px; background:transparent; color:var(--color-text-muted); font:11px var(--font-mono); white-space:nowrap; cursor:pointer; }
+/* 22px tall and 7px on both sides, to match the model button beside it.
+ *
+ * It was 24 with 6 left and 8 right: a hair taller than its neighbours, and the
+ * asymmetric padding pulled the ring off-centre inside the capsule — visible
+ * because the ring is the first thing in a pill whose border traces it. */
+[data-pw-ui="models-context"] .cx-pill { display:inline-flex; flex:none; align-items:center; gap:5px; height:22px; padding:0 7px; border:1px solid var(--color-border); border-radius:999px; background:transparent; color:var(--color-text-muted); font:11px var(--font-mono); white-space:nowrap; cursor:pointer; }
 [data-pw-ui="models-context"] .cx-pill:hover { color:var(--color-text); border-color:var(--color-border-strong); background:var(--color-selection); }
 [data-pw-ui="models-context"] .cx-pill svg { color:var(--color-accent); }
 [data-pw-ui="models-context"] .cx-used { color:var(--color-text-muted); }
