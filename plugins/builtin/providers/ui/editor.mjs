@@ -124,7 +124,9 @@ export const EDITOR_CSS = `
 .pe-suggest-list { display:flex; flex-wrap:wrap; gap:4px; max-height:84px; overflow:auto; }
 .pe-suggest-chip { display:inline-flex; align-items:center; gap:4px; max-width:100%; padding:2px 6px; border:1px solid var(--color-border); border-radius:5px; background:transparent; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
 .pe-suggest-chip:hover { border-color:var(--color-accent); color:var(--color-text); }
-.pe-suggest-chip svg { color:var(--color-text-dim); }
+/* A glyph that is shown at all means the model has that capability; draw it in
+   the supported colour, the same one the editor's toggle uses when it is on. */
+.pe-suggest-chip svg { color:var(--color-accent); }
 .pe-advanced summary { cursor:pointer; font:600 10.5px var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--color-text-dim); }
 .pe-advanced-body { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding-top:8px; }
 .pe-sublabel { font:600 10.5px var(--font-ui); color:var(--color-text-muted); }

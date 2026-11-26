@@ -139,10 +139,22 @@ export async function activate(ctx) {
     if (apply && byId.size > 0) {
       const next = current.map((provider) => {
         if (!byId.has(provider.id)) return provider;
+        // `probeProvider` reports bare ids. Writing those straight into the record
+        // replaced every model object with a string, so the capability fields
+        // (`input`, `reasoning`, window) vanished — the model picker then drew no
+        // capability icons, because a string has no `.input`.
+        //
+        // Rebuild through the normalizer, and hand it what we already know about
+        // each id: a model the endpoint still lists keeps its saved metadata, and
+        // only genuinely new ids get inferred.
+        const known = new Map((provider.models ?? []).map((model) => [model.id, model]));
+        const merged = byId.get(provider.id).map((id) => known.get(id) ?? id);
+        const rebuilt = normalizeProvider({ ...provider, models: merged }).provider;
+        if (!rebuilt) return provider;
         // A live list replaces the fallback: the preset marker has done its job
-        // and must go, or the next probe would overwrite what this just pulled.
-        const { modelsFromPreset: _drop, ...rest } = provider;
-        return { ...rest, models: byId.get(provider.id) };
+        // and must go.
+        const { modelsFromPreset: _drop, ...rest } = rebuilt;
+        return rest;
       });
       await persistProviders(next);
     }

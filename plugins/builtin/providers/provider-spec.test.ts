@@ -450,3 +450,59 @@ describe("model drift", () => {
     expect(drift[1].removed).toEqual([]);
   });
 });
+
+describe("applying a probed list", () => {
+  /**
+   * Mirrors what the plugin does when it writes a probed list back: rebuild
+   * through the normalizer, preferring what the record already knew about each id.
+   */
+  const applyProbe = (provider: Record<string, unknown>, live: string[]) => {
+    const known = new Map(
+      ((provider.models as { id: string }[]) ?? []).map((model) => [model.id, model]),
+    );
+    const merged = live.map((id) => known.get(id) ?? id);
+    return normalizeProvider({ ...provider, models: merged }).provider;
+  };
+
+  const base = {
+    id: "cap",
+    name: "Cap",
+    api: "openai-completions",
+    baseUrl: "https://example.test/v1",
+    models: [
+      { id: "keep", name: "Keep", input: ["text", "image"], reasoning: true, contextWindow: 200_000 },
+      { id: "gone", name: "Gone", input: ["text"], reasoning: false },
+    ],
+  };
+
+  it("keeps the capability fields of a model the endpoint still lists", () => {
+    // Writing bare ids straight into the record is what lost them: a string has
+    // no `.input`, so the editor drew no capability marks and every model looked
+    // like it supported nothing.
+    const next = applyProbe(base, ["keep"]);
+    const keep = next?.models.find((model) => model.id === "keep");
+    expect(keep?.input).toEqual(["text", "image"]);
+    expect(keep?.reasoning).toBe(true);
+    expect(keep?.contextWindow).toBe(200_000);
+  });
+
+  it("drops a model the endpoint no longer lists", () => {
+    const next = applyProbe(base, ["keep"]);
+    expect(next?.models.map((model) => model.id)).toEqual(["keep"]);
+  });
+
+  it("infers what it can for an id it has never seen", () => {
+    const next = applyProbe(base, ["keep", "qwen2.5-vl-7b"]);
+    const added = next?.models.find((model) => model.id === "qwen2.5-vl-7b");
+    expect(added?.input).toContain("image");
+  });
+
+  it("never leaves a bare string in the model list", () => {
+    // The shape itself is the bug being guarded: every entry must be a record.
+    const next = applyProbe(base, ["keep", "brand-new"]);
+    for (const model of next?.models ?? []) {
+      expect(typeof model).toBe("object");
+      expect(typeof model.id).toBe("string");
+    }
+  });
+});
