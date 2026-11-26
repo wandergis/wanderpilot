@@ -1,5 +1,6 @@
 import { PAGE_CSS, pageHeader } from "../../shared/page.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
+import { MIGRATION_SOURCES, buildMigrationPrompt } from "./prompt.mjs";
 
 const STYLE = `
 [data-pw-ui="onboarding"] .ob-card { max-width: 560px; margin: 0 auto; }
@@ -20,6 +21,16 @@ const STYLE = `
 [data-pw-ui="onboarding"] .ob-ghost { height:28px; padding:0 11px; border:1px solid var(--color-border-strong); border-radius:6px; background:transparent; color:var(--color-text-muted); font:600 11px var(--font-ui); cursor:pointer; }
 [data-pw-ui="onboarding"] .ob-ghost:hover { border-color:var(--color-accent); color:var(--color-text); }
 [data-pw-ui="onboarding"] .ob-foot { margin-left:auto; max-width:230px; font:10.5px/1.45 var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="onboarding"] .ob-agent[hidden] { display:none; }
+[data-pw-ui="onboarding"] .ob-agent { margin-top:14px; padding:12px 13px; border:1px solid var(--color-border-strong); border-radius:8px; background:var(--color-panel-raised); }
+[data-pw-ui="onboarding"] .ob-agent-title { font:600 12px var(--font-ui); color:var(--color-text); }
+[data-pw-ui="onboarding"] .ob-agent-lead { margin-top:3px; font:11px/1.5 var(--font-ui); color:var(--color-text-muted); }
+[data-pw-ui="onboarding"] .ob-agent-lede { margin-top:9px; font:10.5px/1.4 var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="onboarding"] .ob-sources { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
+[data-pw-ui="onboarding"] .ob-source[aria-pressed="true"] { border-color:var(--color-accent); background:color-mix(in srgb, var(--color-accent) 10%, transparent); color:var(--color-text); }
+[data-pw-ui="onboarding"] .ob-agent-actions { display:flex; align-items:center; gap:7px; margin-top:10px; }
+[data-pw-ui="onboarding"] .ob-agent-note { margin-top:8px; font:10.5px/1.5 var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="onboarding"] .ob-agent-note[data-tone="ok"] { color:var(--color-success); }
 `;
 
 const ICON =
@@ -27,6 +38,7 @@ const ICON =
 
 export function mount(root, api) {
   const t = api.i18n.scope({ en: EN, "zh-CN": ZH_CN });
+  const locale = api.i18n.locale ?? "en";
   const auto = root.closest(".overlay-panel")?.dataset.overlaySection === "auto";
   root.dataset.pwUi = "onboarding";
   root.innerHTML = `
@@ -45,8 +57,27 @@ export function mount(root, api) {
       </div>
       <div class="ob-actions">
         <button class="ob-primary" type="button" data-action="add">${t("onboarding.add")}${ICON}</button>
+        <button class="ob-ghost" type="button" data-action="agent">${t("onboarding.copyPrompt")}</button>
         <button class="ob-ghost" type="button" data-action="later">${t("onboarding.later")}</button>
         <span class="ob-foot">${t("onboarding.footnote")}</span>
+      </div>
+      <div class="ob-agent" data-role="agent" hidden>
+        <div class="ob-agent-title">${t("onboarding.agentTitle")}</div>
+        <div class="ob-agent-lead">${t("onboarding.agentLead")}</div>
+        <div class="ob-agent-lede">${t("onboarding.agentPick")}</div>
+        <div class="ob-sources" data-role="sources">
+          ${MIGRATION_SOURCES.map(
+            (source) =>
+              `<button class="ob-ghost ob-source" type="button" data-source="${source.id}" aria-pressed="false">${
+                locale === "zh-CN" ? source.zh : source.en
+              }</button>`,
+          ).join("")}
+        </div>
+        <div class="ob-agent-actions">
+          <button class="ob-primary" type="button" data-action="copy">${t("onboarding.agentCopy")}</button>
+          <button class="ob-ghost" type="button" data-action="agent-back">${t("onboarding.agentCancel")}</button>
+        </div>
+        <div class="ob-agent-note">${t("onboarding.agentThen")}</div>
       </div>
     </section>
   `;
@@ -64,6 +95,53 @@ export function mount(root, api) {
     api.ui.showOverlay("settings", "models:new");
   });
   root.querySelector('[data-action="later"]').addEventListener("click", dismiss);
+
+  // The agent route: show the picker, then copy a prompt tailored to the source
+  // the person names. Copying before they pick would produce a prompt that asks
+  // the receiving agent to guess.
+  const agentPanel = root.querySelector('[data-role="agent"]');
+  const copyButton = root.querySelector('[data-action="copy"]');
+  const note = root.querySelector(".ob-agent-note");
+  let picked = "";
+  const setPicked = (id) => {
+    picked = id;
+    for (const button of root.querySelectorAll("[data-source]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.source === id));
+    }
+    copyButton.textContent = picked ? t("onboarding.agentCopy") : t("onboarding.agentPick");
+    copyButton.disabled = !picked;
+  };
+  setPicked("");
+
+  root.querySelector('[data-action="agent"]').addEventListener("click", () => {
+    agentPanel.hidden = false;
+    root.querySelector('[data-action="agent"]').hidden = true;
+  });
+  root.querySelector('[data-action="agent-back"]').addEventListener("click", () => {
+    agentPanel.hidden = true;
+    root.querySelector('[data-action="agent"]').hidden = false;
+  });
+  for (const button of root.querySelectorAll("[data-source]")) {
+    button.addEventListener("click", () => setPicked(button.dataset.source));
+  }
+  copyButton.addEventListener("click", async () => {
+    if (!picked) return;
+    const text = buildMigrationPrompt(picked, {
+      lang: locale === "zh-CN" ? "zh-CN" : "en",
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      api.ui.toast(t("onboarding.agentCopied"), "error");
+      return;
+    }
+    note.textContent = t("onboarding.agentCopied");
+    note.dataset.tone = "ok";
+    setTimeout(() => {
+      note.textContent = t("onboarding.agentThen");
+      delete note.dataset.tone;
+    }, 2600);
+  });
   root.querySelector('[data-action="close"]')?.addEventListener("click", dismiss);
 
   if (!auto) return;

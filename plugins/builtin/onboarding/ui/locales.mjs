@@ -12,6 +12,15 @@ export const EN = {
   "onboarding.later": "Later",
   "onboarding.footnote":
     "You can reopen this guide from the command palette or manage providers under Settings.",
+  "onboarding.copyPrompt": "Copy a prompt for my agent",
+  "onboarding.agentTitle": "Let your agent do the setup",
+  "onboarding.agentLead":
+    "Paste a prompt into the agent you already use. It reads your existing model config, asks which one to keep, and writes it here.",
+  "onboarding.agentPick": "Where is that config?",
+  "onboarding.agentCopy": "Copy prompt",
+  "onboarding.agentCopied": "Copied — paste it into your agent",
+  "onboarding.agentThen": "Then reopen WanderPilot. If the file is valid, the providers appear under Settings → Providers.",
+  "onboarding.agentCancel": "Back",
 };
 
 export const ZH_CN = {
@@ -27,4 +36,13 @@ export const ZH_CN = {
   "onboarding.add": "添加提供商",
   "onboarding.later": "稍后设置",
   "onboarding.footnote": "之后可以从命令面板重新打开这个引导，或到设置里管理提供商。",
+  "onboarding.copyPrompt": "复制提示词让 Agent 配置",
+  "onboarding.agentTitle": "让你的 Agent 来配",
+  "onboarding.agentLead":
+    "把一段提示词粘贴到你正在用的 Agent 里。它会读你现有的模型配置，问你要留哪一套，然后写到这里。",
+  "onboarding.agentPick": "那套配置在哪？",
+  "onboarding.agentCopy": "复制提示词",
+  "onboarding.agentCopied": "已复制，粘贴给你的 Agent",
+  "onboarding.agentThen": "然后重新打开 WanderPilot。文件没问题的话，提供商会出现在设置 → 模型来源里。",
+  "onboarding.agentCancel": "返回",
 };
