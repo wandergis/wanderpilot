@@ -100,5 +100,18 @@ export function runtimePrompt(facts: RuntimePromptFacts): string {
     "`unzip` are present.",
   );
 
+  // A pointer, not the manual. Everything about plugin authoring — manifest rules,
+  // the mount contract, install/reload/uninstall and what needs a restart — lives
+  // in one skill that stays current. Listing those verbs here would go stale the
+  // first time one is added, and this block is in every request of every turn.
+  lines.push(
+    "",
+    "This app has a plugin system: commands, panels, agent tools, providers, themes",
+    "and skills can all come from a plugin, and they are installed, reloaded and",
+    "removed at runtime. When a request involves building, changing or debugging one,",
+    "read the `plugin-development` skill before starting — it is the reference for the",
+    "current API surface rather than a fixed list here.",
+  );
+
   return lines.join("\n");
 }

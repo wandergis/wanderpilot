@@ -62,3 +62,28 @@ describe("probeRuntimeFacts", () => {
     }
   });
 });
+/**
+ * The plugin paragraph is a pointer, and has to stay one.
+ *
+ * Enumerating the plugin verbs here would go stale the first time one is added,
+ * and this text is in every request of every turn. What the agent needs is to know
+ * the system exists and where the current surface is documented.
+ */
+describe("plugin pointer", () => {
+  const text = runtimePrompt({ bundled: ["node"] });
+
+  it("names the skill to read", () => {
+    expect(text).toContain("plugin-development");
+  });
+
+  it("says plugins can be managed at runtime", () => {
+    expect(text).toMatch(/installed, reloaded and/);
+  });
+
+  it("does not enumerate the API surface", () => {
+    // A list here would be a second source of truth for the plugin API.
+    for (const detail of ["registerTool", "plugin.json", "mount(root", "manifest"]) {
+      expect(text).not.toContain(detail);
+    }
+  });
+});
