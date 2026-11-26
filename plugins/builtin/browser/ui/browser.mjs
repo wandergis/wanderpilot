@@ -381,6 +381,18 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
     "div",
     "position:fixed;display:none;border-style:solid;border-color:#3b82f6;background:rgba(59,130,246,.12);border-radius:2px;pointer-events:none;",
   );
+  // The box has two meanings, so it gets two looks. Blue = the element under the
+  // pointer. Amber = the element the open comment belongs to. Frozen follows the
+  // pointer only outside the card; the two can therefore be visible at once, and
+  // one outline that meant either thing would be unreadable.
+  const BOX = {
+    follow: { border: "#3b82f6", fill: "rgba(59,130,246,.12)" },
+    pinned: { border: "#f59e0b", fill: "rgba(245,158,11,.16)" },
+  };
+  const boxLook = (look) => {
+    box.style.borderColor = BOX[look].border;
+    box.style.background = BOX[look].fill;
+  };
   box.dataset.wanderBox = "1";
   const label = make(
     "div",
@@ -422,6 +434,8 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
   let active = false;
   let hover = null;
   let editing = null;
+  /** True while the pointer sits inside the comment card. */
+  let overCard = false;
   /**
    * Set when the card's send button is used, cleared once the host has acted.
    *
@@ -518,23 +532,29 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
 
   const placeHover = () => {
     frame = 0;
-    if (!active || !hover || !hover.isConnected) {
+    const pinned = cardHolds();
+    // Pinned means the outline belongs to the element being described. Following
+    // means it belongs to whatever the pointer is over. The card itself is never
+    // a target — outlining it would suggest the comment is about the comment box.
+    const target = pinned ? editing?.el : hover;
+    if (!active || !target || !target.isConnected || (!pinned && overCard)) {
       box.style.display = "none";
       label.style.display = "none";
       return;
     }
-    const rect = hover.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
     if (!rect.width && !rect.height) {
       box.style.display = "none";
       label.style.display = "none";
       return;
     }
+    boxLook(pinned ? "pinned" : "follow");
     box.style.display = "block";
     box.style.left = rect.left + "px";
     box.style.top = rect.top + "px";
     box.style.width = rect.width + "px";
     box.style.height = rect.height + "px";
-    const info = describe(hover);
+    const info = describe(target);
     label.textContent =
       info.tag + "  " + info.width + "x" + info.height + "\n" + info.color + " · " + info.font;
     label.style.whiteSpace = "pre";
@@ -548,6 +568,20 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
   const scheduleHover = () => {
     if (frame) return;
     frame = requestAnimationFrame(placeHover);
+  };
+
+  /**
+   * Re-run the placement now.
+   *
+   * A queued frame would skip the work: scheduleHover drops the request while a
+   * frame is pending, and the state change that just happened (focus leaving, the
+   * pointer entering the card) would then be painted on the next unrelated move —
+   * or never. Cancelling first makes the call unconditional.
+   */
+  const repaintHover = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    placeHover();
   };
 
   const placeMarkers = () => {
@@ -566,6 +600,7 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
   const closeCard = () => {
     card.style.display = "none";
     editing = null;
+    overCard = false;
     // Start following the pointer again from wherever it is now.
     hover = null;
     scheduleHover();
@@ -641,14 +676,29 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
     return annotations[annotations.length - 1];
   };
 
+  /**
+   * Whether the outline should stay on the element being commented on.
+   *
+   * Only while the pointer is in the card or the input has focus — not merely
+   * because a card is open. Freezing for the whole duration killed element
+   * recognition across the rest of the page, which is exactly when someone wants
+   * to look at another block before finishing the sentence.
+   *
+   * Focus, not just position, because typing has focus and the pointer may well
+   * have wandered off; position alone also loses the outline during the trip from
+   * the element to the input, when the pointer is over page content.
+   */
+  const cardHolds = () => Boolean(editing) && (overCard || document.activeElement === input);
+
   const onMove = (event) => {
     if (!active) return;
-    // While the comment box is open the target is already decided. Tracking the
-    // pointer would drag the outline onto whatever the mouse passes over, and off
-    // the page entirely when it leaves — so the person loses the answer to "which
-    // block am I describing" exactly when they need it most.
-    if (editing) return;
     const target = event.target;
+    overCard = Boolean(editing) && card.contains(target);
+    if (cardHolds()) {
+      // Keep the pinned outline where it is; the card is not a page element and
+      // pointing at it says nothing about which block is being described.
+      return;
+    }
     if (!(target instanceof Element) || layer.contains(target) || markers.contains(target)) {
       hover = null;
       scheduleHover();
@@ -692,6 +742,25 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
     scheduleHover();
   };
 
+  // Focus in and out of the input toggles the pinned state, which changes nothing
+  // about hover — only whether it is being followed. Re-run the placement, but
+  // only when the state actually flipped, so a click inside the card does not
+  // repaint for nothing.
+  // During blur, activeElement has not moved yet — reading it there reports the
+  // input that is still losing focus. Defer to the next task, when it has.
+  let focusHeld = false;
+  const syncFocusHold = () => {
+    setTimeout(() => {
+      const next = document.activeElement === input;
+      if (next === focusHeld) return;
+      focusHeld = next;
+      // Leaving focus with the pointer outside the card resumes following from
+      // wherever the pointer last was.
+      repaintHover();
+    }, 0);
+  };
+  input.addEventListener("blur", syncFocusHold);
+  input.addEventListener("focus", syncFocusHold);
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -768,6 +837,18 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
       annotations = [];
       closeCard();
       return { active, count: 0 };
+    },
+    /**
+     * What the outline currently considers itself to be: pinned to the element
+     * being commented on, or following the pointer.
+     */
+    state() {
+      return {
+        pinned: cardHolds(),
+        overCard,
+        focused: document.activeElement === input,
+        editing: Boolean(editing),
+      };
     },
     snapshot() {
       // The list is what the panel expands into: without a short label per mark
@@ -1250,7 +1331,9 @@ export function mount(root, api) {
 
   const sendAnnotations = async () => {
     const tab = activeTab();
-    if (!tab?.annotateOn) return;
+    if (!tab?.annotateOn) {
+      return;
+    }
     const items = await runAnnotation(
       tab,
       "window.__wanderAnnotate ? window.__wanderAnnotate.exportJSON() : []",
@@ -2141,9 +2224,16 @@ export function mount(root, api) {
       // inventing a guest-to-host channel; this poll is already running while the
       // picker is open, so it carries the request. Consuming it clears the flag,
       // so one click sends once.
+      // Consume before sending, and only once: the poll fires every 350 ms, and
+      // `sendAnnotations` closes the mode, so a second tick that still saw the
+      // flag would send an empty batch over the top of the real one.
       if (snapshot.sendNow) {
-        void runAnnotation(tab, "window.__wanderAnnotate && window.__wanderAnnotate.consumeSendNow()");
-        void sendAnnotations();
+        void runAnnotation(
+          tab,
+          "window.__wanderAnnotate && window.__wanderAnnotate.consumeSendNow()",
+        ).then((wasPending) => {
+          if (wasPending) void sendAnnotations();
+        });
       }
     });
   }, 350);
