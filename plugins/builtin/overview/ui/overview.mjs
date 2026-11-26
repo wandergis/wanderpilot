@@ -47,10 +47,16 @@ const STYLE = `
    other panels (files, git, terminal) rely on it alone. Adding 9px of our own put
    overview's content 3px further in than every neighbouring tab, which read as a
    different layout rather than a different panel. */
-[data-pw-ui="overview"] { height:100%; overflow:auto; padding:0 0 22px; }
+/* Side padding lives on the panel, not on each row.
+ *
+ * It was 0 0 22px: the header and body carried 2px each, so every row's text ran
+ * to within 2px of the divider and the section titles touched the right edge. The
+ * panel is the thing with a known width, so it is the thing that should inset its
+ * content — and one value here replaces two per-child ones that could drift. */
+[data-pw-ui="overview"] { height:100%; overflow:auto; padding:0 9px 22px; }
 [data-pw-ui="overview"] .ov-sec { border-bottom:1px solid var(--color-border); break-inside:avoid; }
 [data-pw-ui="overview"] .ov-sec:last-child { border-bottom:0; }
-[data-pw-ui="overview"] .ov-head { display:flex; align-items:center; gap:7px; width:100%; padding:4px 2px; border:0; background:transparent; cursor:pointer; color:var(--color-text-muted); text-align:left; }
+[data-pw-ui="overview"] .ov-head { display:flex; align-items:center; gap:7px; width:100%; padding:4px 0; border:0; background:transparent; cursor:pointer; color:var(--color-text-muted); text-align:left; }
 [data-pw-ui="overview"] .ov-head:hover { color:var(--color-text); }
 [data-pw-ui="overview"] .ov-head svg { flex:none; color:var(--color-text-dim); }
 /* Fixed slots keep the chevron and section glyph on the same optical centre as
@@ -63,7 +69,7 @@ const STYLE = `
 [data-pw-ui="overview"] .ov-sec.open .ov-chevron { transform:rotate(90deg); }
 [data-pw-ui="overview"] .ov-title { font:600 10.5px/16px var(--font-ui); letter-spacing:.07em; text-transform:uppercase; color:inherit; }
 [data-pw-ui="overview"] .ov-meta { margin-left:auto; font:10px var(--font-mono); color:var(--color-text-dim); white-space:nowrap; }
-[data-pw-ui="overview"] .ov-body { display:none; padding:0 2px 10px; }
+[data-pw-ui="overview"] .ov-body { display:none; padding:0 0 10px; }
 [data-pw-ui="overview"] .ov-sec.open .ov-body { display:block; }
 [data-pw-ui="overview"] .ov-row { display:flex; align-items:center; gap:7px; width:100%; padding:4px 5px; border:0; border-radius:5px; background:transparent; cursor:pointer; text-align:left; }
 [data-pw-ui="overview"] .ov-row:hover { background:var(--color-selection); }
