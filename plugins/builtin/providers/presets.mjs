@@ -1,3 +1,5 @@
+import { inferModelCapabilities } from "./provider-spec.mjs";
+
 /**
  * Ready-made provider presets.
  *
@@ -314,6 +316,31 @@ export function findPreset(id) {
  * Turns a preset into the draft shape `createProviderDraft` expects, so the
  * form opens fully filled in and the user only supplies a key.
  */
+/**
+ * One preset entry in the shape the editor expects.
+ *
+ * Capabilities come from `inferModelCapabilities` unless the preset states them.
+ * They used to come from `model.vision` / `model.reasoning` alone, and almost no
+ * preset declares those — so every chip in the picker drew its brain and image
+ * glyphs as off, including models the catalogue knows perfectly well.
+ *
+ * A preset that says something different still wins: `extra` on `M()` is how a
+ * plan that only sells part of a model's capability overrides it.
+ */
+function presetModel(model) {
+  const inferred = inferModelCapabilities(model.id);
+  const input = model.vision === undefined ? inferred.input : model.vision ? ["text", "image"] : ["text"];
+  const reasoning = model.reasoning === undefined ? inferred.reasoning : model.reasoning === true;
+  return {
+    id: model.id,
+    name: model.name,
+    input,
+    reasoning,
+    ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
+    ...(model.maxTokens ? { maxTokens: model.maxTokens } : {}),
+  };
+}
+
 export function presetDraft(preset) {
   return {
     mode: "new",
@@ -323,30 +350,13 @@ export function presetDraft(preset) {
     baseUrl: preset.baseUrl,
     apiKey: preset.defaultApiKey ?? "",
     icon: preset.icon,
-    models: preset.models.map((model) => ({
-      id: model.id,
-      name: model.name,
-      input: model.vision ? ["text", "image"] : ["text"],
-      // Carried through, not inferred. This mapping used to drop it, so a preset
-      // that declared `reasoning` still reached the editor as a model with no
-      // reasoning — which drew the brain glyph as off.
-      reasoning: model.reasoning === true,
-      ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
-      ...(model.maxTokens ? { maxTokens: model.maxTokens } : {}),
-    })),
-    supportsImages: preset.models.some((model) => model.vision),
+    models: preset.models.map(presetModel),
+    supportsImages: preset.models.some((model) => presetModel(model).input.includes("image")),
     // The same entries, kept separately from `models`. The form replaces `models`
     // with whatever the endpoint reports; this list survives that so a probe can
     // merge the capabilities written here back onto the ids it learned. Without
     // it, a gateway that reports ids alone saved every model as text-only.
-    presetModels: preset.models.map((model) => ({
-      id: model.id,
-      name: model.name,
-      input: model.vision ? ["text", "image"] : ["text"],
-      reasoning: model.reasoning === true,
-      ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
-      ...(model.maxTokens ? { maxTokens: model.maxTokens } : {}),
-    })),
+    presetModels: preset.models.map(presetModel),
     // Marks the list above as a starting guess. The provider form probes the
     // endpoint anyway when this is set, so a local gateway reports its real
     // catalogue instead of the entries this file was built with.

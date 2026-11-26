@@ -120,3 +120,33 @@ describe("provider presets", () => {
     }
   });
 });
+
+describe("preset capabilities", () => {
+  it("fills in what the catalogue knows, without each preset repeating it", () => {
+    // Almost no preset declares vision/reasoning; the chips used to render with
+    // every glyph off because the mapping read `model.vision` and nothing else.
+    const draft = presetDraft(findPreset("alibaba-coding-plan")!);
+    const byId = Object.fromEntries(draft.models.map((m) => [m.id, m]));
+    expect(byId["qwen3.7-plus"].input).toContain("image");
+    expect(byId["qwen3.7-plus"].reasoning).toBe(true);
+    expect(byId["kimi-k2.5"].input).toContain("image");
+    // The catalogue says this one takes text only.
+    expect(byId["glm-5"].input).not.toContain("image");
+    expect(byId["glm-5"].reasoning).toBe(true);
+    expect(byId["MiniMax-M2.5"].input).not.toContain("image");
+  });
+
+  it("lets a preset override the catalogue", () => {
+    // A plan that only sells the text half of a multimodal model says so on `M()`.
+    const preset = {
+      id: "x",
+      name: "X",
+      api: "openai-completions",
+      baseUrl: "https://x/v1",
+      models: [{ id: "qwen3.7-plus", name: "Qwen3.7 Plus", vision: false, reasoning: false }],
+    };
+    const draft = presetDraft(preset as never);
+    expect(draft.models[0].input).toEqual(["text"]);
+    expect(draft.models[0].reasoning).toBe(false);
+  });
+});
