@@ -165,6 +165,11 @@ const STYLE = `
 [data-pw-ui="browser"] .b-annotate-send svg { flex:none; width:12px; height:12px; display:block; }
 [data-pw-ui="browser"] .b-annotate-send span { white-space:nowrap; }
 [data-pw-ui="browser"] .b-annotate-send:hover { background:color-mix(in srgb, var(--color-accent) 18%, transparent); }
+/* Empty batch: no focus, no fill, no accent — the same treatment the app uses for
+   any disabled button. It is still visible, so the bar does not reflow when the
+   first annotation lands. */
+[data-pw-ui="browser"] .b-annotate-send:disabled { border-color:var(--color-border); background:transparent; color:var(--color-text-dim); cursor:default; opacity:.55; }
+[data-pw-ui="browser"] .b-annotate-send:disabled:hover { background:transparent; }
 [data-pw-ui="browser"] .b-page { position:absolute; inset:0; }
 [data-pw-ui="browser"] .b-page[hidden] { display:none; }
 [data-pw-ui="browser"] .b-page webview { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--color-code-bg); }
@@ -1081,6 +1086,15 @@ export function mount(root, api) {
     // The caret is what tells the user the count is clickable.
     annotateCount.innerHTML =
       escapeHtml(label) + (count > 0 ? `<span class="b-annotate-caret">▼</span>` : "");
+    // Sending with nothing marked is a state, not a mistake: disable it and say so
+    // in the title. The click handler used to discover the emptiness with a round
+    // trip into the page and then answer with a toast — which covered the button
+    // you had just pressed and made you wait for it to clear.
+    const sendButton = root.querySelector('[data-action="annotate-send"]');
+    if (sendButton) {
+      sendButton.disabled = count === 0;
+      sendButton.title = count === 0 ? t("browser.sendDisabled") : t("browser.send");
+    }
 
     // Render the expanded list only when it is open; the snapshot arrives on a
     // timer, so rebuilding it while closed would be wasted work.
@@ -1720,6 +1734,7 @@ export function mount(root, api) {
     annotateList.hidden = true;
     annotateCount.setAttribute("aria-expanded", "false");
     void clearAnnotations();
+    syncAnnotate();
   });
   root.querySelector('[data-action="annotate-send"]').addEventListener("click", () => {
     void sendAnnotations();

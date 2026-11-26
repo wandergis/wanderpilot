@@ -111,6 +111,12 @@ try {
   await page.waitForTimeout(700);
   check("bar appears in annotate mode", await page.locator('[data-role="annotate-bar"]').isVisible());
 
+  // Empty batch: the button says so up front instead of answering a click with a
+  // toast that covers itself.
+  const send = page.locator('[data-action="annotate-send"]');
+  check("send is disabled with nothing marked", await send.isDisabled(), await send.isDisabled());
+  check("disabled send explains itself", Boolean(await send.getAttribute("title")), await send.getAttribute("title"));
+
   for (const [selector, text] of [
     ["#hero", "make the heading smaller"],
     ["#lead", "tighten this paragraph"],
@@ -126,6 +132,7 @@ try {
   const three = await snapshot();
   check("three annotations recorded", three.count === 3, three);
   check("bar shows the count", String(await barCount()).includes("3"), await barCount());
+  check("send enables once something is marked", await send.isEnabled(), await send.isDisabled());
 
   // ------------------------------------------------------------- 2. the list
   console.log("\n2. the count opens a list of what was picked");
@@ -157,6 +164,7 @@ try {
   const cleared = await snapshot();
   check("second click clears everything", cleared.count === 0, cleared);
   check("still in annotate mode after clearing", cleared.active === true, cleared);
+  check("send disables again after clearing", await send.isDisabled(), await send.isDisabled());
   // With nothing left, the label falls back to the picking hint rather than "0".
   check("bar falls back to the hint", !/\d/.test(String(await barCount())), await barCount());
 
