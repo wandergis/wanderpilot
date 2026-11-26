@@ -389,6 +389,21 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
     follow: { border: "#3b82f6", fill: "rgba(59,130,246,.12)" },
     pinned: { border: "#f59e0b", fill: "rgba(245,158,11,.16)" },
   };
+
+  /**
+   * The resting outline that marks an element already commented on.
+   *
+   * Dashed and translucent on purpose: with eight annotations on a page, solid
+   * boxes would cover the content and every box would compete with the one being
+   * written. This says "there is a note here" and steps back.
+   */
+  const styleAnnotatedBox = (outline) => {
+    outline.style.borderStyle = "dashed";
+    outline.style.borderColor = "rgba(245,158,11,.45)";
+    outline.style.borderWidth = px(1);
+    outline.style.borderRadius = px(2);
+    outline.style.background = "transparent";
+  };
   const boxLook = (look) => {
     box.style.borderColor = BOX[look].border;
     box.style.background = BOX[look].fill;
@@ -588,12 +603,22 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
     for (const item of annotations) {
       if (!item.el.isConnected) {
         item.marker.style.display = "none";
+        if (item.outline) item.outline.style.display = "none";
         continue;
       }
       const rect = item.el.getBoundingClientRect();
       item.marker.style.display = "block";
+      // Sit outside the top-left corner: a mark pinned over the content hides the
+      // very text the comment is about.
       item.marker.style.left = rect.left + "px";
       item.marker.style.top = rect.top + "px";
+      if (item.outline) {
+        item.outline.style.display = "block";
+        item.outline.style.left = rect.left + "px";
+        item.outline.style.top = rect.top + "px";
+        item.outline.style.width = rect.width + "px";
+        item.outline.style.height = rect.height + "px";
+      }
     }
   };
 
@@ -653,14 +678,24 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
     }
     if (editing.index === undefined) {
       const info = describe(editing.el);
+      // Sit the badge above the element's top-left corner, not on it. Any overlap
+      // covers the first characters of the very text being described — which reads
+      // as damage to the page, not as a marker.
       const marker = make(
         "div",
-        "position:absolute;display:block;background:#2563eb;color:#ffffff;text-align:center;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;",
+        "position:absolute;display:block;background:#2563eb;color:#ffffff;text-align:center;transform:translate(-50%,-115%);pointer-events:auto;cursor:pointer;",
         String(annotations.length + 1),
       );
       styleMarker(marker);
       marker.dataset.wanderMarker = "1";
-      const item = { el: editing.el, info, comment, marker };
+      // The number alone does not say which block it belongs to once the page
+      // scrolls or several notes are close together, so each mark keeps a quiet
+      // outline of its own.
+      const outline = make("div", "position:absolute;display:block;pointer-events:none;");
+      styleAnnotatedBox(outline);
+      outline.dataset.wanderAnnotated = "1";
+      layer.appendChild(outline);
+      const item = { el: editing.el, info, comment, marker, outline };
       marker.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -833,7 +868,10 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
       return inv;
     },
     clear() {
-      for (const item of annotations) item.marker.remove();
+      for (const item of annotations) {
+        item.marker.remove();
+        item.outline?.remove();
+      }
       annotations = [];
       closeCard();
       return { active, count: 0 };
@@ -884,11 +922,14 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
       const item = annotations[index];
       if (!item) return false;
       if (!item.box) {
-        // A reusable outline per annotation, created on first highlight.
+        // Hovering one row of the list says "this one, right now", which is a
+        // stronger statement than the resting dashed outline on every annotation.
+        // Same amber, but solid and thicker, so the two do not read as one box.
         item.box = make(
           "div",
-          "position:fixed;display:none;border-style:solid;border-color:#f59e0b;background:rgba(245,158,11,.16);border-radius:2px;pointer-events:none;z-index:2147483646;",
+          "position:fixed;display:none;border-style:solid;border-color:#f59e0b;background:rgba(245,158,11,.14);border-radius:2px;pointer-events:none;z-index:2147483646;",
         );
+        item.box.style.borderWidth = px(2);
         layer.appendChild(item.box);
       }
       const rect = item.el.getBoundingClientRect();

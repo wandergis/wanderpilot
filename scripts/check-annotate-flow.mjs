@@ -186,6 +186,31 @@ const scenes = {
       check("bar shows the count", barShows, await t.barCount());
       check("send enables once something is marked", await send.isEnabled());
 
+      // A number alone does not say which block it belongs to; every recorded mark
+      // keeps a quiet outline of its own.
+      const resting = await t.guest(`(() => {
+        const outlines = [...document.querySelectorAll('[data-wander-annotated]')].filter(
+          (node) => getComputedStyle(node).display !== "none",
+        );
+        const first = outlines[0];
+        return {
+          count: outlines.length,
+          style: first ? getComputedStyle(first).borderTopStyle : null,
+          width: first ? getComputedStyle(first).borderTopWidth : null,
+          fill: first ? getComputedStyle(first).backgroundColor : null,
+        };
+      })()`);
+      check("every recorded mark keeps an outline", resting.count === 3, resting);
+      check("resting outlines are dashed and unfilled", resting.style === "dashed" && resting.fill === "rgba(0, 0, 0, 0)", resting);
+
+      // The follow box and the resting outlines are different statements, so the
+      // follow one must not be dashed.
+      const followStyle = await t.guest(`(() => {
+        const box = document.querySelector('[data-wander-box]');
+        return box ? getComputedStyle(box).borderTopStyle : null;
+      })()`);
+      check("the following outline stays solid", followStyle !== "dashed", { followStyle });
+
       // The count opens a list of what was picked.
       await t.page.click('[data-role="annotate-count"]');
       await t.page.waitForTimeout(400);
@@ -193,6 +218,17 @@ const scenes = {
       const listText = await t.page.locator('[data-role="annotate-list"]').innerText();
       check("list shows the comment text", listText.includes("make the heading smaller"), listText.slice(0, 120));
       await t.page.screenshot({ path: "/tmp/annot-list.png" });
+      // Point at a fourth element so the follow box (blue, solid) and the resting
+      // outlines (amber, dashed) are on screen together — the whole point of
+      // giving them different line styles.
+      await t.guest(`(() => {
+        const el = document.querySelector("#cta");
+        const r = el.getBoundingClientRect();
+        el.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: r.left + 5, clientY: r.top + 5 }));
+        return 1;
+      })()`);
+      await t.page.waitForTimeout(500);
+      await t.page.screenshot({ path: "/tmp/annot-outlines.png" });
     } finally {
       await t.close();
     }
