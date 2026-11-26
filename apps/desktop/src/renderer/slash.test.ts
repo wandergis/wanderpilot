@@ -28,6 +28,17 @@ describe("findSlash", () => {
     expect(findSlash("/rev", 4)).toEqual({ query: "rev" });
   });
 
+  /**
+   * A pasted path starts with `/` and may contain no whitespace at all, so it used
+   * to open the command menu with the whole path as the query — and Enter ran the
+   * top-ranked command instead of sending the path.
+   */
+  it("stays closed for a path", () => {
+    expect(findSlash("/Users/me/notes.txt", 20)).toBeUndefined();
+    expect(findSlash("/etc/hosts", 10)).toBeUndefined();
+    expect(findSlash("/", 1)).toEqual({ query: "" });
+  });
+
   it("stays closed when the slash is not the first character", () => {
     expect(findSlash("open /etc/hosts", 15)).toBeUndefined();
     expect(findSlash("a /", 3)).toBeUndefined();

@@ -24,8 +24,13 @@ const requireFromHere = createRequire(import.meta.url);
  * config: `eval: true` runs it as-is, and it can still `require` photon.
  */
 const WORKER_SOURCE = `
-const { parentPort } = require("node:worker_threads");
-const photon = require("@silvia-odwyer/photon-node");
+const { parentPort, workerData } = require("node:worker_threads");
+// Resolve photon from the app, not from wherever the workspace happens to be.
+// An eval'd worker resolves require relative to the process cwd, so a project
+// opened outside the install directory — the normal case, a workspace is any
+// folder — could not find the module at all, and every image paste failed.
+// workerData carries the path resolved on the main thread.
+const photon = require(workerData.photonPath);
 
 parentPort.on("message", (job) => {
   const { id, bytes, maxEdge, quality } = job;
@@ -90,8 +95,11 @@ function ensureWorker(): Worker {
   if (worker) return worker;
   const spawned = new Worker(WORKER_SOURCE, {
     eval: true,
-    // photon resolves from the app's own node_modules, exactly as it does on the
-    // main thread.
+    // Hand the worker the resolved path: an eval'd worker resolves `require`
+    // relative to the process cwd, which is the open workspace, not the app.
+    workerData: {
+      photonPath: requireFromHere.resolve("@silvia-odwyer/photon-node"),
+    },
     env: process.env,
   });
   spawned.on("message", (message: { id: number; ok: boolean; error?: string } & Partial<EncodeResult>) => {

@@ -103,6 +103,11 @@ export function findSlash(value: string, caret: number): SlashToken | undefined 
   if (!value.startsWith("/")) return undefined;
   const head = value.slice(0, caret);
   if (/\s/.test(head)) return undefined;
+  // A path is not a command. `/Users/me/notes.txt` starts with a slash and has no
+  // whitespace, so it used to open the command menu with the whole path as the
+  // query — and Enter then ran whichever command ranked first instead of sending
+  // the path. No command name contains a separator; a path always does.
+  if (head.slice(1).includes("/")) return undefined;
   return { query: head.slice(1) };
 }
 

@@ -2045,7 +2045,12 @@ export function mount(root, api) {
     }
     setMenu(false);
     void (async () => {
-      const rect = await selectRegion(tab.view, { t });
+      // The overlay has to live beside the webview, not inside it: a `<webview>`
+      // renders only the document it loaded, so a node appended to it is never
+      // painted — which is why the region capture showed no drag box at all.
+      // `tab.root` is the panel-side container (`.b-page`, inset:0), so overlay
+      // coordinates are the same pixels the view occupies.
+      const rect = await selectRegion(tab.root ?? tab.view, { t });
       if (!rect) return;
       try {
         const shot = await api.services.browser.captureImage(tab.id, rect);

@@ -59,9 +59,14 @@ export async function transformImage(
   let encoded: Awaited<ReturnType<typeof encodeOnWorker>>;
   try {
     encoded = await encodeOnWorker({ bytes, maxEdge, quality });
-  } catch {
+  } catch (error) {
     // An undecodable buffer and a dead worker look the same from here, and
-    // neither should attach something unusable.
+    // neither should attach something unusable. Report which, once, so the two
+    // are distinguishable in a bug report instead of both being "nothing happened".
+    // Logged rather than returned: the caller shows one message for "unusable
+    // image" either way, but the reason has to reach the log or a dead module and
+    // a corrupt file stay indistinguishable.
+    console.error("[image] encode failed", error);
     return undefined;
   }
 
