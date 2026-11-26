@@ -87,7 +87,8 @@ const SCOPES = [
   "mcp",
 ];
 
-const SUBJECT = /^([a-z]+)(?:\(([a-z-]+)\))?: (.+)$/;
+// A change that spans two modules names both scopes: `fix(browser,composer): …`.
+const SUBJECT = /^([a-z]+)(?:\(([a-z,-]+)\))?: (.+)$/;
 
 function git(args) {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -120,9 +121,12 @@ for (const { hash, subject, body } of commits) {
     problems.push(`${hash} 未知的 type「${type}」，用 ${TYPES.join(" / ")}`);
   }
   // An unknown scope is usually a typo, and a typo in a scope is worse than no
-  // scope: it groups nothing while looking like it does.
-  if (scope && !SCOPES.includes(scope)) {
-    problems.push(`${hash} 未知的 scope「${scope}」。要用新 scope 就加进 check-commit-msg.mjs`);
+  // scope: it groups nothing while looking like it does. Every listed scope has to
+  // be known; a multi-scope commit is checked one by one.
+  for (const name of (scope ?? "").split(",").filter(Boolean)) {
+    if (!SCOPES.includes(name)) {
+      problems.push(`${hash} 未知的 scope「${name}」。要用新 scope 就加进 check-commit-msg.mjs`);
+    }
   }
   if (!rest || !rest.trim()) {
     problems.push(`${hash} 冒号后面是空的`);

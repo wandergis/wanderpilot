@@ -96,6 +96,17 @@ export function ImageLightbox({
   const [width, setWidth] = useState(MARK_WIDTHS[1]);
   const [draft, setDraft] = useState<Mark | null>(null);
   const markStart = useRef<Point | null>(null);
+  /**
+   * The tool that started the stroke.
+   *
+   * moveMark and endMark read `tool` from their closure. A stroke starts on
+   * pointerdown and the next move arrives after at least one render, so those
+   * handlers can still be the ones built with tool = null or with a different
+   * kind. A pen stroke whose handler believed it was an arrow fell back to
+   * [start, end] — one straight line, which is exactly what the freehand brush
+   * looked like once saved. Decide the kind once, at pointerdown.
+   */
+  const strokeTool = useRef<MarkKind | null>(null);
   const markPath = useRef<Point[]>([]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -192,21 +203,23 @@ export function ImageLightbox({
     event.stopPropagation();
     const start = pointInImage(event.clientX, event.clientY, r);
     markStart.current = start;
+    strokeTool.current = tool;
     markPath.current = [start];
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
   const moveMark = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = markStart.current;
-    if (!tool || !start) return;
+    const kind = strokeTool.current;
+    if (!kind || !start) return;
     const r = imageRect();
     if (!r) return;
     const current = pointInImage(event.clientX, event.clientY, r);
-    if (tool === "pen") markPath.current = [...markPath.current, current];
+    if (kind === "pen") markPath.current = [...markPath.current, current];
     setDraft(
       markFromDrag({
         id: "draft",
-        kind: tool,
+        kind,
         start,
         end: current,
         path: markPath.current,
@@ -218,9 +231,17 @@ export function ImageLightbox({
 
   const endMark = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = markStart.current;
+    const kind = strokeTool.current;
     markStart.current = null;
-    if (!tool || !start) return;
+    strokeTool.current = null;
+    if (!kind || !start) return;
     const r = imageRect();
+    // Snapshot the path before the state update. `markFromDrag` keeps the array it
+    // is given, and the updater below runs later — after `markPath.current` has
+    // already been reset to []. The stroke therefore reached `marks` with an empty
+    // path and fell back to its two endpoints: a freehand curve became one straight
+    // line, but only once it was committed, so the preview looked right.
+    const path = [...markPath.current];
     if (r) {
       const end = pointInImage(event.clientX, event.clientY, r);
       // A click that did not move is not a mark; it would leave a stray dot.
@@ -229,10 +250,10 @@ export function ImageLightbox({
           ...previous,
           markFromDrag({
             id: `m${previous.length + 1}-${Date.now()}`,
-            kind: tool,
+            kind,
             start,
             end,
-            path: markPath.current,
+            path,
             color,
             width,
           }),
@@ -519,6 +540,7 @@ export function ImageLightbox({
                         key={kind}
                         type="button"
                         className={`image-lightbox-icon${tool === kind ? " is-active" : ""}`}
+                        data-testid={`mark-tool-${kind}`}
                         title={t(label)}
                         aria-label={t(label)}
                         aria-pressed={tool === kind}
