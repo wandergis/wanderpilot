@@ -1,11 +1,13 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { ArrowLeftRight, History, SquarePen } from "lucide";
+// `jump` opens the session switcher: two opposing arrows, the same idea the
+// hand-drawn pair carried.
 const ICONS = {
-  compose:
-    '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.4H5.2A1.8 1.8 0 0 0 3.4 5.2v9.6a1.8 1.8 0 0 0 1.8 1.8h9.6a1.8 1.8 0 0 0 1.8-1.8V10"/><path d="M14.6 3.2a1.4 1.4 0 0 1 2 2l-6.4 6.4-2.6.6.6-2.6z"/></svg>',
-  history:
-    '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10a7.5 7.5 0 1 0 7.5-7.5A8.12 8.12 0 0 0 4.38 4.78L2.5 6.67"/><path d="M2.5 2.5v4.17h4.17"/><path d="M10 5.83V10l3.33 1.67"/></svg>',
-  jump:
-    '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 6.4h10.2M10.8 3.6l2.8 2.8-2.8 2.8"/><path d="M16.8 13.6H6.6M9.2 10.8l-2.8 2.8 2.8 2.8"/></svg>',
+  compose: iconSvg(SquarePen, { size: 15 }),
+  history: iconSvg(History, { size: 15 }),
+  jump: iconSvg(ArrowLeftRight, { size: 15 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="sessions-actions"] { display:flex; align-items:center; gap:2px; }

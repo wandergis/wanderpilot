@@ -1,12 +1,13 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { GitFork, RotateCcw, X } from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const ICONS = {
-  rewind:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.2 7.4h6.4a5.2 5.2 0 1 1-4.9 6.9"/><path d="M4.2 4.2v3.2h3.2"/></svg>',
-  fork: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="5" r="1.7"/><circle cx="6" cy="15" r="1.7"/><circle cx="14" cy="9" r="1.7"/><path d="M6 6.7v6.6M6 9c0-2.2 1.6-2.6 6.3-2.6"/></svg>',
-  close:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
+  rewind: iconSvg(RotateCcw, { size: 13 }),
+  fork: iconSvg(GitFork, { size: 13 }),
+  close: iconSvg(X, { size: 13 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="session-history"] { display:flex; flex-direction:column; gap:0; min-height:0; }

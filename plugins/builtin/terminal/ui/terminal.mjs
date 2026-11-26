@@ -1,29 +1,34 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  Check,
+  ClipboardPaste,
+  Copy,
+  Eye,
+  Plus,
+  RefreshCw,
+  Terminal as TerminalIcon,
+  TextSelect,
+  Trash2,
+  X,
+} from "lucide";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import xtermCss from "@xterm/xterm/css/xterm.css";
 import { TERMINAL_FONTS, resolveTerminalFont } from "../../shared/fonts.mjs";
 
 const ICONS = {
-  restart:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.5 8.5A5.8 5.8 0 1 0 15 13"/><path d="M15.7 4.8v3.9h-3.9"/></svg>',
-  clear:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 6h11M8 6V4.6h4V6M6.2 6l.7 9.4h6.2L13.8 6"/></svg>',
-  terminal:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.2" y="4" width="13.6" height="12" rx="1.6"/><path d="m6.6 8.4 2.2 2.1-2.2 2.1M10.8 12.6h3"/></svg>',
-  plus: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4.4v11.2M4.4 10h11.2"/></svg>',
-  close:
-    '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
-  copy:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="7" width="8" height="8" rx="1.4"/><path d="M13 7V5.6A1.6 1.6 0 0 0 11.4 4H5.6A1.6 1.6 0 0 0 4 5.6v5.8A1.6 1.6 0 0 0 5.6 13H7"/></svg>',
-  paste:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7.4 4.8H6.2A1.2 1.2 0 0 0 5 6v8.8A1.2 1.2 0 0 0 6.2 16h7.6a1.2 1.2 0 0 0 1.2-1.2V6a1.2 1.2 0 0 0-1.2-1.2h-1.2"/><rect x="7.4" y="3.2" width="5.2" height="3.2" rx="1"/></svg>',
-  selectAll:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7M13 4h1.5A1.5 1.5 0 0 1 16 5.5V7M16 13v1.5a1.5 1.5 0 0 1-1.5 1.5H13M7 16H5.5A1.5 1.5 0 0 1 4 14.5V13"/><rect x="7.6" y="7.6" width="4.8" height="4.8" rx="1"/></svg>',
-  eye:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.6 10S6.2 5.9 10 5.9 16.4 10 16.4 10 13.8 14.1 10 14.1 3.6 10 3.6 10Z"/><circle cx="10" cy="10" r="1.8"/></svg>',
-  check:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m5 10.4 3.2 3.1L15 6.8"/></svg>',
+  restart: iconSvg(RefreshCw, { size: 13 }),
+  clear: iconSvg(Trash2, { size: 13 }),
+  terminal: iconSvg(TerminalIcon, { size: 13 }),
+  plus: iconSvg(Plus, { size: 13 }),
+  close: iconSvg(X, { size: 11 }),
+  copy: iconSvg(Copy, { size: 13 }),
+  paste: iconSvg(ClipboardPaste, { size: 13 }),
+  selectAll: iconSvg(TextSelect, { size: 13 }),
+  eye: iconSvg(Eye, { size: 13 }),
+  check: iconSvg(Check, { size: 12 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="terminal"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:3px; }

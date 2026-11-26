@@ -238,7 +238,7 @@ if (warnings.length) {
  * Lower this number in the same commit that migrates a file. The migration plan is
  * in `docs/icon-migration.md`.
  */
-const HAND_DRAWN_CEILING = 131;
+const HAND_DRAWN_CEILING = 101;
 /** Files whose SVG is not an icon and must never be migrated. */
 const HAND_DRAWN_EXEMPT = [
   "apps/desktop/src/renderer/App.tsx",

@@ -1,26 +1,43 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  Archive,
+  ChevronRight,
+  Copy,
+  Ellipsis,
+  Folder,
+  FolderOpen,
+  History,
+  Pencil,
+  Pin,
+  Plus,
+  Search,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from "lucide";
 import { isProjectOpen, projectKey, switchProject, toggleProject } from "./expansion.mjs";
 import { archivedDrawerRows, isActiveProject, projectOfSession, projectRows } from "./tree.mjs";
 
+// lucide glyphs. The hand-drawn set mixed a 20×20 grid with a 24×24 one, so
+// `folder` and `reveal` were drawn at a different scale from everything beside
+// them in the same row.
 const ICONS = {
-  plus: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4v12M4 10h12"/></svg>',
-  search: '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.6" cy="8.6" r="4.8"/><path d="m12.2 12.2 3.3 3.3"/></svg>',
-  trash: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4.5 6.5h11M8 4h4M6.2 6.5l.7 9.2h6.2l.7-9.2"/></svg>',
-  pencil: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m4.5 15.5.7-3.2 7.6-7.6a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2l-7.6 7.6-3.2.7Z"/></svg>',
-  history:
-    '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10a7.5 7.5 0 1 0 7.5-7.5A8.12 8.12 0 0 0 4.38 4.78L2.5 6.67"/><path d="M2.5 2.5v4.17h4.17"/><path d="M10 5.83V10l3.33 1.67"/></svg>',
-  pin: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7.4 3.5h5.2l-.7 4.2 2.6 2.4H5.5l2.6-2.4z"/><path d="M10 10.1v6.2"/></svg>',
-  archive: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="4.5" width="13" height="3.4" rx=".8"/><path d="M4.6 7.9v7.6h10.8V7.9M8.2 10.6h3.6"/></svg>',
-  export: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 3.6v8.2M6.8 8.8 10 12l3.2-3.2"/><path d="M4.4 13.4v2.4h11.2v-2.4"/></svg>',
-  copy: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="7" width="8" height="8" rx="1.4"/><path d="M5 12.5V5.4A1.4 1.4 0 0 1 6.4 4h7.1"/></svg>',
-  alert: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 3.2 17 16H3z"/><path d="M10 7.6v3.7M10 13.5v.2" stroke-linecap="round"/></svg>',
-  more: '<svg viewBox="0 0 20 20" width="13" height="13" fill="currentColor"><circle cx="4.5" cy="10" r="1.2"/><circle cx="10" cy="10" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/></svg>',
-  folder:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>',
-  reveal:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v4.1"/><path d="m21 21-1.9-1.9"/><circle cx="17" cy="17" r="3"/></svg>',
-  chevron:
-    '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m7 5.5 4.5 4.5L7 14.5"/></svg>',
+  plus: iconSvg(Plus, { size: 15 }),
+  search: iconSvg(Search, { size: 14 }),
+  trash: iconSvg(Trash2, { size: 13 }),
+  pencil: iconSvg(Pencil, { size: 13 }),
+  history: iconSvg(History, { size: 15 }),
+  pin: iconSvg(Pin, { size: 13 }),
+  archive: iconSvg(Archive, { size: 13 }),
+  export: iconSvg(Upload, { size: 13 }),
+  copy: iconSvg(Copy, { size: 13 }),
+  alert: iconSvg(TriangleAlert, { size: 13 }),
+  more: iconSvg(Ellipsis, { size: 13 }),
+  folder: iconSvg(Folder, { size: 13 }),
+  reveal: iconSvg(FolderOpen, { size: 13 }),
+  chevron: iconSvg(ChevronRight, { size: 11 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="sessions"] { display:flex; flex-direction:column; height:100%; min-height:0; gap:10px; }
