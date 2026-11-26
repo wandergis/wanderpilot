@@ -1388,9 +1388,17 @@ export class PluginHost extends EventEmitter {
       return;
     }
     let worker: PluginWorker | undefined;
+    /**
+     * Only the worker that is *still installed* counts.
+     *
+     * `deactivateEntry` clears `entry.worker` but cannot clear this local, so the
+     * old closure kept handing out a killed worker. Anything built against it —
+     * notably a tool's `execute` — then posted into the void and never settled.
+     */
+    const currentWorker = () => (entry.worker === worker ? worker : undefined);
     const bridge = {
       call: (path: string[], args: unknown[]) =>
-        this.handleWorkerCall(entry, path, args, () => worker),
+        this.handleWorkerCall(entry, path, args, currentWorker),
     };
     worker = this.createWorker({
       plugin: {
@@ -1482,11 +1490,18 @@ export class PluginHost extends EventEmitter {
           if (!/^[a-z][a-z0-9_]*$/.test(tool.name)) {
             throw new Error(`Invalid tool name: ${tool.name}`);
           }
+          // `getWorker` returns undefined once the plugin is deactivated, so a tool
+          // captured before a reload fails here instead of posting into a killed
+          // worker and hanging the turn.
           entry.tools.push({
             ...tool,
             execute: async (input, context) => {
               const worker = getWorker();
-              if (!worker) throw new Error("Plugin worker is not running");
+              if (!worker) {
+                throw new Error(
+                  `Plugin ${entry.manifest.id} was reloaded, so this tool is out of date. Run it again.`,
+                );
+              }
               return worker.invokeTool(tool.name, input, {
                 cwd: context.cwd,
                 signal: context.signal,

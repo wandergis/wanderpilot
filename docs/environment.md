@@ -14,6 +14,7 @@
 |---|---|---|
 | `WANDERPILOT_CONFIRM_QUIT=off` | 跳过「还有会话在跑，确定退出？」的确认 | 会确认 |
 | `WANDERPILOT_DIALOG_TIMEOUT_MS` | 模型弹问（`AskUserQuestion`）的等待时间（毫秒） | 2 分钟 |
+| `WANDERPILOT_PLUGIN_TOOL_TIMEOUT_MS` | 插件工具调用的上限；超时即失败，不会让一轮对话永久挂住 | 10 分钟 |
 
 两个都是脚本跑起来必需的：不设第一个，`app.close()` 会卡在无人可答的确认框上；
 不设第二个，模型中途弹一个问题就把排队中的消息卡满两分钟。

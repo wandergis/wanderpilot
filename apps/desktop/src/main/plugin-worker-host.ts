@@ -40,6 +40,22 @@ export interface UtilityPluginWorkerOptions extends PluginWorkerFactoryOptions {
   workerPath: string;
 }
 
+/**
+ * How long one plugin tool call may take.
+ *
+ * Without a bound a tool that never replies holds its turn open for ever: the
+ * pending request is never settled, `agent_end` never fires, and the reload queued
+ * behind it (which would have replaced the broken tool) never runs. Ten minutes is
+ * well past any honest tool — a plugin doing real work reports progress, and one
+ * that is stuck should fail loudly rather than look like a hung app.
+ */
+const TOOL_TIMEOUT_MS = positiveFromEnv("WANDERPILOT_PLUGIN_TOOL_TIMEOUT_MS", 10 * 60_000);
+
+function positiveFromEnv(name: string, fallback: number): number {
+  const raw = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isFinite(raw) && raw > 0 ? raw : fallback;
+}
+
 const CORE_CATALOGS: Record<Locale, Record<string, string>> = {
   en: EN_MESSAGES,
   "zh-CN": ZH_CN_MESSAGES,
@@ -120,18 +136,33 @@ class UtilityPluginWorker implements PluginWorker {
         // The child may already be gone; the request below will reject.
       }
     };
-    context.signal?.addEventListener("abort", abort, { once: true });
+    // Aborting used to only tell the worker; the pending request stayed open, so the
+    // stop button did not end the turn. This rejects it from the main side too.
+    const abortSignal = context.signal;
+    const onAbort = () => {
+      const pending = this.pending.get(callId);
+      if (!pending) return;
+      this.pending.delete(callId);
+      if (pending.timer) clearTimeout(pending.timer);
+      pending.reject(new Error("Tool call aborted"));
+    };
+    abortSignal?.addEventListener("abort", abort, { once: true });
+    abortSignal?.addEventListener("abort", onAbort, { once: true });
     try {
-      return (await this.request({
-        type: "tool",
-        callId,
-        name,
-        input,
-        cwd: context.cwd,
-      })) as AgentToolResult;
+      return (await this.request(
+        {
+          type: "tool",
+          callId,
+          name,
+          input,
+          cwd: context.cwd,
+        },
+        TOOL_TIMEOUT_MS,
+      )) as AgentToolResult;
     } finally {
       this.toolUpdates.delete(callId);
-      context.signal?.removeEventListener("abort", abort);
+      abortSignal?.removeEventListener("abort", abort);
+      abortSignal?.removeEventListener("abort", onAbort);
     }
   }
 
@@ -190,6 +221,14 @@ class UtilityPluginWorker implements PluginWorker {
   }
 
   private request(message: WorkerMessage, timeoutMs = 0): Promise<unknown> {
+    // A request queued after the worker died would sit in `pending` for ever:
+    // `rejectAll` only runs once, at exit, and knows nothing about promises created
+    // later. That is how a tool call could hang an entire turn — the tool never
+    // settled, so `agent_end` never fired, and the reload queued behind it never
+    // ran either.
+    if (this.exited) {
+      return Promise.reject(new Error(this.fatal ?? "Plugin worker is not running"));
+    }
     const requestId = randomUUID();
     return new Promise((resolve, reject) => {
       const timer =

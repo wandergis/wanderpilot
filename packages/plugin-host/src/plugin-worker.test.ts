@@ -196,6 +196,36 @@ describe("PluginHost worker isolation", () => {
     });
   });
 
+  /**
+   * A tool captured before a reload must fail, not hang.
+   *
+   * The old `execute` closed over the worker from its own activation and checked
+   * only for `undefined`, so after a reload it posted into a killed worker and the
+   * promise never settled — the turn looked stuck and the stop button did nothing,
+   * because the queued reload also waited for an `agent_end` that never came.
+   */
+  it("fails a tool that outlived its plugin reload", async () => {
+    const { host } = await fixture();
+    const stale = host
+      .getAgentContributions()
+      .tools.find((entry) => entry.pluginId === "user.demo")?.tool;
+    expect(stale).toBeDefined();
+
+    await host.reload("user.demo");
+
+    await expect(
+      stale!.execute({ value: "1" }, { cwd: "/tmp", pluginId: "user.demo" }),
+    ).rejects.toThrow(/reloaded/);
+
+    // And the plugin works again through its new tool.
+    const fresh = host
+      .getAgentContributions()
+      .tools.find((entry) => entry.pluginId === "user.demo")?.tool;
+    await expect(
+      fresh!.execute({ value: "2" }, { cwd: "/tmp", pluginId: "user.demo" }),
+    ).resolves.toEqual({ text: "worker:worker_tool:2" });
+  });
+
   it("auto-disables an installed plugin after repeated UI failures", async () => {
     const { host, toasts } = await fixture();
     host.reportError("user.demo", "boom one");
