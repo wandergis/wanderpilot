@@ -26,6 +26,7 @@ import {
   translate,
 } from "@wanderpilot/plugin-api";
 import { invoke } from "./bridge";
+import { pluginModuleUrl } from "./plugin-url";
 import { modelSwitchFailure } from "./model-switch";
 
 export type PluginEventName =
@@ -224,9 +225,7 @@ export class PluginRuntime {
     const key = `${plugin.id}:${plugin.dir}:${plugin.version}:${plugin.revision ?? 0}:${contribution.entry}`;
     const cached = this.contextProviders.get(key);
     if (cached) return cached;
-    const url = `wander-plugin://${plugin.id}/${contribution.entry}?v=${encodeURIComponent(
-      `${plugin.version}-${plugin.dir}-${plugin.revision ?? 0}`,
-    )}`;
+    const url = pluginModuleUrl(plugin, contribution.entry);
     const created = import(/* @vite-ignore */ url).then((module: unknown) => {
       const factory = (module as Partial<ContextProviderModule>).createProvider;
       if (typeof factory !== "function") {
@@ -661,9 +660,7 @@ export class PluginRuntime {
             (entry) => entry.id === viewer.pluginId,
           );
           if (!plugin) throw new Error(`Unknown plugin ${viewer.pluginId}`);
-          const url = `wander-plugin://${plugin.id}/${viewer.entry}?v=${encodeURIComponent(
-            `${plugin.version}-${plugin.dir}-${plugin.revision ?? 0}`,
-          )}`;
+          const url = pluginModuleUrl(plugin, viewer.entry);
           const module = (await import(/* @vite-ignore */ url)) as {
             mount?: (root: HTMLElement, api: unknown, context: unknown) => void | (() => void);
           };
@@ -717,9 +714,7 @@ export class PluginRuntime {
             (entry) => entry.id === renderer.pluginId,
           );
           if (!plugin) throw new Error(`Unknown plugin ${renderer.pluginId}`);
-          const url = `wander-plugin://${plugin.id}/${renderer.entry}?v=${encodeURIComponent(
-            `${plugin.version}-${plugin.dir}-${plugin.revision ?? 0}`,
-          )}`;
+          const url = pluginModuleUrl(plugin, renderer.entry);
           const module = (await import(/* @vite-ignore */ url)) as {
             mount?: (root: HTMLElement, api: unknown, context: unknown) => void | (() => void);
           };

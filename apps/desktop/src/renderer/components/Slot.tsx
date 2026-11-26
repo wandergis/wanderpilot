@@ -3,6 +3,7 @@ import { ListChecks, ListTree, Maximize2, Minimize2, X } from "lucide-react";
 import type { PluginSnapshot } from "@wanderpilot/plugin-api";
 import type { PluginRuntime } from "../plugin-runtime";
 import { useT } from "../i18n";
+import { pluginModuleUrl } from "../plugin-url";
 
 interface SlotContribution {
   plugin: PluginSnapshot;
@@ -48,9 +49,7 @@ export function PluginMount({
     element.innerHTML = "";
     setError(undefined);
 
-    const url = `wander-plugin://${plugin.id}/${contribution.entry}?v=${encodeURIComponent(
-      `${plugin.version}-${plugin.dir}-${plugin.revision ?? 0}`,
-    )}`;
+    const url = pluginModuleUrl(plugin, contribution.entry);
 
     (async () => {
       try {

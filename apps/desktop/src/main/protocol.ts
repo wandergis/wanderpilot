@@ -49,7 +49,16 @@ function handlePluginScheme(getPlugins: () => PluginSnapshot[]): void {
     const id = url.hostname;
     const plugin = getPlugins().find((item) => item.id === id);
     if (!plugin) return new Response("Plugin not found", { status: 404 });
-    const relative = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+    // A leading `r<n>/` is the plugin's revision prefix, not part of the path.
+    //
+    // It exists so that a reload actually reloads: an ES module's own imports are
+    // resolved against their URL, and the browser caches by that URL. Bumping the
+    // version on the entry alone (`?v=…`) left `import "./state.mjs"` pointing at the
+    // same address, so a shared module kept its old exports and the panel mounted
+    // against a stale API. Putting the revision in the path means every relative
+    // import moves with it.
+    const raw = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+    const relative = raw.replace(/^r\d+\//, "");
     const root = resolve(plugin.dir);
     const file = resolve(root, relative);
     if (file !== root && !file.startsWith(root.endsWith(sep) ? root : `${root}${sep}`)) {

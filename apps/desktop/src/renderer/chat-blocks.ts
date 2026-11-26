@@ -1,10 +1,10 @@
 import type { ChatBlockMatch, ChatBlockModule, PluginSnapshot } from "@wanderpilot/plugin-api";
+import { pluginModuleUrl } from "./plugin-url";
 
 const cache = new Map<string, Promise<ChatBlockModule>>();
 
 export function chatBlockUrl(plugin: PluginSnapshot, entry: string): string {
-  const version = encodeURIComponent(`${plugin.version}-${plugin.dir}`);
-  return `wander-plugin://${plugin.id}/${entry}?v=${version}`;
+  return pluginModuleUrl(plugin, entry);
 }
 
 /**
