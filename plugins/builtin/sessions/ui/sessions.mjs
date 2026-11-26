@@ -45,13 +45,12 @@ const STYLE = `
 /* Two levels, not one: the folder is the heading (12.5/600) and the conversation
    is its content (12.5/400). Matching weights made every session look like a
    heading and every group divider look like a caption. */
-[data-pw-ui="sessions"] .s-name { display:flex; align-items:baseline; gap:6px; font:var(--sidebar-weight-body) var(--sidebar-text-body) var(--font-ui); color:var(--color-text); white-space:nowrap; overflow:hidden; }
-/* The title is the flexible half: it ellipsises, the id never does. */
-[data-pw-ui="sessions"] .s-title { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-/* A short id, the way a git short hash sits next to a commit subject: always
-   present, never competing with the name for attention. */
-[data-pw-ui="sessions"] .s-id { flex:none; font:400 var(--sidebar-text-meta)/1 var(--font-mono); color:var(--color-text-dim); opacity:.7; letter-spacing:.02em; }
-[data-pw-ui="sessions"] .s-item:hover .s-id { opacity:1; }
+[data-pw-ui="sessions"] .s-name { font:var(--sidebar-weight-body) var(--sidebar-text-body) var(--font-ui); color:var(--color-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* The title is its own element so the marquee can measure it alone. */
+[data-pw-ui="sessions"] .s-title { display:inline; }
+/* The short id belongs to the metadata line: it identifies the row, it is not part
+   of its name, and putting it beside the name cost the name a sixth of the row. */
+[data-pw-ui="sessions"] .s-id { flex:none; letter-spacing:.02em; }
 [data-pw-ui="sessions"] .s-item.needs-room:hover, [data-pw-ui="sessions"] .s-item.needs-room:focus-within { padding-right:92px; }
 [data-pw-ui="sessions"] .s-item:hover .s-title[data-marquee="true"] { text-overflow:clip; animation:s-marquee var(--s-marquee-duration, 4s) linear infinite alternate; }
 @keyframes s-marquee { from { text-indent:0; } to { text-indent:var(--s-marquee-shift, 0); } }
@@ -668,6 +667,28 @@ export function mount(root, api) {
     return `${stamp.slice(0, 4)}-${random.slice(0, 4)}`;
   };
 
+  /**
+   * The start time, but only when it says something the relative time does not.
+   *
+   * The row has one line for `id · count · started · last active`, and on a
+   * half-hour-old session "started 21:00" and "13 分钟" describe the same moment
+   * twice. The start earns its width only once the two have drifted apart, which is
+   * exactly when the reader can no longer infer it.
+   */
+  const STARTED_DISTINCT_MS = 60 * 60 * 1000;
+
+  const startTime = (session) => {
+    const created = Date.parse(session.created ?? "");
+    const modified = Date.parse(session.modified ?? "");
+    if (!Number.isFinite(created)) return "";
+    if (Number.isFinite(modified) && modified - created < STARTED_DISTINCT_MS) return "";
+    const at = startedAt(session);
+    if (!at) return "";
+    return `<span class="s-dot">·</span><span class="s-started" title="${escapeHtml(
+      t("sessions.startedTitle", { at }),
+    )}">${escapeHtml(at)}</span>`;
+  };
+
   /** First start, in the compact form the row has room for. */
   const startedAt = (session) => {
     const at = Date.parse(session.created ?? "");
@@ -698,11 +719,10 @@ export function mount(root, api) {
               "sessions.running",
             )}"></span>`
           : ""
-      }<span class="s-title">${escapeHtml(title)}</span><span class="s-id" title="${t(
-        "sessions.idTitle",
-        { id: session.id },
-      )}">${shortId(session.id)}</span></div>
-      <div class="s-meta">${
+      }<span class="s-title">${escapeHtml(title)}</span></div>
+      <div class="s-meta"><span class="s-id" title="${t("sessions.idTitle", {
+        id: session.id,
+      })}">${shortId(session.id)}</span><span class="s-dot">·</span>${
         session.attention && !session.running
           ? `<span class="s-attention ${session.attention}" role="img" title="${escapeHtml(
               t(session.attention === "error" ? "sessions.attentionError" : "sessions.attentionDone"),
@@ -713,16 +733,9 @@ export function mount(root, api) {
       }<span class="s-count">${t(
         `sessions.msg.${session.messageCount === 1 ? "one" : "other"}`,
         { count: session.messageCount },
-      )}</span>${(() => {
-        const started = startedAt(session);
-        // Both times, told apart: "started" is when the conversation began, the
-        // relative one is when it last moved. They answer different questions and a
-        // row with only the second reads as if the session were created then.
-        if (!started) return "";
-        return `<span class="s-dot">·</span><span class="s-started" title="${escapeHtml(
-          t("sessions.startedTitle", { at: started }),
-        )}">${escapeHtml(started)}</span>`;
-      })()}<span class="s-dot">·</span><span class="s-time">${relative(session.modified)}</span>${
+      )}</span>${startTime(session)}<span class="s-dot">·</span><span class="s-time">${relative(
+        session.modified,
+      )}</span>${
         ownerLabel
           ? `<span class="s-dot">·</span><span class="s-owner">${escapeHtml(ownerLabel)}</span>`
           : ""
