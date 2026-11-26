@@ -110,14 +110,25 @@ export const PRESETS = [
     defaultApiKey: "magpie",
     apiKeyHint: "magpie",
     note: "Runs on this machine. Start the gateway first; saving re-reads its /models list.",
+    // Capabilities are written out rather than left to inference. These are
+    // gateway ids (`qwen-token-plan/glm-5.3`) and the pattern table matches none of
+    // them, so an omitted flag means the editor draws that capability as off — the
+    // model looks like it cannot do something it can.
     models: [
-      M("codingplan/qwen3.7-plus", "Qwen3.7 Plus", 1_000_000, 64_000, { vision: true }),
-      M("codingplan/glm-5", "GLM-5", 202_752, 131_072),
+      M("codingplan/qwen3.7-plus", "Qwen3.7 Plus", 1_000_000, 64_000, {
+        vision: true,
+        reasoning: true,
+      }),
+      M("codingplan/glm-5", "GLM-5", 202_752, 131_072, { reasoning: true }),
       M("qwen-token-plan/deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash 1017", 1_048_576, 384_000, {
         vision: true,
+        reasoning: true,
       }),
-      M("qwen-token-plan/qwen4-max", "Qwen4 Max", 1_000_000, 262_144, { vision: true }),
-      M("qwen-token-plan/glm-5.3", "GLM-5.3", 1_000_000, 131_072),
+      M("qwen-token-plan/qwen4-max", "Qwen4 Max", 1_000_000, 262_144, {
+        vision: true,
+        reasoning: true,
+      }),
+      M("qwen-token-plan/glm-5.3", "GLM-5.3", 1_000_000, 131_072, { reasoning: true }),
     ],
   },
   {
@@ -313,6 +324,10 @@ export function presetDraft(preset) {
       id: model.id,
       name: model.name,
       input: model.vision ? ["text", "image"] : ["text"],
+      // Carried through, not inferred. This mapping used to drop it, so a preset
+      // that declared `reasoning` still reached the editor as a model with no
+      // reasoning — which drew the brain glyph as off.
+      reasoning: model.reasoning === true,
       ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
       ...(model.maxTokens ? { maxTokens: model.maxTokens } : {}),
     })),

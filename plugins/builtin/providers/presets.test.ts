@@ -97,4 +97,26 @@ describe("provider presets", () => {
     expect(findPreset("nope")).toBeUndefined();
     expect(findPreset("__proto__")).toBeUndefined();
   });
+
+  /**
+   * A capability a preset does not declare arrives at the editor as "does not
+   * have it" and is drawn switched off. This mapping used to carry `vision` and
+   * drop `reasoning`, so every magpie model looked like it could not reason.
+   */
+  it("carries reasoning from the preset into the draft", () => {
+    const preset = findPreset("magpie");
+    const draft = presetDraft(preset);
+    const withReasoning = draft.models.filter((model) => model.reasoning === true);
+    expect(withReasoning.length).toBeGreaterThan(0);
+    expect(withReasoning.length).toBe(preset.models.filter((m) => m.reasoning).length);
+  });
+
+  it("carries vision from the preset into the draft", () => {
+    const preset = findPreset("magpie");
+    const draft = presetDraft(preset);
+    for (const model of preset.models) {
+      const mapped = draft.models.find((entry) => entry.id === model.id);
+      expect(mapped.input.includes("image")).toBe(model.vision === true);
+    }
+  });
 });

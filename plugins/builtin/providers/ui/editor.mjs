@@ -109,9 +109,6 @@ export const EDITOR_CSS = `
 .pe-chip-input::placeholder { color:var(--color-text-dim); }
 .pe-chip { display:inline-flex; align-items:center; gap:3px; max-width:100%; padding:2px 3px 2px 6px; border:1px solid var(--color-border-strong); border-radius:5px; background:var(--color-panel-raised); font:10px var(--font-mono); color:var(--color-text); }
 .pe-chip-id { min-width:0; max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pe-cap { display:grid; place-items:center; width:16px; height:16px; flex:none; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); opacity:.45; cursor:pointer; }
-.pe-cap:hover { background:var(--color-selection); opacity:1; }
-.pe-cap.on { color:var(--color-accent); opacity:1; }
 .pe-chip-x { display:grid; place-items:center; width:16px; height:16px; flex:none; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 .pe-chip-x:hover { background:var(--color-selection); color:var(--color-danger); }
 .pe-empty { padding:2px 3px; font:10.5px var(--font-ui); color:var(--color-text-dim); }
@@ -134,6 +131,8 @@ export const EDITOR_CSS = `
 .pe-token-chip { padding:1px 7px; border:1px solid var(--color-border); border-radius:999px; background:transparent; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
 .pe-token-chip:hover { border-color:var(--color-accent); color:var(--color-accent); }
 .pe-input[aria-invalid="true"] { border-color:var(--color-danger); }
+.pe-chip .pe-mark { display:inline-flex; align-items:center; flex:none; line-height:0; color:var(--color-accent); }
+.pe-chip .pe-mark svg { display:block; }
 .pe-chip-limit { color:var(--color-text-dim); font-size:9px; }
 .pe-limits { display:flex; flex-direction:column; gap:4px; margin-top:6px; max-height:180px; overflow:auto; }
 .pe-limit-head, .pe-limit-row { display:grid; grid-template-columns:minmax(0,1fr) 78px 78px; gap:6px; align-items:center; }
@@ -545,8 +544,8 @@ export function bindProviderForm(
             return `<span class="pe-chip" data-chip="${escapeHtml(model.id)}">
               <span class="pe-chip-id" title="${escapeHtml(model.id)}">${escapeHtml(model.id)}</span>
               ${window ? `<span class="pe-chip-limit" title="${escapeHtml(t("providers.contextWindow"))}">${window}</span>` : ""}
-              <button class="pe-cap${vision ? " on" : ""}" type="button" data-cap="vision" title="${escapeHtml(t("providers.vision"))}" aria-label="${escapeHtml(t("providers.vision"))}" aria-pressed="${Boolean(vision)}">${IMAGE}</button>
-              <button class="pe-cap${model.reasoning ? " on" : ""}" type="button" data-cap="reasoning" title="${escapeHtml(t("providers.reasoning"))}" aria-label="${escapeHtml(t("providers.reasoning"))}" aria-pressed="${Boolean(model.reasoning)}">${BRAIN}</button>
+              ${vision ? `<span class="pe-mark" title="${escapeHtml(t("providers.vision"))}" aria-label="${escapeHtml(t("providers.vision"))}">${IMAGE}</span>` : ""}
+              ${model.reasoning ? `<span class="pe-mark" title="${escapeHtml(t("providers.reasoning"))}" aria-label="${escapeHtml(t("providers.reasoning"))}">${BRAIN}</span>` : ""}
               <button class="pe-chip-x" type="button" data-remove title="${escapeHtml(t("providers.removeModel", { id: model.id }))}" aria-label="${escapeHtml(t("providers.removeModel", { id: model.id }))}">${CLOSE}</button>
             </span>`;
           })
@@ -893,12 +892,6 @@ export function bindProviderForm(
         renderChips();
         return;
       }
-      if (button.dataset.cap === "vision") {
-        model.input = model.input?.includes("image") ? ["text"] : ["text", "image"];
-      } else if (button.dataset.cap === "reasoning") {
-        model.reasoning = !model.reasoning;
-      }
-      renderChips();
     });
     suggest.addEventListener("click", (event) => {
       const button = event.target.closest("[data-suggest]");
