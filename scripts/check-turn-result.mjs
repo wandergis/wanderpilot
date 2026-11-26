@@ -1,6 +1,7 @@
 import { rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 // One real turn that writes code and a web page. The end-of-turn card must
 // summarize both files, expose the page as an artifact, and undo cleanly.
@@ -16,11 +17,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
-    OPENAI_BASE_URL: "http://127.0.0.1:3425/v1",
-    OPENAI_API_KEY: "magpie",
   },
 });
 

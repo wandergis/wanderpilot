@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 /**
  * Measures what a session switch actually costs. The fixture copies the real
@@ -43,11 +44,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: projectA,
     WANDERPILOT_NATIVE: "off",
-    OPENAI_BASE_URL: "http://127.0.0.1:3425/v1",
-    OPENAI_API_KEY: "magpie",
   },
 });
 

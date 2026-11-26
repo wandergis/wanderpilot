@@ -2,18 +2,19 @@ import assert from "node:assert/strict";
 import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const dataDir = join(root, ".workbench", "sidebar-check-data");
 await rm(dataDir, { recursive: true, force: true });
 
-const launch = () =>
+const launch = async () =>
   electron.launch({
     args: [join(root, "apps", "desktop")],
     cwd: root,
     env: {
       ...process.env,
-      WANDERPILOT_DATA_DIR: dataDir,
+      WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
       WANDERPILOT_CWD: root,
       WANDERPILOT_NATIVE: "off",
     },

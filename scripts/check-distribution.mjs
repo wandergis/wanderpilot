@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 /**
  * A shipped build reads like a product: About credits the author, internal
@@ -23,7 +24,7 @@ async function launch(name, env) {
     cwd: root,
     env: {
       ...process.env,
-      WANDERPILOT_DATA_DIR: dataDir,
+      WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
       WANDERPILOT_CWD: root,
       WANDERPILOT_NATIVE: "off",
       ...env,

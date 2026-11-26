@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const app = await electron.launch({
@@ -7,11 +8,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: join(root, ".workbench", "settings-check"),
+    WANDERPILOT_DATA_DIR: await seedProviders(join(root, ".workbench", "settings-check")),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
-    OPENAI_BASE_URL: "http://127.0.0.1:3425/v1",
-    OPENAI_API_KEY: "magpie",
   },
 });
 const page = await app.firstWindow();

@@ -4,6 +4,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 /**
  * Recursive submodules: nested entries keep their depth and the parent shows a
@@ -47,7 +48,7 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: workspace,
     WANDERPILOT_NATIVE: "off",
   },

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 /**
  * Pi labels every local skill as `local`, so the Skills page must derive the
@@ -44,7 +45,7 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: projectDir,
     WANDERPILOT_MCP_DEFAULTS: "off",
   },

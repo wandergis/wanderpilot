@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const dataDir = join(root, ".workbench", "message-timing");
@@ -12,7 +13,7 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
     OPENAI_BASE_URL: process.env.OPENAI_BASE_URL ?? "http://127.0.0.1:3425/v1",
@@ -40,7 +41,17 @@ try {
 
   const duration = (await page.locator('[data-testid="turn-duration"]').last().innerText()).trim();
   const time = (await page.locator('[data-testid="message-time"]').last().innerText()).trim();
-  assert.match(duration, /Worked for \d+(\.\d+)?(ms|s|m|h)/, "turn footer reports total duration");
+  assert.match(
+    duration,
+    /(?:Worked for|耗时)\s*\d+(\.\d+)?\s*(ms|s|m|h)/,
+    "turn footer reports total duration",
+  );
+  // The footer has to say when the turn landed, not only how long it took: "42s"
+  // alone cannot tell you whether that answer is from just now or from before you
+  // walked away.
+  const finishedAt = (await page.locator('[data-testid="turn-finished-at"]').last().innerText()).trim();
+  // Same format as the user's own timestamp — one date style in the transcript.
+  assert.match(finishedAt, /^\d{1,2}\/\d{1,2}.*\d{1,2}:\d{2}/, "turn footer reports when it finished");
   assert.match(time, /^\d{1,2}\/\d{1,2}.*\d{1,2}:\d{2}/, "user time has date and minute");
 
   const message = page.locator('[data-testid="user-message"]').last();

@@ -8,6 +8,7 @@
  */
 
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +28,7 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: workspace,
     WANDERPILOT_NATIVE: "off",
   },

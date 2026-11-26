@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const dataDir = join(root, ".workbench", "browser-shot-dedupe");
@@ -68,11 +69,9 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
-    OPENAI_BASE_URL: "http://127.0.0.1:3425/v1",
-    OPENAI_API_KEY: "magpie",
   },
 });
 

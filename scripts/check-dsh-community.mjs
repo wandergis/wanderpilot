@@ -8,6 +8,7 @@
  * fail on the first `react/jsx-runtime`. This measures.
  */
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 import { cp, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -55,7 +56,7 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
     DSH_HOME: join(dataDir, "dsh-home"),

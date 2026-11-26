@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 /**
  * A fresh profile must start with the bundled Exa MCP server in the app
@@ -14,7 +15,7 @@ const evidence = join(root, "docs", "evidence");
 const mcpFile = join(dataDir, "agent", "mcp.json");
 const env = {
   ...process.env,
-  WANDERPILOT_DATA_DIR: dataDir,
+  WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
   WANDERPILOT_CWD: root,
   WANDERPILOT_NATIVE: "off",
   // This script uses a throwaway profile, so opt in explicitly.

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 /**
  * Provider import is explicit: nothing is scanned at boot, and the panel only
@@ -104,15 +105,13 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
     WANDERPILOT_IMPORT_HOME: home,
     WANDERPILOT_IMPORT_SYSTEM_DIR: "off",
     OC_LAB_URL: "https://oc-lab.example.com/v1",
     OC_LAB_KEY: ocEnvKey,
-    OPENAI_BASE_URL: "",
-    OPENAI_API_KEY: "",
   },
 });
 

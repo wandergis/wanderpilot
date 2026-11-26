@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const landing = join(root, "landing");
@@ -56,7 +57,7 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: join(root, ".workbench", "browser-fit"),
+    WANDERPILOT_DATA_DIR: await seedProviders(join(root, ".workbench", "browser-fit")),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
   },

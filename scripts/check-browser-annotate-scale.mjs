@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 // The picker is drawn inside the zoomed page. Before the inverse-scale fix a
 // narrow inspector shrank the comment capsule and its input along with the
@@ -34,7 +35,7 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: dataDir,
+    WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
   },

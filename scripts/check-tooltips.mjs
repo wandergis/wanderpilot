@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { appendFile, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const evidence = join(root, "docs", "evidence");
@@ -12,7 +13,7 @@ const app = await electron.launch({
   cwd: root,
   env: {
     ...process.env,
-    WANDERPILOT_DATA_DIR: join(root, ".workbench", "tooltip-data"),
+    WANDERPILOT_DATA_DIR: await seedProviders(join(root, ".workbench", "tooltip-data")),
     WANDERPILOT_CWD: root,
     WANDERPILOT_NATIVE: "off",
   },

@@ -18,6 +18,11 @@
  *     Stroke    must be present, and inside a plausible band. A 0.8 or a 2.5 is
  *               a mistake; 1.4 versus 1.5 is a judgement call someone made.
  *
+ *   Size — one ICONS map is one toolbar, so its glyphs must share a render size.
+ *          A 13px icon next to a 15px icon reads as a mistake even when both are
+ *          individually reasonable, and nothing in the markup makes that visible.
+ *          Reported as a warning: the fix is a one-line CSS rule, not a redraw.
+ *
  *   Warnings — drift worth noticing, not worth blocking on:
  *     Stroke    1.5 at 20×20 and 1.6 at 24×24 are the house values. Files that
  *               predate this check sit at 1.4 or 1.7. Rewriting 111 icons to
@@ -64,6 +69,7 @@ const EXEMPT = new Map([
 
 const problems = [];
 const warnings = [];
+const sizeDrift = [];
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -166,6 +172,47 @@ for (const dir of SCAN_DIRS) {
       }
     }
   }
+}
+
+/*
+ * One ICONS map, one size.
+ *
+ * The maps are per plugin, and a plugin's icons end up in the same toolbar or
+ * list — so differing render sizes inside one map is exactly the "these look
+ * wrong next to each other" case. Compared per map rather than globally: a 8px
+ * status dot and a 20px empty-state glyph are both fine, just not in one row.
+ */
+for (const dir of SCAN_DIRS) {
+  const abs = resolve(root, dir);
+  let files;
+  try {
+    files = walk(abs);
+  } catch {
+    continue;
+  }
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    const rel = relative(root, file);
+    const mapStart = source.search(/^const ICONS = \{/m);
+    if (mapStart < 0) continue;
+    // The map ends at the first line that is exactly "};" after it.
+    const mapEnd = source.indexOf("\n};", mapStart);
+    if (mapEnd < 0) continue;
+    const body = source.slice(mapStart, mapEnd);
+    const sizes = new Map();
+    for (const m of body.matchAll(/width="(\d+)"/g)) {
+      const size = Number(m[1]);
+      sizes.set(size, (sizes.get(size) ?? 0) + 1);
+    }
+    if (sizes.size <= 1) continue;
+    const spread = [...sizes.entries()].map(([size, n]) => `${size}px×${n}`).join(" ");
+    sizeDrift.push(`${rel}: ICONS mixes render sizes (${spread})`);
+  }
+}
+
+if (sizeDrift.length) {
+  console.log(`icon size: ${sizeDrift.length} map(s) mix sizes`);
+  for (const line of sizeDrift) console.log(`  ${line}`);
 }
 
 if (warnings.length) {

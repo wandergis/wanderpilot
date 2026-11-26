@@ -128,6 +128,60 @@ needed.add("--panel-row-h");
 needed.add("--panel-code-size");
 const missing = [...needed].filter((name) => !shellCss.includes(`${name}:`));
 
+/*
+ * Row padding, capped.
+ *
+ * The ladder above deliberately leaves content padding alone — a dot's size and
+ * a grid gap really are each component's business. Row padding is the exception:
+ * it is the one number that silently decides how many sessions fit on screen,
+ * and it grows every time someone "adds a little air". 8px per side is the top
+ * of the range this codebase already lives in; above it the row is breathing
+ * rather than fitting its content, which is what the session list had drifted to.
+ *
+ * Narrow on purpose: only selectors that read as a list row, only vertical
+ * padding, only when written as a plain px value.
+ */
+const ROW_SELECTOR = /\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*-(?:item|row)\b/;
+const ROW_PADDING_MAX = 8;
+
+for (const file of [...(await collect(pluginsDir)), shellStyles]) {
+  const text = await readFile(file, "utf8");
+  const rel = relative(root, file);
+  for (const rule of text.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const selector = rule[1].trim().split("\n").pop() ?? "";
+    if (!ROW_SELECTOR.test(selector)) continue;
+    // An input row is a text field, not a list entry: 10-11px of vertical padding
+    // is what makes a field feel tappable. Capping it at list density would make
+    // every search box look like a table row.
+    if (/-input-row\b/.test(selector)) continue;
+    // A row drawn as a card carries a full border *and* its own background, so its
+    // padding is the card's inset rather than the list's breathing room. Checked as
+    // a pair: `border-bottom` alone is a separator between rows, which is exactly
+    // the dense-list case this rule exists to keep dense.
+    if (/\bborder:\s*1px/.test(rule[2]) && /\bbackground:/.test(rule[2])) continue;
+    // A two-value padding sets vertical then horizontal; a four-value one lists
+    // them all. Anything else (a single value) leaves padding symmetric.
+    const m = /(?:^|;)\s*padding:\s*([^;]+)/.exec(rule[2]);
+    if (!m) continue;
+    const parts = m[1].trim().split(/\s+/);
+    const vertical = parts.length >= 3 ? [parts[0], parts[2]] : parts.length === 2 ? [parts[0]] : [parts[0]];
+    for (const value of vertical) {
+      const px = /^(\d+(?:\.\d+)?)px$/.exec(value);
+      if (!px) continue;
+      if (Number(px[1]) > ROW_PADDING_MAX) {
+        findings.push({
+          file: rel,
+          line: lineOf(text, rule.index),
+          selector: selector.replace(/\s+/g, " ").slice(0, 48),
+          prop: "padding",
+          value,
+          token: `≤${ROW_PADDING_MAX}px (rows stay dense)`,
+        });
+      }
+    }
+  }
+}
+
 if (findings.length > 0) {
   console.error(`\n${findings.length} panel chrome value(s) bypass the shared tokens:\n`);
   for (const f of findings) {
@@ -137,6 +191,113 @@ if (findings.length > 0) {
   console.error("See docs/ui-conventions.md → “检查器面板（Panel)”.\n");
   process.exitCode = 1;
 }
+
+// ---------------------------------------------------------------------------
+// The sidebar is one 268px column, and it had seven font sizes inside a 3.5px
+// range (9/10/10.5/11/11.5/12/12.5). Half a pixel is not a hierarchy — it reads
+// as "these were each tuned alone". Every text rule in the column must now take
+// one of the --sidebar-text-* steps.
+// ---------------------------------------------------------------------------
+const SIDEBAR_PLUGINS = ["workspace", "sessions"];
+const LITERAL_SIZE = /font(?:-size)?\s*:\s*(?:[^;{}]*?)(\d+(?:\.\d+)?)px/;
+
+const typeFindings = [];
+for (const file of await collect(join(root, "plugins", "builtin"))) {
+  const rel = relative(root, file).replaceAll("\\", "/");
+  if (!SIDEBAR_PLUGINS.some((name) => rel.startsWith(`plugins/builtin/${name}/`))) continue;
+  const text = await readFile(file, "utf8");
+  for (const match of text.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const selector = match[1].trim().split("\n").pop()?.trim() ?? "";
+    // Deliberately off-scale: keycap chips are glyphs, and a search field is
+    // sized for the caret rather than for prose. An overlay's own title is a
+    // dialog heading, not part of the column's hierarchy.
+    if (/\.(?:a-key|ss-kbd)\b/.test(selector)) continue;
+    if (/^input\b|\binput\s*$/.test(selector) || selector.endsWith("input")) continue;
+    if (/\.h-title\b/.test(selector)) continue;
+    const size = LITERAL_SIZE.exec(match[2]);
+    if (!size) continue;
+    if (match[2].includes("--sidebar-text-")) continue;
+    typeFindings.push({
+      file: rel,
+      line: lineOf(text, match.index),
+      selector,
+      value: `${size[1]}px`,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Emphasis belongs to the action, not the label.
+//
+// A bar like "项目 ......... ＋ 添加项目" has a noun and a verb. The noun says what
+// the rows below are; the verb is the only thing you can do. Giving the noun the
+// strong text colour and the verb a muted one inverts the reading order — the eye
+// lands on the word that does nothing.
+//
+// Detected statically: within one sidebar plugin file, a `*-label`-ish rule and a
+// `button`-ish rule that both set a colour must not rank the label stronger than
+// the action.
+// ---------------------------------------------------------------------------
+const STRONG_COLOUR = "var(--color-text)";
+const WEAK_COLOURS = ["var(--color-text-muted)", "var(--color-text-dim)"];
+
+const emphasisFindings = [];
+for (const file of await collect(join(root, "plugins", "builtin"))) {
+  const rel = relative(root, file).replaceAll("\\", "/");
+  if (!SIDEBAR_PLUGINS.some((name) => rel.startsWith(`plugins/builtin/${name}/`))) continue;
+  const text = await readFile(file, "utf8");
+  const rules = [...text.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({
+    selector: m[1].trim().split("\n").pop()?.trim() ?? "",
+    body: m[2],
+    index: m.index,
+  }));
+  const colourOf = (body) => {
+    const all = [...body.matchAll(/color:\s*([^;]+);/g)].map((m) => m[1].trim());
+    return all.at(-1);
+  };
+  // Narrow on purpose. A dialog's title outranking its buttons is correct, and a
+  // bordered button identifies itself without needing the strong colour — neither
+  // is the inversion this rule is about. The pattern it *is* about is one bar
+  // holding a bare noun label next to a bare verb button.
+  const isLabel = (sel) =>
+    /-(?:label|section-label)\b/.test(sel) && !/:hover|:focus/.test(sel);
+  const isAction = (sel) =>
+    /-(?:add|new-project|new-session|create)\b/.test(sel) && !/:hover|:focus/.test(sel);
+
+  const labels = rules.filter((r) => isLabel(r.selector)).map((r) => ({ ...r, colour: colourOf(r.body) }));
+  const actions = rules.filter((r) => isAction(r.selector)).map((r) => ({ ...r, colour: colourOf(r.body) }));
+
+  for (const label of labels) {
+    if (label.colour !== STRONG_COLOUR) continue;
+    for (const action of actions) {
+      if (!WEAK_COLOURS.includes(action.colour)) continue;
+      emphasisFindings.push({
+        file: rel,
+        line: lineOf(text, label.index),
+        label: label.selector,
+        action: action.selector,
+        actionLine: lineOf(text, action.index),
+      });
+    }
+  }
+}
+
+for (const finding of emphasisFindings) {
+  console.error(
+    `\n${finding.file}:${finding.line}  ${finding.label}\n` +
+      `  label uses --color-text but its action ${finding.action} (line ${finding.actionLine}) is muted.\n` +
+      "  Emphasis belongs to the action: give the label --color-text-muted and the action --color-text.",
+  );
+}
+if (emphasisFindings.length > 0) process.exitCode = 1;
+
+for (const finding of typeFindings) {
+  console.error(
+    `\n${finding.file}:${finding.line}  ${finding.selector}\n` +
+      `  font size ${finding.value} is a literal; use one of --sidebar-text-{heading,group,body,meta}`,
+  );
+}
+if (typeFindings.length > 0) process.exitCode = 1;
 
 if (missing.length > 0) {
   console.error(`\nstyles.css is missing panel tokens: ${missing.join(", ")}\n`);

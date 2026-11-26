@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
+import { seedProviders } from "./lib/test-profile.mjs";
 
 /**
  * Proves that two conversations can stream at the same time: turn A keeps
@@ -21,11 +22,9 @@ async function launch() {
     cwd: root,
     env: {
       ...process.env,
-      WANDERPILOT_DATA_DIR: dataDir,
+      WANDERPILOT_DATA_DIR: await seedProviders(dataDir),
       WANDERPILOT_CWD: root,
       WANDERPILOT_NATIVE: "off",
-      OPENAI_BASE_URL: "http://127.0.0.1:3425/v1",
-      OPENAI_API_KEY: "magpie",
     },
   });
   const page = await app.firstWindow();
