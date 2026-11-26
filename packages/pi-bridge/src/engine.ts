@@ -1,6 +1,13 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createPluginTools } from "./plugin-tools";
 import { repairSessionFile } from "./session-repair";
+import {
+  TITLE_MAX_TOKENS,
+  TITLE_SYSTEM_PROMPT,
+  cleanTitle,
+  hasNamingMaterial,
+  titlePrompt,
+} from "./session-title";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
@@ -227,6 +234,11 @@ export interface PiEngineOptions {
    * the level to `off` — and the model went back to answering without reasoning.
    */
   defaultThinking?: string;
+  /**
+   * Generate a conversation title from the first exchange. Default on; tests and
+   * scripted checks turn it off so a model call does not appear out of nowhere.
+   */
+  nameSessions?: boolean;
   /** Attach this engine straight to an existing session instead of a fresh one. */
   initialSessionId?: string;
   /**
@@ -376,6 +388,16 @@ export class PiEngine {
   private bootPromise?: Promise<void>;
   private pendingManager?: SessionManager;
   private restoredThinking?: string;
+  /** Set while a title request is in flight, so two turns cannot race for it. */
+  private namingInFlight = false;
+  /**
+   * Whether to name sessions with the model at all.
+   *
+   * Off in tests and in the checks that drive a fake provider: a naming call is a
+   * real request, and a harness that did not expect it would see its request count
+   * change.
+   */
+  private readonly namingEnabled: boolean;
   private restoredModel?: ActiveModel;
   private breakdownCache?: { key: string; value: ReturnType<typeof estimateContextBreakdown> };
   private disposed = false;
@@ -404,6 +426,7 @@ export class PiEngine {
     this.profileDir = join(this.appDataDir, "agent");
     this.pluginHost = options.pluginHost;
     this.restoredThinking = options.defaultThinking;
+    this.namingEnabled = options.nameSessions !== false;
     this.includeNative = options.includeNative ?? true;
     this.defaultModel = options.defaultModel;
     this.replyLanguage = options.replyLanguage;
@@ -1037,6 +1060,74 @@ export class PiEngine {
     await session.compact(instructions);
     this.emitState();
     return this.contextInfo();
+  }
+
+  /**
+   * Names the live session, and writes the name into the session file so it
+   * survives a restart.
+   *
+   * Pi already prefers `session.name` over the first message when listing
+   * sessions — the field simply never got set for an ordinary conversation, so
+   * every thread was labelled with whatever the user happened to type first.
+   */
+  async setSessionName(name: string): Promise<void> {
+    const trimmed = name.trim();
+    if (!trimmed || !this.session) return;
+    this.session.setSessionName(trimmed);
+    this.callbacks.onSessionsChanged?.();
+    this.emitState();
+  }
+
+  /**
+   * Names the conversation once, after its first exchange.
+   *
+   * The sidebar used to show the first user message, which stops describing the
+   * session as soon as it gets interesting. This asks the active model for a short
+   * title from the first ask and the first answer, then stores it so Pi's own
+   * session list picks it up.
+   *
+   * Deliberately one-shot: a title that changes under the reader's cursor is worse
+   * than one that has gone slightly stale, and a rename on every turn would also
+   * mean a model call on every turn.
+   */
+  private async nameSessionIfNeeded(): Promise<void> {
+    if (this.namingInFlight || this.session?.sessionName) return;
+    if (!this.namingEnabled) return;
+
+    const firstUser = this.transcript.find(
+      (item): item is Extract<ChatItem, { kind: "user" }> =>
+        item.kind === "user" && !item.pending,
+    );
+    const firstAssistant = this.transcript.find(
+      (item): item is Extract<ChatItem, { kind: "assistant" }> =>
+        item.kind === "assistant" && Boolean(item.text?.trim()),
+    );
+    const userText = firstUser?.text;
+    const assistantText = firstAssistant?.text;
+    if (!hasNamingMaterial({ userText, assistantText })) return;
+
+    this.namingInFlight = true;
+    try {
+      const raw = await this.completeText({
+        systemPrompt: TITLE_SYSTEM_PROMPT,
+        prompt: titlePrompt({ userText: userText!, assistantText: assistantText! }),
+        maxTokens: TITLE_MAX_TOKENS,
+      });
+      const title = cleanTitle(raw);
+      // A rename must never surface as an error: the conversation is fine without a
+      // title, and it already has a usable fallback (the first message).
+      if (title) await this.setSessionName(title);
+    } catch {
+      // Model unavailable, no active model, rate limited — all leave the fallback
+      // in place, which is what the sidebar showed before this existed.
+    } finally {
+      this.namingInFlight = false;
+    }
+  }
+
+  /** The live session's name, if one was set. */
+  get sessionName(): string | undefined {
+    return this.session?.sessionName;
   }
 
   async setThinkingLevel(level: string): Promise<AgentContextInfo> {
@@ -1971,6 +2062,7 @@ export class PiEngine {
       }
       if (event.type === "agent_end") {
         this.emitState();
+        void this.nameSessionIfNeeded();
         if (this.reloadQueued) {
           this.reloadQueued = false;
           void this.syncPluginContributions();

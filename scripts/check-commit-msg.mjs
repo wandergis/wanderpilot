@@ -52,6 +52,7 @@ const SCOPES = [
   "lightbox",
   "packaging",
   "agent",
+  "i18n",
   "agents",
   "automations",
   "changes",
@@ -89,7 +90,8 @@ const SCOPES = [
 ];
 
 // A change that spans two modules names both scopes: `fix(browser,composer): …`.
-const SUBJECT = /^([a-z]+)(?:\(([a-z,-]+)\))?: (.+)$/;
+// Scopes may contain digits: i18n, h3, s3.
+const SUBJECT = /^([a-z]+)(?:\(([a-z0-9,-]+)\))?: (.+)$/;
 
 function git(args) {
   return execFileSync("git", args, { encoding: "utf8" }).trim();

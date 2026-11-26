@@ -1,8 +1,17 @@
 export const DEFAULT_SIDEBAR_WIDTH = 268;
 export const DEFAULT_INSPECTOR_WIDTH = 330;
 export const RAIL_WIDTH = 54;
-/** The conversation stays readable even when both panels are open. */
+/**
+ * The conversation stays readable even when both panels are open.
+ *
+ * It used to be a flat 380, which put the inspector's ceiling at
+ * `viewport - reserved - 380`. On a 1920-wide window that left the panel stuck at
+ * 680 — 35% of the screen — no matter how far the handle was dragged. A narrow
+ * column of code is what the reader is looking at, so the floor gives way first.
+ */
 export const MIN_CHAT_WIDTH = 380;
+/** The floor it may fall to on a screen with room to spare. */
+export const MIN_CHAT_WIDTH_FLEX = 300;
 /** Island mode: 8 px padding on both sides plus three 8 px grid gaps. */
 export const ISLAND_CHROME_WIDTH = 40;
 
@@ -57,10 +66,15 @@ export function clampInspectorWidth(
   viewportWidth: number,
   reservedWidth = 0,
 ): number {
+  // Wider screens get a wider inspector: a fixed 680 was the binding limit above
+  // ~1440, so the handle stopped moving long before the panel was actually wide.
+  // The chat column keeps its 380 below 1600 and is allowed to give ground above,
+  // which is where the extra width is genuinely free.
+  const chatFloor = viewportWidth >= 1600 ? MIN_CHAT_WIDTH_FLEX : MIN_CHAT_WIDTH;
   const ceiling = Math.min(
-    680,
+    900,
     viewportWidth * 0.62,
-    viewportWidth - reservedWidth - MIN_CHAT_WIDTH,
+    viewportWidth - reservedWidth - chatFloor,
   );
   return Math.round(clamp(value, 280, Math.max(280, ceiling)));
 }

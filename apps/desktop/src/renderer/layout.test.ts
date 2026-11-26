@@ -33,9 +33,22 @@ describe("clampSidebarWidth", () => {
 });
 
 describe("clampInspectorWidth", () => {
-  it("keeps values inside the 280-680 range", () => {
+  it("keeps values inside the 280-900 range", () => {
     expect(clampInspectorWidth(120, 1600)).toBe(280);
-    expect(clampInspectorWidth(900, 1600)).toBe(680);
+    expect(clampInspectorWidth(2000, 1600)).toBe(900);
+  });
+
+  it("gives a wide window more panel than the old flat 680", () => {
+    // 680 was the binding limit above ~1440, so the handle stopped moving while
+    // there was still screen to take.
+    expect(clampInspectorWidth(900, 1680)).toBeGreaterThan(680);
+    expect(clampInspectorWidth(900, 1920)).toBe(900);
+  });
+
+  it("still hands the extra width to the panel, not the chat, on a normal window", () => {
+    // Below 1600 the conversation keeps its full 380 and the ceiling is set by it.
+    expect(clampInspectorWidth(900, 1440)).toBe(893);
+    expect(clampInspectorWidth(900, 1280, RAIL_WIDTH + 268)).toBe(578);
   });
 
   it("shrinks its ceiling on narrow windows", () => {
