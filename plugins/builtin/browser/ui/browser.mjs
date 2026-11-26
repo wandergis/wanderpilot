@@ -39,6 +39,8 @@ const ICONS = {
     '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"/><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h2"/><path d="M14 3h1"/><path d="M3 9v1"/><path d="M21 9v2"/><path d="M3 14v1"/></svg>',
   trash:
     '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 6.5h11M8 6.5V5h4v1.5M6 6.5l.7 9h6.6l.7-9"/><path d="M8.6 9v4M11.4 9v4"/></svg>',
+  // Lucide `arrow-up`, verbatim (24×24 grid, kept as-is and sized by CSS).
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>',
 };
 
 /**
@@ -112,22 +114,57 @@ const STYLE = `
 [data-pw-ui="browser"] .b-cdp { font:700 10.5px var(--font-mono); letter-spacing:.08em; color:var(--color-accent); border:1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); border-radius:3px; padding:1px 4px; flex:none; }
 [data-pw-ui="browser"] .b-frame { position:relative; flex:1; min-height:0; border:1px solid var(--color-border); border-radius:8px; overflow:hidden; background:var(--color-code-bg); }
 [data-pw-ui="browser"] .b-annotate-bar[hidden] { display:none; }
-[data-pw-ui="browser"] .b-annotate-bar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:4; display:flex; align-items:center; gap:5px; padding:5px 6px 5px 12px; border-radius:10px; background:rgba(22,22,22,.95); color:#f2f2f2; box-shadow:0 14px 34px rgba(0,0,0,.45); font:11px var(--font-ui); flex-wrap:wrap; max-width:min(520px, calc(100% - 20px)); }
-[data-pw-ui="browser"] .b-annotate-count { min-width:0; max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d6d6d6; background:transparent; border:0; padding:0 2px; font:inherit; cursor:pointer; display:flex; align-items:center; gap:4px; }
-[data-pw-ui="browser"] .b-annotate-count:hover { color:#fff; }
+/* One row, never wrapped.
+   It used to allow wrap, and because the × is the last child it was the one that
+   fell onto a line of its own whenever the label grew — a lone glyph under the
+   cluster, which is what made this bar look broken. The items are all short and
+   fixed-size, so the row shrinks the label and keeps the buttons in place.
+
+   Padding is symmetric now: the old 12px left / 6px right tried to make the send
+   button look flush, but it just left the text side of the bar looking loose. */
+/* Same material as every other floating surface in the app — panel background,
+   border, shadow token. It used to be literal near-black with white text, which
+   is why it looked like a widget from another program sitting on the page. */
+[data-pw-ui="browser"] .b-annotate-bar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:4; display:flex; align-items:center; gap:6px; padding:5px 7px 5px 11px; border:1px solid var(--color-border-strong); border-radius:10px; background:var(--color-panel); color:var(--color-text); box-shadow:0 10px 26px var(--color-shadow); font:11px var(--font-ui); flex-wrap:nowrap; min-width:min(360px, calc(100% - 20px)); max-width:min(560px, calc(100% - 20px)); }
+[data-pw-ui="browser"] .b-annotate-count { flex:0 0 auto; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-text-muted); background:transparent; border:0; padding:0 2px; font:inherit; cursor:pointer; display:flex; align-items:center; gap:4px; }
+[data-pw-ui="browser"] .b-annotate-count:hover { color:var(--color-text); }
 [data-pw-ui="browser"] .b-annotate-count[aria-expanded="true"] .b-annotate-caret { transform:rotate(180deg); }
 [data-pw-ui="browser"] .b-annotate-caret { display:inline-block; transition:transform .14s ease; font-size:8px; opacity:.7; }
-[data-pw-ui="browser"] .b-annotate-list { flex-basis:100%; display:flex; flex-direction:column; gap:1px; max-height:180px; overflow:auto; padding-top:4px; border-top:1px solid rgba(255,255,255,.12); }
+/* Sits under the row rather than inside it: the bar is now nowrap, so the list is
+   positioned absolutely against it instead of asking the flex line to make room. */
+[data-pw-ui="browser"] .b-annotate-list { position:absolute; left:0; right:0; bottom:calc(100% + 4px); display:flex; flex-direction:column; gap:1px; max-height:180px; overflow:auto; padding:3px; border-radius:7px; background:var(--color-panel-raised); border:1px solid var(--color-border-strong); box-shadow:0 12px 28px var(--color-shadow); }
 [data-pw-ui="browser"] .b-annotate-list[hidden] { display:none; }
 [data-pw-ui="browser"] .b-annotate-item { display:flex; align-items:baseline; gap:6px; padding:3px 4px; border-radius:4px; cursor:default; min-width:0; }
-[data-pw-ui="browser"] .b-annotate-item:hover { background:rgba(255,255,255,.1); }
-[data-pw-ui="browser"] .b-annotate-index { flex:none; width:15px; height:15px; border-radius:50%; background:#2563eb; color:#fff; display:grid; place-items:center; font:600 9px var(--font-ui); }
-[data-pw-ui="browser"] .b-annotate-tag { flex:none; font:10px var(--font-mono); color:#9aa4b2; }
-[data-pw-ui="browser"] .b-annotate-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#e6e6e6; }
-[data-pw-ui="browser"] .b-annotate-btn { flex:none; width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; padding:0; border:0; border-radius:5px; background:transparent; color:#bdbdbd; cursor:pointer; }
-[data-pw-ui="browser"] .b-annotate-btn:hover { background:rgba(255,255,255,.12); color:#fff; }
-[data-pw-ui="browser"] .b-annotate-send { flex:none; height:24px; padding:0 10px; border:0; border-radius:6px; background:var(--color-accent); color:#fff; font:600 11px var(--font-ui); cursor:pointer; }
-[data-pw-ui="browser"] .b-annotate-send:hover { filter:brightness(1.08); }
+[data-pw-ui="browser"] .b-annotate-item:hover { background:var(--color-selection); }
+[data-pw-ui="browser"] .b-annotate-index { flex:none; width:15px; height:15px; border-radius:50%; background:var(--color-accent); color:var(--color-accent-foreground, #fff); display:grid; place-items:center; font:600 9px var(--font-ui); }
+[data-pw-ui="browser"] .b-annotate-tag { flex:none; font:10px var(--font-mono); color:var(--color-text-dim); }
+[data-pw-ui="browser"] .b-annotate-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-text); }
+[data-pw-ui="browser"] .b-annotate-btn { flex:none; display:inline-flex; align-items:center; gap:4px; height:22px; padding:0 7px; border:0; border-radius:5px; background:transparent; color:var(--color-text-muted); font:11px var(--font-ui); white-space:nowrap; cursor:pointer; }
+[data-pw-ui="browser"] .b-annotate-btn span,
+[data-pw-ui="browser"] .b-annotate-btn svg { flex:none; white-space:nowrap; }
+/* The exit button is not part of the annotation cluster — it ends the mode. Give
+   it a little air so the row reads as [what you marked | actions | close]. */
+/* Actions sit at the right edge as one group. The bar is a toolbar: a label on the
+   left saying what you are looking at, and every control on the right. An earlier
+   pass put a spacer between two icon buttons and the send button, which split the
+   bar into three columns and left no way to tell which end mattered. */
+[data-pw-ui="browser"] .b-annotate-actions { display:flex; align-items:center; gap:4px; margin-left:auto; }
+[data-pw-ui="browser"] .b-annotate-close { flex:none; display:grid; place-items:center; width:20px; height:20px; margin-left:6px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+[data-pw-ui="browser"] .b-annotate-close:hover { background:var(--color-selection); color:var(--color-text); }
+[data-pw-ui="browser"] .b-annotate-btn:hover { background:var(--color-selection); color:var(--color-text); }
+/* Armed: the first click of the two-step clear. It reports the pending action
+   rather than being a new kind of button, so it keeps the same box and only
+   changes colour. */
+[data-pw-ui="browser"] .b-annotate-btn.armed { color:var(--color-danger); background:color-mix(in srgb, var(--color-danger) 12%, transparent); }
+/* Accent as border and label, not as fill.
+   A solid accent block was the loudest thing on screen in a bar that floats over
+   someone else's page, and it made a single verb look like a shape. Outlined it
+   still reads as the primary control in the row, and the accent still follows the
+   theme — which is what "the colour should follow the theme" actually needs. */
+[data-pw-ui="browser"] .b-annotate-send { flex:none; display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 9px 0 8px; border:1px solid var(--color-accent); border-radius:6px; background:color-mix(in srgb, var(--color-accent) 10%, transparent); color:var(--color-accent); font:600 11.5px var(--font-ui); white-space:nowrap; cursor:pointer; }
+[data-pw-ui="browser"] .b-annotate-send svg { flex:none; width:12px; height:12px; display:block; }
+[data-pw-ui="browser"] .b-annotate-send span { white-space:nowrap; }
+[data-pw-ui="browser"] .b-annotate-send:hover { background:color-mix(in srgb, var(--color-accent) 18%, transparent); }
 [data-pw-ui="browser"] .b-page { position:absolute; inset:0; }
 [data-pw-ui="browser"] .b-page[hidden] { display:none; }
 [data-pw-ui="browser"] .b-page webview { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--color-code-bg); }
@@ -816,9 +853,11 @@ export function mount(root, api) {
       <div class="b-annotate-bar" data-role="annotate-bar" hidden>
         <button class="b-annotate-count" data-action="annotate-list" data-role="annotate-count" aria-expanded="false"></button>
         <div class="b-annotate-list" data-role="annotate-list" hidden></div>
-        <button class="b-annotate-btn" data-action="annotate-clear" title="${t("browser.clearAnnotations")}" aria-label="${t("browser.clearAnnotations")}">${ICONS.trash}</button>
-        <button class="b-annotate-send" data-action="annotate-send">${t("browser.send")}</button>
-        <button class="b-annotate-btn" data-action="annotate-exit" title="${t("browser.exitAnnotate")}" aria-label="${t("browser.exitAnnotate")}">${ICONS.close}</button>
+        <div class="b-annotate-actions">
+          <button class="b-annotate-btn" data-action="annotate-clear" title="${t("browser.clearAnnotations")}">${ICONS.trash}<span>${t("browser.clearShort")}</span></button>
+          <button class="b-annotate-send" data-action="annotate-send" title="${t("browser.send")}">${ICONS.send}<span>${t("browser.send")}</span></button>
+        </div>
+        <button class="b-annotate-close" data-action="annotate-exit" title="${t("browser.exitAnnotate")}" aria-label="${t("browser.exitAnnotate")}">${ICONS.close}</button>
       </div>
     </div>
   `;
@@ -1655,7 +1694,29 @@ export function mount(root, api) {
     annotateCount.setAttribute("aria-expanded", "true");
     syncAnnotate(annotateSnapshot);
   });
-  root.querySelector('[data-action="annotate-clear"]').addEventListener("click", () => {
+  // Clearing used to be one click away from wiping every annotation with no undo.
+  // Arm it instead: the first click turns the button into a confirmation, and only
+  // a second click inside three seconds actually clears. Any other click (or the
+  // timeout) disarms it, so a stray press costs nothing.
+  let clearArmed = 0;
+  const clearButton = root.querySelector('[data-action="annotate-clear"]');
+  const disarmClear = () => {
+    if (!clearArmed) return;
+    clearTimeout(clearArmed);
+    clearArmed = 0;
+    clearButton.classList.remove("armed");
+    clearButton.setAttribute("title", t("browser.clearAnnotations"));
+    clearButton.setAttribute("aria-label", t("browser.clearAnnotations"));
+  };
+  clearButton.addEventListener("click", () => {
+    if (!clearArmed) {
+      clearArmed = window.setTimeout(disarmClear, 3000);
+      clearButton.classList.add("armed");
+      clearButton.setAttribute("title", t("browser.clearConfirm"));
+      clearButton.setAttribute("aria-label", t("browser.clearConfirm"));
+      return;
+    }
+    disarmClear();
     annotateList.hidden = true;
     annotateCount.setAttribute("aria-expanded", "false");
     void clearAnnotations();
@@ -1665,6 +1726,22 @@ export function mount(root, api) {
   });
   root.querySelector('[data-action="annotate-exit"]').addEventListener("click", () => {
     void exitAnnotate();
+  });
+  // Escape leaves annotate mode from the panel side as well. The injected script
+  // handles Escape inside the page, but that only fires while the page has focus,
+  // and it loses focus as soon as you touch the toolbar or the bar itself.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.isComposing) return;
+    const tab = activeTab();
+    if (!tab?.annotateOn) return;
+    if (annotateList && !annotateList.hidden) {
+      event.preventDefault();
+      annotateList.hidden = true;
+      annotateCount.setAttribute("aria-expanded", "false");
+      return;
+    }
+    event.preventDefault();
+    void exitAnnotate(tab);
   });
   devtools.addEventListener("click", () => {
     setMenu(false);
