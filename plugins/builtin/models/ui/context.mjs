@@ -25,6 +25,7 @@ const STYLE = `
 [data-pw-ui="models-context"] .cx-arc svg { transform:rotate(-90deg); }
 [data-pw-ui="models-context"] .cx-arc .track { stroke:var(--color-border); }
 [data-pw-ui="models-context"] .cx-arc .value { stroke:var(--color-accent); transition:stroke-dashoffset .3s ease; }
+
 [data-pw-ui="models-context"].warn .cx-arc .value { stroke:var(--color-warning); }
 [data-pw-ui="models-context"].danger .cx-arc .value { stroke:var(--color-danger); }
 [data-pw-ui="models-context"] .cx-pop { position:absolute; bottom:calc(100% + 8px); left:0; width:266px; padding:12px; border:1px solid var(--color-border); border-radius:9px; background:var(--color-panel); box-shadow:0 14px 40px rgba(0,0,0,.34); z-index:40; }

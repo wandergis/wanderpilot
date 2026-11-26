@@ -1261,6 +1261,29 @@ body.resizing-inspector {
   .composer .thinking-chip .th-short {
     display: inline;
   }
+
+  /* The workspace name goes first when the row is tight.
+   *
+   * It is the least load-bearing label in this row: the folder is already named at
+   * the top of the chat, and the overview panel shows the full path. The folder
+   * glyph stays, so the control is still recognisable and still clickable.
+   */
+  .composer .context-chip > span:last-child {
+    display: none;
+  }
+
+  .composer .context-chip {
+    padding: 4px 5px;
+  }
+
+  /* Shorter names, not shorter information: the label ellipsises and the full id
+     is on the tooltip, which is already how this button behaved at 190px. Most
+     names fit in 150 and the long ones were truncating anyway. */
+  .composer .model-button {
+    /* 200 measures fine here: the row has ~115px spare after the workspace name
+       gives way, and this is the one label a reader actually reads. */
+    max-width: 200px;
+  }
 }
 
 [data-slot="statusbar.left"],
