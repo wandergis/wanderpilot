@@ -8,15 +8,14 @@ import { EN, ZH_CN } from "./locales.mjs";
 const ICONS = {
   chats: iconSvg(MessageSquare, { size: 18 }),
   search: iconSvg(Search, { size: 18 }),
-  // Blocks, not PanelLeft: this opens the plugins page, and PanelLeft is the
-  // "collapse the sidebar" glyph — it described the wrong thing entirely.
-  capabilities: iconSvg(Blocks, { size: 18 }),
+  // Puzzle for plugins: a piece you install into a host. Blocks was an abstract
+  // "module" grid, and at 18px it read almost identically to the puzzle it sat
+  // two rows above — two of the four icons in this rail were the same cluster of
+  // small squares.
+  capabilities: iconSvg(Puzzle, { size: 18 }),
   skills: iconSvg(Sparkles, { size: 18 }),
   mcp: iconSvg(Plug, { size: 18 }),
-  // Puzzle, not Box: Box is the artifacts mark (and the git submodule mark).
-  // An extension is a piece you fit into something that already exists,
-  // which is what the puzzle shape says and a plain box does not.
-  extensions: iconSvg(Puzzle, { size: 18 }),
+  extensions: iconSvg(Blocks, { size: 18 }),
 };
 
 const STYLE = `
