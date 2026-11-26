@@ -129,16 +129,33 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 - 不写用户的 `~/.pi`、`~/.agents`；插件自己的状态用插件 store、settings 和 secrets。
 - 用户可见文案全部走 i18n：清单字符串用 `plugin.nls.json`，UI 用 `api.i18n.scope`，主模块
   用 `ctx.i18n.scope`（命令与通知不要写死中文或英文）。
-- **图标一律从 `lucide` 取，不要手画路径。** 插件 UI 是普通 ESM，用 `iconSvg` 把图标
-  转成字符串：
+- **图标一律从 `lucide` 取，不要手画路径。** 一个图标约 400 字节（打包器会 tree-shake，
+  不是 25 MB）。手抄的坐标在下一次设计调整后就和图标集脱钩，而两个意思相同、粗细不同的
+  图标并排时，只有用户看得出别扭。
+
+  这个仓库里的内置插件用：
 
       import { iconSvg } from "@wanderpilot/plugin-api/icons";
       import { Pencil } from "lucide";
       button.innerHTML = iconSvg(Pencil, { size: 13 });
 
-  esbuild 会 tree-shake，只打包真正 import 的那几个（一个约 400 字节，不是 25 MB）。
-  手画的路径会在下一次设计调整后和图标集对不上，而两个意思相同的图标并排出现、粗细
-  不一样时，只有用户看得出别扭。
+  **自己打包的插件没有那条 alias**（它是构建期的路径映射，不出现在运行时的插件环境里），
+  把下面这段放进插件即可，行为和上面完全一致：
+
+      // 把 lucide 的 iconNode（[["path", { d }], …]）转成 svg 字符串
+      export function iconSvg(node, { size = 14, strokeWidth = 1.6 } = {}) {
+        const body = node
+          .map(([tag, attrs]) =>
+            `<${tag} ` +
+            Object.entries(attrs).map(([k, v]) => `${k}="${String(v).replace(/"/g, "&quot;")}"`).join(" ") +
+            "/>")
+          .join("");
+        return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none"` +
+          ` stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round"` +
+          ` stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+      }
+
+  描边固定 `currentColor`：写死颜色就跟不上主题，那是功能缺陷不是风格问题。
 - 禁止 emoji 当图标；颜色与间距用主题 token，不硬编码品牌色。
 - `capabilities` 是安装披露，不是权限边界；不要把插件描述成沙箱。
 
