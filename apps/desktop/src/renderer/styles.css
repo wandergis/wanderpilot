@@ -2038,8 +2038,13 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(1440px, 100%);
-  height: min(920px, 100%);
+  /* A share of the window, not "whatever is left after 22px of padding".
+     `100%` made the sheet fill the screen, so its own close button sat against the
+     window edge and overlapped whatever was behind it — the 22px of scrim padding
+     was the only margin. 80% leaves a visible frame while still being a generous
+     canvas for annotation. */
+  width: min(1440px, 80%);
+  height: min(920px, 80%);
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: 12px;
@@ -2170,7 +2175,9 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 .image-lightbox-tools {
   position: absolute;
   top: 50%;
-  left: 10px;
+  /* Clear of the picture: the stage centres the image, so at 80% width there is
+     always room here, and sitting on the artwork hid the thing being annotated. */
+  left: 16px;
   transform: translateY(-50%);
   z-index: 3;
   display: flex;
@@ -5960,7 +5967,10 @@ kbd {
   position: fixed;
   right: 16px;
   bottom: 42px;
-  z-index: 70;
+  /* Above every overlay. A toast reports what just happened, so it has to be
+     visible when the thing that happened was inside one — "Image copied" was being
+     painted underneath the image sheet at z-index 160. */
+  z-index: 300;
   display: flex;
   flex-direction: column;
   gap: 7px;

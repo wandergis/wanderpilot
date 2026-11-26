@@ -768,6 +768,35 @@ export function mount(root, api) {
     }
   };
 
+  const IMAGE_EXT = /(^|\/)[^/]+\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i;
+  const looksLikeImagePath = (path) => IMAGE_EXT.test(String(path ?? ""));
+
+  /**
+   * Puts a file's pixels on the clipboard.
+   *
+   * Fetched through `wander-media://` rather than `files.read`: that one answers with
+   * text, and an image read as text is bytes that can no longer be decoded. The
+   * fetch gives a Blob, which becomes a data URL the host can turn into a native
+   * image.
+   */
+  const copyImageFile = async (path) => {
+    try {
+      const response = await fetch(mediaUrl(path));
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      const blob = await response.blob();
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+        reader.readAsDataURL(blob);
+      });
+      const ok = await api.ui.clipboard.writeImage(dataUrl);
+      api.ui.toast(ok ? t("files.toast.imageCopied") : t("files.toast.imageCopyFailed"), ok ? "success" : "error");
+    } catch (error) {
+      api.ui.toast(error instanceof Error ? error.message : String(error), "error");
+    }
+  };
+
   const openTreeMenu = (item, context) => {
     context.close({ restoreFocus: false });
     closeTreeMenu();
@@ -795,6 +824,12 @@ export function mount(root, api) {
         api.ui.toast(String(error), "error");
       }
     });
+    // The point of copying an image is pasting it into the chat box, which wants a
+    // bitmap on the clipboard, not a path. Only offered for files whose bytes are
+    // already an image the renderer can decode.
+    if (looksLikeImagePath(item.path)) {
+      menuItem(menu, t("files.action.copyImage"), ICONS.artifact, () => void copyImageFile(item.path));
+    }
     const separator = document.createElement("div");
     separator.className = "f-menu-sep";
     menu.appendChild(separator);

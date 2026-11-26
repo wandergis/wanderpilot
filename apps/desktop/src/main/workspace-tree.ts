@@ -57,7 +57,11 @@ export async function collectWorkspacePaths(
   limits: WorkspaceTreeLimits = {},
 ): Promise<string[]> {
   const maxEntries = limits.maxEntries ?? 12000;
-  const maxDepth = limits.maxDepth ?? 6;
+  // Deep enough for a real project. Six was not: `resources/runtime/lib/node_modules/…`
+  // and any Scala/Maven-style source layout go past it, and the tree simply stopped —
+  // folders below the cut looked empty with nothing saying why. `maxEntries` and the
+  // gitignore walk are what actually bound the work; depth was the wrong lever.
+  const maxDepth = limits.maxDepth ?? 14;
   const maxFilesPerDir = limits.maxFilesPerDir ?? 400;
   const showHidden = limits.showHidden === true;
   const respectGitignore = limits.respectGitignore !== false;

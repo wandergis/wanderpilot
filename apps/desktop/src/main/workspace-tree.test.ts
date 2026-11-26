@@ -131,4 +131,33 @@ describe("workspace tree view options", () => {
     // The root `coverage/` is not covered by that nested rule.
     expect(paths).toContain("coverage/");
   });
+
+  /**
+   * The walk used to stop at six levels, and a folder just below the cut looked
+   * empty with nothing explaining why. Real layouts go deeper than that — this
+   * project has files at thirteen.
+   */
+  it("reaches files deeper than six levels", async () => {
+    const root = await fixture();
+    // Nine levels: comfortably past the old six-level cut, so the assertion fails
+    // if the limit ever goes back.
+    const deep = join(root, "modules", "app", "src", "features", "billing", "forms", "fields", "advanced");
+    await mkdir(deep, { recursive: true });
+    await writeFile(join(deep, "leaf.ts"), "", "utf8");
+
+    const paths = await collectWorkspacePaths(root);
+    expect(paths).toContain(
+      "modules/app/src/features/billing/forms/fields/advanced/leaf.ts",
+    );
+  });
+
+  it("still honours an explicit depth limit when one is given", async () => {
+    const root = await fixture();
+    const deep = join(root, "a", "b", "c", "d");
+    await mkdir(deep, { recursive: true });
+    await writeFile(join(deep, "leaf.txt"), "", "utf8");
+
+    const paths = await collectWorkspacePaths(root, { maxDepth: 2, respectGitignore: false });
+    expect(paths).not.toContain("a/b/c/d/leaf.txt");
+  });
 });
