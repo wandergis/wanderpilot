@@ -1379,7 +1379,7 @@ export function Composer({
                 {/* Just the model: the button sits in a narrow row, and the full id
                     with its plan prefix pushed the label into an ellipsis. */}
                 <span title={activeModel?.id}>
-                  {activeModel ? splitModelId(activeModel.name).model : t("composer.noModel")}
+                  {activeModel ? splitModelId(activeModel.id).model : t("composer.noModel")}
                 </span>
                 <ChevronDown size={11} />
               </button>
@@ -1445,7 +1445,14 @@ export function Composer({
                           </div>
                         ) : (
                           visibleModels.map((model) => {
-                            const { model: modelName, source } = splitModelId(model.name);
+                            // The source comes from `id`, the label from `name`.
+                            // Splitting the name — the display label, which
+                            // carries no slash — found no source at all, so every
+                            // row printed the provider again; splitting the id
+                            // alone would replace "DeepSeek V4.1 Flash 1017" with
+                            // "deepseek-v4.1-flash-1017".
+                            const { source } = splitModelId(model.id);
+                            const modelName = model.name;
                             return (
                             <button
                               type="button"

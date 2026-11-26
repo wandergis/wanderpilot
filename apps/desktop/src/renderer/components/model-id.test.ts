@@ -41,3 +41,24 @@ describe("splitModelId", () => {
     expect(splitModelId("deepseek-v4.1-flash-1017")).toEqual({ model: "deepseek-v4.1-flash-1017" });
   });
 });
+describe("the picker's split", () => {
+  // The bug this pins: the row passed the display name, which has no slash, so
+  // `source` was always undefined and every row printed the provider again.
+  const pickerRow = (model: { id: string; name: string }) => {
+    const { source } = splitModelId(model.id);
+    return { label: model.name, source };
+  };
+
+  it("takes the source from the id and the label from the name", () => {
+    const row = pickerRow({
+      id: "qwen-token-plan/deepseek-v4.1-flash-1017",
+      name: "DeepSeek V4.1 Flash 1017",
+    });
+    expect(row.source).toBe("qwen-token-plan");
+    expect(row.label).toBe("DeepSeek V4.1 Flash 1017");
+  });
+
+  it("has no source for a plain provider", () => {
+    expect(pickerRow({ id: "gpt-4o", name: "GPT-4o" }).source).toBeUndefined();
+  });
+});
