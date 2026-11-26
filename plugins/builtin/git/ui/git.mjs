@@ -3,8 +3,11 @@ import { EN, ZH_CN } from "./locales.mjs";
 const ICONS = {
   branch:
     '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="5" r="1.6"/><circle cx="6" cy="15" r="1.6"/><circle cx="14" cy="8" r="1.6"/><path d="M6 6.6v6.8M14 9.6c0 2-2.2 2.6-4.2 3.1"/></svg>',
+  // Widened to fill the 20 grid: as an arc it carried only 58% of the box while
+  // the other two filled ~70%, which read as a smaller icon rather than a
+  // different shape.
   refresh:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.5 8.5A5.8 5.8 0 1 0 15 13"/><path d="M15.7 4.8v3.9h-3.9"/></svg>',
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M16.4 9.2A6.6 6.6 0 1 0 15.6 14"/><path d="M16.6 3.6v5.2h-5.2"/></svg>',
   stage:
     '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 15V5M6.4 8.6 10 5l3.6 3.6"/></svg>',
   unstage:
@@ -15,11 +18,18 @@ const ICONS = {
     '<svg viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 5 5 5-5 5"/></svg>',
   alert:
     '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3.4 17 16H3z"/><path d="M10 8v3.2"/></svg>',
+  // A branch with a plus: "another checkout of this repository". The plain branch
+  // glyph was already used by the branch label right next to this toolbar, so the
+  // two were indistinguishable at 13px.
   worktree:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6.4h4l1.5 1.9H16v7.5H3z"/><path d="M11.5 10.6v4M9.5 12.6h4"/></svg>',
-  // Lucide folder-git: reads as a repo folder; theSVG's nested squares looked like copy at 13px.
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5.6" cy="5" r="1.7"/><circle cx="5.6" cy="14" r="1.7"/><path d="M5.6 6.7v5.6"/><path d="M5.6 10.4c3.4 0 4.8-1.6 4.8-3.6"/><circle cx="10.4" cy="6.8" r="1.5"/><path d="M15.2 11v4.6M12.9 13.3h4.6"/></svg>',
+  // Two glyphs, not one: the row icon says "this entry is a submodule" and the
+  // toolbar icon says "add one". Sharing a single shape meant the button carried
+  // no hint that it creates anything.
   submodule:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="2"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M14 13h3M7 13h3"/></svg>',
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="3.4" width="14.4" height="13.2" rx="2"/><rect x="6.6" y="7.2" width="6.8" height="5.6" rx="1.2"/><path d="M10 4.6v1.4"/></svg>',
+  submoduleAdd:
+    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.9" y="3.6" width="10.2" height="12.6" rx="2"/><rect x="5.9" y="7" width="5.2" height="4.5" rx="1"/><path d="M15.1 11.6v4.6M12.8 13.9h4.6"/></svg>',
   nested:
     '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6.5 4v5.5a1.5 1.5 0 0 0 1.5 1.5h5.5"/><path d="m11 8.5 2.5 2.5L11 13.5"/></svg>',
   reveal:
@@ -40,12 +50,19 @@ const STYLE = `
 [data-pw-ui="git"] .g-track { font:10px var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="git"] .g-track .up { color:var(--color-success); }
 [data-pw-ui="git"] .g-spacer { flex:1; }
-[data-pw-ui="git"] .g-icon-btn { border:1px solid transparent; background:transparent; color:var(--color-text-muted); width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; border-radius:5px; cursor:pointer; }
+[data-pw-ui="git"] .g-icon-btn { border:1px solid transparent; background:transparent; color:var(--color-text-muted); width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; /* UA default is 1px 6px; on a 20px button that leaves 8px for a 13px icon, so it overflowed to the left. */ padding:0; border-radius:5px; cursor:pointer; }
 [data-pw-ui="git"] .g-icon-btn:hover { border-color:var(--color-border); color:var(--color-text); background:var(--color-selection); }
-[data-pw-ui="git"] .g-icon-btn:disabled { opacity:.4; cursor:default; }
+[data-pw-ui="git"] .g-icon-btn:disabled { opacity:.3; cursor:default; }
+[data-pw-ui="git"] .g-icon-btn:disabled:hover { border-color:transparent; background:transparent; color:var(--color-text-muted); }
+/* One place to size the toolbar glyphs. The SVGs carry width/height attributes,
+   but a CSS rule here can retune all of them at once instead of editing five
+   attribute pairs. 15px in a 20px button reads as an icon; 13px read as a speck. */
+[data-pw-ui="git"] .g-icon-btn svg { width:var(--panel-icon-size); height:var(--panel-icon-size); display:block; }
 [data-pw-ui="git"] .g-icon-btn.spinning svg { animation:g-spin .8s linear infinite; }
 @keyframes g-spin { to { transform:rotate(360deg); } }
 [data-pw-ui="git"] .g-commit { display:flex; flex-direction:column; gap:6px; padding:9px 2px 10px; border-bottom:1px solid var(--color-border); }
+/* display:flex above outranks the UA rule for [hidden]; this has to win back. */
+[data-pw-ui="git"] .g-commit[hidden] { display:none; }
 [data-pw-ui="git"] .g-commit textarea { resize:none; min-height:52px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); color:var(--color-text); font:11.5px/1.5 var(--font-ui); padding:7px 9px; outline:none; }
 [data-pw-ui="git"] .g-commit textarea:focus { border-color:var(--color-accent); }
 [data-pw-ui="git"] .g-commit textarea::placeholder { color:var(--color-text-dim); }
@@ -194,7 +211,7 @@ export function mount(root, api) {
       <span class="g-track" data-role="track"></span>
       <span class="g-spacer"></span>
       <button class="g-icon-btn" data-action="add-worktree" title="${t("git.worktree.add")}" aria-label="${t("git.worktree.addAria")}">${ICONS.worktree}</button>
-      <button class="g-icon-btn" data-action="add-submodule" title="${t("git.submodule.add")}" aria-label="${t("git.submodule.addAria")}">${ICONS.submodule}</button>
+      <button class="g-icon-btn" data-action="add-submodule" title="${t("git.submodule.add")}" aria-label="${t("git.submodule.addAria")}">${ICONS.submoduleAdd}</button>
       <button class="g-icon-btn" data-action="refresh" title="${t("git.refresh")}" aria-label="${t("git.refreshAria")}">${ICONS.refresh}</button>
     </div>
     <div class="g-commit">
@@ -210,6 +227,7 @@ export function mount(root, api) {
   const branchEl = root.querySelector('[data-role="branch"]');
   const trackEl = root.querySelector('[data-role="track"]');
   const body = root.querySelector('[data-role="body"]');
+  const commitBox = root.querySelector(".g-commit");
   const message = root.querySelector('[data-role="message"]');
   const hint = root.querySelector('[data-role="hint"]');
   const commitButton = root.querySelector('[data-action="commit"]');
@@ -930,6 +948,10 @@ export function mount(root, api) {
       box.querySelector("span").textContent = error;
       body.append(box);
     }
+    // A workspace that is not a repository has no branch to commit to; showing
+    // the message box and a disabled Commit button asks the user to fill in a
+    // form that cannot work.
+    commitBox.hidden = !status.repo;
     if (!status.repo) {
       const empty = document.createElement("div");
       empty.className = "g-empty";

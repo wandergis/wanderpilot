@@ -30,18 +30,22 @@ function thinkingLabel(level, t) {
 }
 
 const STYLE = `
-[data-pw-ui="overview"] { height:100%; overflow:auto; padding:6px 14px 22px; }
+/* No horizontal padding here: .panel-pane already supplies a 6px gutter, and the
+   other panels (files, git, terminal) rely on it alone. Adding 9px of our own put
+   overview's content 3px further in than every neighbouring tab, which read as a
+   different layout rather than a different panel. */
+[data-pw-ui="overview"] { height:100%; overflow:auto; padding:0 0 22px; }
 [data-pw-ui="overview"] .ov-sec { border-bottom:1px solid var(--color-border); break-inside:avoid; }
 [data-pw-ui="overview"] .ov-sec:last-child { border-bottom:0; }
-[data-pw-ui="overview"] .ov-head { display:flex; align-items:center; gap:7px; width:100%; padding:9px 2px; border:0; background:transparent; cursor:pointer; color:var(--color-text-muted); text-align:left; }
+[data-pw-ui="overview"] .ov-head { display:flex; align-items:center; gap:7px; width:100%; padding:4px 2px; border:0; background:transparent; cursor:pointer; color:var(--color-text-muted); text-align:left; }
 [data-pw-ui="overview"] .ov-head:hover { color:var(--color-text); }
 [data-pw-ui="overview"] .ov-head svg { flex:none; color:var(--color-text-dim); }
 /* Fixed slots keep the chevron and section glyph on the same optical centre as
    the label; without them the 11px/13px boxes land on half pixels. */
 [data-pw-ui="overview"] .ov-chevron { display:grid; place-items:center; width:14px; height:14px; }
 [data-pw-ui="overview"] .ov-chevron svg { display:block; width:14px; height:14px; }
-[data-pw-ui="overview"] .ov-icon { display:grid; place-items:center; width:14px; height:14px; color:var(--color-text-dim); }
-[data-pw-ui="overview"] .ov-icon svg { display:block; width:14px; height:14px; }
+[data-pw-ui="overview"] .ov-icon { display:grid; place-items:center; width:var(--panel-icon-size); height:var(--panel-icon-size); color:var(--color-text-dim); }
+[data-pw-ui="overview"] .ov-icon svg { display:block; width:var(--panel-icon-size); height:var(--panel-icon-size); }
 [data-pw-ui="overview"] .ov-chevron { transition:transform .15s ease; }
 [data-pw-ui="overview"] .ov-sec.open .ov-chevron { transform:rotate(90deg); }
 [data-pw-ui="overview"] .ov-title { font:600 10.5px/16px var(--font-ui); letter-spacing:.07em; text-transform:uppercase; color:inherit; }

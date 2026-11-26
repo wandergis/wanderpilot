@@ -71,11 +71,11 @@ const ICONS = {
 
 const STYLE = `
 [data-pw-ui="files"] { display:flex; flex-direction:column; height:100%; min-height:0; }
-[data-pw-ui="files"] .f-tabs { display:flex; align-items:center; gap:3px; margin-left:-6px; padding:0 0 5px; border-bottom:1px solid var(--color-border); }
+[data-pw-ui="files"] .f-tabs { display:flex; align-items:center; gap:3px; margin-left:0; padding:0 0 3px; border-bottom:1px solid var(--color-border); }
 [data-pw-ui="files"] .f-tab { border:0; background:transparent; color:var(--color-text-dim); font:var(--panel-subtab-weight) var(--panel-subtab-size) var(--font-ui); letter-spacing:var(--panel-subtab-tracking); text-transform:uppercase; padding:var(--panel-subtab-pad); border-radius:4px; cursor:pointer; }
 [data-pw-ui="files"] .f-tab.active { background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="files"] .f-tab-count { font:10.5px var(--font-mono); opacity:.6; margin-left:3px; }
-[data-pw-ui="files"] .f-body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; padding:4px 3px 8px; }
+[data-pw-ui="files"] .f-body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; padding:3px 3px 4px 0; }
 [data-pw-ui="files"] .f-filetabs { flex:none; display:flex; align-items:center; gap:3px; min-height:24px; overflow-x:auto; overflow-y:hidden; padding:0 0 3px; }
 [data-pw-ui="files"] .f-filetabs::-webkit-scrollbar { height:3px; }
 [data-pw-ui="files"] .f-ftab { flex:none; display:flex; align-items:center; gap:3px; height:var(--panel-row-h); max-width:168px; padding:0 2px 0 7px; border:0; border-radius:5px; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
@@ -1282,7 +1282,26 @@ export function mount(root, api) {
         }
         [data-item-section="content"] { font-size: 12px; letter-spacing: .005em; }
         [data-item-section="spacing-item"] { margin-right: calc(var(--trees-level-gap) - 1px); }
-        [data-file-tree-search-input] { font-size: 11.5px; }
+        /* The tree ships its own search field, and it defaulted to a thick blue
+           focus ring with a taller box than every other input in the app. Sized
+           and focused to match the session search: border + a 2px soft glow, not
+           an outline. */
+        [data-file-tree-search-input] {
+          font-size: 11.5px;
+          box-sizing: border-box;
+          padding: 4px 8px;
+          border: 1px solid var(--color-border);
+          border-radius: 7px;
+          background: var(--color-code-bg);
+          color: var(--color-text);
+          outline: none;
+        }
+        [data-file-tree-search-input]:focus,
+        [data-file-tree-search-input]:focus-visible {
+          outline: none;
+          border-color: var(--color-border-strong);
+          box-shadow: 0 0 0 2px var(--color-accent-soft);
+        }
       `,
       onSelectionChange: (selected) => {
         const path = selected[0];

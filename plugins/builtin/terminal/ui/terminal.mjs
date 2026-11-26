@@ -38,6 +38,10 @@ const STYLE = `
 @keyframes t-pulse { 50% { opacity:.35; } }
 [data-pw-ui="terminal"] .t-icon-btn { flex:none; width:var(--panel-control-size); height:var(--panel-control-size); display:grid; place-items:center; padding:0; border:1px solid transparent; background:transparent; color:var(--color-text-muted); border-radius:5px; cursor:pointer; }
 [data-pw-ui="terminal"] .t-icon-btn:hover { border-color:var(--color-border); color:var(--color-text); background:var(--color-selection); }
+/* One size for every toolbar glyph. The SVGs carry their own width/height and
+   they disagree — 8, 11, 12, 13 — so the row looked ragged. Sizing from CSS
+   keeps them together and lets the whole row be retuned from one token. */
+[data-pw-ui="terminal"] .t-icon-btn svg { width:var(--panel-icon-size); height:var(--panel-icon-size); display:block; }
 [data-pw-ui="terminal"] .t-tabs { display:flex; align-items:center; gap:2px; min-height:var(--panel-row-h); overflow-x:auto; overflow-y:hidden; padding:0 1px; }
 [data-pw-ui="terminal"] .t-tabs::-webkit-scrollbar { height:3px; }
 [data-pw-ui="terminal"] .t-tab { flex:none; display:flex; align-items:center; gap:2px; height:var(--panel-row-h); max-width:150px; padding:0 2px 0 7px; border:0; border-radius:5px; color:var(--color-text-muted); font:10.5px var(--font-mono); cursor:pointer; }
