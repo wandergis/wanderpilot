@@ -885,12 +885,37 @@ export class WorkbenchCore {
     this.scheduleState();
   }
 
+  /**
+   * The plugin host, plus the one shell-side capability the tools need: raising a
+   * plugin's panel. The host owns discovery and lifecycle; the window owns tabs.
+   */
+  private hostWithPanels(): PluginHost {
+    this.host.focusPanel = (pluginId) => {
+      const snapshot = this.host.list().find((plugin) => plugin.id === pluginId);
+      // Only the inspector holds tabs; a plugin whose UI lives elsewhere (rail,
+      // titlebar, chat) has nothing to raise, and saying so would be a lie.
+      const panel = snapshot?.contributions.ui.find((entry) => entry.slot === "right.panel");
+      if (!panel) return undefined;
+      // The renderer listens for `workbench:panel-focus` with `detail.panel` — the
+      // same event a file-open or tool focus raises.
+      // `ui-event` dispatches `new CustomEvent(name)` verbatim, so the name carries the
+      // prefix the listener uses.
+      this.send({
+        type: "ui-event",
+        name: "workbench:panel-focus",
+        payload: { panel: panel.id },
+      });
+      return panel.title ?? panel.id;
+    };
+    return this.host;
+  }
+
   private createEngine(initialSessionId?: string, lazyRestore = false): PiEngine {
     let engine!: PiEngine;
     engine = new PiEngine({
       cwd: this.options.cwd,
       appDataDir: this.options.appDataDir,
-      pluginHost: this.host,
+      pluginHost: this.hostWithPanels(),
       replyLanguage: this.replyLocale(),
       includeNative: this.options.includeNative,
       initialSessionId,

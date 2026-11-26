@@ -458,6 +458,41 @@ UI 模块的 URL 现在是 `?v=<version>-<dir>-<revision>`，`revision` 每次 r
 **改 manifest 仍然必须重启**，因为 manifest 不在 reload 的读取范围内。判断方法：
 你改的是**代码**还是**清单**。代码 → reload；清单 → 重启。
 
+### 什么时候刷新：一张表，一个答案
+
+改完东西，几乎总是同一句话：**调 `plugin_reload`**。
+
+| 你做了什么 | 正确动作 | 为什么 |
+| --- | --- | --- |
+| 改 `ui/*.mjs`（样式、结构、逻辑） | `plugin_reload` | revision 自增 → UI 模块 URL 变 → 不吃缓存 |
+| 改 `main.mjs`（命令、工具、Provider） | `plugin_reload` | 主模块带时间戳重新 import |
+| 改 `plugin.nls.json`（文案） | `plugin_reload` | 激活时重新读 |
+| 改了源码并还开着浏览器面板 | `plugin_reload`，然后让用户看面板 | 面板是独立 iframe，reload 后自动重挂 |
+| 增删命令 / 改 slot / 改 entry / 改 version | **重启应用** | manifest 只在进程启动时读一次 |
+| 想清插件状态 | **不要用卸载重装** | 见下 |
+
+**两个禁止的动作**，都踩过：
+
+1. **不要用「卸载 + 重装」代替 reload。** `plugin_uninstall` 会
+   `delete state.data[id]` 并 `rm -rf` 插件目录——**用户的数据全没了**。有人用这招绕缓存，
+   把攒到 10 的计数清成了 0。reload 不碰数据，也不碰目录。
+2. **不要动辄重启应用。** 重启是唯一能看清单的地方，但它也是唯一会打断用户的动作。
+   只有上表最后一行需要它。
+
+判断方法一句话：**改的是代码 → reload；改的是清单 → 重启。** 其余都不是理由。
+
+### 刷新之后，把结果摆到用户面前
+
+reload 成功只是「它能跑了」，用户看不到任何东西。面板类插件 reload 之后，宿主会自动切到
+它的 Tab（`plugin_reload` 返回里带 `focusedPanel`），所以下一步是**告诉用户去看**，而不是
+「已经重载好了」然后结束：
+
+- 有面板：`plugin_reload` 会聚焦它，回一句「面板已切过去，你看看对不对」
+- 只有命令：说明怎么触发（命令面板 / `/` 菜单里输入什么）
+- 只有工具或 Provider：说明它改了什么、在哪里体现
+
+一句话：**别让用户自己去找你刚改的那个东西。**
+
 ### 自动禁用
 
 `installed` 插件 60 秒内连续 3 次运行时错误 → 自动禁用 + toast 通知。builtin 插件只 log
@@ -470,7 +505,9 @@ UI 模块的 URL 现在是 `?v=<version>-<dir>-<revision>`，`revision` 每次 r
 2. 装到 `plugins/<id>/`，在 Customize → Plugins 里 Reload。
 3. 命令面板/`/` 菜单验证入口；面板验证挂载与主题。
 4. 出错时打开该插件的错误页看失败信息、堆栈与日志；修好再 Reload。
-5. 改 UI 文件时提升 `version` 并重启应用，否则命中旧模块缓存。
+5. **只 reload，不重启。** 改完 `ui/*.mjs` 或 `main.mjs` 调用 `plugin_reload`——它会 bump
+   `revision`，UI 模块 URL 随之变化，缓存不会命中旧代码。升 `version` 只是给发布记录用，
+   不影响缓存，也**不需要**重启应用。
 
 ### 交付前自检
 
@@ -492,7 +529,7 @@ UI 模块的 URL 现在是 `?v=<version>-<dir>-<revision>`，`revision` 每次 r
 | 卡片显示 `invalid:<dir> · v0.0.0`，有日志但无界面 | 清单校验抛错，contributes 全空 |
 | 有日志、有工具数，但没有 Tab/Panel | 同上（UI 贡献被丢掉） |
 | Reload 后卡片版本号还是旧的 | reload 不重读清单 → 重启 |
-| 改了 UI 没变化 | version 没升，缓存键命中旧模块 |
+| 改了 UI 没变化 | 没 reload，或 reload 失败（看错误页）。升 version 与缓存无关 |
 | 插件突然从列表消失 | 60s 内 3 次运行时错误被自动禁用 |
 | Tab 出现但内容空白 | UI 入口 mount 抛错（看 Logs） |
 

@@ -46,8 +46,11 @@ function stubHost(overrides: Partial<PluginToolHost> = {}): PluginToolHost & {
   } as never;
 }
 
+const toolMap = (host: PluginToolHost = stubHost()) =>
+  new Map(createPluginTools(host).map((tool) => [tool.name, tool]));
+
 const tools = (host: PluginToolHost) => {
-  const map = new Map(createPluginTools(host).map((tool) => [tool.name, tool]));
+  const map = toolMap(host);
   return {
     install: (input: Record<string, unknown>) => map.get("plugin_install")!.execute(input),
     reload: (input: Record<string, unknown>) => map.get("plugin_reload")!.execute(input),
@@ -108,6 +111,39 @@ describe("plugin_install", () => {
 });
 
 describe("plugin_reload", () => {
+  /**
+   * The agent reads these descriptions, not the docs. They have to say what the
+   * tool is *for*, and what it costs to use the wrong one.
+   */
+  it("describes itself as the normal refresh, without a restart", () => {
+    const reload = toolMap().get("plugin_reload")!;
+    expect(reload.description).toMatch(/no restart/);
+    expect(reload.description).toMatch(/keeps the plugin's data/);
+  });
+
+  it("warns that uninstalling deletes the plugin's data", () => {
+    // Reinstalling to clear a cache is what wiped a user's stored count.
+    const uninstall = toolMap().get("plugin_uninstall")!;
+    expect(uninstall.description).toMatch(/delete its stored data/);
+    expect(uninstall.description).toMatch(/Never use this to refresh/);
+  });
+
+  it("brings a reloaded plugin's panel to the front", async () => {
+    // Reloading and then saying "done" leaves the user on whatever tab was open,
+    // so the change looks like it did not happen.
+    const focusPanel = vi.fn(() => "Demo panel");
+    const host = stubHost({ focusPanel } as never);
+    const result = await tools(host).reload({ id: "example.demo" });
+    expect(focusPanel).toHaveBeenCalledWith("example.demo");
+    expect(result.text).toContain("Demo panel");
+  });
+
+  it("says nothing about a panel when the plugin has none", async () => {
+    const host = stubHost({ focusPanel: () => undefined } as never);
+    const result = await tools(host).reload({ id: "example.demo" });
+    expect(result.text).not.toMatch(/panel/i);
+  });
+
   it("reports the new status", async () => {
     const result = await tools(stubHost()).reload({ id: "example.demo" });
     expect(result.text).toContain("active");

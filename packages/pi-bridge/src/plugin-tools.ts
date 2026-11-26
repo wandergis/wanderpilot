@@ -26,6 +26,17 @@ import type { PluginSnapshot } from "@wanderpilot/plugin-api";
 
 export interface PluginToolHost {
   installFromPath(path: string): Promise<PluginSnapshot>;
+  /**
+   * Brings a plugin's panel to the front, if it contributes one.
+   *
+   * Reloading a panel plugin and then saying "done" leaves the user looking at
+   * whatever tab they had open — the change is invisible until they go find it. The
+   * app already knows how to switch panels; this is the hook for it.
+   *
+   * Returns the panel it focused, or undefined when the plugin has no panel.
+   * Optional so a headless host can omit it.
+   */
+  focusPanel?(pluginId: string): string | undefined;
   linkFromPath(path: string): Promise<PluginSnapshot>;
   reload(id: string): Promise<PluginSnapshot>;
   uninstall(id: string): Promise<void>;
@@ -134,8 +145,11 @@ export function createPluginTools(host: PluginToolHost): HostTool[] {
       name: "plugin_reload",
       label: "Reload plugin",
       description:
-        "Reload a plugin after editing its source. Returns the new status, and on failure " +
-        "the error and the part of the stack that points at the plugin.",
+        "Reload a plugin after editing its source. This is the normal refresh: it re-imports " +
+        "the main module and re-mounts the UI, keeps the plugin's data and its directory, and " +
+        "needs no restart. Returns the new status, and on failure the error and the part of " +
+        "the stack that points at the plugin. If the plugin contributes a right-hand panel, " +
+        "that panel is brought to the front.",
       parameters: {
         type: "object",
         properties: { id: { type: "string", description: "Plugin id from plugin.json." } },
@@ -150,7 +164,13 @@ export function createPluginTools(host: PluginToolHost): HostTool[] {
           if (snapshot.status === "error") {
             return { text: describePlugin(snapshot), isError: true };
           }
-          return { text: describePlugin(snapshot) };
+          const lines = [describePlugin(snapshot)];
+          // Put the result in front of the user instead of leaving them on whatever
+          // tab was open. Only after a successful reload — a broken plugin would
+          // just flash an error panel.
+          const focused = host.focusPanel?.(id);
+          if (focused) lines.push(`Brought its panel "${focused}" to the front.`);
+          return { text: lines.join("\n") };
         } catch (error) {
           return { text: `reload failed: ${message(error)}`, isError: true };
         }
@@ -203,8 +223,12 @@ export function createPluginTools(host: PluginToolHost): HostTool[] {
       name: "plugin_uninstall",
       label: "Uninstall plugin",
       description:
-        "Remove an installed plugin. With a linked install only the symlink is removed; the " +
-        "source folder is left alone.",
+        "Remove an installed plugin **and delete its stored data**. With a linked install only " +
+        "the symlink is removed and the source folder is left alone; with a copied install the " +
+        "plugin directory is deleted too.\n\n" +
+        "Never use this to refresh a plugin — that is plugin_reload, which keeps both the data " +
+        "and the directory. Reinstalling to clear a cache destroys whatever the plugin had " +
+        "accumulated.",
       parameters: {
         type: "object",
         properties: { id: { type: "string" } },

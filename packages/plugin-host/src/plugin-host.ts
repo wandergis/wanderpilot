@@ -507,6 +507,15 @@ export class PluginHost extends EventEmitter {
   }
 
   /** Re-reads the plugin from disk by cycling enable/disable. */
+  /**
+   * Brings a plugin's panel to the front.
+   *
+   * Set by the desktop shell, which owns panel state; the host itself has no idea
+   * which tab is showing. Used by `plugin_reload` so a reloaded panel is visible
+   * without the user hunting for the tab.
+   */
+  focusPanel: ((pluginId: string) => string | undefined) | undefined;
+
   async reload(id: string): Promise<PluginSnapshot> {
     const plugin = this.plugins.get(id);
     if (!plugin) throw new Error(`Unknown plugin: ${id}`);
