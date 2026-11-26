@@ -118,7 +118,32 @@ function chart(buckets, metricKey, t, bucket) {
  * The cache column disappears when nobody reports cache reads: a column of
  * zeroes reads as "caching is broken" rather than "not offered here".
  */
-function table({ title, rows, t, label, note, showSpeed = true }) {
+/**
+ * How long the conversation ran, from its first request to its last.
+ *
+ * Deliberately wall-clock, not the sum of response times: "this session kept me
+ * busy for two hours" is a different (and more useful) fact than "the model spent
+ * 40 seconds generating".
+ */
+function formatSpan(ms, t) {
+  const minutes = Math.round(ms / 60000);
+  if (minutes < 1) return t("usage.span.underMinute");
+  if (minutes < 60) return t("usage.span.minutes", { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0
+    ? t("usage.span.hours", { count: hours })
+    : t("usage.span.hoursMinutes", { hours, minutes: rest });
+}
+
+/** The exact window, for the tooltip. */
+function spanTitle(row) {
+  if (!row.firstAt) return "";
+  const fmt = (at) => new Date(at).toLocaleString();
+  return `${fmt(row.firstAt)} → ${fmt(row.lastAt)}`;
+}
+
+function table({ title, rows, t, label, labelHtml, note, showSpeed = true, showSpan = false }) {
   if (!rows.length) return "";
   const showCache = rows.some((row) => row.cacheHitRate > 0);
   return `<section class="u-section">
@@ -133,12 +158,15 @@ function table({ title, rows, t, label, note, showSpeed = true }) {
         <th class="num">${escapeHtml(t("usage.col.tokens"))}</th>
         ${showCache ? `<th class="num">${escapeHtml(t("usage.col.cache"))}</th>` : ""}
         ${showSpeed ? `<th class="num">${escapeHtml(t("usage.col.speed"))}</th>` : ""}
+        ${showSpan ? `<th class="num">${escapeHtml(t("usage.col.span"))}</th>` : ""}
         <th class="num">${escapeHtml(t("usage.col.cost"))}</th>
       </tr></thead>
       <tbody>${rows
         .map(
           (row) => `<tr>
         <td><span class="u-name">${escapeHtml(label ? label(row) : row.key)}</span>${
+          labelHtml ? labelHtml(row) : ""
+        }${
           row.sub ? `<span class="u-sub">${escapeHtml(row.sub)}</span>` : ""
         }</td>
         <td class="num">${row.calls}</td>
@@ -151,6 +179,13 @@ function table({ title, rows, t, label, note, showSpeed = true }) {
             : ""
         }
         ${showSpeed ? `<td class="num">${row.outputPerSecond > 0 ? `${row.outputPerSecond}` : "—"}</td>` : ""}
+        ${
+          showSpan
+            ? `<td class="num" title="${escapeHtml(spanTitle(row))}">${
+                row.spanMs > 0 ? formatSpan(row.spanMs, t) : "—"
+              }</td>`
+            : ""
+        }
         <td class="num">${formatCost(row.cost)}</td>
       </tr>`,
         )
@@ -432,6 +467,12 @@ ${PAGE_CSS}
 .u-share-pct { margin-left:6px; font:400 10.5px var(--font-ui); color:var(--color-text-muted); font-variant-numeric:tabular-nums; }
 .u-name { font-weight:500; overflow-wrap:anywhere; }
 .u-sub { display:block; margin-top:1px; font-size:10.5px; color:var(--color-text-muted); }
+/* The session's short id: present on every row, quiet on every row. It exists so
+   two conversations with the same name can be told apart, not to be read first. */
+/* The id is a key, not a word: it needs a gap wide enough that it does not read as
+   the tail of the name, and a separator so the eye can skip it. */
+.u-key { display:inline-block; margin-left:8px; padding-left:8px; border-left:1px solid var(--color-border);
+  font:400 10px var(--font-mono); color:var(--color-text-dim); letter-spacing:.02em; }
 
 /* Heatmap: --cell drives both row height and column width, so cells stay square. */
 .u-heat-wrap { --cell:11px; display:flex; flex-direction:column; gap:4px; }
@@ -546,7 +587,15 @@ function renderBody(stats, t, view, dimension) {
       rows: topSessions,
       t,
       label: (row) => stats.sessionLabels?.[row.key] ?? String(row.key).split(/[\\/]/).pop(),
+      // The id is what separates two rows that share a name; without it the table
+      // shows what looks like the same conversation six times. It sits after the
+      // name, muted, the way a git short hash sits after a commit subject.
+      labelHtml: (row) => {
+        const key = stats.sessionKeys?.[row.key];
+        return key ? `<span class="u-key">${escapeHtml(key)}</span>` : "";
+      },
       showSpeed: false,
+      showSpan: true,
     })}
 
     <p class="u-section-note">${escapeHtml(t("usage.note"))}${

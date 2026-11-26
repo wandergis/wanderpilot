@@ -13,6 +13,9 @@ import {
   withinRange,
 } from "../../../../plugins/builtin/usage/usage-aggregate.mjs";
 import { scanSessions } from "../../../../plugins/builtin/usage/usage-scan.mjs";
+// Same helper the sidebar renders session names with, so the two views cannot
+// disagree about what a conversation is called.
+import { displayUserPrompt } from "@wanderpilot/pi-bridge";
 
 /**
  * Collects token usage and cost for the usage page.
@@ -42,6 +45,8 @@ export interface UsageStats {
   topSessions: ReturnType<typeof groupBy>;
   /** Totals per session file, used to label the top rows. */
   sessionLabels: Record<string, string>;
+  /** Short id per session file, so two rows with one name stay distinguishable. */
+  sessionKeys: Record<string, string>;
   scannedAt: number;
   sessionCount: number;
   /** True when every priced sample got its cost from the provider itself. */
@@ -87,15 +92,30 @@ function projectLabel(cwd: string | undefined): string | undefined {
   return parts.slice(-2).join("/");
 }
 
+/** Kept short because this is one row in a table, not a document heading. */
+export const SESSION_LABEL_MAX = 34;
+
 /**
  * A session's display name: the human title if the file records one, else the
  * first user message, else the file's own timestamp — never the raw path, which
  * is unreadable at a glance.
+ *
+ * The first message goes through `displayUserPrompt`, the same function the
+ * sidebar uses. A user turn is not only what the person typed: memory and context
+ * are appended as markup, and skill invocations arrive as a wrapper. Reimplementing
+ * that cleanup here is how "<workbench-memory …>" ended up as the visible tail of
+ * six rows — and how the two surfaces would drift apart again the next time the
+ * wrapper changes.
  */
 function sessionTitle(firstUserText: string | undefined, fallback: string): string {
-  const text = (firstUserText ?? "").replace(/\s+/g, " ").trim();
+  const text = displayUserPrompt(firstUserText ?? "").replace(/\s+/g, " ").trim();
   if (!text) return fallback;
-  return text.length > 60 ? `${text.slice(0, 60)}…` : text;
+  if (text.length <= SESSION_LABEL_MAX) return text;
+  const cut = text.slice(0, SESSION_LABEL_MAX);
+  // Cut on a word boundary where the language has them, by character where it
+  // does not — the same rule the generated titles use.
+  const space = cut.lastIndexOf(" ");
+  return `${(space > SESSION_LABEL_MAX * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
 export class UsageService {
@@ -167,8 +187,16 @@ export class UsageService {
       byThinking: groupBy(inRange, (sample: any) => sample.thinking ?? "default"),
       // Session rows name the file, which is not a sample field, so they are
       // grouped from the same scoped list.
-      topSessions: groupBy(all, (sample: any) => sample.session).slice(0, 10),
+      // Ranked by tokens, not cost. Cost is the right order in principle, but a
+      // provider that reports no price makes every row cost zero — and then the
+      // order fell back to tokens anyway while the heading still claimed "most
+      // expensive". Ranking by the number the page actually has is honest, and the
+      // heading says which number that is.
+      topSessions: groupBy(all, (sample: any) => sample.session)
+        .sort((a, b) => b.tokens - a.tokens || b.cost - a.cost || a.key.localeCompare(b.key))
+        .slice(0, 10),
       sessionLabels: {},
+      sessionKeys: {},
       scannedAt: now,
       sessionCount: new Set(samples.map((sample: any) => sample.session)).size,
       // The badge only claims "provider-reported" when nothing was estimated.
@@ -194,6 +222,12 @@ export class UsageService {
         firstName.get(row.key) ?? firstText.get(row.key),
         at === undefined ? name : formatSessionStamp(at),
       );
+      // The uuid after the `<timestamp>_` prefix, shortened the same way the
+      // sidebar shortens it: four of the timestamp, four of the random group. Two
+      // conversations can share a name; they cannot share an id.
+      const uuid = name.includes("_") ? name.slice(name.indexOf("_") + 1) : name;
+      const [stamp = "", random = ""] = uuid.split("-");
+      stats.sessionKeys[row.key] = `${stamp.slice(0, 4)}-${random.slice(0, 4)}`;
     }
     this.cached = { at: now, range: rangeId, stats };
     return stats;
@@ -205,4 +239,4 @@ export function shortHash(value: string): string {
   return createHash("sha1").update(value).digest("hex").slice(0, 8);
 }
 
-export { parseSessionStamp, summarize };
+export { parseSessionStamp, sessionTitle, summarize };

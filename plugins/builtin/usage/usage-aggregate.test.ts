@@ -76,7 +76,27 @@ describe("summarize", () => {
       tokens: 0, cost: 0, cacheHitRate: 0, priced: false,
       // Timing is carried so grouped rows can report their own speed.
       durationMs: 0, timedCalls: 0, outputPerSecond: 0, averageMs: 0,
+      // The span is first→last request, so an empty list has none at all.
+      firstAt: 0, lastAt: 0, spanMs: 0,
     });
+  });
+});
+
+describe("session span", () => {
+  it("measures from the first request to the last, not the sum of responses", () => {
+    const rows = groupBy(
+      [
+        sample({ session: "a", at: 1_000_000, durationMs: 5_000 }),
+        sample({ session: "a", at: 1_600_000, durationMs: 5_000 }),
+        sample({ session: "a", at: 1_300_000, durationMs: 5_000 }),
+      ],
+      (x) => x.session,
+    );
+    // Out of order on purpose: five minutes apart, forty seconds of generation.
+    expect(rows[0].firstAt).toBe(1_000_000);
+    expect(rows[0].lastAt).toBe(1_600_000);
+    expect(rows[0].spanMs).toBe(600_000);
+    expect(rows[0].durationMs).toBe(15_000);
   });
 });
 

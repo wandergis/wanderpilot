@@ -64,7 +64,7 @@ const EN = {
   "usage.byProvider": "By provider",
   "usage.byProject": "By project",
   "usage.byThinking": "By thinking level",
-  "usage.topSessions": "Most expensive sessions",
+  "usage.topSessions": "Sessions by tokens used",
   "usage.projectNote": "Last two path segments",
   "usage.heatmap": "Daily activity",
   "usage.heatmapNote": "Last 53 weeks",
@@ -74,6 +74,11 @@ const EN = {
   "usage.col.tokens": "Tokens",
   "usage.col.cache": "Cache",
   "usage.col.speed": "Speed",
+  "usage.col.span": "Duration",
+  "usage.span.underMinute": "<1 min",
+  "usage.span.minutes": "{count} min",
+  "usage.span.hours": "{count} h",
+  "usage.span.hoursMinutes": "{hours} h {minutes} min",
   "usage.col.cost": "Cost",
 
   "usage.note":
@@ -151,7 +156,7 @@ const ZH = {
   "usage.byProvider": "按提供商",
   "usage.byProject": "按项目",
   "usage.byThinking": "按思考档位",
-  "usage.topSessions": "最贵的会话",
+  "usage.topSessions": "Token 消耗最多的会话",
   "usage.projectNote": "取路径末两段",
   "usage.heatmap": "每日活跃度",
   "usage.heatmapNote": "最近 53 周",
@@ -161,6 +166,11 @@ const ZH = {
   "usage.col.tokens": "Token",
   "usage.col.cache": "缓存",
   "usage.col.speed": "速度",
+  "usage.col.span": "时长",
+  "usage.span.underMinute": "不到 1 分",
+  "usage.span.minutes": "{count} 分",
+  "usage.span.hours": "{count} 小时",
+  "usage.span.hoursMinutes": "{hours} 小时 {minutes} 分",
   "usage.col.cost": "费用",
 
   "usage.note":

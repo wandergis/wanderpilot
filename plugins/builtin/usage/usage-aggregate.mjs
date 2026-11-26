@@ -38,6 +38,8 @@ const ZERO = {
   priced: false,
   durationMs: 0,
   timedCalls: 0,
+  firstAt: 0,
+  lastAt: 0,
 };
 
 /**
@@ -59,6 +61,11 @@ function accumulate(totals, sample) {
     // that only summed tokens could never show a speed.
     durationMs: totals.durationMs + (typeof sample.durationMs === "number" ? sample.durationMs : 0),
     timedCalls: totals.timedCalls + (typeof sample.durationMs === "number" ? 1 : 0),
+    // When the first and last request in this group happened. A session row that
+    // only summed tokens could not say how long the conversation took, which is
+    // often the more interesting number when the tokens are all cached.
+    firstAt: totals.firstAt === 0 ? sample.at : Math.min(totals.firstAt, sample.at),
+    lastAt: Math.max(totals.lastAt, sample.at),
   };
 }
 
@@ -77,6 +84,8 @@ function finish(totals) {
         ? Math.round((totals.output / totals.durationMs) * 1000 * 10) / 10
         : 0,
     averageMs: totals.timedCalls > 0 ? Math.round(totals.durationMs / totals.timedCalls) : 0,
+    /** Wall-clock span from the first request to the last, in ms. */
+    spanMs: totals.firstAt > 0 ? Math.max(0, totals.lastAt - totals.firstAt) : 0,
   };
 }
 
