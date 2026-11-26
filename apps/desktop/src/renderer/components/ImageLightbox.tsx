@@ -90,7 +90,18 @@ export function ImageLightbox({
    * the image, which is the common case and must not be captured by a drawing
    * mode the user forgot was on.
    */
-  const [tool, setTool] = useState<MarkKind | null>(null);
+  /**
+   * Annotation is on from the start.
+   *
+   * Opening an image in a workbench is almost always "look at this and probably
+   * point at something"; making the pen a mode you enter first means every mark
+   * costs an extra click, and people who only wanted to look are unaffected — an
+   * empty canvas is still just a viewer.
+   *
+   * The cost is the pan gesture, so middle-drag and space-drag keep working while
+   * a tool is active. See `startMark`.
+   */
+  const [tool, setTool] = useState<MarkKind | null>("arrow");
   const [marks, setMarks] = useState<Mark[]>([]);
   const [color, setColor] = useState(MARK_COLORS[0]);
   const [width, setWidth] = useState(MARK_WIDTHS[1]);
@@ -117,6 +128,8 @@ export function ImageLightbox({
     left: number;
     top: number;
   } | null>(null);
+  /** Space held: drag pans instead of drawing, the gesture Photoshop taught. */
+  const spaceHeld = useRef(false);
   /** Scroll correction applied in the same commit as the new scale. */
   const anchorRef = useRef<{
     relX: number;
@@ -209,6 +222,10 @@ export function ImageLightbox({
   };
 
   const moveMark = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (panRef.current) {
+      movePan(event);
+      return;
+    }
     const start = markStart.current;
     const kind = strokeTool.current;
     if (!kind || !start) return;
@@ -230,6 +247,10 @@ export function ImageLightbox({
   };
 
   const endMark = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (panRef.current) {
+      endPan(event);
+      return;
+    }
     const start = markStart.current;
     const kind = strokeTool.current;
     markStart.current = null;
@@ -450,8 +471,33 @@ export function ImageLightbox({
       if (event.key === "ArrowRight") onIndex((index + 1) % items.length);
       if (event.key === "ArrowLeft") onIndex((index - 1 + items.length) % items.length);
     };
+    // Space turns a drag into a pan, since a drawing tool owns the primary button
+    // now. Tracked with keydown/keyup rather than the pointer event because the key
+    // is held before the drag starts.
+    const trackSpace = (event: KeyboardEvent) => {
+      if (event.code !== "Space" || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      event.preventDefault();
+      spaceHeld.current = true;
+    };
+    const releaseSpace = (event: KeyboardEvent) => {
+      if (event.code === "Space") spaceHeld.current = false;
+    };
+    const releaseOnBlur = () => {
+      spaceHeld.current = false;
+    };
+    window.addEventListener("keydown", trackSpace);
+    window.addEventListener("keyup", releaseSpace);
+    window.addEventListener("blur", releaseOnBlur);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", trackSpace);
+      window.removeEventListener("keyup", releaseSpace);
+      window.removeEventListener("blur", releaseOnBlur);
+      spaceHeld.current = false;
+    };
   }, [index, items.length, natural, onClose, onIndex, scale, zoomTo]);
 
   if (!item) return null;
