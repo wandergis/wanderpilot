@@ -45,11 +45,17 @@ const STYLE = `
 /* Two levels, not one: the folder is the heading (12.5/600) and the conversation
    is its content (12.5/400). Matching weights made every session look like a
    heading and every group divider look like a caption. */
-[data-pw-ui="sessions"] .s-name { font:var(--sidebar-weight-body) var(--sidebar-text-body) var(--font-ui); color:var(--color-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-pw-ui="sessions"] .s-name { display:flex; align-items:baseline; gap:6px; font:var(--sidebar-weight-body) var(--sidebar-text-body) var(--font-ui); color:var(--color-text); white-space:nowrap; overflow:hidden; }
+/* The title is the flexible half: it ellipsises, the id never does. */
+[data-pw-ui="sessions"] .s-title { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+/* A short id, the way a git short hash sits next to a commit subject: always
+   present, never competing with the name for attention. */
+[data-pw-ui="sessions"] .s-id { flex:none; font:400 var(--sidebar-text-meta)/1 var(--font-mono); color:var(--color-text-dim); opacity:.7; letter-spacing:.02em; }
+[data-pw-ui="sessions"] .s-item:hover .s-id { opacity:1; }
 [data-pw-ui="sessions"] .s-item.needs-room:hover, [data-pw-ui="sessions"] .s-item.needs-room:focus-within { padding-right:92px; }
-[data-pw-ui="sessions"] .s-item:hover .s-name[data-marquee="true"] { text-overflow:clip; animation:s-marquee var(--s-marquee-duration, 4s) linear infinite alternate; }
+[data-pw-ui="sessions"] .s-item:hover .s-title[data-marquee="true"] { text-overflow:clip; animation:s-marquee var(--s-marquee-duration, 4s) linear infinite alternate; }
 @keyframes s-marquee { from { text-indent:0; } to { text-indent:var(--s-marquee-shift, 0); } }
-@media (prefers-reduced-motion: reduce) { [data-pw-ui="sessions"] .s-item:hover .s-name[data-marquee="true"] { animation:none; } }
+@media (prefers-reduced-motion: reduce) { [data-pw-ui="sessions"] .s-item:hover .s-title[data-marquee="true"] { animation:none; } }
 [data-pw-ui="sessions"] .s-pin { display:inline-grid; place-items:center; width:12px; margin-right:5px; color:var(--color-accent); vertical-align:-2px; }
 /* A section label, not a row: smaller than a conversation, but medium weight so
    it reads as a control rather than a disabled caption. */
@@ -60,7 +66,7 @@ const STYLE = `
 [data-pw-ui="sessions"] .s-archive-toggle { display:flex; align-items:center; gap:6px; align-self:flex-start; margin:8px 2px 2px calc(var(--sidebar-inset, 10px) - 6px); padding:4px 6px; border:0; background:transparent; color:var(--color-text); font:var(--sidebar-weight-group) var(--sidebar-text-group) var(--font-ui); cursor:pointer; border-radius:6px; }
 [data-pw-ui="sessions"] .s-archive-toggle:hover { color:var(--color-text); background:var(--color-selection); }
 [data-pw-ui="sessions"] .s-meta { display:flex; gap:6px; align-items:center; min-width:0; margin-top:1px; white-space:nowrap; font:var(--sidebar-weight-meta) var(--sidebar-text-meta)/1.15 var(--font-mono); color:var(--color-text-dim); transition:opacity .12s ease; }
-[data-pw-ui="sessions"] .s-meta .s-count, [data-pw-ui="sessions"] .s-meta .s-dot { flex:none; }
+[data-pw-ui="sessions"] .s-meta .s-count, [data-pw-ui="sessions"] .s-meta .s-dot, [data-pw-ui="sessions"] .s-meta .s-started { flex:none; }
 [data-pw-ui="sessions"] .s-meta .s-time { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 [data-pw-ui="sessions"] .s-item:hover .s-meta, [data-pw-ui="sessions"] .s-item:focus-within .s-meta { opacity:.55; }
 [data-pw-ui="sessions"] .s-live { display:inline-block; width:6px; height:6px; margin:0 7px 1px 0; border-radius:50%; background:var(--color-accent); vertical-align:middle; animation:s-pulse 1.4s ease-in-out infinite; }
@@ -641,6 +647,39 @@ export function mount(root, api) {
    * drawer needs: the row is yours, but it came from somewhere, and the drawer
    * lists several projects at once.
    */
+  /**
+   * The short id shown next to a session name.
+   *
+   * Two conversations can be called the same thing; they cannot share an id, and
+   * this is what tells them apart.
+   *
+   * Not the first group alone. Session ids are UUIDv7, whose leading bits are a
+   * millisecond timestamp — two sessions started in the same few seconds share
+   * their whole first group, and the first version of this did exactly that to two
+   * rows sitting next to each other. Taking the head of both the timestamp and the
+   * random part is what makes it a short hash rather than a short clock.
+   */
+  const shortId = (id) => {
+    const [stamp = "", random = ""] = String(id ?? "").split("-");
+    // Four of the timestamp, then the first group of the random part: `01a2-17f4`.
+    // Eight characters stay scannable, the hyphen keeps the two halves from reading
+    // as one number, and the random group is what stops two sessions created in the
+    // same millisecond from printing the same label.
+    return `${stamp.slice(0, 4)}-${random.slice(0, 4)}`;
+  };
+
+  /** First start, in the compact form the row has room for. */
+  const startedAt = (session) => {
+    const at = Date.parse(session.created ?? "");
+    if (!Number.isFinite(at)) return "";
+    return new Date(at).toLocaleString(api.i18n.locale ?? "zh-CN", {
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
   const renderSession = (session, projectPath, ownerLabel) => {
     const foreign = Boolean(projectPath);
     const item = document.createElement("div");
@@ -659,7 +698,10 @@ export function mount(root, api) {
               "sessions.running",
             )}"></span>`
           : ""
-      }${escapeHtml(title)}</div>
+      }<span class="s-title">${escapeHtml(title)}</span><span class="s-id" title="${t(
+        "sessions.idTitle",
+        { id: session.id },
+      )}">${shortId(session.id)}</span></div>
       <div class="s-meta">${
         session.attention && !session.running
           ? `<span class="s-attention ${session.attention}" role="img" title="${escapeHtml(
@@ -671,7 +713,16 @@ export function mount(root, api) {
       }<span class="s-count">${t(
         `sessions.msg.${session.messageCount === 1 ? "one" : "other"}`,
         { count: session.messageCount },
-      )}</span><span class="s-dot">·</span><span class="s-time">${relative(session.modified)}</span>${
+      )}</span>${(() => {
+        const started = startedAt(session);
+        // Both times, told apart: "started" is when the conversation began, the
+        // relative one is when it last moved. They answer different questions and a
+        // row with only the second reads as if the session were created then.
+        if (!started) return "";
+        return `<span class="s-dot">·</span><span class="s-started" title="${escapeHtml(
+          t("sessions.startedTitle", { at: started }),
+        )}">${escapeHtml(started)}</span>`;
+      })()}<span class="s-dot">·</span><span class="s-time">${relative(session.modified)}</span>${
         ownerLabel
           ? `<span class="s-dot">·</span><span class="s-owner">${escapeHtml(ownerLabel)}</span>`
           : ""
@@ -704,7 +755,9 @@ export function mount(root, api) {
     // action strip floats over the right edge on hover, so only a title that
     // would reach under it gives up a gutter (the shrunk clip box doubles as the
     // marquee's travel, revealing the tail and easing back in alternate mode).
-    const label = item.querySelector(".s-name");
+    // The title, not the row label: the label now also holds the short id, and
+    // measuring it would count the id as text that needs room.
+    const label = item.querySelector(".s-title");
     const ACTION_STRIP = 82;
     // A tail clipped by a few characters reads fine; only long titles scroll,
     // otherwise the shift clips the leading pin glyph for no benefit.

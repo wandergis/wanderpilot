@@ -2430,6 +2430,9 @@ export interface SessionSummary {
   name?: string;
   firstMessage: string;
   messageCount: number;
+  /** When the conversation started. */
+  created: string;
+  /** Last activity, which is what the sidebar sorts and dates by. */
   modified: string;
   active: boolean;
   pinned?: boolean;

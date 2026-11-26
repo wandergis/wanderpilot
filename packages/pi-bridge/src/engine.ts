@@ -1461,6 +1461,7 @@ export class PiEngine {
       name: session.name,
       firstMessage: displayUserPrompt(session.firstMessage),
       messageCount: session.messageCount,
+      created: session.created.toISOString(),
       modified: session.modified.toISOString(),
       active: session.path === activePath,
     }));
@@ -1516,6 +1517,10 @@ export class PiEngine {
       name: live.sessionName,
       firstMessage: firstPrompt.text,
       messageCount: this.transcript.length,
+      // A live session has no session file header to read yet, so its own first
+      // recorded turn is the start. Falling back to "now" would make it look like
+      // the conversation was created the moment the sidebar refreshed.
+      created: new Date(this.transcript[0]?.timestamp ?? firstPrompt.timestamp ?? Date.now()).toISOString(),
       modified: new Date().toISOString(),
       active: true,
     };
