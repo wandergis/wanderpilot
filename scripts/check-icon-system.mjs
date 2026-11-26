@@ -226,10 +226,70 @@ if (warnings.length) {
   );
 }
 
+/**
+ * Hand-drawn glyph count, ratcheting down.
+ *
+ * The whole point of this file was to stop icon drift, and 166 hand-drawn SVGs
+ * accumulated anyway because "off the house stroke value" was only ever a warning.
+ * A blanket ban would block every commit until the migration finishes; a ceiling
+ * that only moves down stops the bleeding now and disappears when the migration
+ * lands.
+ *
+ * Lower this number in the same commit that migrates a file. The migration plan is
+ * in `docs/icon-migration.md`.
+ */
+const HAND_DRAWN_CEILING = 167;
+/** Files whose SVG is not an icon and must never be migrated. */
+const HAND_DRAWN_EXEMPT = [
+  "apps/desktop/src/renderer/App.tsx",
+  "apps/desktop/src/renderer/file-icons.tsx",
+];
+
+const handDrawn = [];
+for (const base of SCAN_DIRS) {
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = entry.isDirectory() ? join(dir, entry.name) : dir + "/" + entry.name;
+      if (entry.isDirectory()) {
+        if (entry.name === "build" || entry.name === "node_modules") continue;
+        walk(path);
+        continue;
+      }
+      if (!/\.(mjs|ts|tsx)$/.test(entry.name) || entry.name.includes(".test.")) continue;
+      const rel = relative(root, path);
+      if (HAND_DRAWN_EXEMPT.includes(rel)) continue;
+      const source = readFileSync(path, "utf8");
+      const count = (source.match(/<svg[\s>]/g) ?? []).length;
+      if (count > 0) handDrawn.push({ rel, count });
+    }
+  };
+  walk(join(root, base));
+}
+
+const handDrawnTotal = handDrawn.reduce((sum, entry) => sum + entry.count, 0);
+if (handDrawnTotal > HAND_DRAWN_CEILING) {
+  problems.push(
+    `手绘 <svg> 从 ${HAND_DRAWN_CEILING} 涨到了 ${handDrawnTotal} —— ` +
+      `新图标请用 iconSvg(Icon, { size })，见 docs/icon-migration.md`,
+  );
+  for (const entry of handDrawn.sort((a, b) => b.count - a.count).slice(0, 8)) {
+    console.log(`  ${entry.count}× ${entry.rel}`);
+  }
+}
+
 if (problems.length) {
   console.error(`\nicon system: ${problems.length} error(s)`);
   for (const p of problems.slice(0, 40)) console.error(`  ${p}`);
   if (problems.length > 40) console.error(`  … and ${problems.length - 40} more`);
   process.exit(1);
 }
-console.log(`icon system ok: ${checked} icon(s) checked · ${problems.length} error(s) · ${warnings.length} warning(s)`);
+console.log(
+  `icon system ok: ${checked} icon(s) checked · ${problems.length} error(s) · ${warnings.length} warning(s)` +
+    ` · 手绘上限 ${HAND_DRAWN_CEILING}（当前 ${handDrawnTotal}）`,
+);
