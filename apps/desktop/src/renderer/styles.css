@@ -2215,28 +2215,73 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 
 .image-lightbox-swatches {
   display: grid;
-  grid-template-columns: repeat(2, auto);
-  gap: 3px;
-  padding: 4px 0;
+  grid-template-columns: repeat(2, 20px);
+  justify-content: center;
+  /* No gap: each swatch is its own 20px box with a 13px dot inside, so the spacing
+     is already in the button. A gap on top of that made the colour grid looser than
+     the tool column above it. */
+  gap: 0;
+  /* `align-self: stretch` does nothing under the rail's `align-items: center`, so the
+     width is explicit: the rail is 28 + 5 + 5 = 38 inside its border, so 38 spans the
+     dividers across it. */
+  width: 38px;
+  padding: 3px 0;
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
 }
 
 .image-lightbox-swatch {
-  width: 13px;
-  height: 13px;
+  /* The swatch is a button like every other control here, so it takes the same box
+     and centres a 13px dot inside it. A bare 13px circle in a column of 28px buttons
+     was the whole reason the rail looked out of line. */
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
   padding: 0;
-  border: 1px solid var(--color-border-strong);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
   border-radius: 999px;
   cursor: pointer;
 }
 
-.image-lightbox-swatch.is-active {
+/* The colour lives on a dot inside the button, so the active ring can be drawn on
+   the dot without inflating the button's box. */
+.image-lightbox-swatch::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--swatch, transparent);
+}
+
+.image-lightbox-swatch.is-active::before {
   box-shadow: 0 0 0 2px var(--color-accent);
 }
 
+/*
+ * Width dots sit in a fixed 14px frame whatever their size.
+ *
+ * Sizing the dot itself meant a 4px and a 10px circle were both centred in a 28px
+ * button, which puts their mass on different pixels — the column reads as crooked
+ * even though every button is on the same axis. A constant frame keeps the row
+ * straight and lets the diameter say the weight.
+ */
 .image-lightbox-width-dot {
-  display: block;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+}
+
+.image-lightbox-width-dot::before {
+  content: "";
+  width: var(--dot, 6px);
+  height: var(--dot, 6px);
   border-radius: 999px;
   background: currentColor;
 }

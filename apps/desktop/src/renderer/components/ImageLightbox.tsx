@@ -556,26 +556,14 @@ export function ImageLightbox({
             </span>
           ) : null}
           <span className="image-lightbox-actions">
-            {/* Annotation tools. `tool` null means "viewer only", which is why
-                the first button toggles rather than selecting a mode. */}
+            {/*
+              * No "start annotating" button: the rail is always open, because
+              * annotation is the default. A toggle in front of a palette that is
+              * already showing just asks the reader to confirm a state they can
+              * see.
+              */}
             {src ? (
               <>
-                <button
-                  type="button"
-                  className={`image-lightbox-icon${tool ? " is-active" : ""}`}
-                  title={t("chat.turnResult.annotate")}
-                  aria-label={t("chat.turnResult.annotate")}
-                  aria-pressed={tool !== null}
-                  data-testid="lightbox-annotate"
-                  onClick={() => {
-                    setTool(tool ? null : "arrow");
-                    setDraft(null);
-                    markStart.current = null;
-                  }}
-                >
-                  <Pencil size={13} />
-                </button>
-                {tool ? (
                   <span className="image-lightbox-tools">
                     {([
                       ["arrow", ArrowUpRight, "chat.turnResult.toolArrow"],
@@ -601,7 +589,7 @@ export function ImageLightbox({
                           key={value}
                           type="button"
                           className={`image-lightbox-swatch${color === value ? " is-active" : ""}`}
-                          style={{ background: value }}
+                          style={{ "--swatch": value } as React.CSSProperties}
                           title={t("chat.turnResult.markColor")}
                           aria-label={t("chat.turnResult.markColor")}
                           aria-pressed={color === value}
@@ -621,7 +609,7 @@ export function ImageLightbox({
                       >
                         <span
                           className="image-lightbox-width-dot"
-                          style={{ width: `${4 + i * 3}px`, height: `${4 + i * 3}px` }}
+                          style={{ "--dot": `${4 + i * 3}px` } as React.CSSProperties}
                         />
                       </button>
                     ))}
@@ -645,8 +633,7 @@ export function ImageLightbox({
                     >
                       <Trash2 size={13} />
                     </button>
-                  </span>
-                ) : null}
+                </span>
                 <button
                   type="button"
                   className="image-lightbox-icon"
