@@ -3,6 +3,7 @@ import {
   normalizeProvider,
   normalizeProviders,
   probeProvider,
+  inferModelCapabilities,
   providerToContribution,
 } from "./provider-spec.mjs";
 
@@ -15,8 +16,36 @@ export async function activate(ctx) {
 
   const readProviders = async () => normalizeProviders(await ctx.store.get());
 
+  /**
+   * Drops a capability that only restates the inference, before the write.
+   *
+   * The read path cannot tell "the endpoint said text-only" from "we guessed
+   * text-only", and once a guess is on disk it shadows every later improvement —
+   * five Alibaba models kept an empty capability long after the catalogue knew
+   * better. Only the fields the endpoint (or the user) actually supplied are
+   * worth persisting; everything else is re-derived on the next load.
+   */
+  const withoutDerived = (providers) =>
+    providers.map((provider) => ({
+      ...provider,
+      models: (provider.models ?? []).map((model) => {
+        const inferred = inferModelCapabilities(model.id);
+        const sameInput =
+          JSON.stringify([...(model.input ?? [])].sort()) === JSON.stringify([...inferred.input].sort());
+        const sameReasoning = model.reasoning === inferred.reasoning;
+        const { input, reasoning, ...rest } = model;
+        return {
+          ...rest,
+          // Kept only when it disagrees with the inference, which is the only
+          // signal that something more authoritative than the catalogue said so.
+          ...(sameInput ? {} : { input }),
+          ...(sameReasoning ? {} : { reasoning }),
+        };
+      }),
+    }));
+
   const persistProviders = async (providers) => {
-    await ctx.store.set({ version: 1, providers });
+    await ctx.store.set({ version: 1, providers: withoutDerived(providers) });
     await sync();
 
     ctx.agent.refreshProviders();

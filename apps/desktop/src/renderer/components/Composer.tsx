@@ -1484,11 +1484,15 @@ export function Composer({
                                 </span>
                                 <span
                                   className="mp-model-provider"
-                                  title={source ? `${providerLabel(model.provider)} · ${source}` : undefined}
+                                  title={source ? `${providerLabel(model.provider)} · ${source}` : providerLabel(model.provider)}
                                 >
-                                  {/* The upstream plan when the id names one; the
-                                      provider otherwise. Repeating the provider on
-                                      every row said nothing. */}
+                                  {/* The upstream plan when the id names one, the
+                                      provider itself otherwise. A gateway serving
+                                      several plans puts the plan in the id, and
+                                      that is the one fact the row cannot show
+                                      anywhere else; a provider with a single
+                                      source has nothing more specific to say, and
+                                      naming itself is still correct. */}
                                   {source ?? providerLabel(model.provider)}
                                 </span>
                               </span>

@@ -57,7 +57,8 @@
     "headless:pi": "tsx scripts/headless-pi.ts",
     "e2e": "node scripts/e2e.mjs",
     "check:native-arch": "node scripts/check-native-arch.mjs",
-    "release:local": "node scripts/release-local.mjs",
+    "catalog:update": "node scripts/update-model-catalog.mjs",
+    "release:local": "node scripts/update-model-catalog.mjs && node scripts/release-local.mjs",
     "release:upload": "node scripts/release-local.mjs --upload --prerelease",
     "build:dsh-runtime": "node scripts/build-dsh-runtime.mjs"
   },

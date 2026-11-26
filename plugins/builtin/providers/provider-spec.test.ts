@@ -594,3 +594,65 @@ describe("pricing from a gateway's /models answer", () => {
     expect(contributed.models[0].cost).toEqual({ input: 0.4, output: 1.6, cacheRead: 0, cacheWrite: 0 });
   });
 });
+
+describe("inference for models whose endpoint publishes no capabilities", () => {
+  // Alibaba's Token Plan answers /models with {id, object, created, owned_by} and
+  // nothing else, so these rows have to come from the name. Each expectation below
+  // was confirmed by sending that model a real image and a real thinking toggle —
+  // `deepseek-v4-pro` reads images despite no "vl" in its id, and `glm-5.2` does
+  // not despite being a multimodal family.
+  const caps = (id: string) => inferModelCapabilities(id);
+  const vision = (id: string) => caps(id).input.includes("image");
+
+  it("reads vision from the ids that actually accept an image", () => {
+    expect(vision("qwen3.7-plus")).toBe(true);
+    expect(vision("qwen3.6-flash")).toBe(true);
+  });
+
+  it("does not claim vision for the ids that reject one", () => {
+    expect(vision("qwen3.7-max")).toBe(false);
+    expect(vision("glm-5.2")).toBe(false);
+    // Accepts the image part, then says it cannot see one. The catalogue knows;
+    // the name does not.
+    expect(vision("deepseek-v4-pro")).toBe(false);
+  });
+
+  it("marks reasoning for the ids that accept the thinking toggle", () => {
+    for (const id of ["qwen3.7-max", "qwen3.7-plus", "qwen3.6-flash", "glm-5.2", "deepseek-v4-pro"]) {
+      expect(caps(id).reasoning).toBe(true);
+    }
+  });
+
+  it("leaves models from other families alone", () => {
+    expect(vision("gpt-4o")).toBe(true);
+    expect(caps("gpt-4o").reasoning).toBe(false);
+    expect(vision("some-text-model")).toBe(false);
+  });
+});
+
+describe("the bundled models.dev catalogue", () => {
+  const caps = (id: string) => inferModelCapabilities(id);
+  const vision = (id: string) => caps(id).input.includes("image");
+
+  it("answers for a model whose own endpoint says nothing", () => {
+    // Alibaba's Token Plan /models is `{id, object, created, owned_by}` only.
+    expect(vision("qwen3.7-plus")).toBe(true);
+    expect(caps("qwen3.7-plus").reasoning).toBe(true);
+  });
+
+  it("is right about the case name-matching gets wrong", () => {
+    // Accepts the image part, then reports it cannot see one.
+    expect(vision("deepseek-v4-pro")).toBe(false);
+  });
+
+  it("resolves a provider-prefixed id to the same entry", () => {
+    expect(caps("qwen-token-plan/qwen3.7-plus").input).toEqual(caps("qwen3.7-plus").input);
+    expect(caps("z-ai/glm-5.3").reasoning).toBe(caps("glm-5.3").reasoning);
+  });
+
+  it("falls back to name patterns for a model it has never seen", () => {
+    expect(vision("qwen2.5-vl-72b")).toBe(true);
+    expect(vision("llava-next")).toBe(true);
+    expect(vision("totally-unknown-9000")).toBe(false);
+  });
+});

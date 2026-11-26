@@ -1,3 +1,5 @@
+import { MODEL_CAPABILITIES } from "./model-caps.mjs";
+
 /**
  * Pure provider-spec helpers shared by the plugin main process, the provider
  * page and unit tests. Keep this module free of Electron and Pi imports.
@@ -105,6 +107,15 @@ const REASONING_PATTERNS = [
  */
 export function inferModelCapabilities(id) {
   const lower = String(id ?? "").toLowerCase();
+  // The catalogue names the model, so it is right about models whose id says
+  // nothing — and it is the only source that is right about `deepseek-v4-pro`,
+  // which accepts an image part and then reports that it cannot see one.
+  // Providers prefix the same model differently (`qwen-token-plan/glm-5.3`,
+  // `z-ai/glm-5.3`), so the lookup uses the last segment.
+  const known = MODEL_CAPABILITIES[lower.split("/").pop() ?? lower];
+  if (known) {
+    return { input: known.v ? ["text", "image"] : ["text"], reasoning: known.r };
+  }
   const vision = VISION_PATTERNS.some((pattern) => pattern.test(lower));
   const reasoning = REASONING_PATTERNS.some((pattern) => pattern.test(lower));
   return {
@@ -187,14 +198,31 @@ function normalizeModel(raw, defaults) {
   const id = asString(raw.id);
   if (!id) return undefined;
   const inferred = inferModelCapabilities(id);
-  const explicitInput = readModalities(raw);
-  const inferredInput = inferred.input.includes("image") || defaults.input.includes("image");
-  const reasoning = pick(raw, "reasoning", "capabilities.reasoning");
+  // Only what the endpoint actually said. A stored `input: ["text"]` used to be
+  // read back as an explicit answer, which froze a guess: five Alibaba models kept
+  // "text only, no reasoning" long after the catalogue knew better, because the
+  // saved value shadowed the inference on every load.
+  // A stored value only wins when it claims *more* than the inference does.
+  //
+  // The old rule was "stored wins", which froze the first guess forever: five
+  // Alibaba models were saved as text-only before the catalogue existed and kept
+  // that even once it knew better. A stored value that is identical to, or weaker
+  // than, the inference carries no information — it is that earlier guess, written
+  // down. One that claims an extra modality, or reasoning when the inference says
+  // none, is a real observation and is kept.
+  const storedInput = readModalities(raw);
+  const explicitInput = storedInput?.includes("image") && !inferred.input.includes("image") ? storedInput : undefined;
+  const rawReasoning = pick(raw, "reasoning", "capabilities.reasoning");
+  const explicitReasoning = rawReasoning === true && !inferred.reasoning ? true : undefined;
   return {
     id,
     name: asString(pick(raw, "display_name", "name")) || id,
-    reasoning: typeof reasoning === "boolean" ? reasoning : inferred.reasoning || defaults.reasoning,
-    input: explicitInput ?? (inferredInput ? ["text", "image"] : ["text"]),
+    // The inference is re-derived on every read, so improving the catalogue
+    // reaches providers that were added months ago without a re-probe.
+    reasoning: explicitReasoning ?? (inferred.reasoning || defaults.reasoning),
+    input: explicitInput ?? (inferred.input.includes("image") || defaults.input.includes("image")
+      ? ["text", "image"]
+      : ["text"]),
     contextWindow:
       parseTokenCount(pick(raw, "context_length", "context_window", "contextWindow")) ??
       defaults.contextWindow,
