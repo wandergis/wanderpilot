@@ -1,5 +1,5 @@
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
-import { Box, MessageSquare, PanelLeft, Plug, Search, Sparkles } from "lucide";
+import { Blocks, MessageSquare, Plug, Puzzle, Search, Sparkles } from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
 // lucide glyphs. The previous version carried a `svg(paths)` helper and copied
@@ -8,10 +8,15 @@ import { EN, ZH_CN } from "./locales.mjs";
 const ICONS = {
   chats: iconSvg(MessageSquare, { size: 18 }),
   search: iconSvg(Search, { size: 18 }),
-  capabilities: iconSvg(PanelLeft, { size: 18 }),
+  // Blocks, not PanelLeft: this opens the plugins page, and PanelLeft is the
+  // "collapse the sidebar" glyph — it described the wrong thing entirely.
+  capabilities: iconSvg(Blocks, { size: 18 }),
   skills: iconSvg(Sparkles, { size: 18 }),
   mcp: iconSvg(Plug, { size: 18 }),
-  extensions: iconSvg(Box, { size: 18 }),
+  // Puzzle, not Box: Box is the artifacts mark (and the git submodule mark).
+  // An extension is a piece you fit into something that already exists,
+  // which is what the puzzle shape says and a plain box does not.
+  extensions: iconSvg(Puzzle, { size: 18 }),
 };
 
 const STYLE = `

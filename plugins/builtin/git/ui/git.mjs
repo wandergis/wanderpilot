@@ -5,11 +5,11 @@ import {
   ChevronRight,
   CloudDownload,
   CornerDownRight,
+  FolderGit,
   FolderOpen,
   GitBranch,
   GitCommitHorizontal,
   GitFork,
-  Package,
   PackagePlus,
   RefreshCw,
   RotateCw,
@@ -24,14 +24,13 @@ import { EN, ZH_CN } from "./locales.mjs";
 // visibly different weights.
 //
 // Two shapes needed a judgement call, noted where it matters:
-//   submodule / submoduleAdd — Package and PackagePlus: the same box, one with a
-//     plus. FolderGit2 was the other candidate and it is the right metaphor, but at
-//     13px the folder-with-a-branch collapses into an unreadable smudge — the row
-//     leading this list is what has to be legible, and a package is.
+//   submodule / submoduleAdd — FolderGit and PackagePlus.
+//     A box was the earlier pick, and it was wrong for a second reason: the same
+//     box marks artifacts in the overview panel, so one shape stood for both
+//     "a submodule" and "a file the agent produced". A submodule is a repository
+//     inside a repository, which is what FolderGit draws. FolderGit2 is out: at
+//     13px it collapses into a smudge.
 //
-//     A folder-plus was briefly used for the "add" half and reverted: that is the
-//     sidebar's "add project" glyph, and two buttons that look alike doing different
-//     things is a worse trade than two shapes that are merely unalike.
 //   remote — the original was "cloud with a down arrow". CloudDownload is the same
 //     idea, and it is what the button does: pull from the remote.
 const ICONS = {
@@ -43,7 +42,7 @@ const ICONS = {
   chevron: iconSvg(ChevronRight, { size: 10 }),
   alert: iconSvg(TriangleAlert, { size: 14 }),
   worktree: iconSvg(GitFork, { size: 13 }),
-  submodule: iconSvg(Package, { size: 13 }),
+  submodule: iconSvg(FolderGit, { size: 13 }),
   submoduleAdd: iconSvg(PackagePlus, { size: 13 }),
   nested: iconSvg(CornerDownRight, { size: 12 }),
   reveal: iconSvg(FolderOpen, { size: 12 }),
