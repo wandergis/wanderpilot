@@ -5,18 +5,32 @@ import {
   FolderOpen,
   GitPullRequest,
   MessageSquare,
-  Package,
+  Files,
   Terminal as TerminalIcon,
 } from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
+/**
+ * Section header icons, all at one size.
+ *
+ * They used to range from 11 to 15 px in the same column of headers, which reads as
+ * six unrelated marks rather than one set. `changes` and `repo` also reuse glyphs
+ * from other panels at different sizes, so a single rail icon appeared to change
+ * size depending on where it was drawn.
+ */
+const SECTION_ICON_SIZE = 13;
+
 const ICONS = {
   chevron: iconSvg(ChevronRight, { size: 14 }),
-  session: iconSvg(MessageSquare, { size: 14 }),
-  changes: iconSvg(GitPullRequest, { size: 13 }),
-  repo: iconSvg(FolderOpen, { size: 12 }),
-  artifacts: iconSvg(Package, { size: 11 }),
-  terminal: iconSvg(TerminalIcon, { size: 14 }),
-  usage: iconSvg(BarChart3, { size: 15 }),
+  session: iconSvg(MessageSquare, { size: SECTION_ICON_SIZE }),
+  changes: iconSvg(GitPullRequest, { size: SECTION_ICON_SIZE }),
+  repo: iconSvg(FolderOpen, { size: SECTION_ICON_SIZE }),
+  // Files, not Package or FileStack: artifacts are files the agent produced (an html
+  // page, a screenshot, a spreadsheet). A sealed box said "shipping"; FileStack's
+  // three offset sheets turn into a smudge at 13px. Two clean sheets read at this
+  // size and still say "more than one".
+  artifacts: iconSvg(Files, { size: SECTION_ICON_SIZE }),
+  terminal: iconSvg(TerminalIcon, { size: SECTION_ICON_SIZE }),
+  usage: iconSvg(BarChart3, { size: SECTION_ICON_SIZE }),
   reveal: iconSvg(FolderOpen, { size: 14 }),
 };
 
