@@ -72,7 +72,7 @@ import { writeFileSync } from "node:fs";
 import { withReplyLanguage } from "./reply-language";
 import { probeRuntimeFacts, runtimePrompt } from "./runtime-prompt";
 import { createFileDiff } from "./diff";
-import { isPlaceholderModel } from "./models";
+import { isPlaceholderModel, pickStartupModel } from "./models";
 import { mcpToolsFor } from "./mcp-tools";
 import { estimateContextBreakdown } from "./context-usage";
 import {
@@ -137,11 +137,22 @@ import {
 /**
  * How long an unanswered dialog waits before the turn is released.
  *
+ * Overridable so a scripted run does not sit for two minutes waiting out a dialog
+ * nobody can answer. The default is what a person gets.
+ */
+function positiveFromEnv(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const value = Number.parseInt(raw, 10);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/**
  * Two minutes: long enough to read a question and answer it, short enough that a
  * stuck run is obvious rather than silent. The approval prompt has its own
  * five-minute budget because approving a destructive command deserves more care.
  */
-export const DIALOG_TIMEOUT_MS = 2 * 60_000;
+export const DIALOG_TIMEOUT_MS = positiveFromEnv("WANDERPILOT_DIALOG_TIMEOUT_MS", 2 * 60_000);
 
 /**
  * What to answer when nobody answers.
@@ -1416,11 +1427,12 @@ export class PiEngine {
       return this.modelsCache.models;
     }
     const available = await runtime.getAvailable().catch(() => []);
-    const models = (
-      available.length > 0
-        ? available
-        : runtime.getAllModels().slice(0, 40)
-    ).filter((model) => !isPlaceholderModel(model));
+    // Only what a configured provider actually offers. Falling back to Pi's
+    // bundled catalog here listed 40 Amazon Bedrock models on a machine with no
+    // providers at all — every one of them unselectable, and the first one
+    // silently becoming the active model. "No providers" has to look like no
+    // models, not like somebody else's models.
+    const models = available.filter((model) => !isPlaceholderModel(model));
     const active = this.session?.model ?? this.restoredModel;
     const result: ActiveModel[] = models.map((model) => ({
       provider: model.provider,
@@ -2460,36 +2472,18 @@ export class PiEngine {
     if (!this.session) return;
     // Only use models that are actually available from the provider
     const available = await this.session.modelRuntime.getAvailable().catch(() => []);
-    const availableIds = new Set(available.map((m) => `${m.provider}/${m.id}`));
-
-    const preferences = [
+    const target = pickStartupModel(available, [
       this.preferredModel,
       this.defaultModel,
       this.session.model
         ? { provider: this.session.model.provider, id: this.session.model.id }
         : undefined,
-    ].filter((item): item is { provider: string; id: string } => !isPlaceholderModel(item));
-
-    for (const preference of preferences) {
-      const key = `${preference.provider}/${preference.id}`;
-      if (availableIds.has(key)) {
-        const model = this.session.modelRuntime.getModel(preference.provider, preference.id);
-        if (model) {
-          if (
-            !this.session.model ||
-            this.session.model.provider !== model.provider ||
-            this.session.model.id !== model.id
-          ) {
-            await this.session.setModel(model);
-          }
-          return;
-        }
-      }
-    }
-
-    // Fallback to first model with a valid id (allow unknown provider for local gateways)
-    const fallback = available.find((model) => model.id && model.id !== "unknown");
-    if (fallback) await this.session.setModel(fallback);
+    ]);
+    if (!target) return;
+    const current = this.session.model;
+    if (current && current.provider === target.provider && current.id === target.id) return;
+    const model = this.session.modelRuntime.getModel(target.provider, target.id);
+    if (model) await this.session.setModel(model);
   }
 
   private apply(event: PiUiEvent): void {

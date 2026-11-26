@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, watch, writeFileSync } from "node:fs";
+import { nextOverlayState } from "./overlay-toggle";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
@@ -324,6 +325,14 @@ export class WorkbenchCore {
   private settings: AppSettings = {};
   private sessionMeta: SessionMeta = { pinned: [], archived: [] };
   private overlayId?: string;
+  /**
+   * True only while `setModel` is applying a picker choice.
+   *
+   * The engine also reports models it selected on its own; persisting those
+   * would let a temporary fallback (Bedrock, because a provider has not
+   * registered yet) become the user's saved default.
+   */
+  private modelChosenByUser = false;
   private overlaySection?: string;
   private artifactsBySession = new Map<
     string,
@@ -802,10 +811,14 @@ export class WorkbenchCore {
       this.send({ type: "theme", theme: this.host.themes.getActive() });
       this.scheduleState();
     });
-    this.host.on("overlay", ({ id, section, close }) => {
-      this.overlayId = close ? undefined : id;
-      this.overlaySection = close ? undefined : section;
-      this.send(close ? { type: "overlay", close: true } : { type: "overlay", id, section });
+    this.host.on("overlay", ({ id, section, close, repeatable }) => {
+      // A repeat request for the overlay that is already open dismisses it: a
+      // status-bar button like the token chip has to be able to close itself.
+      const current = { id: this.overlayId, section: this.overlaySection };
+      const next = nextOverlayState(current, { id, section, close, repeatable });
+      this.overlayId = next.id;
+      this.overlaySection = next.section;
+      this.send(next.id ? { type: "overlay", id: next.id, section: next.section } : { type: "overlay", close: true });
     });
     this.host.on("data", ({ pluginId, data }) =>
       this.send({ type: "plugin-data", pluginId, data }),
@@ -876,6 +889,10 @@ export class WorkbenchCore {
       },
       onModelChanged: (model) => {
         if (isPlaceholderModel(model) || engine !== this.engine) return;
+        // Automatic picks (session restore, catalog fallback while a provider is
+        // still registering) must not become the saved preference: doing so is
+        // how a momentarily-missing gateway silently rewrote the user's choice.
+        if (!this.modelChosenByUser) return;
         this.settings.model = { provider: model.provider, id: model.id };
         void this.writeSettings();
       },
@@ -1310,7 +1327,9 @@ export class WorkbenchCore {
   /** Blocks a plugin call on a renderer-rendered prompt; resolves undefined on cancel. */
   showPrompt(
     request: Omit<UiPromptRequest, "id">,
-    timeoutMs = 5 * 60_000,
+    // Scripted runs cannot answer a prompt; without an override they wait the
+    // full five minutes per dialog and appear to hang.
+    timeoutMs = Number.parseInt(process.env.WANDERPILOT_DIALOG_TIMEOUT_MS ?? "", 10) || 5 * 60_000,
   ): Promise<string | undefined> {
     if (!this.window) return Promise.resolve(undefined);
     const id = randomUUID();
@@ -2243,7 +2262,13 @@ export class WorkbenchCore {
   }
 
   async setModel(provider: string, id: string): Promise<void> {
-    await this.engine.setModel(provider, id);
+    // The picker is the only place a model becomes "the user's choice".
+    this.modelChosenByUser = true;
+    try {
+      await this.engine.setModel(provider, id);
+    } finally {
+      this.modelChosenByUser = false;
+    }
   }
 
   async agentContext() {

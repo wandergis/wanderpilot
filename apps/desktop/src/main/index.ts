@@ -333,7 +333,10 @@ app.on("before-quit", (event) => {
   // `before-quit` is synchronous, so the check has to happen before deciding.
   // Quitting with a turn in flight kills it mid-stream and the user never gets
   // the chance to finish or stop it first.
-  const running = core?.runningSessions() ?? [];
+  // Scripted runs (checks, e2e, the annotate flow) launch with this set: a
+  // confirmation dialog has nobody to answer it, so the process would sit there
+  // until the harness timed out. It is a test hook, not a user preference.
+  const running = process.env.WANDERPILOT_CONFIRM_QUIT === "off" ? [] : core?.runningSessions() ?? [];
   if (shouldConfirmQuit({ running: running.length, shuttingDown, confirmed: quitConfirmed })) {
     event.preventDefault();
     void confirmQuit(running);
