@@ -188,7 +188,7 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .model-id { font:10px var(--font-mono); color:var(--color-text-dim); margin-top:3px; }
 [data-pw-ui="settings"] .pui-tag { font:600 9px var(--font-ui); letter-spacing:.07em; text-transform:uppercase; color:var(--color-accent); border:1px solid color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); border-radius:4px; padding:2px 5px; }
 [data-pw-ui="settings"] .plugin-list { display:flex; flex-direction:column; gap:6px; }
-[data-pw-ui="settings"] .plugin-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; border:1px solid var(--color-border); border-radius:8px; padding:9px 11px; background:var(--color-code-bg); }
+[data-pw-ui="settings"] .plugin-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; border:1px solid var(--color-border); border-radius:8px; padding:6px 11px; background:var(--color-code-bg); }
 [data-pw-ui="settings"] .plugin-row.disabled { opacity:.62; }
 [data-pw-ui="settings"] .plugin-head { display:flex; align-items:center; gap:7px; }
 [data-pw-ui="settings"] .plugin-name { font:600 12px var(--font-ui); color:var(--color-text); }
@@ -1459,6 +1459,14 @@ export function mount(root, api) {
       .filter((group) => !query || group.providerHit || group.visible.length > 0);
   };
 
+  /**
+   * Saves a key for the bundled `workbench` gateway.
+   *
+   * That provider no longer exists — magpie is a regular preset now, with its key
+   * stored on the provider record — so the form that calls this is unreachable.
+   * Kept only so the surrounding block still reads coherently; the call is
+   * guarded because the command it used to invoke was removed.
+   */
   const saveGatewayKey = async (value, submit) => {
     const apiKey = value.trim();
     submit.disabled = true;
@@ -1673,6 +1681,10 @@ export function mount(root, api) {
       apiKey: draft.apiKey,
       icon: draft.icon,
       models: draft.models,
+      // Without this the preset flag never reaches the store, so a provider
+      // created from a preset looks hand-written on the next launch — its stale
+      // model ids are then never replaced by a probe.
+      ...(draft.modelsFromPreset ? { modelsFromPreset: true } : {}),
       contextWindow: draft.contextWindow,
       maxTokens: draft.maxTokens,
       ...(existing
@@ -2191,9 +2203,17 @@ export function mount(root, api) {
     const wrap = content.querySelector('[data-role="model-groups"]');
     if (!wrap) return;
     const groups = visibleModelGroups();
+    // "Nothing matched your search" and "you have not added a provider" are
+    // different problems with different fixes, and the empty state used to say
+    // the first one in both cases — leaving someone with no providers reading a
+    // message about their (empty) search box.
     wrap.innerHTML =
       groups.length === 0
-        ? `<div class="set-empty">${t("settings.models.noMatch", { query: modelQuery })}</div>`
+        ? `<div class="set-empty">${
+            modelQuery.trim()
+              ? t("settings.models.noMatch", { query: modelQuery })
+              : t("settings.models.noProviders")
+          }</div>`
         : groups.map(modelGroup).join("");
     const matched = groups.reduce((sum, group) => sum + group.visible.length, 0);
     const count = content.querySelector('[data-role="model-search-count"]');

@@ -177,6 +177,9 @@ function normalizeModel(raw, defaults) {
     input: explicitInput ?? (inferredInput ? ["text", "image"] : ["text"]),
     contextWindow: parseTokenCount(raw.contextWindow) ?? defaults.contextWindow,
     maxTokens: parseTokenCount(raw.maxTokens) ?? defaults.maxTokens,
+    // Dropped here would mean pricing parsed from a probe never reaches the
+    // engine, and every turn bills as zero.
+    ...(normalizeCost(raw.cost) ? { cost: normalizeCost(raw.cost) } : {}),
   };
 }
 
@@ -255,6 +258,11 @@ export function normalizeProvider(raw, { requireModels = true } = {}) {
       models,
       enabled: raw.enabled !== false,
       ...(origin ? { origin } : {}),
+      // Kept so a preset list stays marked as a fallback after a round trip
+      // through the store. Dropping it made the flag meaningless past the first
+      // save: the list then read as hand-written and a probe stopped replacing
+      // it, leaving retired model ids in the picker for good.
+      ...(raw.modelsFromPreset === true ? { modelsFromPreset: true } : {}),
     },
   };
 }
@@ -290,6 +298,9 @@ export function providerToContribution(provider) {
       input: model.input,
       contextWindow: model.contextWindow,
       maxTokens: model.maxTokens,
+      // The engine reads cost off the contribution; leaving it out here means
+      // the pricing a probe just discovered is silently discarded.
+      ...(model.cost ? { cost: model.cost } : {}),
     })),
   };
   if (provider.apiKey) contribution.apiKey = provider.apiKey;
@@ -317,6 +328,50 @@ function probeHeaders(provider) {
 
 const asStringList = (value) =>
   Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
+
+/**
+ * Converts a gateway's per-token `pricing` block into the engine's cost shape.
+ *
+ * Exported for tests. Returns undefined when nothing usable is present, so the
+ * caller omits `cost` rather than reporting every turn as free.
+ */
+export function toCost(pricing) {
+  if (!pricing || typeof pricing !== "object") return undefined;
+  // Gateways serialize these either way — magpie sends strings, other endpoints
+  // send numbers — and rejecting strings silently drops every price.
+  const rate = (value) => {
+    const n = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  const input = rate(pricing.prompt);
+  const output = rate(pricing.completion);
+  const cacheRead = rate(pricing.input_cache_read);
+  const cacheWrite = rate(pricing.input_cache_write);
+  if (input === undefined && output === undefined) return undefined;
+  // Per token → per million, which is what the engine expects.
+  const perMillion = (value) => (value === undefined ? 0 : value * 1_000_000);
+  return {
+    input: perMillion(input),
+    output: perMillion(output),
+    cacheRead: perMillion(cacheRead),
+    cacheWrite: perMillion(cacheWrite),
+  };
+}
+
+/** Keeps a stored cost only when it is shaped like one. */
+function normalizeCost(value) {
+  if (!value || typeof value !== "object") return undefined;
+  const rate = (n) => (typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : undefined);
+  const input = rate(value.input);
+  const output = rate(value.output);
+  if (input === undefined && output === undefined) return undefined;
+  return {
+    input: input ?? 0,
+    output: output ?? 0,
+    cacheRead: rate(value.cacheRead) ?? 0,
+    cacheWrite: rate(value.cacheWrite) ?? 0,
+  };
+}
 
 function extractModelDetails(body, api) {
   if (!body || typeof body !== "object") return [];
@@ -380,6 +435,13 @@ function extractModelDetails(body, api) {
         model.maxTokens,
     );
     if (maxTokens) detail.maxTokens = maxTokens;
+    // Pricing comes from gateways that publish it (magpie does, per token). The
+    // engine's cost fields are per *million* tokens — pi divides by 1e6 when it
+    // bills — so a value passed through unchanged undercounts by six orders of
+    // magnitude. Only emitted when at least one rate is usable: a provider with
+    // no pricing must not look free.
+    const cost = toCost(model.pricing);
+    if (cost) detail.cost = cost;
     details.push(detail);
   }
   return details;

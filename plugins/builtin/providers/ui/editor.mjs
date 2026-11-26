@@ -217,6 +217,10 @@ export function createProviderDraft(provider, mode = "new") {
       contextWindow: model.contextWindow,
       maxTokens: model.maxTokens,
     })),
+    // Carried through the draft, or the flag is dropped on the first save and a
+    // preset list becomes indistinguishable from a hand-written one — after
+    // which a probe never replaces it and retired model ids stay forever.
+    modelsFromPreset: provider?.modelsFromPreset === true,
     contextWindow: provider?.contextWindow,
     maxTokens: provider?.maxTokens,
     invalidTokens: false,
@@ -385,6 +389,7 @@ export function renderProviderForm({ draft, t, variant = "inline", title, error 
         <span class="pe-label">${escapeHtml(t("providers.modelsLabel"))}</span>
         <span class="pe-status" data-pe-status>${escapeHtml(t("providers.modelsCount", { count: draft.models.length }))}</span>
         <button class="pe-icon-btn" type="button" data-pe-fetch title="${escapeHtml(t("providers.fetchModels"))}" aria-label="${escapeHtml(t("providers.fetchModels"))}">${REFRESH}</button>
+        <button class="pe-icon-btn" type="button" data-pe-clear title="${escapeHtml(t("providers.clearModels"))}" aria-label="${escapeHtml(t("providers.clearModels"))}">${CLOSE}</button>
       </div>
       <div class="pe-chipbox" data-pe-chipbox>
         <div class="pe-chip-list" data-pe-chips></div>
@@ -906,6 +911,19 @@ export function bindProviderForm(
       renderSuggestions();
     });
     $("[data-pe-fetch]").addEventListener("click", () => void runProbe({ auto: false }));
+    // A preset's list goes stale when the provider retires a model, and there was
+    // no way to drop the whole thing — only removing chips one at a time. This
+    // also clears the preset flag, so the next probe adopts the live list
+    // wholesale instead of merging into the old one.
+    $("[data-pe-clear]").addEventListener("click", () => {
+      if (draft.models.length === 0) return;
+      draft.models = [];
+      draft.modelsFromPreset = false;
+      suggestions = [];
+      renderChips();
+      renderSuggestions();
+      setStatus(modelCount());
+    });
     $("[data-pe-icon-button]").addEventListener("click", () => toggleIconPicker());
     iconSearch.addEventListener("input", () => {
       const needle = iconSearch.value.trim().toLowerCase();

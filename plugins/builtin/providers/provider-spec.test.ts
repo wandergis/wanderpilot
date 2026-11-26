@@ -9,6 +9,7 @@ import {
   parseModelIds,
   parseTokenCount,
   probeProvider,
+  toCost,
   providerToContribution,
   slugify,
 } from "./provider-spec.mjs";
@@ -318,5 +319,81 @@ describe("provider probe", () => {
     );
     expect(offline.ok).toBe(false);
     expect(offline.message).toContain("ECONNREFUSED");
+  });
+});
+
+describe("pricing from a probe", () => {
+  const body = {
+    data: [
+      {
+        id: "codingplan/qwen3.7-plus",
+        pricing: { prompt: 0.00000015, completion: 0.0000006, input_cache_read: 0.00000003 },
+      },
+    ],
+  };
+
+  it("converts per-token rates to per-million", async () => {
+    const result = await probeProvider(
+      { id: "p", baseUrl: "http://127.0.0.1:1/v1", api: "openai-completions" },
+      async () =>
+        new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }),
+    );
+    // The engine multiplies by 1e6 when billing, so storing per-token would
+    // undercount by six orders of magnitude.
+    expect(result.details?.[0]?.cost).toEqual({
+      input: 0.15,
+      output: 0.6,
+      cacheRead: 0.03,
+      cacheWrite: 0,
+    });
+  });
+
+  it("omits cost when the gateway publishes none", async () => {
+    const result = await probeProvider(
+      { id: "p", baseUrl: "http://127.0.0.1:1/v1", api: "openai-completions" },
+      async () => new Response(JSON.stringify({ data: [{ id: "m" }] }), { status: 200 }),
+    );
+    expect(result.details?.[0]?.cost).toBeUndefined();
+  });
+});
+
+describe("toCost", () => {
+  // Carried over from the deleted builtin.models implementation — these cases
+  // guard the unit conversion, which is easy to get wrong by a factor of 1e6.
+  it("converts per-token string prices to per-million numbers", () => {
+    // Real payload from qwen-token-plan/deepseek-v4.1-flash-1017:
+    // $0.15 / $0.60 / $0.003 per million.
+    expect(
+      toCost({ prompt: "0.00000015", completion: "0.0000006", input_cache_read: "0.000000003" }),
+    ).toEqual({ input: 0.15, output: 0.6, cacheRead: 0.003, cacheWrite: 0 });
+  });
+
+  it("accepts numbers as well as strings", () => {
+    const cost = toCost({ prompt: 0.0000005, completion: 0.0000015 });
+    expect(cost?.input).toBeCloseTo(0.5, 10);
+    expect(cost?.output).toBeCloseTo(1.5, 10);
+  });
+
+  it("keeps a missing cache price at zero rather than dropping the field", () => {
+    // The engine multiplies all four; a hole would yield NaN.
+    const cost = toCost({ prompt: "0.0000004", completion: "0.0000016" });
+    expect(cost?.cacheRead).toBe(0);
+    expect(cost?.cacheWrite).toBe(0);
+  });
+
+  it("returns undefined when nothing usable is priced", () => {
+    // Omitting `cost` lets the engine fall back to a known table instead of
+    // recording the turn as free.
+    expect(toCost(undefined)).toBeUndefined();
+    expect(toCost({})).toBeUndefined();
+    expect(toCost({ prompt: "free" })).toBeUndefined();
+    expect(toCost({ prompt: -1, completion: -1 })).toBeUndefined();
+  });
+
+  it("prices a real turn to a plausible amount", () => {
+    const cost = toCost({ prompt: "0.00000015", completion: "0.0000006", input_cache_read: "0.000000003" })!;
+    const total = (20524 * cost.input + 2048 * cost.cacheRead + 4 * cost.output) / 1_000_000;
+    expect(total).toBeGreaterThan(0.001);
+    expect(total).toBeLessThan(0.01);
   });
 });

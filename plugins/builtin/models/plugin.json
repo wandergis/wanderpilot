@@ -9,27 +9,9 @@
   "contributes": {
     "commands": [
       {
-        "id": "models.credentials",
-        "title": "%cmd.models.credentials%",
-        "description": "%cmd.models.credentials.desc%",
-        "palette": false
-      },
-      {
-        "id": "models.credentials.save",
-        "title": "%cmd.models.credentials.save%",
-        "description": "%cmd.models.credentials.save.desc%",
-        "palette": false
-      },
-      {
         "id": "models.compact",
         "title": "%cmd.models.compact%",
         "description": "%cmd.models.compact.desc%"
-      },
-      {
-        "id": "models.refresh",
-        "title": "%cmd.models.refresh%",
-        "description": "%cmd.models.refresh.desc%",
-        "palette": true
       }
     ],
     "ui": [

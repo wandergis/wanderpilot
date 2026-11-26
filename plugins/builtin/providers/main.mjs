@@ -68,6 +68,12 @@ export async function activate(ctx) {
       apiKey: result.provider.apiKey || existing?.apiKey || "",
       // Provenance survives edits; old stores without it stay local.
       origin: result.provider.origin ?? existing?.origin,
+      // A save that did not touch the model list keeps the preset marker. Without
+      // this the marker never reaches the store and a preset provider is
+      // indistinguishable from a hand-written one on the next launch.
+      ...(result.provider.modelsFromPreset === true || existing?.modelsFromPreset === true
+        ? { modelsFromPreset: true }
+        : {}),
     };
     await persistProviders([
       ...current.filter((entry) => entry.id !== provider.id),
@@ -109,9 +115,14 @@ export async function activate(ctx) {
 
     const byId = new Map(probed.filter((entry) => entry.ok).map((entry) => [entry.id, entry.models]));
     if (byId.size > 0) {
-      const next = current.map((provider) =>
-        byId.has(provider.id) ? { ...provider, models: byId.get(provider.id) } : provider,
-      );
+      const next = current.map((provider) => {
+        if (!byId.has(provider.id)) return provider;
+        // A live list replaces the fallback: the preset marker has done its job
+        // and must go, or the next automatic probe would overwrite what this
+        // refresh just pulled.
+        const { modelsFromPreset: _drop, ...rest } = provider;
+        return { ...rest, models: byId.get(provider.id) };
+      });
       await persistProviders(next);
     }
     return {
