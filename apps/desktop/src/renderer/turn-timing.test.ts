@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ChatItem } from "@wanderpilot/plugin-api";
-import { formatMessageTime, formatWorkedDuration, turnElapsedMs } from "./turn-timing";
+import {
+  formatMessageTime,
+  formatWorkedDuration,
+  turnElapsedMs,
+  turnFinishedAt,
+} from "./turn-timing";
 
 const user = (id: string, timestamp: number, steer = false): ChatItem => ({
   kind: "user",
@@ -98,5 +103,33 @@ describe("formatMessageTime", () => {
     const timestamp = new Date(2026, 10, 16, 10, 33).getTime();
     expect(formatMessageTime(timestamp, "en")).toMatch(/11\/16.*10:33/);
     expect(formatMessageTime(timestamp, "zh-CN")).toMatch(/11\/16.*10:33/);
+  });
+});
+
+describe("turnFinishedAt", () => {
+  it("reports the instant the turn ended, not the prompt's", () => {
+    const items = [user("ask", 1_000), assistant("reply", 43_000), tool("t", 44_000)];
+    expect(turnFinishedAt(items, 1)).toBe(44_000);
+  });
+
+  it("agrees with turnElapsedMs about where the turn ends", () => {
+    const items = [user("ask", 1_000), assistant("reply", 43_000), tool("t", 44_000)];
+    expect(turnFinishedAt(items, 1)! - items[0]!.timestamp).toBe(turnElapsedMs(items, 1));
+  });
+
+  it("stays silent while the turn is still streaming", () => {
+    const items = [user("ask", 1_000), assistant("reply", 2_000, { streaming: true })];
+    expect(turnFinishedAt(items, 1)).toBeUndefined();
+  });
+
+  it("only reports on the last visible assistant message of the turn", () => {
+    const items = [user("ask", 1_000), assistant("first", 2_000), assistant("second", 3_000)];
+    expect(turnFinishedAt(items, 1)).toBeUndefined();
+    expect(turnFinishedAt(items, 2)).toBe(3_000);
+  });
+
+  it("ignores an empty assistant card between the prompt and the answer", () => {
+    const items = [user("ask", 1_000), assistant("empty", 1_500, { text: "" }), assistant("done", 4_000)];
+    expect(turnFinishedAt(items, 2)).toBe(4_000);
   });
 });

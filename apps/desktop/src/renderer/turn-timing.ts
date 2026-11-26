@@ -58,6 +58,35 @@ export function turnElapsedMs(
   return Math.max(0, finishedAt - origin.timestamp);
 }
 
+/**
+ * The instant the turn at `index` finished, for the footer's "at 14:32" half.
+ *
+ * "耗时 42s" answers "was that slow". It does not answer "was that just now,
+ * or from before I walked away" — which is the question a transcript you came
+ * back to actually raises. Same window as `turnElapsedMs`, so the two can never
+ * disagree about which turn they describe.
+ */
+export function turnFinishedAt(items: ChatItem[], index: number): number | undefined {
+  const item = items[index];
+  if (!item || item.kind !== "assistant" || item.streaming) return undefined;
+
+  let start = index;
+  while (start > 0 && items[start - 1].kind !== "user") start -= 1;
+  let end = index;
+  while (end + 1 < items.length && items[end + 1].kind !== "user") end += 1;
+
+  for (let cursor = end; cursor >= start; cursor -= 1) {
+    if (isVisibleAssistant(items[cursor])) {
+      if (cursor !== index) return undefined;
+      break;
+    }
+  }
+
+  const prompt = items[start - 1];
+  if (!prompt || prompt.kind !== "user" || prompt.pending) return undefined;
+  return items[end]?.timestamp ?? item.timestamp;
+}
+
 /** Compact duration for the turn footer: 820ms · 18s · 2m 7s · 1h 4m. */
 export function formatWorkedDuration(ms: number): string {
   if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`;

@@ -26,6 +26,7 @@ import {
   translate,
 } from "@wanderpilot/plugin-api";
 import { invoke } from "./bridge";
+import { modelSwitchFailure } from "./model-switch";
 
 export type PluginEventName =
   | "theme"
@@ -506,7 +507,18 @@ export class PluginRuntime {
           subagents: () => invoke("agent:subagents"),
           subagentChat: (id) => invoke("agent:subagent-chat", id),
           setModel: async (provider, id) => {
-            await invoke("agent:setModel", provider, id);
+            try {
+              await invoke("agent:setModel", provider, id);
+            } catch (error) {
+              // A failed model switch is exactly the kind of error that used to
+              // live only in a toast: gone the moment it faded, and never in the
+              // diagnostics panel someone opens precisely because "the model
+              // will not switch". Record it where they will look.
+              void invoke("diagnostics:record", modelSwitchFailure(provider, id, error)).catch(
+                () => {},
+              );
+              throw error;
+            }
           },
           context: () => invoke("agent:context"),
           compact: (instructions) => invoke("agent:compact", instructions),

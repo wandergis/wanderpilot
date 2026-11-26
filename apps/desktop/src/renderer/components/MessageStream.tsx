@@ -53,7 +53,12 @@ import { SlashIcon } from "./SlashIcon";
 import { pickAnchor, recallScroll, rememberScroll } from "../scroll-memory";
 import { nextFollow, sticksToBottom } from "../follow-scroll";
 import { streamedToolPreview } from "../tool-preview";
-import { formatMessageTime, formatWorkedDuration, turnElapsedMs } from "../turn-timing";
+import {
+  formatMessageTime,
+  formatWorkedDuration,
+  turnElapsedMs,
+  turnFinishedAt,
+} from "../turn-timing";
 import { isFinalAssistantText, turnUsage } from "../turn-usage";
 import { turnOutcomes, type TurnResult, type TurnOutcome } from "../turn-result";
 import { ChatBlockView } from "./ChatBlock";
@@ -221,6 +226,11 @@ function AnnotationMessageView({ message }: { message: AnnotationMessage }) {
           {message.entries.map((entry, index) => (
             <li key={index} className="annotation-item">
               <code className="annotation-selector">{entry.selector}</code>
+              {entry.elementText ? (
+                <span className="annotation-element" title={entry.elementText}>
+                  {entry.elementText}
+                </span>
+              ) : null}
               <span className="annotation-comment">{entry.comment}</span>
             </li>
           ))}
@@ -968,6 +978,7 @@ function AssistantMessage({
   result,
   resultRunning,
   workedMs,
+  finishedAt,
   final,
 }: {
   item: Extract<ChatItem, { kind: "assistant" }>;
@@ -977,9 +988,11 @@ function AssistantMessage({
   result?: TurnResult;
   resultRunning?: boolean;
   workedMs?: number;
+  finishedAt?: number;
   final: boolean;
 }) {
   const t = useT();
+  const { locale } = useI18n();
   // Only meaningful for the model-missing card; the raw provider body is several
   // thousand characters and stays collapsed until asked for.
   const [rawOpen, setRawOpen] = useState(false);
@@ -1061,6 +1074,12 @@ function AssistantMessage({
                   <span data-testid="turn-duration">
                     {t("chat.workedFor", { duration: formatWorkedDuration(workedMs) })}
                   </span>
+                ) : null}
+                {finishedAt !== undefined && workedMs !== undefined ? (
+                  <>
+                    <span className="meta-sep">·</span>
+                    <span data-testid="turn-finished-at">{formatMessageTime(finishedAt, locale)}</span>
+                  </>
                 ) : null}
                 {workedMs !== undefined && usage ? <span className="meta-sep">·</span> : null}
                 {usage ? (
@@ -1688,6 +1707,7 @@ function MessageStreamView({
                   result={outcome?.result}
                   resultRunning={running && outcome === lastOutcome}
                   workedMs={turnElapsedMs(items, index, running)}
+                  finishedAt={turnFinishedAt(items, index)}
                   final={isFinalAssistantText(items, index, running)}
                   canRetry={!readOnly && Boolean(previousPrompt) && !running}
                   onRetry={() => {

@@ -1421,7 +1421,23 @@ export function Composer({
                       </label>
                       <div className="mp-list">
                         {visibleModels.length === 0 ? (
-                          <div className="model-empty">{t("composer.noModels")}</div>
+                          // An empty list is a dead end: it says "no models" and offers
+                          // nothing. Say why, and put the one action that fixes it in
+                          // the panel where the search results would have been.
+                          <div className="model-empty" data-testid="model-empty">
+                            <span className="model-empty-title">{t("composer.noModelsTitle")}</span>
+                            <span className="model-empty-hint">{t("composer.noModelsHint")}</span>
+                            <button
+                              type="button"
+                              className="model-empty-action"
+                              onClick={() => {
+                                setModelOpen(false);
+                                void invoke("commands:invoke", "providers.open");
+                              }}
+                            >
+                              {t("composer.noModelsAction")}
+                            </button>
+                          </div>
                         ) : (
                           visibleModels.map((model) => (
                             <button
