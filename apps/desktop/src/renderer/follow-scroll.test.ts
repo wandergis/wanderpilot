@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceFromBottom, nextFollow, sticksToBottom } from "./follow-scroll";
+import { distanceFromBottom, leavesTail, nextFollow, sticksToBottom } from "./follow-scroll";
 
 describe("streaming scroll follow", () => {
   it("measures the clamped distance to the end", () => {
@@ -26,5 +26,33 @@ describe("streaming scroll follow", () => {
     expect(nextFollow(false, -48)).toBe(false);
     expect(nextFollow(true, 12)).toBe(true);
     expect(nextFollow(false, 0)).toBe(false);
+  });
+});
+
+/**
+ * The bug this pins down: sending a message left the view a whole turn above the
+ * newest one, and only "jump to latest" brought it back.
+ *
+ * The cause was not the scroll target but the decision to stop following. While a
+ * turn streams the content grows every frame, so the view is permanently more than
+ * 24 px behind without anyone scrolling. Deciding "did the reader leave" from
+ * position turned that into a self-inflicted unpin.
+ */
+describe("leavesTail", () => {
+  it("does not treat content growth as the reader leaving", () => {
+    // scrollTop unchanged while scrollHeight grew: still at the tail, still following.
+    expect(leavesTail(500, 500)).toBe(false);
+  });
+
+  it("treats an upward move as leaving", () => {
+    expect(leavesTail(500, 400)).toBe(true);
+  });
+
+  it("ignores sub-pixel jitter", () => {
+    expect(leavesTail(500, 499)).toBe(false);
+  });
+
+  it("treats a downward move as staying", () => {
+    expect(leavesTail(400, 500)).toBe(false);
   });
 });

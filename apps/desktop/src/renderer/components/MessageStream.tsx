@@ -51,7 +51,7 @@ import { actionableError, missingModelId } from "../actionable-error";
 import type { PluginRuntime } from "../plugin-runtime";
 import { SlashIcon } from "./SlashIcon";
 import { pickAnchor, recallScroll, rememberScroll } from "../scroll-memory";
-import { nextFollow, sticksToBottom } from "../follow-scroll";
+import { leavesTail, nextFollow, sticksToBottom } from "../follow-scroll";
 import { streamedToolPreview } from "../tool-preview";
 import {
   formatMessageTime,
@@ -1319,6 +1319,8 @@ function MessageStreamView({
   const follow = useRef(true);
   /** Smooth "jump to latest" scrolls emit scroll events that must not unpin. */
   const pinUntil = useRef(0);
+  /** Previous scrollTop, to tell "the reader went up" from "the content grew". */
+  const lastScrollTop = useRef(0);
   const [atBottom, setAtBottom] = useState(true);
   const [hasNew, setHasNew] = useState(false);
   const [activeTurn, setActiveTurn] = useState<string>();
@@ -1427,6 +1429,50 @@ function MessageStreamView({
     requestAnimationFrame(syncActiveTurn);
   }, [items, sessionId]);
 
+  /**
+   * Keep the tail pinned while the content is still growing.
+   *
+   * The effect above runs after React commits but before the browser has laid the
+   * new turn out: `scrollHeight` there is the *old* height, so `scrollTop` lands
+   * short of the bottom by exactly one turn. Everything looked fine only because
+   * the scrollbar could still be dragged the rest of the way — sending a message
+   * left the view a few hundred pixels above the newest one until the reader hit
+   * "jump to latest".
+   *
+   * A ResizeObserver fires when the content actually changes size, so this pins to
+   * a height that exists. It only acts while following; a reader who scrolled up
+   * stays where they put themselves.
+   */
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    const observer = new ResizeObserver(() => {
+      if (!follow.current) return;
+      // Setting scrollTop inside the observer is fine: it cannot change the
+      // content's size, so it cannot re-trigger this callback.
+      node.scrollTop = node.scrollHeight;
+      setHasNew(false);
+    });
+    // The container's own height never changes, so watch what is inside it. A new
+    // turn adds a child rather than resizing one, hence both the initial set and
+    // the mutation check.
+    const watched = new Set<Element>();
+    const sync = () => {
+      for (const child of Array.from(node.children)) {
+        if (watched.has(child)) continue;
+        watched.add(child);
+        observer.observe(child);
+      }
+    };
+    sync();
+    const mutations = new MutationObserver(sync);
+    mutations.observe(node, { childList: true });
+    return () => {
+      observer.disconnect();
+      mutations.disconnect();
+    };
+  }, []);
+
   const captureScroll = () => {
     const node = scrollRef.current;
     if (!node || !sessionId) return;
@@ -1495,7 +1541,22 @@ function MessageStreamView({
           syncActiveTurn();
           if (performance.now() < pinUntil.current) return;
           const stick = sticksToBottom(node);
-          follow.current = stick;
+          /*
+           * Only a scroll that reaches the bottom resumes following. Leaving does
+           * not stop it here.
+           *
+           * This used to be `follow.current = stick`, and that is what made a sent
+           * message land short of the newest one: while a turn streams, the content
+           * grows every frame, so by the time this scroll event is delivered the
+           * view is already more than the 24 px threshold behind — through no
+           * gesture of the reader's. `follow` flipped to false on its own and stayed
+           * there, and nothing but "jump to latest" could set it back.
+           *
+           * Leaving is the wheel handler's call; it knows the gesture happened.
+           */
+          if (leavesTail(lastScrollTop.current, node.scrollTop)) follow.current = false;
+          lastScrollTop.current = node.scrollTop;
+          if (stick) follow.current = true;
           setAtBottom(stick);
           if (stick) setHasNew(false);
         }}
