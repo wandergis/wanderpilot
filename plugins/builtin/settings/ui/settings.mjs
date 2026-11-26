@@ -311,6 +311,33 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .set-field .font-combo { width:240px; }
 `;
 
+/**
+ * Model-list probe state, deliberately module level.
+ *
+ * The unit is one app run. `PluginMount` calls `mount()` again every time the
+ * settings overlay opens, but `import()` resolves to the same module instance
+ * (the URL is fixed), so anything declared here survives close-and-reopen and is
+ * gone when the app restarts. Keeping it inside `mount()` — as the old
+ * interval-based version did — reset it on every visit, which is why that version
+ * probed on nearly every open.
+ *
+ * `drift` survives for the same reason: returning to settings still shows what
+ * was found, instead of the notice appearing only on the visit that discovered it.
+ */
+const modelProbe = {
+  /** "idle" | "running" | "done" */
+  state: "idle",
+  drift: [],
+  /**
+   * How many probes actually started this run.
+   *
+   * `state` alone cannot prove the guard works: a probe that throws still ends in
+   * "done", so a version that re-probed on every visit and always failed would
+   * look identical. Counting is the only thing that distinguishes the two.
+   */
+  probes: 0,
+};
+
 const SECTIONS = [
   ["general", "settings.nav.general"],
   ["network", "settings.nav.network"],
@@ -463,47 +490,46 @@ export function mount(root, api) {
   };
 
   /**
-   * Asks every provider what it serves, and says so — without changing anything.
+   * Asks every provider what it serves — once per app run, and changes nothing.
    *
    * The saved model list belongs to whoever typed it. Probing on a timer and
-   * writing the result back meant a curated list (a gateway narrowed to two
-   * models, say) was silently replaced by whatever the endpoint happened to
-   * answer, and a model that had merely gone quiet overnight vanished from the
-   * picker. Neither is a decision a background task gets to make.
+   * writing the result back meant a curated list was silently replaced by
+   * whatever the endpoint happened to answer, and a model that had merely gone
+   * quiet vanished from the picker. Neither is a decision a background task gets
+   * to make.
    *
-   * So this only reports: which saved models the endpoint no longer lists, and
-   * which new ones it does. Applying is a separate, explicit action.
+   * On frequency: once per app run. The old version re-ran on every settings
+   * visit older than five minutes, which is a lot of network calls for a fact that
+   * hardly changes, and an answer landing late made the page feel unsettled. The
+   * result is kept in `modelProbe`, so revisiting settings shows it again without
+   * asking anyone. Sending a probe earlier than that is the notice's own button.
    *
    * Deliberately not part of `load()`: the page paints from cache first, and the
-   * network round-trip lands whenever it lands. Blocking first paint on six
-   * provider probes would make the window feel broken on a slow network.
-   *
-   * Throttled because the settings page is opened, closed and reopened
-   * constantly; a probe per open would hammer every endpoint for nothing.
+   * round-trip lands whenever it lands. Blocking first paint on six provider
+   * probes would make the window feel broken on a slow network.
    */
-  let lastModelRefresh = 0;
-  const MODEL_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
-  let modelRefreshRunning = false;
+  const drift = () => modelProbe.drift.filter((entry) => entry.removed?.length > 0 || entry.added?.length > 0);
 
-  /** Providers whose saved model list disagrees with the endpoint's. */
-  let modelDrift = [];
+  // Lets a flow script observe the once-per-run rule directly; the verdict is a
+  // module-level fact, not something visible in the DOM.
+  window.__wanderModelProbe = () => ({ ...modelProbe, driftShown: drift().length });
 
   const refreshModelsInBackground = async () => {
-    if (modelRefreshRunning) return;
-    if (Date.now() - lastModelRefresh < MODEL_REFRESH_INTERVAL_MS) return;
-    modelRefreshRunning = true;
-    lastModelRefresh = Date.now();
+    if (modelProbe.state !== "idle") return;
+    modelProbe.state = "running";
+    modelProbe.probes += 1;
     try {
       // No `apply`: this call reports and nothing else.
       const result = await api.services.agent.refreshModels();
       const diff = Array.isArray(result?.data?.diff) ? result.data.diff : [];
-      modelDrift = diff.filter((entry) => entry.removed?.length > 0 || entry.added?.length > 0);
-      if (modelDrift.length > 0) paint();
+      modelProbe.drift = diff;
+      if (drift().length > 0) paint();
     } catch {
       // A provider being unreachable is not a settings-page failure; the cached
-      // list stays on screen and the next open tries again.
+      // list stays on screen. This is not retried on the next visit — a probe
+      // that failed once is not worth repeating every time the page opens.
     } finally {
-      modelRefreshRunning = false;
+      modelProbe.state = "done";
     }
   };
 
@@ -2157,11 +2183,14 @@ export function mount(root, api) {
       } catch (error) {
         api.ui.toast(error instanceof Error ? error.message : String(error), "error");
       }
-      modelDrift = [];
+      modelProbe.drift = [];
       render();
     });
     content.querySelector('[data-action="model-drift-dismiss"]')?.addEventListener("click", () => {
-      modelDrift = [];
+      // Silenced for this run. The probe still counts as done: the decision was
+      // "stop telling me", not "ask again".
+      modelProbe.drift = [];
+      modelProbe.state = "done";
       render();
     });
     content.querySelectorAll("[data-edit-provider]").forEach((button) =>
@@ -2300,10 +2329,10 @@ export function mount(root, api) {
         ${
           // Reported, never applied: the saved list is the user's, and a probe is
           // not a licence to rewrite it.
-          modelDrift.length > 0
+          drift().length > 0
             ? `<div class="set-block model-drift" data-role="model-drift">
                  <div class="model-drift-text">${escapeHtml(
-                   t("settings.modelDrift", { count: modelDrift.length }),
+                   t("settings.modelDrift", { count: drift().length }),
                  )}</div>
                  <button type="button" class="pe-btn" data-action="model-drift-apply">${escapeHtml(
                    t("settings.modelDriftApply"),
