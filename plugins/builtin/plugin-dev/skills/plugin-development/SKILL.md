@@ -266,10 +266,7 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 - 只是个开关 → `app.rail.top`
 - 一行信息 → `statusbar.right`
 
-> 界面放在右侧面板（`right.panel`）——数据要看很久，状态栏那点宽度放不下。
-> 想让它常驻底部的话我改一下 slot 就行。
-
-有机会纠正，但不会被中断。
+**§0「交付时说清楚你的判断」已经给了话术**，这里不重复。
 
 
 ## 5. 最小骨架
@@ -540,8 +537,6 @@ UI 模块的 URL 现在是 `?v=<version>-<dir>-<revision>`，`revision` 每次 r
 
 （`r<revision>/` 是宿主 2024 年之后的行为。更早的版本只给入口加 `?v=`，共享模块的 import
 地址不变，于是加导出后必须手动把 import 的 `?v=N` 加一——那一步现在没有了。）
-
-**两个禁止的动作**，都踩过：
 
 **两个禁止的动作**，都踩过：
 

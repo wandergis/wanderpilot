@@ -142,6 +142,67 @@ function* docs(dir) {
 const failures = [];
 let checked = 0;
 
+/**
+ * Repeated lines and repeated paragraphs.
+ *
+ * Found by hand first: SKILL.md had `**两个禁止的动作**，都踩过：` twice in a row,
+ * and the same "report your choice" blockquote appeared in §0 and §4. Both are
+ * invisible while reading — the eye skips a line it just read — and both were
+ * introduced by appending a section without checking whether it already existed.
+ *
+ * Only whole lines and whole paragraphs are compared. Table rules and fenced code
+ * are skipped: `| --- | --- |` legitimately repeats and a shared CSS block may too.
+ */
+function repeatedText(text) {
+  const found = [];
+  const lines = text.split("\n");
+
+  // Mark fenced regions first. A repeated line inside two different code samples is
+  // correct — the same handler skeleton in two commands, the same manifest fragment
+  // shown twice — and flagging it trains people to ignore the check.
+  const inFence = [];
+  let fenced = false;
+  for (const raw of lines) {
+    if (/^\s*```/.test(raw)) {
+      inFence.push(true);
+      fenced = !fenced;
+    } else {
+      inFence.push(fenced);
+    }
+  }
+
+  const seenLines = new Map();
+  lines.forEach((raw, i) => {
+    if (inFence[i]) return;
+    const line = raw.trim();
+    if (line.length < 12 || line.startsWith("|")) return;
+    if (/^#+\s/.test(line)) return; // a heading may open two sections legitimately
+    const first = seenLines.get(line);
+    if (first !== undefined) {
+      found.push({ kind: "line", at: i + 1, first, text: line.slice(0, 60) });
+    } else {
+      seenLines.set(line, i + 1);
+    }
+  });
+
+  // Paragraphs, ignoring any block that contains a fence or a table.
+  const blocks = new Map();
+  let offset = 1;
+  for (const block of text.split(/\n\s*\n/)) {
+    const body = block.trim();
+    const lineAt = offset;
+    offset += block.split("\n").length + 1;
+    if (body.length < 40 || body.startsWith("|") || body.includes("```")) continue;
+    const first = blocks.get(body);
+    if (first !== undefined) {
+      found.push({ kind: "paragraph", at: lineAt, first, text: body.slice(0, 60) });
+    } else {
+      blocks.set(body, lineAt);
+    }
+  }
+  return found;
+}
+
 for (const file of docs(DOC_DIR)) {
   const text = readFileSync(file, "utf8");
   const rel = relative(root, file);
@@ -175,6 +236,13 @@ for (const file of docs(DOC_DIR)) {
         failures.push(`${rel}: \`api.${group}.${member}\` — not found in types.ts`);
       }
     }
+  }
+
+  for (const dup of repeatedText(text)) {
+    checked += 1;
+    failures.push(
+      `${rel}:${dup.at} — ${dup.kind} repeats the one at line ${dup.first}: "${dup.text}…"`,
+    );
   }
 
   // `var(--host-token)` must be declared. Plugin-local custom properties are the
