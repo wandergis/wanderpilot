@@ -228,7 +228,11 @@ root.innerHTML = `
   （`--font-terminal`），不要写死 `--font-mono`；文件面板的代码字号统一 13px，
   编辑器行高 22px，与正文节奏对齐。
 - 禁止 Inter / Roboto / Arial / 系统默认字体栈，禁止 emoji 当图标。
-- 图标使用 Lucide 或内联 SVG，尺寸 13–18px；纯图标按钮必须有 tooltip。
+- **图标一律来自 Lucide，不要手画。** 渲染层用 `lucide-react`；插件 UI 用
+  `@wanderpilot/plugin-api/icons` 的 `iconSvg(Icon, { size })` 把 `lucide` 的
+  iconNode 转成字符串（esbuild 会 tree-shake，一个图标约 400 字节）。手画的路径在下一次
+  设计调整后就和图标集对不上，而两个意思相同、粗细不同的图标并排时只有用户看得见。
+  尺寸 13–18px；纯图标按钮必须有 tooltip。
 - **内联 SVG 的硬约束**（`scripts/check-icon-system.mjs`，挂进 `pnpm lint`，违规阻断）：
   - `viewBox` 必须是正方形网格：面板内用 `0 0 20 20`，rail 等大尺寸用 `0 0 24 24`。
   - 描边图标 `stroke="currentColor"`。写死颜色就跟随不了主题，这是功能缺陷不是风格问题。

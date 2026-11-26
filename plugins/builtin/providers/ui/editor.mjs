@@ -14,20 +14,19 @@ import {
   providerBrandSvg,
 } from "@wanderpilot/plugin-api/provider-brands";
 import { capabilityIconSvg } from "@wanderpilot/plugin-api/capability-icons";
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { Check, Eye, RefreshCw, Search, X } from "lucide";
 import { findPreset, presetDraft, presetGroups } from "../presets.mjs";
 
-const EYE =
-  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.2 10S5.6 4.8 10 4.8 17.8 10 17.8 10 14.4 15.2 10 15.2 2.2 10 2.2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>';
+// Real lucide glyphs, not hand-drawn approximations: a copied path drifts from the
+// icon set at the next design pass, and these sit next to the app's own icons.
+const EYE = iconSvg(Eye, { size: 12 });
 const IMAGE = capabilityIconSvg("vision");
 const BRAIN = capabilityIconSvg("reasoning");
-const CLOSE =
-  '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 5 10 10M15 5 5 15"/></svg>';
-const REFRESH =
-  '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M16 8a6 6 0 1 0-1.2 5.2"/><path d="M16 3.6V8h-4.4"/></svg>';
-const CHECK =
-  '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4.6 10.4 3.4 3.4 7.4-7.6"/></svg>';
-const SEARCH =
-  '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.8" cy="8.8" r="4.6"/><path d="m12.2 12.2 3.3 3.3"/></svg>';
+const CLOSE = iconSvg(X, { size: 14 });
+const REFRESH = iconSvg(RefreshCw, { size: 13 });
+const CHECK = iconSvg(Check, { size: 13 });
+const SEARCH = iconSvg(Search, { size: 13 });
 
 const PROTOCOL_ICONS = {
   "openai-completions":

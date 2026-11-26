@@ -100,6 +100,7 @@ for (const dir of dirs) {
         "src",
         "capability-icons.mjs",
       ),
+      "@wanderpilot/plugin-api/icons": join(root, "packages", "plugin-api", "src", "icons.mjs"),
     },
     splitting: true,
     format: "esm",
