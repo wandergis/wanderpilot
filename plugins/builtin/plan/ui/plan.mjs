@@ -1,14 +1,23 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  Check,
+  ChevronRight,
+  Circle,
+  List,
+  Timer,
+  X,
+} from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const ICONS = {
-  caret:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7.5 4.5 5 5.5-5 5.5"/></svg>',
-  list: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 6h11M4.5 10h11M4.5 14h11"/></svg>',
-  check: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>',
-  dot: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="4.2"/></svg>',
-  pulse: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="5.5"/><path d="M10 7v3.4l2 1.6"/></svg>',
-  close: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
+  caret: iconSvg(ChevronRight, { size: 12 }),
+  list: iconSvg(List, { size: 13 }),
+  check: iconSvg(Check, { size: 13 }),
+  dot: iconSvg(Circle, { size: 13 }),
+  pulse: iconSvg(Timer, { size: 13 }),
+  close: iconSvg(X, { size: 13 }),
 };
+
 
 const STYLE = `
 .plan-card { margin:0; border:0; border-radius:6px; background:transparent; }

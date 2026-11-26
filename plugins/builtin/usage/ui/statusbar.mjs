@@ -1,3 +1,5 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { Gauge } from "lucide";
 /**
  * Today's token total in the status bar.
  *
@@ -22,7 +24,7 @@
  * this size because each is a separate shape with its own direction.
  */
 const GAUGE =
-  '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 14.6a7.2 7.2 0 1 1 13.2 0"/><path d="M10 14.6l3.1-4.6"/></svg>';
+  iconSvg(Gauge, { size: 14 });
 
 const STYLE = `
 [data-pw-ui="usage-statusbar"] { display:inline-flex; align-items:center; }

@@ -1,7 +1,9 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { Clock } from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const ICON =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg>';
+  iconSvg(Clock, { size: 18 });
 
 const STYLE = `
 .au-rail { display:grid; place-items:center; width:36px; height:36px; padding:0; border:1px solid transparent;

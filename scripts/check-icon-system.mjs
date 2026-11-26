@@ -227,22 +227,39 @@ if (warnings.length) {
 }
 
 /**
- * Hand-drawn glyph count, ratcheting down.
+ * Hand-drawn glyph count. The migration finished, so this is now zero.
  *
- * The whole point of this file was to stop icon drift, and 166 hand-drawn SVGs
- * accumulated anyway because "off the house stroke value" was only ever a warning.
- * A blanket ban would block every commit until the migration finishes; a ceiling
- * that only moves down stops the bleeding now and disappears when the migration
- * lands.
+ * It was 167 before `docs/icon-migration.md` ran. The counter stays rather than
+ * being deleted: a ceiling of zero is a rule ("every icon comes from lucide"),
+ * whereas removing the check would only move the next hand-drawn glyph one commit
+ * away from being noticed.
  *
- * Lower this number in the same commit that migrates a file. The migration plan is
- * in `docs/icon-migration.md`.
+ * The exempt list is not an exception to the rule — those files do not contain
+ * icons. A brand mark, a colour-coded file-type sprite, a progress ring driven by
+ * stroke-dasharray, and four API-protocol marks are all shapes whose job is
+ * something other than "an icon in a row".
  */
-const HAND_DRAWN_CEILING = 101;
+const HAND_DRAWN_CEILING = 0;
 /** Files whose SVG is not an icon and must never be migrated. */
 const HAND_DRAWN_EXEMPT = [
+  // The brand mark.
   "apps/desktop/src/renderer/App.tsx",
+  // Not a glyph: a progress ring whose two circles are driven by
+  // stroke-dasharray/stroke-dashoffset. lucide has no equivalent by design.
+  "plugins/builtin/models/ui/context.mjs",
   "apps/desktop/src/renderer/file-icons.tsx",
+  // Four API-protocol marks (OpenAI chat, OpenAI responses, Anthropic, Google).
+  // These identify a wire format, not an action; a generic lucide glyph would make
+  // two OpenAI protocols look alike, which is the one thing they must not do.
+  "plugins/builtin/providers/ui/editor.mjs",
+  // The two task-list checkboxes, at 11px and stroke 1.3. They sit inline in body
+  // text and are deliberately lighter than a toolbar glyph, which is why they are
+  // not on the house stroke either — matching the toolbar would make them too loud
+  // next to the paragraph they belong to.
+  "apps/desktop/src/renderer/components/Markdown.tsx",
+  // A `<use href="#…">` reference into an SVG sprite of file-type marks, not a
+  // hand-drawn glyph. The sprite is data, and it is what gives each type its colour.
+  "plugins/builtin/shared/file-icons.mjs",
 ];
 
 const handDrawn = [];

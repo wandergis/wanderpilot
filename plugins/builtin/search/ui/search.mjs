@@ -1,14 +1,18 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  CornerDownLeft,
+  MessageSquare,
+  Search,
+} from "lucide";
 import { fileIcon, mountFileIconSprite } from "../../shared/file-icons.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const ICONS = {
-  search:
-    '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.6" cy="8.6" r="4.8"/><path d="m12.2 12.2 3.3 3.3"/></svg>',
-  session:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 5.5h12v8H8.5L5 16.4V5.5Z"/></svg>',
-  enter:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5v6h10M11 8l3 3-3 3"/></svg>',
+  search: iconSvg(Search, { size: 16 }),
+  session: iconSvg(MessageSquare, { size: 13 }),
+  enter: iconSvg(CornerDownLeft, { size: 13 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="search"] { width:640px; display:flex; flex-direction:column; max-height:560px; }

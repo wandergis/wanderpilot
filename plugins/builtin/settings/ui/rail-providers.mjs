@@ -1,3 +1,5 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { Cpu } from "lucide";
 /**
  * Providers entry on the rail footer.
  *
@@ -11,7 +13,7 @@ import { EN, ZH_CN } from "./locales.mjs";
 // into" without borrowing the electrical-plug metaphor, which at 18px looks like
 // a USB cable.
 const ICON =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>';
+  iconSvg(Cpu, { size: 18 });
 
 const STYLE = `
 [data-pw-ui="rail-providers"] { display:flex; justify-content:center; width:100%; }

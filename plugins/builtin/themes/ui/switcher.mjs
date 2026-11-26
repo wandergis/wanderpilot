@@ -1,6 +1,7 @@
-const ICON = '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.45"><path d="M10 3.2a6.8 6.8 0 1 0 0 13.6c1.1 0 1.6-.7 1.6-1.5 0-.6-.3-1-.3-1.6 0-.8.6-1.4 1.5-1.4h1.3c1.2 0 2.1-.9 2.1-2.1C16.2 6 13.4 3.2 10 3.2Z"/><circle cx="7" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="10" cy="6.5" r=".9" fill="currentColor" stroke="none"/><circle cx="13" cy="8" r=".9" fill="currentColor" stroke="none"/></svg>';
-const SEARCH_ICON =
-  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.8" cy="8.8" r="4.6"/><path d="m12.2 12.2 3.3 3.3"/></svg>';
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { Palette, Search } from "lucide";
+const ICON = iconSvg(Palette, { size: 13 });
+const SEARCH_ICON = iconSvg(Search, { size: 12 });
 
 const PAGE = 40;
 const SOURCES = ["builtin", "plugin", "pi", "ghostty"];

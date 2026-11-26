@@ -1,14 +1,19 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  Check,
+  Circle,
+  Timer,
+  X,
+} from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const ICONS = {
-  check:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>',
-  dot: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="4.2"/></svg>',
-  pulse:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="5.5"/><path d="M10 7v3.4l2 1.6"/></svg>',
-  close:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
+  check: iconSvg(Check, { size: 13 }),
+  dot: iconSvg(Circle, { size: 13 }),
+  pulse: iconSvg(Timer, { size: 13 }),
+  close: iconSvg(X, { size: 13 }),
 };
+
 
 const STYLE = `
 .pp { display:flex; flex-direction:column; padding:4px 0 2px; }

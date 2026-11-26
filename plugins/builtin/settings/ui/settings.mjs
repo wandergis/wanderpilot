@@ -1,3 +1,13 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Pencil,
+  Search,
+  SlidersHorizontal,
+  Zap,
+} from "lucide";
 import { PAGE_CSS, pageHeader, sectionHeader } from "../../shared/page.mjs";
 import { DEFAULT_TERMINAL_FONT, TERMINAL_FONT_NAMES } from "../../shared/fonts.mjs";
 import {
@@ -16,20 +26,15 @@ import {
 import { findPreset, presetDraft } from "../../providers/presets.mjs";
 
 const ICONS = {
-  copy: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="7" width="8" height="8" rx="1.4"/><path d="M5 12.5V5.4A1.4 1.4 0 0 1 6.4 4h7.1"/></svg>',
-  check:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.4 3.4 7.6-8"/></svg>',
-  search:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.8" cy="8.8" r="4.6"/><path d="m12.2 12.2 3.3 3.3"/></svg>',
-  bolt:
-    '<svg viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5 4.8 11h4.4l-.2 6.5L15.2 9h-4.4z"/></svg>',
-  sliders:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 5h8M15 5h2M3 10h3M10 10h7M3 15h9M16 15h1"/><circle cx="13" cy="5" r="1.8"/><circle cx="8" cy="10" r="1.8"/><circle cx="14" cy="15" r="1.8"/></svg>',
-  pencil:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16h3l8.4-8.4a1.8 1.8 0 0 0-2.5-2.5L4.5 13.5 4 16Z"/></svg>',
-  chevron:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5.5 8 4.5 4.4L14.5 8"/></svg>',
+  copy: iconSvg(Copy, { size: 12 }),
+  check: iconSvg(Check, { size: 12 }),
+  search: iconSvg(Search, { size: 13 }),
+  bolt: iconSvg(Zap, { size: 10 }),
+  sliders: iconSvg(SlidersHorizontal, { size: 12 }),
+  pencil: iconSvg(Pencil, { size: 12 }),
+  chevron: iconSvg(ChevronDown, { size: 12 }),
 };
+
 
 const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] { display:flex; flex-direction:column; height:100%; min-height:0; }

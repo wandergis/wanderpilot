@@ -1,6 +1,6 @@
 # 手绘图标迁移任务
 
-开始时间：2026-11-26 · 状态：**待执行**
+开始时间：2026-11-26 · 状态：**已完成**（167 → 0）
 
 ## 背景
 
@@ -124,3 +124,32 @@ npx vitest run
 注意 `scripts/check-icon-system.mjs` 现在按「stroke 值偏离房规」来判定，迁移后
 手画的没了，这条规则会自然静默——新的规则要按「有没有 `<svg` 字面量」判，
 不是按描边值判。
+
+---
+
+## 完成记录
+
+167 个手绘 SVG 全部处理完，`check-icon-system.mjs` 的上限现在是 **0**。
+
+### 豁免的 6 个（它们不是图标）
+
+| 文件 | 数量 | 理由 |
+|---|---|---|
+| `App.tsx` | 1 | 品牌 logo |
+| `shared/file-icons.mjs` | 2 | `<use>` 引用 sprite，每个类型有自己的配色 |
+| `components/Markdown.tsx` | 2 | 正文里的任务列表勾选框，11px / 笔 1.3，故意比工具栏细 |
+| `models/ui/context.mjs` | 1 | 进度环，两个圆的 `stroke-dasharray` 是算出来的 |
+| `providers/ui/editor.mjs` | 4 | 四种 API 协议的标识，通用图标会让两个 OpenAI 协议看起来一样 |
+
+### 路上踩的坑
+
+1. **`rail/ui/rail.mjs` 里有一个 `svg(paths)` 辅助函数。** 我的正则把函数体换成了
+   `iconSvg(MessageSquare, …)`，于是 rail 上六个按钮全渲染成同一个对话气泡。
+   `node --check` 是通过的——语法没错，只是语义全错。**必须截图看。**
+2. `folder` / `reveal` 在 `sessions.mjs` 里画在 24 网格、其余在 20 网格，所以同一行里
+   那两个看起来比旁边粗一档。这就是这批迁移要解决的问题本身。
+3. `Terminal`（lucide）和 `@xterm/xterm` 的 `Terminal` 撞名，`File` / `Image` / `Video`
+   在 `files.mjs` 里也有冲突，都用别名导入。
+4. **13px 下的字形好坏，看名字判断不出来。** 子模块那对图标我改了三次
+   （`FolderGit2` → `FolderPlus` → `Package` / `PackagePlus`），前两次都是看到截图才发现
+   不对——`FolderPlus` 甚至是侧栏「添加项目」用的同一个图标。

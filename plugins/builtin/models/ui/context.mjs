@@ -1,13 +1,17 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  ChevronDown,
+  Gauge,
+  Minimize2,
+} from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const ICONS = {
-  gauge:
-    '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 11a5.2 5.2 0 1 1 10 0"/><path d="m8 11 2.6-3.2"/><circle cx="8" cy="11" r="1"/></svg>',
-  chevron:
-    '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>',
-  compress:
-    '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2.5v4M6.2 4.8 8 6.6l1.8-1.8M8 13.5v-4M6.2 11.2 8 9.4l1.8 1.8"/><path d="M3 8h10"/></svg>',
+  gauge: iconSvg(Gauge, { size: 12 }),
+  chevron: iconSvg(ChevronDown, { size: 10 }),
+  compress: iconSvg(Minimize2, { size: 12 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="models-context"] { position:relative; display:inline-flex; align-items:center; }

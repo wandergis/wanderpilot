@@ -1,34 +1,37 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  ChevronRight,
+  Copy,
+  Download,
+  Folder,
+  Pencil,
+  Plus,
+  RotateCw,
+  Search,
+  Sparkles,
+  TriangleAlert,
+  X,
+} from "lucide";
 import { PAGE_CSS, pageHeader } from "../../shared/page.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
 import { isMarketSkillInstalled } from "./skill-market.mjs";
 
+// lucide glyphs. The hand-drawn set here mixed viewBox sizes and stroke
+// widths within a single map, so icons in one row had different weights.
 const ICONS = {
-  warn:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.2 2.6 16.4h14.8z"/><path d="M10 8.2v3.4M10 14.2v.2"/></svg>',
-  close:
-    '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m5 5 10 10M15 5 5 15"/></svg>',
-  search:
-    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>',
-  plus: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4.4v11.2M4.4 10h11.2"/></svg>',
-  import:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
-  refresh:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5"/></svg>',
-  folder:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
-  spark:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></svg>',
-  // Drawn on a 16-unit grid like the icons beside it. The original used 0 0 24 24
-  // with the glyph pushed into the bottom-right (x 5..20, y 5..20), so at 13px
-  // the outer stroke sat on the viewport edge and got clipped by antialiasing —
-  // the icon looked like a broken fragment.
-  copy:
-    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="8" height="8" rx="1.6"/><path d="M3.2 10.4V3.6a1.4 1.4 0 0 1 1.4-1.4h6.8"/></svg>',
-  pencil:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 16.4h3l9.2-9.2a2.1 2.1 0 0 0-3-3L3.6 13.4z"/><path d="M12.6 5.4l2 2"/></svg>',
-  chevron:
-    '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 4 4 4-4 4"/></svg>',
+  warn: iconSvg(TriangleAlert, { size: 13 }),
+  close: iconSvg(X, { size: 15 }),
+  search: iconSvg(Search, { size: 14 }),
+  plus: iconSvg(Plus, { size: 13 }),
+  import: iconSvg(Download, { size: 13 }),
+  refresh: iconSvg(RotateCw, { size: 13 }),
+  folder: iconSvg(Folder, { size: 13 }),
+  spark: iconSvg(Sparkles, { size: 13 }),
+  copy: iconSvg(Copy, { size: 13 }),
+  pencil: iconSvg(Pencil, { size: 13 }),
+  chevron: iconSvg(ChevronRight, { size: 10 }),
 };
+
 
 const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] { display:flex; height:100%; min-height:0; color:var(--color-text); }

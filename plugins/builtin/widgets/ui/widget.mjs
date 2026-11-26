@@ -1,3 +1,12 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  Camera,
+  Check,
+  Maximize2,
+  Minimize2,
+  PanelTop,
+  Upload,
+} from "lucide";
 import morphdomSource from "inline-text:morphdom/dist/morphdom-umd.min.js";
 import {
   clampWidgetHeight,
@@ -9,19 +18,14 @@ import {
 } from "./widget-code.mjs";
 
 const ICONS = {
-  frame:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.2" y="3.6" width="13.6" height="12.8" rx="1.6"/><path d="M3.4 7.2h13.2M6.4 7.2v9"/></svg>',
-  maximize:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 3H3v4M13 3h4v4M3 13v4h4M17 13v4h-4"/></svg>',
-  restore:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7h4V3M17 7h-4V3M3 13h4v4M17 13h-4v4"/></svg>',
-  screenshot:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="14" height="11" rx="2"/><circle cx="10" cy="10.5" r="2.7"/><path d="M7 5l1.2-2h3.6L13 5"/></svg>',
-  export:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3v8m0 0 3-3m-3 3L7 8M4 13.5V17h12v-3.5"/></svg>',
-  check:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>',
+  frame: iconSvg(PanelTop, { size: 13 }),
+  maximize: iconSvg(Maximize2, { size: 12 }),
+  restore: iconSvg(Minimize2, { size: 12 }),
+  screenshot: iconSvg(Camera, { size: 12 }),
+  export: iconSvg(Upload, { size: 12 }),
+  check: iconSvg(Check, { size: 12 }),
 };
+
 
 const STYLE = `
 .widget-card { position: relative; width: min(100%, 760px); margin: 2px auto 4px; }

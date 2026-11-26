@@ -1,3 +1,5 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { X } from "lucide";
 import { providerTile } from "./editor.mjs";
 
 const escapeHtml = (value) =>
@@ -8,7 +10,7 @@ const escapeHtml = (value) =>
     .replaceAll('"', "&quot;");
 
 const CLOSE =
-  '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 5 10 10M15 5 5 15"/></svg>';
+  iconSvg(X, { size: 14 });
 
 export const IMPORT_CSS = `
 .pv-import { margin-bottom:16px; border:1px solid var(--color-border); border-radius:9px; background:var(--color-code-bg); }

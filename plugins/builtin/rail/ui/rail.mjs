@@ -1,25 +1,17 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { Box, MessageSquare, PanelLeft, Plug, Search, Sparkles } from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
-const svg = (paths) =>
-  `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
-
+// lucide glyphs. The previous version carried a `svg(paths)` helper and copied
+// lucide's path data by hand into each call — the same geometry, retyped, which is
+// how a copied path drifts from the real one when lucide updates.
 const ICONS = {
-  chats: svg(
-    '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M12 11h.01"/><path d="M16 11h.01"/><path d="M8 11h.01"/>',
-  ),
-  search: svg('<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>'),
-  capabilities: svg(
-    '<path d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"/><rect x="14" y="2" width="8" height="8" rx="1"/>',
-  ),
-  skills: svg(
-    '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
-  ),
-  mcp: svg(
-    '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/>',
-  ),
-  extensions: svg(
-    '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
-  ),
+  chats: iconSvg(MessageSquare, { size: 18 }),
+  search: iconSvg(Search, { size: 18 }),
+  capabilities: iconSvg(PanelLeft, { size: 18 }),
+  skills: iconSvg(Sparkles, { size: 18 }),
+  mcp: iconSvg(Plug, { size: 18 }),
+  extensions: iconSvg(Box, { size: 18 }),
 };
 
 const STYLE = `

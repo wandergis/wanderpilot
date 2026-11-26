@@ -1,3 +1,5 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { X } from "lucide";
 /**
  * Shared page chrome for full-workspace pages (Settings, Customize, Memory,
  * Providers, Automations). Keeping one implementation is what makes the page
@@ -27,7 +29,7 @@ export const PAGE_CSS = `
 `;
 
 export const CLOSE_ICON =
-  '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m5 5 10 10M15 5 5 15"/></svg>';
+  iconSvg(X, { size: 15 });
 
 const escape = (value) =>
   String(value ?? "")

@@ -1,3 +1,14 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  BookOpen,
+  ExternalLink,
+  FileText,
+  Pencil,
+  Plus,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide";
 import {
   MEMORY_GLOBAL_MAX_CHARS,
   MEMORY_PROJECT_MAX_CHARS,
@@ -5,23 +16,20 @@ import {
 } from "@wanderpilot/plugin-api/memory";
 import { PAGE_CSS, pageHeader } from "../../shared/page.mjs";
 
+// lucide glyphs. The hand-drawn set here mixed viewBox sizes and stroke
+// widths within a single map, so icons in one row had different weights.
 const ICONS = {
-  search:
-    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>',
-  plus: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4.4v11.2M4.4 10h11.2"/></svg>',
-  pencil:
-    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m4 12 1-3 5.5-5.5 2 2L7 11z"/><path d="m9.5 4.5 2 2"/></svg>',
-  trash:
-    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.5 5h9M6 5V3.5h4V5M5 5l.5 8h5L11 5"/></svg>',
-  book:
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-7a2 2 0 0 0-2 2 2 2 0 0 0-2-2z"/></svg>',
-  spark:
-    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>',
-  file:
-    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>',
-  external:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 4h5v5M16 4l-6 6"/><path d="M14 12v4H4V6h4"/></svg>',
+  search: iconSvg(Search, { size: 14 }),
+  plus: iconSvg(Plus, { size: 13 }),
+  pencil: iconSvg(Pencil, { size: 13 }),
+  trash: iconSvg(Trash2, { size: 13 }),
+  // The large "memory" mark on the empty state; it is a page, not a control.
+  book: iconSvg(BookOpen, { size: 20 }),
+  spark: iconSvg(Sparkles, { size: 15 }),
+  file: iconSvg(FileText, { size: 15 }),
+  external: iconSvg(ExternalLink, { size: 12 }),
 };
+
 
 const CATEGORIES = ["preference", "convention", "command", "context", "other"];
 

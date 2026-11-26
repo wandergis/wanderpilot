@@ -1,11 +1,15 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  ArrowRight,
+  Bot,
+  ChevronRight,
+} from "lucide";
 const ICONS = {
-  caret:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7.5 4.5 5 5.5-5 5.5"/></svg>',
-  agent:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="6.5" width="12" height="9" rx="2"/><path d="M10 3.4v3.1M7 10.5h.01M13 10.5h.01M7.5 13.2h5"/></svg>',
-  open:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7.5 5 12.5 10l-5 5"/></svg>',
+  caret: iconSvg(ChevronRight, { size: 12 }),
+  agent: iconSvg(Bot, { size: 13 }),
+  open: iconSvg(ArrowRight, { size: 12 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="agents"] { width:min(880px,100%); margin:0 auto 6px; border:1px solid var(--color-border);

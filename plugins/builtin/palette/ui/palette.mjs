@@ -1,7 +1,9 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { CornerDownLeft, Search } from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
-const SEARCH = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.6" cy="8.6" r="4.8"/><path d="m12.2 12.2 3.3 3.3"/></svg>';
-const ENTER = '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5v6h10M11 8l3 3-3 3"/></svg>';
+const SEARCH = iconSvg(Search, { size: 16 });
+const ENTER = iconSvg(CornerDownLeft, { size: 13 });
 
 const STYLE = `
 [data-pw-ui="palette"] { width:560px; display:flex; flex-direction:column; max-height:520px; }

@@ -1,8 +1,10 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { Search } from "lucide";
 import { fileIcon, mountFileIconSprite } from "../../shared/file-icons.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const SEARCH =
-  '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8.6" cy="8.6" r="4.8"/><path d="m12.2 12.2 3.3 3.3"/></svg>';
+  iconSvg(Search, { size: 16 });
 
 const STYLE = `
 [data-pw-ui="quick-open"] { width:560px; display:flex; flex-direction:column; max-height:520px; }

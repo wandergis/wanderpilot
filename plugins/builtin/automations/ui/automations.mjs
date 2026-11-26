@@ -1,18 +1,22 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  ChevronRight,
+  Clock,
+  Play,
+  Plus,
+  Trash2,
+} from "lucide";
 import { PAGE_CSS, pageHeader } from "../../shared/page.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const ICONS = {
-  clock:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7"/><path d="M10 6v4.2l2.6 1.6"/></svg>',
-  play:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 5.4v9.2l7-4.6z"/></svg>',
-  trash:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h12M8 6V4.5h4V6M6 6l.8 9.2h6.4L14 6"/></svg>',
-  plus:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4v12M4 10h12"/></svg>',
-  caret:
-    '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7.5 4.5 5 5.5-5 5.5"/></svg>',
+  clock: iconSvg(Clock, { size: 13 }),
+  play: iconSvg(Play, { size: 12 }),
+  trash: iconSvg(Trash2, { size: 12 }),
+  plus: iconSvg(Plus, { size: 13 }),
+  caret: iconSvg(ChevronRight, { size: 11 }),
 };
+
 
 const STYLE = `${PAGE_CSS}
 [data-pw-ui="automations"] { display:flex; flex-direction:column; height:100%; min-height:0; }

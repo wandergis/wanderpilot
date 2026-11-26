@@ -1,3 +1,5 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { BarChart3 } from "lucide";
 /**
  * Usage entry on the rail footer.
  *
@@ -8,7 +10,7 @@
 import CATALOG from "./locales.mjs";
 
 const ICON =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><rect x="5" y="11" width="3.4" height="6" rx="1"/><rect x="10.3" y="7" width="3.4" height="10" rx="1"/><rect x="15.6" y="4" width="3.4" height="13" rx="1"/></svg>';
+  iconSvg(BarChart3, { size: 18 });
 
 const STYLE = `
 [data-pw-ui="rail-usage"] { display:flex; justify-content:center; width:100%; }

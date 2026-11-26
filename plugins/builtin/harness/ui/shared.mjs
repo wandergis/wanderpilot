@@ -1,25 +1,30 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  Bot,
+  Check,
+  ChevronRight,
+  Circle,
+  ListChecks,
+  MessageCircleQuestion,
+  Search,
+  Share2,
+  Terminal as TerminalIcon,
+  TriangleAlert,
+} from "lucide";
 export const ICONS = {
-  caret:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7.5 4.5 5 5.5-5 5.5"/></svg>',
-  check:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>',
-  dot:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="3.6"/></svg>',
-  alert:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3.2 17 16H3z"/><path d="M10 8v3.2"/></svg>',
-  todo:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="4.5" width="13" height="11" rx="2"/><path d="m7 9 1.6 1.6L12 7.2M7 13h6"/></svg>',
-  ask:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 5.5h13v8h-7l-3.5 3v-3H3.5z"/><path d="M8 8.6a2 2 0 1 1 2.7 1.9c-.5.2-.7.5-.7 1"/><path d="M10 12.8h.01"/></svg>',
-  agent:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="4" y="6.5" width="12" height="9" rx="2"/><path d="M10 3.4v3.1M7 10.5h.01M13 10.5h.01M7.5 13.2h5"/></svg>',
-  process:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="m6.5 8 2 2-2 2M10.5 12h3.5"/></svg>',
-  search:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="9" r="4.6"/><path d="m12.6 12.6 4 4"/></svg>',
-  mcp:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="4.6" r="2.1"/><circle cx="5" cy="14.6" r="2.1"/><circle cx="15" cy="14.6" r="2.1"/><path d="M9 6.5 6.2 12.6M11 6.5l2.8 6.1M7 14.6h6"/></svg>',
+  caret: iconSvg(ChevronRight, { size: 12 }),
+  check: iconSvg(Check, { size: 12 }),
+  // A hollow ring, not a glyph: it marks state, so it keeps its own 12px box.
+  dot: iconSvg(Circle, { size: 12 }),
+  alert: iconSvg(TriangleAlert, { size: 12 }),
+  todo: iconSvg(ListChecks, { size: 13 }),
+  ask: iconSvg(MessageCircleQuestion, { size: 13 }),
+  agent: iconSvg(Bot, { size: 13 }),
+  process: iconSvg(TerminalIcon, { size: 13 }),
+  search: iconSvg(Search, { size: 13 }),
+  mcp: iconSvg(Share2, { size: 13 }),
 };
+
 
 export const STYLE = `
 .hb-card { display:flex; flex-direction:column; margin:1px 0; }

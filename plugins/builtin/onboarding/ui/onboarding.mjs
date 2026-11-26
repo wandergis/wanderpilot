@@ -1,3 +1,5 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { ArrowRight } from "lucide";
 import { PAGE_CSS, pageHeader } from "../../shared/page.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
 import { MIGRATION_SOURCES, buildMigrationPrompt } from "./prompt.mjs";
@@ -34,7 +36,7 @@ const STYLE = `
 `;
 
 const ICON =
-  '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg>';
+  iconSvg(ArrowRight, { size: 12 });
 
 export function mount(root, api) {
   const t = api.i18n.scope({ en: EN, "zh-CN": ZH_CN });

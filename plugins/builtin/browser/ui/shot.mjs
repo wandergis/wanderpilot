@@ -1,3 +1,5 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { ChevronDown } from "lucide";
 import { EN, ZH_CN } from "./locales.mjs";
 
 const STYLE = `
@@ -28,7 +30,7 @@ export function mount(root, { item, api }) {
   card.dataset.testid = "browser-shot";
 
   const chevron =
-    '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m4.5 6 3.5 3.5L11.5 6"/></svg>';
+    iconSvg(ChevronDown, { size: 11 });
   const head = document.createElement("div");
   head.className = "browser-shot-head";
   head.innerHTML = `<span class="browser-shot-chevron">${chevron}</span><span class="browser-shot-title"></span><span></span>`;
