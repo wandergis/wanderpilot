@@ -10,6 +10,10 @@ export default defineConfig({
       "@wanderpilot/plugin-api/provider-brands": resolve(
         "packages/plugin-api/src/provider-brands.ts",
       ),
+      "@wanderpilot/plugin-api/image-rules": resolve(
+        "packages/plugin-api/src/image-rules.ts",
+      ),
+      "@wanderpilot/plugin-api/memory": resolve("packages/plugin-api/src/memory.ts"),
       "@wanderpilot/plugin-api": resolve("packages/plugin-api/src/index.ts"),
       "@wanderpilot/plugin-host": resolve("packages/plugin-host/src/index.ts"),
       "@wanderpilot/pi-bridge": resolve("packages/pi-bridge/src/index.ts"),
