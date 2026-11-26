@@ -1,46 +1,54 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronRight,
+  CloudDownload,
+  CornerDownRight,
+  FolderGit2,
+  FolderOpen,
+  GitBranch,
+  GitCommitHorizontal,
+  GitFork,
+  FolderPlus,
+  RefreshCw,
+  RotateCw,
+  Trash2,
+  TriangleAlert,
+} from "lucide";
+
 import { EN, ZH_CN } from "./locales.mjs";
 
+// lucide glyphs. The hand-drawn set that stood here was 20×20 with strokes from
+// 1.4 to 1.7 in one toolbar, so the branch label and the buttons beside it had
+// visibly different weights.
+//
+// Two shapes needed a judgement call, noted where it matters:
+//   submodule / submoduleAdd — lucide has no "square inside a square". The pair
+//     became FolderGit2 (this entry is a submodule) and FolderPlus (create one):
+//     same folder shape, so they read as a pair, with the plus carrying the
+//     difference. That difference is the point — the two buttons used to share a
+//     single shape and the toolbar gave no hint that one creates something.
+//   remote — the original was "cloud with a down arrow". CloudDownload is the same
+//     idea, and it is what the button does: pull from the remote.
 const ICONS = {
-  branch:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="5" r="1.6"/><circle cx="6" cy="15" r="1.6"/><circle cx="14" cy="8" r="1.6"/><path d="M6 6.6v6.8M14 9.6c0 2-2.2 2.6-4.2 3.1"/></svg>',
-  // Widened to fill the 20 grid: as an arc it carried only 58% of the box while
-  // the other two filled ~70%, which read as a smaller icon rather than a
-  // different shape.
-  refresh:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M16.4 9.2A6.6 6.6 0 1 0 15.6 14"/><path d="M16.6 3.6v5.2h-5.2"/></svg>',
-  stage:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 15V5M6.4 8.6 10 5l3.6 3.6"/></svg>',
-  unstage:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 5v10M6.4 11.4 10 15l3.6-3.6"/></svg>',
-  commit:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="3"/><path d="M2.5 10h4.5M13 10h4.5"/></svg>',
-  chevron:
-    '<svg viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m8 5 5 5-5 5"/></svg>',
-  alert:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 3.4 17 16H3z"/><path d="M10 8v3.2"/></svg>',
-  // A branch with a plus: "another checkout of this repository". The plain branch
-  // glyph was already used by the branch label right next to this toolbar, so the
-  // two were indistinguishable at 13px.
-  worktree:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5.6" cy="5" r="1.7"/><circle cx="5.6" cy="14" r="1.7"/><path d="M5.6 6.7v5.6"/><path d="M5.6 10.4c3.4 0 4.8-1.6 4.8-3.6"/><circle cx="10.4" cy="6.8" r="1.5"/><path d="M15.2 11v4.6M12.9 13.3h4.6"/></svg>',
-  // Two glyphs, not one: the row icon says "this entry is a submodule" and the
-  // toolbar icon says "add one". Sharing a single shape meant the button carried
-  // no hint that it creates anything.
-  submodule:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="3.4" width="14.4" height="13.2" rx="2"/><rect x="6.6" y="7.2" width="6.8" height="5.6" rx="1.2"/><path d="M10 4.6v1.4"/></svg>',
-  submoduleAdd:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.9" y="3.6" width="10.2" height="12.6" rx="2"/><rect x="5.9" y="7" width="5.2" height="4.5" rx="1"/><path d="M15.1 11.6v4.6M12.8 13.9h4.6"/></svg>',
-  nested:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6.5 4v5.5a1.5 1.5 0 0 0 1.5 1.5h5.5"/><path d="m11 8.5 2.5 2.5L11 13.5"/></svg>',
-  reveal:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6.2h4.2L9 8h8v7.3H3z"/><path d="M3 8h14"/></svg>',
-  trash:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 6h11M8 6V4.4h4V6M6 6l.6 9.4h6.8L14 6"/><path d="M8.6 8.8v4.2M11.4 8.8v4.2"/></svg>',
-  update:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.5 8.5A5.8 5.8 0 1 0 15 13"/><path d="M15.7 4.8v3.9h-3.9"/></svg>',
-  remote:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6.4 12.8a3 3 0 0 1 .3-6 4.2 4.2 0 0 1 7.9 1.2 2.6 2.6 0 0 1-.5 5.1h-1.3"/><path d="M10 9.6v6.2M7.9 13.7 10 15.8l2.1-2.1"/></svg>',
+  branch: iconSvg(GitBranch, { size: 13 }),
+  refresh: iconSvg(RotateCw, { size: 13 }),
+  stage: iconSvg(ArrowUp, { size: 12 }),
+  unstage: iconSvg(ArrowDown, { size: 12 }),
+  commit: iconSvg(GitCommitHorizontal, { size: 12 }),
+  chevron: iconSvg(ChevronRight, { size: 10 }),
+  alert: iconSvg(TriangleAlert, { size: 14 }),
+  worktree: iconSvg(GitFork, { size: 13 }),
+  submodule: iconSvg(FolderGit2, { size: 13 }),
+  submoduleAdd: iconSvg(FolderPlus, { size: 13 }),
+  nested: iconSvg(CornerDownRight, { size: 12 }),
+  reveal: iconSvg(FolderOpen, { size: 12 }),
+  trash: iconSvg(Trash2, { size: 12 }),
+  update: iconSvg(RefreshCw, { size: 12 }),
+  remote: iconSvg(CloudDownload, { size: 12 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="git"] { display:flex; flex-direction:column; height:100%; min-height:0; }

@@ -1,3 +1,26 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  Box,
+  Braces,
+  Code,
+  Copy,
+  Download,
+  Eye,
+  File as FileIcon,
+  FileText,
+  Filter,
+  FolderOpen,
+  Globe,
+  Image as ImageIcon,
+  Music,
+  Pencil,
+  RotateCw,
+  Send,
+  Trash2,
+  Video as VideoIcon,
+  WrapText,
+  X,
+} from "lucide";
 import { FileTree } from "@pierre/trees";
 import { File as DiffFile, createSpanFromToken } from "@pierre/diffs";
 import { Editor } from "@pierre/diffs/edit";
@@ -27,47 +50,39 @@ import {
   renameTab,
 } from "./file-tabs.mjs";
 
+// lucide glyphs. The previous set was hand-drawn on a 20×20 grid at three stroke
+// widths (1.4 / 1.5 / 1.6), which is why the toolbar read as a pile of unrelated
+// marks rather than one system.
+//
+// The type icons (image / document / data / video / audio / file) keep their larger
+// 14px: they stand in for a file, not for a control, and they sit next to a name
+// rather than in a row of buttons.
 const ICONS = {
-  close:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
-  artifact:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 3.2 16 6.6v6.8l-6 3.4-6-3.4V6.6z"/><path d="m4 6.6 6 3.4 6-3.4M10 10v6.8"/></svg>',
-  reveal:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.5 6.5h5l1.5 2h6.5v7h-13z"/><path d="M3.5 6.5v-2h4l1.4 2"/></svg>',
-  pencil:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m4.5 15.5.7-3.2 7.6-7.6a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2l-7.6 7.6-3.2.7Z"/></svg>',
-  wrap: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4.5h14M3 10h9.5M3 15.5h14"/><path d="M15.5 7.6a2.4 2.4 0 0 1 0 4.8H12"/><path d="m13.4 10.6 1.8 1.8-1.8 1.8"/></svg>',
-  trash:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4.5 6.5h11M8 4h4M6.2 6.5l.7 9.2h6.2l.7-9.2"/></svg>',
-  refresh:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 10a6 6 0 1 1-1.8-4.3"/><path d="M16 3.4v3.2h-3.2"/></svg>',
-  eye:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.2 10S4.8 5.2 10 5.2 17.8 10 17.8 10 15.2 14.8 10 14.8 2.2 10 2.2 10Z"/><circle cx="10" cy="10" r="2.2"/></svg>',
-  filter:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.2 5h13.6l-5.2 5.6v5.2l-3.2-1.6v-3.6z"/></svg>',
-  copy: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="7" y="7" width="8.5" height="8.5" rx="1.4"/><path d="M12.5 7V4.8A1.3 1.3 0 0 0 11.2 3.5H4.8A1.3 1.3 0 0 0 3.5 4.8v6.4a1.3 1.3 0 0 0 1.3 1.3H7"/></svg>',
-  download:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 3.5v8"/><path d="m6.8 8.6 3.2 3.2 3.2-3.2"/><path d="M4 14.8h12"/></svg>',
-  render:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.2 10S4.8 5.2 10 5.2 17.8 10 17.8 10 15.2 14.8 10 14.8 2.2 10 2.2 10Z"/><circle cx="10" cy="10" r="2.4"/></svg>',
-  globe:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="6.4"/><path d="M3.6 10h12.8M10 3.6c1.9 2 2.8 4.1 2.8 6.4S11.9 14.4 10 16.4c-1.9-2-2.8-4.1-2.8-6.4S8.1 5.6 10 3.6Z"/></svg>',
-  source:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m7 4-3.5 3.5L7 11M13 4l3.5 3.5L13 11"/><path d="m11.4 3-2.8 12"/></svg>',
-  image:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.2" y="4" width="13.6" height="12" rx="1.6"/><circle cx="7.4" cy="8" r="1.2"/><path d="m4.4 14 3.8-3.6 2.8 2.6 2.2-2 2.4 2.4"/></svg>',
-  document:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.2 3.2h6.2L15 6.8v10H5.2z"/><path d="M11.2 3.4v3.6H15M7.6 10h4.8M7.6 12.6h4.8M7.6 15.2h3"/></svg>',
-  data:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7.5 3.5c-2 0-2.3 1-2.3 2.6v1.6c0 1.4-.6 2.3-1.7 2.3 1.1 0 1.7.9 1.7 2.3v1.6c0 1.6.3 2.6 2.3 2.6M12.5 3.5c2 0 2.3 1 2.3 2.6v1.6c0 1.4.6 2.3 1.7 2.3-1.1 0-1.7.9-1.7 2.3v1.6c0 1.6-.3 2.6-2.3 2.6"/></svg>',
-  video:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.6" y="4.6" width="14.8" height="10.8" rx="1.8"/><path d="m8.6 8 4 2-4 2z"/></svg>',
-  audio:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7.6 14.4V5.6l7-1.4v8.8"/><circle cx="5.9" cy="14.7" r="1.7"/><circle cx="12.9" cy="13.3" r="1.7"/></svg>',
-  file:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.2 3.2h6.2L15 6.8v10H5.2z"/><path d="M11.2 3.4v3.6H15"/></svg>',
-  send: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 10 16.5 4l-4.2 12-3-4.6z"/><path d="m9.3 11.4 7.2-7.4"/></svg>',
+  close: iconSvg(X, { size: 13 }),
+  artifact: iconSvg(Box, { size: 14 }),
+  reveal: iconSvg(FolderOpen, { size: 13 }),
+  pencil: iconSvg(Pencil, { size: 13 }),
+  wrap: iconSvg(WrapText, { size: 13 }),
+  trash: iconSvg(Trash2, { size: 13 }),
+  refresh: iconSvg(RotateCw, { size: 13 }),
+  eye: iconSvg(Eye, { size: 13 }),
+  filter: iconSvg(Filter, { size: 13 }),
+  copy: iconSvg(Copy, { size: 13 }),
+  download: iconSvg(Download, { size: 13 }),
+  // The preview toggle: the same glyph the "render" entry uses, because they are
+  // the same button in two states.
+  render: iconSvg(Eye, { size: 13 }),
+  globe: iconSvg(Globe, { size: 13 }),
+  source: iconSvg(Code, { size: 13 }),
+  image: iconSvg(ImageIcon, { size: 14 }),
+  document: iconSvg(FileText, { size: 14 }),
+  data: iconSvg(Braces, { size: 14 }),
+  video: iconSvg(VideoIcon, { size: 14 }),
+  audio: iconSvg(Music, { size: 14 }),
+  file: iconSvg(FileIcon, { size: 14 }),
+  send: iconSvg(Send, { size: 12 }),
 };
+
 
 const STYLE = `
 [data-pw-ui="files"] { display:flex; flex-direction:column; height:100%; min-height:0; }
