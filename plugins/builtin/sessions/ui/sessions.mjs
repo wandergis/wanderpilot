@@ -38,14 +38,14 @@ const STYLE = `
 [data-pw-ui="sessions"] .s-search svg { position:absolute; left:var(--sidebar-inset, 10px); top:50%; transform:translateY(-50%); color:var(--color-text-dim); }
 [data-pw-ui="sessions"] .s-search input { width:100%; box-sizing:border-box; padding:5px 9px 5px 28px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); color:var(--color-text); font:400 var(--sidebar-text-body)/1.3 var(--font-ui); outline:none; }
 [data-pw-ui="sessions"] .s-search input:focus { border-color:var(--color-border-strong); box-shadow:0 0 0 2px var(--color-accent-soft); }
-[data-pw-ui="sessions"] .s-list { display:flex; flex-direction:column; gap:3px; overflow:auto; min-height:0; padding-right:2px; }
-[data-pw-ui="sessions"] .s-item { position:relative; padding:4px 8px 4px 9px; border-radius:7px; border:1px solid transparent; cursor:pointer; transition:background .14s ease, border-color .14s ease; }
+[data-pw-ui="sessions"] .s-list { display:flex; flex-direction:column; gap:2px; overflow:auto; min-height:0; padding-right:2px; }
+[data-pw-ui="sessions"] .s-item { position:relative; padding:3px 8px 3px 9px; border-radius:7px; border:1px solid transparent; cursor:pointer; transition:background .14s ease, border-color .14s ease; }
 [data-pw-ui="sessions"] .s-item.active { background:color-mix(in srgb, var(--color-text) 7%, var(--color-sidebar)); }
 [data-pw-ui="sessions"] .s-item:hover { background:var(--color-selection); }
 /* Two levels, not one: the folder is the heading (12.5/600) and the conversation
    is its content (12.5/400). Matching weights made every session look like a
    heading and every group divider look like a caption. */
-[data-pw-ui="sessions"] .s-name { font:var(--sidebar-weight-body) var(--sidebar-text-body) var(--font-ui); color:var(--color-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-pw-ui="sessions"] .s-name { font:var(--sidebar-weight-body) var(--sidebar-text-body)/15px var(--font-ui); color:var(--color-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* The title is its own element so the marquee can measure it alone. */
 [data-pw-ui="sessions"] .s-title { display:inline; }
 /* The short id belongs to the metadata line: it identifies the row, it is not part
@@ -64,7 +64,9 @@ const STYLE = `
    behaviour are what say it is a control. */
 [data-pw-ui="sessions"] .s-archive-toggle { display:flex; align-items:center; gap:6px; align-self:flex-start; margin:8px 2px 2px calc(var(--sidebar-inset, 10px) - 6px); padding:4px 6px; border:0; background:transparent; color:var(--color-text); font:var(--sidebar-weight-group) var(--sidebar-text-group) var(--font-ui); cursor:pointer; border-radius:6px; }
 [data-pw-ui="sessions"] .s-archive-toggle:hover { color:var(--color-text); background:var(--color-selection); }
-[data-pw-ui="sessions"] .s-meta { display:flex; gap:6px; align-items:center; min-width:0; margin-top:1px; white-space:nowrap; font:var(--sidebar-weight-meta) var(--sidebar-text-meta)/1.15 var(--font-mono); color:var(--color-text-dim); transition:opacity .12s ease; }
+/* 6px around a middot was sized for the older, taller row; at this density it reads
+   as a gap rather than a separator. */
+[data-pw-ui="sessions"] .s-meta { display:flex; gap:4px; align-items:center; min-width:0; margin-top:0; white-space:nowrap; font:var(--sidebar-weight-meta) var(--sidebar-text-meta)/1.15 var(--font-mono); color:var(--color-text-dim); transition:opacity .12s ease; }
 [data-pw-ui="sessions"] .s-meta .s-count, [data-pw-ui="sessions"] .s-meta .s-dot, [data-pw-ui="sessions"] .s-meta .s-started { flex:none; }
 [data-pw-ui="sessions"] .s-meta .s-time { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 [data-pw-ui="sessions"] .s-item:hover .s-meta, [data-pw-ui="sessions"] .s-item:focus-within .s-meta { opacity:.55; }
