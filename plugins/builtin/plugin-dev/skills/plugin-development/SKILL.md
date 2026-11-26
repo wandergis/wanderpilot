@@ -462,14 +462,22 @@ UI 模块的 URL 现在是 `?v=<version>-<dir>-<revision>`，`revision` 每次 r
 
 改完东西，几乎总是同一句话：**调 `plugin_reload`**。
 
+**用 `mode=link` 装插件时，整个流程只有两步：改代码 → `plugin_reload`。** 没有同步、
+没有拷贝、不用重启。软链让安装目录直接指向源码，改完就是改完。
+
 | 你做了什么 | 正确动作 | 为什么 |
 | --- | --- | --- |
-| 改 `ui/*.mjs`（样式、结构、逻辑） | `plugin_reload` | revision 自增 → UI 模块 URL 变 → 不吃缓存 |
+| 改 `ui/*.mjs`（样式、结构、逻辑） | `plugin_reload` | revision 进 URL **路径**，`import "./state.mjs"` 跟着一起变 |
+| 给共享模块（`state.mjs` / `audio.mjs` / `locales.mjs`）新增或改名导出 | `plugin_reload` | 同上——路径带了 `r<revision>/`，浏览器不会复用旧模块 |
 | 改 `main.mjs`（命令、工具、Provider） | `plugin_reload` | 主模块带时间戳重新 import |
 | 改 `plugin.nls.json`（文案） | `plugin_reload` | 激活时重新读 |
-| 改了源码并还开着浏览器面板 | `plugin_reload`，然后让用户看面板 | 面板是独立 iframe，reload 后自动重挂 |
-| 增删命令 / 改 slot / 改 entry / 改 version | **重启应用** | manifest 只在进程启动时读一次 |
+| 增删命令 / 改 slot / 改 entry / 改配置项 | **重装或重启应用** | manifest 只在进程启动时读一次 |
 | 想清插件状态 | **不要用卸载重装** | 见下 |
+
+（`r<revision>/` 是宿主 2024 年之后的行为。更早的版本只给入口加 `?v=`，共享模块的 import
+地址不变，于是加导出后必须手动把 import 的 `?v=N` 加一——那一步现在没有了。）
+
+**两个禁止的动作**，都踩过：
 
 **两个禁止的动作**，都踩过：
 
@@ -480,6 +488,21 @@ UI 模块的 URL 现在是 `?v=<version>-<dir>-<revision>`，`revision` 每次 r
    只有上表最后一行需要它。
 
 判断方法一句话：**改的是代码 → reload；改的是清单 → 重启。** 其余都不是理由。
+
+### 怎么确认 reload 真的成功了
+
+`plugin_reload` 返回 `active` 就说明新代码跑起来了；`error` 时它会带着堆栈，直接看那段。
+
+再确认一层：`plugin_list` 里这个插件仍是 `active`（而不是 `disabled`）。**不要**用
+`ps | grep worker` 之类的进程检查当作判据——内置插件根本不单独起进程，第三方插件的 worker
+PID 变了也说明不了代码是否生效。状态字段才是宿主自己的结论。
+
+如果返回 `active` 但行为没变，按这个顺序查：
+
+1. 改的是不是**源码目录**？`mode=link` 时安装目录是软链，改源就等于改装好的；`mode=copy`
+   时改源**没装进去**，得重装。
+2. 改的是不是 manifest 的贡献点？那需要重装/重启。
+3. 还有没有旧模块被别处持有——`api.rpc` 的 handler 是在 `activate` 时注册的，reload 会重注册。
 
 ### 刷新之后，把结果摆到用户面前
 
