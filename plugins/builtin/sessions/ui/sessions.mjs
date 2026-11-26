@@ -17,6 +17,7 @@ import {
 } from "lucide";
 import { isProjectOpen, projectKey, switchProject, toggleProject } from "./expansion.mjs";
 import { archivedDrawerRows, isActiveProject, projectOfSession, projectRows } from "./tree.mjs";
+import { matchesFilter, shortId } from "./session-key.mjs";
 
 // lucide glyphs. The hand-drawn set mixed a 20×20 grid with a 24×24 one, so
 // `folder` and `reveal` were drawn at a different scale from everything beside
@@ -190,10 +191,9 @@ export function mount(root, api) {
 
   const relative = (iso) => api.i18n.formatCompactAge(iso);
 
-  const matches = (session) => {
-    if (!filter) return true;
-    return `${session.name ?? ""} ${session.firstMessage}`.toLowerCase().includes(filter);
-  };
+  // Name, first message, and the short id — the row prints it, so the filter has
+  // to accept it. Both halves live in session-key.mjs so they cannot drift.
+  const matches = (session) => matchesFilter(session, filter);
 
   const projectName = (path) => {
     const row = projects.find((project) => project.path === path);
@@ -665,27 +665,6 @@ export function mount(root, api) {
    * drawer needs: the row is yours, but it came from somewhere, and the drawer
    * lists several projects at once.
    */
-  /**
-   * The short id shown next to a session name.
-   *
-   * Two conversations can be called the same thing; they cannot share an id, and
-   * this is what tells them apart.
-   *
-   * Not the first group alone. Session ids are UUIDv7, whose leading bits are a
-   * millisecond timestamp — two sessions started in the same few seconds share
-   * their whole first group, and the first version of this did exactly that to two
-   * rows sitting next to each other. Taking the head of both the timestamp and the
-   * random part is what makes it a short hash rather than a short clock.
-   */
-  const shortId = (id) => {
-    const [stamp = "", random = ""] = String(id ?? "").split("-");
-    // Four of the timestamp, then the first group of the random part: `01a2-17f4`.
-    // Eight characters stay scannable, the hyphen keeps the two halves from reading
-    // as one number, and the random group is what stops two sessions created in the
-    // same millisecond from printing the same label.
-    return `${stamp.slice(0, 4)}-${random.slice(0, 4)}`;
-  };
-
   /**
    * The start time, but only when it says something the relative time does not.
    *

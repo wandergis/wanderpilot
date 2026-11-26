@@ -1515,7 +1515,11 @@ export class PiEngine {
       id: live.sessionId,
       path: live.sessionFile,
       name: live.sessionName,
-      firstMessage: firstPrompt.text,
+      // Stripped the same way the on-disk listing strips it. A live session showed
+      // the raw turn — memory markup and all — until the file was written and the
+      // other branch took over, so the same conversation could change its subtitle
+      // a second after it ended.
+      firstMessage: displayUserPrompt(firstPrompt.text),
       messageCount: this.transcript.length,
       // A live session has no session file header to read yet, so its own first
       // recorded turn is the start. Falling back to "now" would make it look like
