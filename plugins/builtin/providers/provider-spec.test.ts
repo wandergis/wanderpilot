@@ -552,3 +552,45 @@ describe("capabilities from a /models entry", () => {
     expect(model?.input).toEqual(["text", "image"]);
   });
 });
+
+describe("pricing from a gateway's /models answer", () => {
+  const normalize = (model: Record<string, unknown>) =>
+    normalizeProvider({ id: "gw", name: "GW", baseUrl: "http://127.0.0.1:1/v1", models: [model] })
+      .provider?.models?.[0];
+
+  it("reads `pricing`, which is the name a gateway publishes", () => {
+    // The stored name is `cost`; a gateway says `pricing`. Reading only the stored
+    // one dropped every price that arrived with a probe.
+    const model = normalize({
+      id: "x",
+      pricing: { prompt: "0.0000004", completion: "0.0000016", input_cache_read: "0.00000008" },
+    });
+    expect(model?.cost).toEqual({ input: 0.4, output: 1.6, cacheRead: 0.08, cacheWrite: 0 });
+  });
+
+  it("still reads a stored `cost`", () => {
+    const model = normalize({ id: "x", cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 } });
+    expect(model?.cost?.input).toBe(1);
+  });
+
+  it("rounds away binary-float residue", () => {
+    // 0.0000004 * 1e6 is 0.39999999999999997; the settings form would have shown it.
+    const model = normalize({ id: "x", pricing: { prompt: "0.0000004", completion: "0.0000016" } });
+    expect(String(model?.cost?.input)).toBe("0.4");
+  });
+
+  it("has no price when the entry has none", () => {
+    expect(normalize({ id: "x" })?.cost).toBeUndefined();
+  });
+
+  it("carries the price through to the engine's contribution", () => {
+    const provider = normalizeProvider({
+      id: "gw",
+      name: "GW",
+      baseUrl: "http://127.0.0.1:1/v1",
+      models: [{ id: "x", pricing: { prompt: "0.0000004", completion: "0.0000016" } }],
+    }).provider!;
+    const contributed = providerToContribution(provider);
+    expect(contributed.models[0].cost).toEqual({ input: 0.4, output: 1.6, cacheRead: 0, cacheWrite: 0 });
+  });
+});

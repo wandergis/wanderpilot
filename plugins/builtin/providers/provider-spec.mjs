@@ -202,7 +202,13 @@ function normalizeModel(raw, defaults) {
       parseTokenCount(pick(raw, "max_output_tokens", "maxTokens")) ?? defaults.maxTokens,
     // Dropped here would mean pricing parsed from a probe never reaches the
     // engine, and every turn bills as zero.
-    ...(normalizeCost(raw.cost) ? { cost: normalizeCost(raw.cost) } : {}),
+    // `pricing` is what a gateway publishes (per-token, named prompt/completion);
+    // `cost` is what we store (per-million, named input/output). Reading only the
+    // stored name meant the price arrived with every /models answer and was dropped
+    // on the floor, so every turn billed as zero.
+    ...(normalizeCost(toCost(raw.pricing) ?? raw.cost)
+      ? { cost: normalizeCost(toCost(raw.pricing) ?? raw.cost) }
+      : {}),
   };
 }
 
@@ -371,8 +377,11 @@ export function toCost(pricing) {
   const cacheRead = rate(pricing.input_cache_read);
   const cacheWrite = rate(pricing.input_cache_write);
   if (input === undefined && output === undefined) return undefined;
-  // Per token → per million, which is what the engine expects.
-  const perMillion = (value) => (value === undefined ? 0 : value * 1_000_000);
+  // Per token → per million, which is what the engine expects. Rounded to six
+  // decimals: 0.0000004 * 1e6 is 0.39999999999999997 in binary floating point, and
+  // that is the string the settings form would have shown.
+  const perMillion = (value) =>
+    value === undefined ? 0 : Math.round(value * 1_000_000 * 1e6) / 1e6;
   return {
     input: perMillion(input),
     output: perMillion(output),
