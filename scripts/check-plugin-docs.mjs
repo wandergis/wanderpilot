@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+/**
+ * Checks that API references in the plugin-dev docs actually exist.
+ *
+ * Two doc bugs shipped in one day, both the same shape: the doc named something
+ * the code does not have.
+ *
+ *   1. `var(--radius)` — a CSS token referenced in visual.md, defined nowhere in
+ *      styles.css. Following it writes `border-radius: var(--radius)`, which
+ *      silently computes to 0 rather than failing loudly.
+ *   2. `api.ui.clipboard(text)` — clipboard is an object `{writeText, …}`, not a
+ *      function. The call throws at runtime.
+ *
+ * Neither is findable by re-reading the doc; both are findable by diffing the doc
+ * against the source of truth. So this does that: parse the real member names out
+ * of types.ts and the real custom properties out of styles.css, then check every
+ * `api.*` and `var(--…)` reference in the skill.
+ *
+ * Naming, since it was the first thing this checker got wrong: `api.ui` is a
+ * *nested* object. Its members live in `PluginUiApi["ui"]`, not in `PluginUiApi`
+ * itself. The primitives (`pick`, `input`, `confirm`, `clipboard`) are declared in
+ * `PluginUiPrimitives` and spread into `ui`, so both sets are legal.
+ */
+import { readFileSync, readdirSync } from "node:fs";
+import { join, relative, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const TYPES = join(root, "packages", "plugin-api", "src", "types.ts");
+const STYLES = join(root, "apps", "desktop", "src", "renderer", "styles.css");
+const DOC_DIR = join(root, "plugins", "builtin", "plugin-dev", "skills", "plugin-development");
+
+/**
+ * Top-level members of `export interface <name> { … }`.
+ *
+ * `only: true` keeps only lines whose value is a `:` property (skips multi-line
+ * call signatures, whose parameter names would otherwise be read as members).
+ */
+function interfaceMembers(ts, name, { only = false } = {}) {
+  const start = ts.indexOf(`export interface ${name} {`);
+  if (start < 0) return null;
+  let depth = 0;
+  let i = ts.indexOf("{", start);
+  const body = i;
+  for (; i < ts.length; i += 1) {
+    if (ts[i] === "{") depth += 1;
+    else if (ts[i] === "}") {
+      depth -= 1;
+      if (depth === 0) break;
+    }
+  }
+  const text = ts.slice(body, i);
+  const members = new Set();
+  let d = 0;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (d === 1) {
+      const m = only
+        ? trimmed.match(/^(?:readonly\s+)?([a-zA-Z_$][\w$]*)\s*[?]?\s*:/)
+        : trimmed.match(/^(?:readonly\s+)?([a-zA-Z_$][\w$]*)\s*[?]?\s*[:(]/);
+      if (m) members.add(m[1]);
+    }
+    for (const ch of line) {
+      if (ch === "{") d += 1;
+      else if (ch === "}") d -= 1;
+    }
+  }
+  return members;
+}
+
+/** Members of a nested object literal: `  ui: { … }` inside PluginUiApi. */
+function nestedMembers(ts, iface, prop) {
+  const start = ts.indexOf(`export interface ${iface} {`);
+  if (start < 0) return null;
+  const at = ts.indexOf(`\n  ${prop}: {`, start);
+  if (at < 0) return null;
+  let depth = 0;
+  let i = ts.indexOf("{", at);
+  const body = i;
+  for (; i < ts.length; i += 1) {
+    if (ts[i] === "{") depth += 1;
+    else if (ts[i] === "}") {
+      depth -= 1;
+      if (depth === 0) break;
+    }
+  }
+  const text = ts.slice(body, i);
+  const members = new Set();
+  let d = 0;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (d === 1) {
+      const m = trimmed.match(/^(?:readonly\s+)?([a-zA-Z_$][\w$]*)\s*[?]?\s*[:(]/);
+      if (m) members.add(m[1]);
+    }
+    for (const ch of line) {
+      if (ch === "{") d += 1;
+      else if (ch === "}") d -= 1;
+    }
+  }
+  return members;
+}
+
+const ts = readFileSync(TYPES, "utf8");
+const styles = readFileSync(STYLES, "utf8");
+
+const uiObj = nestedMembers(ts, "PluginUiApi", "ui");
+const primitives = interfaceMembers(ts, "PluginUiPrimitives", { only: true });
+const formatObj = nestedMembers(ts, "PluginUiApi", "format");
+if (!uiObj || !primitives || !formatObj) {
+  console.error("check-plugin-docs: could not parse PluginUiApi from types.ts");
+  process.exit(1);
+}
+
+const uiMembers = new Set([...uiObj, ...primitives]);
+/**
+ * Members whose value is an object literal rather than a function, so naming one
+ * as a call is a runtime TypeError. Derived from the source: a `prop: {` shape in
+ * the interface, as opposed to a `prop: (…) =>` one.
+ */
+const OPAQUE_OBJECTS = new Set();
+for (const [group, obj] of [
+  ["ui", uiObj],
+]) {
+  for (const member of obj) {
+    // new RegExp, not a literal: ${member} does not interpolate inside /…/.
+    if (new RegExp(`^\\s*${member}\\s*:\\s*\\{`, "m").test(ts)) {
+      OPAQUE_OBJECTS.add(`${group}.${member}`);
+    }
+  }
+}
+const declaredTokens = new Set([...styles.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gim)].map((m) => m[1]));
+
+function* docs(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) yield* docs(full);
+    else if (entry.name.endsWith(".md")) yield full;
+  }
+}
+
+const failures = [];
+let checked = 0;
+
+for (const file of docs(DOC_DIR)) {
+  const text = readFileSync(file, "utf8");
+  const rel = relative(root, file);
+
+  // `api.<group>.<member>` — nested groups are checked against their real object.
+  for (const m of text.matchAll(/api\.([a-z]+)\.([a-zA-Z]+)(\s*\()?/g)) {
+    const [, group, member, called] = m;
+    checked += 1;
+
+    // An object member called as a function: `clipboard(text)` instead of
+    // `clipboard.writeText(text)`. The name resolves, the call throws.
+    if (called && OPAQUE_OBJECTS.has(`${group}.${member}`)) {
+      failures.push(
+        `${rel}: \`api.${group}.${member}(…)\` — this member is an object, not a function; ` +
+          `call one of its methods instead`,
+      );
+      continue;
+    }
+    if (group === "ui") {
+      if (!uiMembers.has(member)) {
+        failures.push(`${rel}: \`api.ui.${member}\` — not declared on PluginUiApi["ui"]`);
+      }
+    } else if (group === "format") {
+      if (!formatObj.has(member)) {
+        failures.push(`${rel}: \`api.format.${member}\` — PluginUiApi["format"] has only ${[...formatObj].join("/")}`);
+      }
+    } else {
+      // flat groups (events, store, settings, secrets, rpc, services, menus, i18n):
+      // the member must at least be named in types.ts.
+      if (!new RegExp(`\\b${member}\\b`).test(ts)) {
+        failures.push(`${rel}: \`api.${group}.${member}\` — not found in types.ts`);
+      }
+    }
+  }
+
+  // `var(--host-token)` must be declared. Plugin-local custom properties are the
+  // plugin's own business, so only host namespaces are checked.
+  for (const m of text.matchAll(/var\((--[a-z0-9-]+)/g)) {
+    const token = m[1];
+    if (!/^--(panel-|color-|font-|radius|shadow-|z-)/.test(token)) continue;
+    checked += 1;
+    if (!declaredTokens.has(token)) {
+      failures.push(`${rel}: \`var(${token})\` — not declared in styles.css`);
+    }
+  }
+}
+
+if (failures.length > 0) {
+  for (const f of failures) console.error(`  ✗ ${f}`);
+  console.error(`plugin docs: ${failures.length} broken reference(s) in ${checked} checked`);
+  process.exit(1);
+}
+console.log(`plugin docs ok: ${checked} reference(s) resolve`);

@@ -367,7 +367,9 @@ export function mount(root, api) {
 - `api.menus.list`、`api.fileViewers.match/mount`、`api.artifactRenderers.match/mount`。
 - `api.i18n`：`t()`、`scope({ en, "zh-CN": zh })`、`onChange()`、`formatAge()`、
   `formatCompactAge()`；解析顺序为插件当前语言 → 插件英文 → 内置核心文案 → key 本身。
-- `api.format`：时间与时长格式化。
+- `api.format`：`time(iso: string)` → 本地时钟时间；`duration(ms: number)` → 时长文案。
+  两者都跟着当前语言，**显示时长一律用它**，不要自己拼 `mm:ss`——否则同一个应用里
+  会出现两种时长写法。
 
 ## services 速查
 

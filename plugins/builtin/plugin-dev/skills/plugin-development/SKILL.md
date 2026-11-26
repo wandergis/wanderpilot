@@ -468,7 +468,7 @@ export function mount(root, api) {
 | `api.ui.pick({ options })` | 让用户从列表挑一个 |
 | `api.ui.input({ ... })` | 要用户填一个值（已经是模态 + 校验 + 取消的完整流程） |
 | `api.ui.confirm({ ... })` | 破坏性操作前确认 |
-| `api.ui.clipboard(text)` | 复制结果，不用处理权限和焦点 |
+| `api.ui.clipboard.writeText(text)` | 复制结果，不用处理权限和焦点 |
 | `api.ui.openTranscript({ items })` | 展示一段对话，直接复用主对话的样式 |
 | `api.ui.openPanel({ ... })` | 需要更多空间，用完就关，不留 Tab |
 | `api.format.duration(ms)` | 显示时长 |
@@ -482,7 +482,7 @@ export function mount(root, api) {
 这就是插件从「能用」到「好用」的全部距离：在需求之外，替用户想一步。
 
 - 按钮点了会花 2 秒？先把它设成 `disabled` 并改文案，不要让用户再点一次。
-- 结果可以复制？加一个 `api.ui.clipboard`，不要让他手动选中。
+- 结果可以复制？加一个 `api.ui.clipboard.writeText`，不要让他手动选中。
 - 操作有后果？用 `api.ui.confirm`，而不是直接执行再让他撤销。
 - 列表可能很长？给他一个筛选，不要让他滚。
 
@@ -649,7 +649,8 @@ const api = {
   events: { on: () => () => {} },
   format: { duration: (ms) => `${Math.floor(ms / 60000)}:00`, time: (s) => s },
   services: { commands: { invoke: async () => {} } },
-  ui: { toast: () => {}, confirm: async () => true, clipboard: async () => {} },
+  ui: { toast: () => {}, confirm: async () => true,
+        clipboard: { writeText: async () => {}, readText: async () => "", writeImage: async () => true } },
 };
 
 const root = document.getElementById("root");

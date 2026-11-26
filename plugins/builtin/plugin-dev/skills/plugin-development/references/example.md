@@ -277,7 +277,7 @@ export function mount(root, api) {
 | `api.ui.pick({ options })` | 让用户从列表里挑一个 | 和宿主其它选择器长得一样，原生键盘导航 |
 | `api.ui.input({ ... })` | 要用户填一个值 | 已经是模态 + 校验 + 取消的完整流程 |
 | `api.ui.confirm({ ... })` | 破坏性操作前确认 | 和宿主的确认框一致，用户认得 |
-| `api.ui.clipboard(text)` | 复制结果 | 不用处理权限和焦点，也不会静默失败 |
+| `api.ui.clipboard.writeText(text)` | 复制结果 | 不用处理权限和焦点，也不会静默失败 |
 | `api.ui.openTranscript({ items })` | 展示一段对话 | 直接复用主对话的消息和工具卡片样式 |
 | `api.ui.openPanel({ ... })` | 需要更多空间 | 临时面板，用完关掉，不留 Tab |
 | `api.format.duration(ms)` | 显示时长 | 和宿主一致 |
