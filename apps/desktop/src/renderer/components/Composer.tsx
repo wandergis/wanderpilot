@@ -33,6 +33,7 @@ import { looksLikeImage, prepareImage } from "../image-intake";
 import { FileTypeIcon } from "../file-icons";
 import { ProviderBrandMark } from "./ProviderBrandMark";
 import { CapabilityMark } from "./CapabilityMark";
+import { splitModelId } from "../model-id";
 import { ImageLightbox } from "./ImageLightbox";
 import { findMention, removeMention } from "../mention";
 import {
@@ -1375,7 +1376,11 @@ export function Composer({
                 }
               >
                 <ProviderBrandMark provider={activeModel?.provider} name={activeModel?.name} size={12} />
-                <span>{activeModel?.name ?? t("composer.noModel")}</span>
+                {/* Just the model: the button sits in a narrow row, and the full id
+                    with its plan prefix pushed the label into an ellipsis. */}
+                <span title={activeModel?.id}>
+                  {activeModel ? splitModelId(activeModel.name).model : t("composer.noModel")}
+                </span>
                 <ChevronDown size={11} />
               </button>
               {modelOpen ? (
@@ -1439,7 +1444,9 @@ export function Composer({
                             </button>
                           </div>
                         ) : (
-                          visibleModels.map((model) => (
+                          visibleModels.map((model) => {
+                            const { model: modelName, source } = splitModelId(model.name);
+                            return (
                             <button
                               type="button"
                               key={`${model.provider}:${model.id}`}
@@ -1454,7 +1461,9 @@ export function Composer({
                                   size={13}
                                 />
                                 <span className="mp-model-name">
-                                  <span className="mp-model-label">{model.name}</span>
+                                  <span className="mp-model-label" title={model.id}>
+                                    {modelName}
+                                  </span>
                                   {model.input?.includes("image") || model.reasoning ? (
                                     <span className="mp-marks">
                                       {model.input?.includes("image") ? (
@@ -1466,15 +1475,22 @@ export function Composer({
                                     </span>
                                   ) : null}
                                 </span>
-                                <span className="mp-model-provider">
-                                  {providerLabel(model.provider)}
+                                <span
+                                  className="mp-model-provider"
+                                  title={source ? `${providerLabel(model.provider)} · ${source}` : undefined}
+                                >
+                                  {/* The upstream plan when the id names one; the
+                                      provider otherwise. Repeating the provider on
+                                      every row said nothing. */}
+                                  {source ?? providerLabel(model.provider)}
                                 </span>
                               </span>
                               <span className="mp-check-slot">
                                 {model.active ? <Check size={13} /> : null}
                               </span>
                             </button>
-                          ))
+                            );
+                          })
                         )}
                       </div>
                     </div>
