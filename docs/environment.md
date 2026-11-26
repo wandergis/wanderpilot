@@ -45,16 +45,6 @@
 `process.defaultApp === true`（源码启动）时**默认不弹**引导，否则每次跑 dev 都会被
 自己的引导窗挡住。`=force` 是唯一的例外入口。
 
-## 本机网关
-
-| 变量 | 作用 |
-|---|---|
-| `WANDERPILOT_GATEWAY_URL` / `WANDERPILOT_GATEWAY_KEY` | 内置网关的地址与密钥 |
-
-**注意**：这两个变量只喂 `gatewayStatus()` 的状态读数，**不会注册 provider**。
-想真正用上模型，得在「设置 → 模型来源」里添加提供商。这是曾经的坑：脚本里设了
-`OPENAI_BASE_URL` 就以为配好了网关，实际模型列表是空的。
-
 ## 构建与发布
 
 | 变量 | 作用 |

@@ -67,10 +67,10 @@ export function activate(ctx) {
     },
   });
 
-  const baseUrl =
-    process.env.WANDERPILOT_GATEWAY_URL ||
-    process.env.OPENAI_BASE_URL ||
-    "http://127.0.0.1:3425/v1";
+  // A placeholder endpoint, not a real gateway: this plugin exists to show how a
+  // plugin contributes a provider, and reading the shell environment for an
+  // address made the example depend on the machine it ran on.
+  const baseUrl = "http://127.0.0.1:3425/v1";
 
   ctx.agent.registerProvider({
     id: "focus-lab",

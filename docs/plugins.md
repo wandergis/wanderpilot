@@ -25,7 +25,7 @@ Manifest field reference: [plugin-api.md](plugin-api.md). Contribution walkthrou
 | `builtin.palette` | Command palette overlay, `Mod+K` |
 | `builtin.search` | Session + workspace full-text search overlay (`Mod+Shift+F`) with project labels and cross-project open, plus in-conversation find (`Mod+F`) |
 | `builtin.plugins` | `Manage plugins` command that opens Customize → Plugins; no separate visible surface |
-| `builtin.models` | Context meter, reasoning levels and `Compact conversation`; the `workbench` dev gateway provider is registered only from source or when `OPENAI_BASE_URL` / `WANDERPILOT_GATEWAY_URL` is set, so packaged installs start provider-free and hand over to onboarding |
+| `builtin.models` | Context meter, reasoning levels and `Compact conversation`. It registers no provider — every model source goes through `builtin.providers` |
 | `builtin.providers` | Provider engine behind Settings → Providers (and the first-run guide): four supported protocols, imports grouped by Pi / opencode with per-source switches, copy-on-import with provenance (native entries adopt into an editable copy, and an explicit "Sync from source" refreshes it), auto-fetched model chips with vision/reasoning flags, searchable provider glyphs, `128k`/`1m` token limits with preset chips and per-model overrides, and live re-registration; there is no separate provider page to keep in sync |
 | `builtin.onboarding` | First-run three-step provider guide in packaged builds; the primary action opens the provider editor and the first saved provider becomes the default model |
 | `builtin.changes` | Inline diffs, status-bar change chip, keyboard-driven review overlay, `Mod+Shift+G` |

@@ -1509,34 +1509,6 @@ export class WorkbenchCore {
   }
 
   /**
-   * Credentials for the bundled gateway: shell env wins, then the key saved by
-   * the models plugin, then the local default that any loopback gateway accepts.
-   * The `source` field lets the settings page explain where the key comes from.
-   */
-  private async gatewayStatus(): Promise<{
-    baseUrl: string;
-    configured: boolean;
-    source: "env" | "stored" | "local" | "missing";
-  }> {
-    const baseUrl =
-      process.env.WANDERPILOT_GATEWAY_URL ||
-      process.env.OPENAI_BASE_URL ||
-      "http://127.0.0.1:3425/v1";
-    const env = (process.env.WANDERPILOT_GATEWAY_KEY || process.env.OPENAI_API_KEY || "").trim();
-    let stored = "";
-    try {
-      stored = ((await this.secrets.read("builtin.models", "apiKey")) ?? "").trim();
-    } catch {
-      stored = "";
-    }
-    const loopback = /^https?:\/\/(127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\])(:\d+)?(\/|$)/i.test(
-      baseUrl,
-    );
-    const source = env ? "env" : stored ? "stored" : loopback ? "local" : "missing";
-    return { baseUrl, configured: source !== "missing", source };
-  }
-
-  /**
    * Reads provider configs from Pi and opencode on demand. Nothing is
    * registered here: the providers plugin decides what to import.
    */
@@ -1554,7 +1526,6 @@ export class WorkbenchCore {
     const [sessions, models] = state
       ? await Promise.all([this.listSessions(), this.engine.listModels()])
       : [[], []];
-    const gateway = await this.gatewayStatus();
     return {
       cwd: this.options.cwd,
       workspaceRecent: pruneWorkspaces(this.settings.recentWorkspaces),
@@ -1569,7 +1540,6 @@ export class WorkbenchCore {
       piCommands: this.engine?.listPiCommands() ?? [],
       sessions,
       activeSessionId: state?.sessionId,
-      gateway,
       models: models.map((model) => ({ ...model, active: Boolean(model.active) })),
       activeModel: state?.model,
       skills: this.hideInternals()
@@ -2680,7 +2650,6 @@ export class WorkbenchCore {
 
   async getSettings(): Promise<Record<string, unknown>> {
     const state = this.engine.getState();
-    const gateway = await this.gatewayStatus();
     return {
       cwd: this.options.cwd,
       language: storedLocalePreference(this.settings.language),
@@ -2695,7 +2664,6 @@ export class WorkbenchCore {
       uiFont: this.settings.uiFont ?? "",
       fileTree: this.settings.fileTree ?? {},
       pluginCount: this.host.list().filter((plugin) => plugin.status === "active").length,
-      gateway,
       native: state.native,
       model: state.model,
       // Kept in step with DEFAULT_TERMINAL_FONT in plugins/builtin/shared/fonts.mjs:
@@ -3103,7 +3071,7 @@ export class WorkbenchCore {
     for (const row of rows) {
       if (!row.entry.exists) entries.delete(row.entry.path);
     }
-    return live.sort((a, b) => b.at - a.at).map((row) => row.entry);
+    return live.toSorted((a, b) => b.at - a.at).map((row) => row.entry);
   }
 
   async artifactThumbnail(path: string): Promise<string | undefined> {
@@ -3840,9 +3808,9 @@ export class WorkbenchCore {
       minimized: Boolean(this.window?.isMinimized()),
     };
     if (!shouldNotifyTurnEnd(policy)) return;
-    const lastAssistant = [...state.transcript]
-      .reverse()
-      .find((item) => item.kind === "assistant");
+    // Copied first, so this never touched the transcript — but the lint rule
+    // cannot see that through the spread, and toReversed says it outright.
+    const lastAssistant = state.transcript.toReversed().find((item) => item.kind === "assistant");
     const note = turnEndNotification({
       sessionName: state.sessionName,
       projectName: state.cwd.split("/").filter(Boolean).pop(),

@@ -119,29 +119,24 @@ pnpm dev:hidden   # WANDERPILOT_HIDE_INTERNALS=1，隐藏内置插件、扩展�
 
 ### 模型
 
-内置的 Models 插件注册了一个名为 `magpie` 的 OpenAI 兼容提供商，模型列表在激活时从网关
-的 `/models` 端点拉取，网关暴露的任何模型都能在输入框的模型选择器里选到。
+所有模型来源都是 设置 → 提供商 里的一条提供商记录：选一个预设，base URL、协议、模型 id
+就自动填好，只剩 key 要输。
 
-这个提供商自带 key 和 URL，所以从 Dock 启动、没有 shell 环境时也能用。要换网关，设置
-`WANDERPILOT_GATEWAY_URL` / `WANDERPILOT_GATEWAY_KEY`，或走 设置 → 提供商。
+没有内置网关，也没有第二条配置路径 —— 保存、探测、注册走的是同一段代码，所以在一个环境里
+验证过的行为，在另一个环境里同样成立。
 
-其他端点都在 设置 → 提供商：选一个预设，base URL、协议、模型 id 就自动填好，只剩 key 要输。
-Pi 的 `unknown/unknown` 占位符会被过滤掉，也不会被持久化；网关提供商被禁用时，应用会
+Pi 的 `unknown/unknown` 占位符会被过滤掉，也不会被持久化；某个提供商被禁用时，应用会
 回落到第一个真实模型，而不是显示 `unknown`。
 
 ### 环境变量
 
 | 变量 | 含义 |
 | --- | --- |
-| `OPENAI_BASE_URL` | OpenAI 兼容网关地址 |
-| `OPENAI_API_KEY` | 网关 key |
 | `WANDERPILOT_DATA_DIR` | 应用私有数据目录（默认 Electron `userData/workbench`） |
 | `WANDERPILOT_CWD` | 展示给 Pi 的工作区 |
 | `WANDERPILOT_NATIVE=off` | 跳过 `~/.pi` / `~/.agents` 发现，用于隔离测试 |
 | `WANDERPILOT_HIDE_INTERNALS=1` | 在 DMG 之外强制显示发布态视图 |
 | `WANDERPILOT_SHOW_INTERNALS=1` | 打包版里保留内置插件与扩展 |
-| `WANDERPILOT_GATEWAY_URL` | 覆盖 Models 插件使用的提供商地址 |
-| `WANDERPILOT_GATEWAY_KEY` | 覆盖网关 key（默认 `magpie`） |
 
 如果 Electron 的安装脚本被网络挡住，可以显式下载：
 

@@ -118,14 +118,19 @@ documented encoding: an option label or free text for a single select, `1,3; not
 multi-select input. No Pi source or private extension API is involved; this is the same
 `ExtensionUIContext` surface a terminal host exposes.
 
-## Model Gateway
+## Model providers
 
-The builtin Models plugin registers:
+There is no built-in gateway. Every model source is a provider record managed by
+`builtin.providers`, registered through the same path:
 
-- Provider id `workbench`
-- Base URL from `WANDERPILOT_GATEWAY_URL` or `OPENAI_BASE_URL`
-- Key reference `$OPENAI_API_KEY`
-- Models `qoder/dfmodel`, `qoder/qmodel_38max`, `qoder/gfmodel`
+- the record carries id, name, base URL, protocol and model list
+- `apiKey` is either stored on the record or a `$ENV_VAR` reference the SDK resolves
+- the plugin registers it with `ctx.agent.registerProvider(...)` when enabled
+
+`builtin.models` used to also register a `workbench` provider against a local gateway on
+`127.0.0.1:3425`, with its own credential store and probe. That was a second
+implementation of the same thing, and the two could disagree about which model list was
+current. It is gone; magpie is a preset like any other.
 
 The headless verification in `scripts/headless-pi.ts` proves the same SDK stack can create a file
 with `write` and read it back with `read`. The Electron e2e repeats that flow through the UI.

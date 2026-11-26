@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
 import { seedProviders } from "./lib/test-profile.mjs";
@@ -9,8 +9,8 @@ import { seedProviders } from "./lib/test-profile.mjs";
  *
  * - the shortcuts table keeps one fixed column grid, so keys, plugin ids and
  *   row actions line up no matter how long an individual id is;
- * - the gateway row offers an entry for its credential instead of only
- *   reporting "missing", and the saved key never reaches the renderer.
+ * - the settings page no longer advertises a built-in gateway, since every
+ *   model source is a provider now.
  */
 const root = resolve(import.meta.dirname, "..");
 const dataDir = join(root, ".workbench", "settings-alignment");
@@ -21,10 +21,6 @@ await mkdir(evidence, { recursive: true });
 await writeFile(join(dataDir, "settings.json"), '{"language":"zh-CN"}\n');
 
 const env = { ...process.env };
-delete env.OPENAI_API_KEY;
-delete env.WANDERPILOT_GATEWAY_KEY;
-// A remote endpoint without a key is the exact state that shows "凭据 缺失".
-env.WANDERPILOT_GATEWAY_URL = "https://gateway.example.com/v1";
 
 const errors = [];
 const app = await electron.launch({
@@ -86,58 +82,33 @@ try {
   assert.equal(unbound.trim(), "未绑定", "unbound commands say so instead of showing a dash");
   await page.screenshot({ path: join(evidence, "228-settings-shortcuts-alignment.png") });
 
+  // Every model source is a provider now. The built-in gateway this script used
+  // to exercise no longer registers anything, so the only thing worth asserting
+  // here is that its rows are gone rather than lying about a provider that is not
+  // there.
   await page.locator('[data-section="models"]').click();
-  const gateway = page.locator('.model-group[data-group="workbench"]');
-  await gateway.waitFor({ timeout: 20_000 });
-  if (!(await gateway.evaluate((node) => node.open))) await gateway.locator("summary").click();
-  await page.waitForFunction(
-    () => document.querySelector('.model-group[data-group="workbench"]')?.open === true,
-    undefined,
-    { timeout: 5_000 },
+  await page.waitForTimeout(800);
+  // `127.0.0.1:3425` is legitimate here — it is the magpie preset's endpoint, and
+  // magpie is an ordinary provider. What must be gone is the *gateway* framing:
+  // a provider group for `workbench`, or a key form hanging off its meta row.
+  const body = await page.locator("body").innerText();
+  assert(
+    !body.includes("OpenAI Key") && !body.includes("OpenAI key"),
+    "no gateway key row is advertised",
   );
-  const meta = gateway.locator(".model-group-meta");
-  await meta.waitFor();
-  let text = await meta.innerText();
-  assert(text.includes("凭据 缺失"), `remote gateway reports missing credentials: ${text}`);
-  const add = gateway.locator("[data-gateway-key]");
-  assert.equal((await add.innerText()).trim(), "补充凭据", "missing credentials offer an entry");
-  await page.screenshot({ path: join(evidence, "229-gateway-credentials-entry.png") });
-
-  await add.click();
-  const input = gateway.locator("[data-gateway-input]");
-  await input.waitFor();
-  const secret = "sk-local-test-123";
-  await input.fill(secret);
-  await gateway.locator('[data-gateway-form] [type="submit"]').click();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector('.model-group[data-group="workbench"] .model-group-meta')
-        ?.textContent?.includes("已配置") ?? false,
-    undefined,
-    { timeout: 20_000 },
-  );
-  text = await gateway.locator(".model-group-meta").innerText();
-  assert(!text.includes("缺失"), `saved credentials clear the warning: ${text}`);
   assert.equal(
-    (await gateway.locator("[data-gateway-key]").innerText()).trim(),
-    "更换",
-    "a saved key can be replaced",
+    await page.locator('.model-group[data-group="workbench"]').count(),
+    0,
+    "no provider group for the built-in gateway",
   );
-  assert(
-    !(await page.locator("body").innerText()).includes(secret),
-    "the saved key never renders in the UI",
+  assert.equal(
+    await page.locator("[data-gateway-key]").count(),
+    0,
+    "no gateway credential entry hangs off a provider row",
   );
-
-  const stored = JSON.parse(await readFile(join(dataDir, "secrets.json"), "utf8"));
-  assert(
-    stored.entries?.["builtin.models"]?.apiKey,
-    "the key lands in the plugin secret store",
-  );
-  await page.screenshot({ path: join(evidence, "230-gateway-credentials-saved.png") });
 
   assert.deepEqual(errors, [], `no renderer errors: ${errors.join("\n")}`);
-  console.log("ok · shortcut columns aligned · gateway credential entry and save");
+  console.log("ok · shortcut columns aligned · no phantom gateway rows");
 } finally {
   await app.close();
 }

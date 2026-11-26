@@ -2453,12 +2453,6 @@ export interface WorkbenchSnapshot {
   sessions: SessionSummary[];
   activeSessionId?: string;
   tab?: string;
-  gateway: {
-    baseUrl: string;
-    configured: boolean;
-    /** Where the key came from: shell env, saved secret, or local default. */
-    source?: "env" | "stored" | "local" | "missing";
-  };
   models: ModelSummary[];
   activeModel?: ModelSummary;
   skills: string[];

@@ -154,12 +154,6 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .model-group-body { padding:6px 8px 8px; }
 [data-pw-ui="settings"] .model-group-meta { display:flex; flex-wrap:wrap; gap:4px 12px; padding:2px 4px 7px; font:10.5px/1.5 var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="settings"] .model-group-meta .warn { color:var(--color-warning); }
-[data-pw-ui="settings"] .model-group-meta .gateway-key-open { align-self:center; padding:0 6px; font-size:10px; }
-[data-pw-ui="settings"] .gateway-key { display:flex; align-items:center; gap:6px; padding:2px 4px 4px; }
-[data-pw-ui="settings"] .gateway-key-label { display:flex; align-items:center; gap:6px; flex:1; min-width:0; font-size:10.5px; color:var(--color-text-dim); }
-[data-pw-ui="settings"] .gateway-key-input { flex:1; min-width:0; border:1px solid var(--color-border); border-radius:6px; background:var(--color-code-bg); color:var(--color-text); font:10.5px var(--font-mono); padding:4px 7px; outline:none; }
-[data-pw-ui="settings"] .gateway-key-input:focus { border-color:var(--color-accent); }
-[data-pw-ui="settings"] .gateway-key-note { padding:0 4px 6px; font-size:10px; line-height:1.5; color:var(--color-text-dim); }
 [data-pw-ui="settings"] .model-row { display:flex; align-items:center; gap:10px; border:0; background:transparent; border-radius:5px; padding:6px 8px; color:var(--color-text); font:12px var(--font-ui); cursor:pointer; text-align:left; width:100%; }
 [data-pw-ui="settings"] .model-row:hover { background:color-mix(in srgb, var(--color-selection) 70%, transparent); }
 [data-pw-ui="settings"] .model-row.active { background:var(--color-accent-soft); box-shadow:inset 2px 0 0 var(--color-accent); }
@@ -397,7 +391,6 @@ export function mount(root, api) {
   const expandedModelGroups = new Set();
   let shortcutFilter = "";
   let recording = "";
-  let gatewayEditing = false;
   /** Appearance gallery: tone filter, search, page size and the lazily scanned Ghostty catalog. */
   let themeTone = "";
   let themeQuery = "";
@@ -851,9 +844,7 @@ export function mount(root, api) {
             internal
               ? ""
               : `${row(t("settings.workbenchData"), data.profileDir, data.profileDir)}
-                 ${row(t("settings.piVersion"), data.piVersion ?? "—")}
-                 <div class="set-row"><dt>${t("settings.gateway")}</dt><dd title="${escapeHtml(data.gateway?.baseUrl)}"><span class="set-status"><span class="set-dot ${data.gateway?.configured ? "" : "off"}"></span>${escapeHtml(data.gateway?.baseUrl ?? "—")}</span></dd><span></span></div>
-                 <div class="set-row"><dt>${t("settings.openaiKey")}</dt><dd><span class="set-status"><span class="set-dot ${data.gateway?.configured ? "" : "off"}"></span>${data.gateway?.configured ? t("settings.configured") : t("settings.missing")}</span></dd><span></span></div>`
+                 ${row(t("settings.piVersion"), data.piVersion ?? "—")}`
           }
         </dl>
       </div>
@@ -1495,43 +1486,6 @@ export function mount(root, api) {
       .filter((group) => !query || group.providerHit || group.visible.length > 0);
   };
 
-  /**
-   * Saves a key for the bundled `workbench` gateway.
-   *
-   * That provider no longer exists — magpie is a regular preset now, with its key
-   * stored on the provider record — so the form that calls this is unreachable.
-   * Kept only so the surrounding block still reads coherently; the call is
-   * guarded because the command it used to invoke was removed.
-   */
-  const saveGatewayKey = async (value, submit) => {
-    const apiKey = value.trim();
-    submit.disabled = true;
-    let result;
-    try {
-      result = await api.services.commands.invoke(
-        "models.credentials.save",
-        JSON.stringify({ apiKey }),
-      );
-    } catch (error) {
-      submit.disabled = false;
-      api.ui.toast(error instanceof Error ? error.message : String(error), "error");
-      return;
-    }
-    if (result?.data?.error) {
-      submit.disabled = false;
-      api.ui.toast(String(result.data.error), "error");
-      return;
-    }
-    gatewayEditing = false;
-    try {
-      data = await api.services.settings.get();
-    } catch {
-      // Keep the last snapshot; the provider itself already accepted the key.
-    }
-    render();
-    api.ui.toast(t("settings.gatewayKey.saved"), "success");
-  };
-
   const providerForm = (value) =>
     renderProviderForm({
       draft: value,
@@ -2038,19 +1992,7 @@ export function mount(root, api) {
       }
     </div>`;
 
-  const gatewayKeyForm = () => `
-    <form class="gateway-key" data-gateway-form autocomplete="off">
-      <label class="gateway-key-label">${t("settings.gatewayKey.label")}
-        <input class="gateway-key-input" data-gateway-input type="password" spellcheck="false" autocomplete="new-password" placeholder="${escapeHtml(t("settings.gatewayKey.placeholder"))}" />
-      </label>
-      <button class="set-inline-btn" type="submit">${t("settings.gatewayKey.save")}</button>
-      <button class="set-inline-btn" type="button" data-gateway-cancel>${t("settings.gatewayKey.cancel")}</button>
-    </form>
-    <p class="gateway-key-note">${t("settings.gatewayKey.note")}</p>
-  `;
-
   const modelGroup = ({ provider, models: groupModels, visible }) => {
-    const gateway = provider.id === "workbench" ? data.gateway : undefined;
     const customEntry = customProviders.find((entry) => entry.id === provider.id);
     const custom = Boolean(customEntry);
     const badge = customEntry
@@ -2061,30 +2003,10 @@ export function mount(root, api) {
           : t("settings.provider.local")
       : provider.source;
     const meta = [];
-    if (gateway?.baseUrl) {
-      meta.push(
-        `<span>${t("settings.baseUrl")} ${escapeHtml(gateway.baseUrl)}</span>`,
-      );
-      const source = gateway.source ?? (gateway.configured ? "stored" : "missing");
-      const state =
-        source === "missing"
-          ? t("settings.missing")
-          : source === "local"
-            ? t("settings.gatewayKey.source.local")
-            : source === "env"
-              ? t("settings.gatewayKey.source.env")
-              : t("settings.configured");
-      meta.push(
-        `<span class="${gateway.configured ? "" : "warn"}">${t("settings.credentials")} ${state}</span>`,
-      );
-      if (source !== "env") {
-        meta.push(
-          `<button class="set-inline-btn gateway-key-open" type="button" data-gateway-key>${
-            source === "missing" ? t("settings.gatewayKey.add") : t("settings.gatewayKey.replace")
-          }</button>`,
-        );
-      }
-    } else if (provider.baseUrl) {
+    // Every provider is a normal one now, so this is the only shape: whatever the
+    // record itself says. The old branch described a built-in gateway that no
+    // longer registers anything.
+    if (provider.baseUrl) {
       meta.push(`<span title="${escapeHtml(provider.baseUrl)}">${escapeHtml(provider.baseUrl)}</span>`);
     } else if (provider.api) {
       meta.push(`<span>${t("settings.models.api")} ${escapeHtml(provider.api)}</span>`);
@@ -2127,7 +2049,6 @@ export function mount(root, api) {
               : ""
           }
           ${meta.length > 0 ? `<div class="model-group-meta">${meta.join("")}</div>` : ""}
-          ${gateway && gatewayEditing ? gatewayKeyForm() : ""}
           ${
             visible.length === 0
               ? `<div class="model-group-empty">${t("settings.noModels")}</div>`
@@ -2233,31 +2154,6 @@ export function mount(root, api) {
     content.querySelectorAll("[data-toggle-provider]").forEach((button) =>
       button.addEventListener("click", () => void toggleProvider(button.dataset.toggleProvider)),
     );
-    content.querySelectorAll("[data-gateway-key]").forEach((button) =>
-      button.addEventListener("click", () => {
-        gatewayEditing = !gatewayEditing;
-        render();
-        content.querySelector("[data-gateway-input]")?.focus();
-      }),
-    );
-    content.querySelector("[data-gateway-cancel]")?.addEventListener("click", () => {
-      gatewayEditing = false;
-      render();
-    });
-    content.querySelector("[data-gateway-form]")?.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const input = content.querySelector("[data-gateway-input]");
-      const submit = event.currentTarget.querySelector('[type="submit"]');
-      if (!input || !submit) return;
-      void saveGatewayKey(input.value, submit);
-    });
-    content.querySelector("[data-gateway-form]")?.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || event.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      gatewayEditing = false;
-      render();
-    });
   };
 
   const renderModelGroups = () => {

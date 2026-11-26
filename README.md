@@ -138,28 +138,24 @@ The builtin Models plugin registers an OpenAI-compatible provider named `magpie`
 model list is fetched from the gateway's `/models` endpoint at activation, and any model
 the gateway exposes can be picked from the composer.
 
-The provider ships a literal local key and URL, so the app works when launched from the
-Dock with no shell environment. To point it at a different gateway, set
-`WANDERPILOT_GATEWAY_URL` / `WANDERPILOT_GATEWAY_KEY`, or use Settings → Providers.
+Every model source is a provider in Settings → Providers: pick a preset and the base URL,
+protocol and model ids fill in, leaving only the key. There is no built-in gateway and no
+second configuration path — the same save/probe/register code runs for all of them, so
+what one environment proves also holds for another.
 
-Other endpoints live in Settings → Providers: pick a preset and the base URL, protocol
-and model ids fill in, leaving only the key. Pi's `unknown/unknown` placeholder is
-filtered out of the picker and never persisted; if the gateway provider is disabled the
-app falls back to the first real model rather than showing `unknown`.
+Pi's `unknown/unknown` placeholder is filtered out of the picker and never persisted; if a
+provider is disabled the app falls back to the first real model rather than showing
+`unknown`.
 
 ### Environment variables
 
 | Variable | Meaning |
 | --- | --- |
-| `OPENAI_BASE_URL` | OpenAI-compatible gateway base URL |
-| `OPENAI_API_KEY` | Gateway key |
 | `WANDERPILOT_DATA_DIR` | App-private data directory (default: Electron `userData/workbench`) |
 | `WANDERPILOT_CWD` | Workspace shown to Pi |
 | `WANDERPILOT_NATIVE=off` | Skip `~/.pi` / `~/.agents` discovery, for isolated tests |
 | `WANDERPILOT_HIDE_INTERNALS=1` | Force the shipped-build view outside a DMG |
 | `WANDERPILOT_SHOW_INTERNALS=1` | Keep builtin plugins and extensions visible in a packaged build |
-| `WANDERPILOT_GATEWAY_URL` | Override the provider URL used by the Models plugin |
-| `WANDERPILOT_GATEWAY_KEY` | Override the gateway key (default `magpie`) |
 
 If Electron's install script is blocked, fetch its binary explicitly:
 
