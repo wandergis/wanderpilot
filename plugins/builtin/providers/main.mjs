@@ -1,4 +1,5 @@
 import {
+  modelDrift,
   normalizeProvider,
   normalizeProviders,
   probeProvider,
@@ -89,17 +90,25 @@ export async function activate(ctx) {
   });
 
   /**
-   * Re-reads every provider's model list from its endpoint.
+   * Compares each provider's saved model list against what its endpoint serves.
    *
-   * Models are discovered once, when the provider is saved. A provider that
-   * adds a model later — or a gateway that serves a different set — stays
-   * stale until the app restarts, because nothing re-asks. This asks.
+   * **Reports by default; writes only when asked.** The previous version wrote
+   * the probed list straight into the store, and the settings page called it once
+   * per five minutes whenever it was open. So a hand-picked list — a gateway
+   * narrowed to two models, or one whose endpoint was momentarily answering with
+   * a different catalogue — silently became whatever the endpoint returned next.
+   * Configuration a person typed should never be rewritten by a timer.
    *
-   * Only `models` is replaced. Everything else on the record (key, base URL,
-   * provenance, enabled flag) is untouched, so a failed probe cannot damage a
-   * working configuration — it just reports and moves on.
+   * `{ apply: true }` performs the write, and only the settings page's explicit
+   * "use the list from the endpoint" action sends it.
    */
-  ctx.commands.handle("providers.refresh-models", async () => {
+  ctx.commands.handle("providers.refresh-models", async ({ args }) => {
+    let apply = false;
+    try {
+      apply = JSON.parse(args || "{}").apply === true;
+    } catch {
+      // No payload means the reporting form, which is the safe default.
+    }
     const current = await readProviders();
     const probed = await Promise.all(
       current.map(async (provider) => {
@@ -120,12 +129,18 @@ export async function activate(ctx) {
     );
 
     const byId = new Map(probed.filter((entry) => entry.ok).map((entry) => [entry.id, entry.models]));
-    if (byId.size > 0) {
+
+    // What differs, per provider. `added` is the model ids the endpoint serves
+    // that the saved record does not have; `removed` is the reverse — a saved
+    // model that the endpoint no longer lists, which is the interesting one
+    // because it is usually why a model "suddenly stopped working".
+    const diff = modelDrift(current, byId);
+
+    if (apply && byId.size > 0) {
       const next = current.map((provider) => {
         if (!byId.has(provider.id)) return provider;
         // A live list replaces the fallback: the preset marker has done its job
-        // and must go, or the next automatic probe would overwrite what this
-        // refresh just pulled.
+        // and must go, or the next probe would overwrite what this just pulled.
         const { modelsFromPreset: _drop, ...rest } = provider;
         return { ...rest, models: byId.get(provider.id) };
       });
@@ -134,7 +149,9 @@ export async function activate(ctx) {
     return {
       data: {
         ok: true,
-        updated: byId.size,
+        applied: apply,
+        updated: apply ? byId.size : 0,
+        diff,
         failed: probed.filter((entry) => !entry.ok).map(({ id, message }) => ({ id, message })),
       },
     };

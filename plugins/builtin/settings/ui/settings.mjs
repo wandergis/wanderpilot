@@ -44,6 +44,10 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .set-block > .set-label { margin-bottom:8px; }
 [data-pw-ui="settings"] .set-block-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
 [data-pw-ui="settings"] .set-block-head .set-label { margin-bottom:0; }
+/* Drift notice: an observation, not an alarm. Muted panel, one accent action. */
+[data-pw-ui="settings"] .model-drift { display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid var(--color-border); border-radius:6px; background:var(--color-panel); }
+[data-pw-ui="settings"] .model-drift-text { flex:1; min-width:0; font-size:11.5px; color:var(--color-text-muted); }
+[data-pw-ui="settings"] .model-drift .pe-btn { flex:none; }
 [data-pw-ui="settings"] .set-inline-btn { padding:3px 8px; border:1px solid var(--color-border); border-radius:5px; background:transparent; color:var(--color-text-muted); font:10.5px var(--font-ui); cursor:pointer; }
 [data-pw-ui="settings"] .set-inline-btn:hover { border-color:var(--color-border-strong); color:var(--color-text); background:var(--color-selection); }
 [data-pw-ui="settings"] .set-desc { font-size:11px; line-height:1.6; color:var(--color-text-muted); margin:0 0 9px; }
@@ -459,16 +463,20 @@ export function mount(root, api) {
   };
 
   /**
-   * Re-reads model lists from every provider, then repaints if anything moved.
+   * Asks every provider what it serves, and says so — without changing anything.
    *
-   * Models were only fetched when a provider was saved, so a provider that
-   * added one afterwards stayed invisible until the app restarted. Opening
-   * settings is the moment the user is looking at that list, so this is where
-   * asking again makes sense.
+   * The saved model list belongs to whoever typed it. Probing on a timer and
+   * writing the result back meant a curated list (a gateway narrowed to two
+   * models, say) was silently replaced by whatever the endpoint happened to
+   * answer, and a model that had merely gone quiet overnight vanished from the
+   * picker. Neither is a decision a background task gets to make.
    *
-   * Deliberately not part of `load()`: the page paints from cache first, and
-   * the network round-trip lands whenever it lands. Blocking first paint on
-   * six provider probes would make the window feel broken on a slow network.
+   * So this only reports: which saved models the endpoint no longer lists, and
+   * which new ones it does. Applying is a separate, explicit action.
+   *
+   * Deliberately not part of `load()`: the page paints from cache first, and the
+   * network round-trip lands whenever it lands. Blocking first paint on six
+   * provider probes would make the window feel broken on a slow network.
    *
    * Throttled because the settings page is opened, closed and reopened
    * constantly; a probe per open would hammer every endpoint for nothing.
@@ -477,18 +485,20 @@ export function mount(root, api) {
   const MODEL_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
   let modelRefreshRunning = false;
 
+  /** Providers whose saved model list disagrees with the endpoint's. */
+  let modelDrift = [];
+
   const refreshModelsInBackground = async () => {
     if (modelRefreshRunning) return;
     if (Date.now() - lastModelRefresh < MODEL_REFRESH_INTERVAL_MS) return;
     modelRefreshRunning = true;
     lastModelRefresh = Date.now();
     try {
+      // No `apply`: this call reports and nothing else.
       const result = await api.services.agent.refreshModels();
-      const updated = Number(result?.data?.updated ?? 0);
-      if (updated > 0) {
-        models = await api.services.agent.models();
-        paint();
-      }
+      const diff = Array.isArray(result?.data?.diff) ? result.data.diff : [];
+      modelDrift = diff.filter((entry) => entry.removed?.length > 0 || entry.added?.length > 0);
+      if (modelDrift.length > 0) paint();
     } catch {
       // A provider being unreachable is not a settings-page failure; the cached
       // list stays on screen and the next open tries again.
@@ -2132,6 +2142,28 @@ export function mount(root, api) {
         api.ui.toast(t("settings.modelSet", { model: button.dataset.model }), "success");
       }),
     );
+    // The drift banner: applying is a deliberate click, dismissing is not a
+    // decision about the store at all.
+    content.querySelector('[data-action="model-drift-apply"]')?.addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await api.services.agent.refreshModels({ apply: true });
+        const updated = Number(result?.data?.updated ?? 0);
+        if (updated > 0) {
+          models = await api.services.agent.models();
+          api.ui.toast(t("settings.modelDriftApplied", { count: updated }), "success");
+        }
+      } catch (error) {
+        api.ui.toast(error instanceof Error ? error.message : String(error), "error");
+      }
+      modelDrift = [];
+      render();
+    });
+    content.querySelector('[data-action="model-drift-dismiss"]')?.addEventListener("click", () => {
+      modelDrift = [];
+      render();
+    });
     content.querySelectorAll("[data-edit-provider]").forEach((button) =>
       button.addEventListener("click", () => {
         const provider = customProviders.find((entry) => entry.id === button.dataset.editProvider);
@@ -2265,6 +2297,23 @@ export function mount(root, api) {
             ${active ? `<span class="pui-tag">${t("settings.defaultModel")}</span>` : ""}
           </div>
         </div>
+        ${
+          // Reported, never applied: the saved list is the user's, and a probe is
+          // not a licence to rewrite it.
+          modelDrift.length > 0
+            ? `<div class="set-block model-drift" data-role="model-drift">
+                 <div class="model-drift-text">${escapeHtml(
+                   t("settings.modelDrift", { count: modelDrift.length }),
+                 )}</div>
+                 <button type="button" class="pe-btn" data-action="model-drift-apply">${escapeHtml(
+                   t("settings.modelDriftApply"),
+                 )}</button>
+                 <button type="button" class="pe-btn" data-action="model-drift-dismiss">${escapeHtml(
+                   t("settings.modelDriftDismiss"),
+                 )}</button>
+               </div>`
+            : ""
+        }
         <div class="set-block">
           <div class="set-block-head">
             <div class="set-label">${t("settings.providers", { count: providerCount })}</div>

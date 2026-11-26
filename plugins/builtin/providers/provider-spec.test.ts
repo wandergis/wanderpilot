@@ -3,6 +3,7 @@ import {
   defaultProviderIcon,
   formatTokenCount,
   inferModelCapabilities,
+  modelDrift,
   modelsEndpoint,
   normalizeProvider,
   normalizeProviders,
@@ -395,5 +396,57 @@ describe("toCost", () => {
     const total = (20524 * cost.input + 2048 * cost.cacheRead + 4 * cost.output) / 1_000_000;
     expect(total).toBeGreaterThan(0.001);
     expect(total).toBeLessThan(0.01);
+  });
+});
+
+describe("model drift", () => {
+  const saved = {
+    id: "gw",
+    models: [{ id: "a" }, { id: "b" }],
+  };
+
+  it("reports nothing when the endpoint agrees", () => {
+    const [entry] = modelDrift([saved], new Map([["gw", ["a", "b"]]]));
+    expect(entry.added).toEqual([]);
+    expect(entry.removed).toEqual([]);
+  });
+
+  it("names a saved model the endpoint no longer lists", () => {
+    // The case that matters: a hand-picked model went quiet, and the old code
+    // silently deleted it from the picker.
+    const [entry] = modelDrift([saved], new Map([["gw", ["a"]]]));
+    expect(entry.removed).toEqual(["b"]);
+    expect(entry.added).toEqual([]);
+  });
+
+  it("names a model the endpoint serves that is not saved", () => {
+    const [entry] = modelDrift([saved], new Map([["gw", ["a", "b", "c"]]]));
+    expect(entry.added).toEqual(["c"]);
+    expect(entry.removed).toEqual([]);
+  });
+
+  it("reads bare model ids, not records", () => {
+    // probeProvider returns strings; treating them as objects produced
+    // `added: [null, null, ...]` and hid every real difference.
+    const [entry] = modelDrift([saved], new Map([["gw", ["a", "b"]]]));
+    expect(entry.added).not.toContain(null);
+    expect(entry.added).not.toContain(undefined);
+  });
+
+  it("skips providers the probe could not reach", () => {
+    // Unreachable is not "serves nothing" — an empty list here would read as
+    // "every saved model is gone".
+    expect(modelDrift([saved], new Map())).toEqual([]);
+  });
+
+  it("reports per provider, not pooled", () => {
+    const other = { id: "other", models: [{ id: "x" }] };
+    const drift = modelDrift([saved, other], new Map([
+      ["gw", ["a"]],
+      ["other", ["x"]],
+    ]));
+    expect(drift).toHaveLength(2);
+    expect(drift[0].removed).toEqual(["b"]);
+    expect(drift[1].removed).toEqual([]);
   });
 });

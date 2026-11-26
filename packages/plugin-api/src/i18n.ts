@@ -501,6 +501,11 @@ export const EN_MESSAGES = {
     "Providers hold the endpoint and credentials. Picking a model here sets it for the current session and as the default for new ones; expand a provider to see what it serves.",
   "settings.models.current": "Default model",
   "settings.defaultModel": "Default",
+  "settings.modelDrift":
+    "{count} provider(s) list models that differ from what the endpoint currently reports. Your saved list is unchanged.",
+  "settings.modelDriftApply": "Use the endpoint's list",
+  "settings.modelDriftDismiss": "Keep mine",
+  "settings.modelDriftApplied": "Updated {count} provider(s) from their endpoints",
   "settings.models.search": "Search models across providers",
   "settings.models.api": "API",
   "settings.models.count.one": "{count} model",
@@ -1332,6 +1337,11 @@ export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
     "Provider 持有端点与凭据。在这里选模型会立即切换当前会话，并作为新会话的默认模型；展开 Provider 可查看它提供哪些模型。",
   "settings.models.current": "默认模型",
   "settings.defaultModel": "默认",
+  "settings.modelDrift":
+    "有 {count} 个提供商保存的模型与端点当前返回的不一致。你保存的列表没有被改动。",
+  "settings.modelDriftApply": "改用端点返回的列表",
+  "settings.modelDriftDismiss": "保留我的",
+  "settings.modelDriftApplied": "已按端点更新了 {count} 个提供商",
   "settings.models.search": "跨 Provider 搜索模型",
   "settings.models.api": "API",
   "settings.models.count.one": "{count} 个模型",

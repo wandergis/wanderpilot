@@ -5429,10 +5429,17 @@ kbd {
 /* Capability glyphs (vision / reasoning) come from
    @wanderpilot/plugin-api/capability-icons so the picker and the provider/
    settings lists cannot drift apart. Neutral on purpose: accent means state. */
+/*
+ * A capability mark only renders when the model has that capability, so it means
+ * "supported" — and supported is worth saying in colour. It used to inherit the
+ * muted text colour, next to a provider editor that drew the very same glyph in
+ * accent when the toggle was on; the same fact looked like two different facts.
+ */
 .capability-mark {
   display: inline-flex;
   align-items: center;
   line-height: 0;
+  color: var(--color-accent);
 }
 
 .capability-mark svg {

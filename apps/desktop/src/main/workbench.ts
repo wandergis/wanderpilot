@@ -2309,18 +2309,21 @@ export class WorkbenchCore {
   }
 
   /**
-   * Asks every saved provider for its current model list.
+   * Asks every saved provider what models it currently serves.
    *
-   * Models were only read when a provider was created, so one that added a
-   * model afterwards stayed invisible until the next launch. This is the
-   * "refresh" the settings page calls when it opens.
+   * Reports by default; writes nothing. The settings page used to call this on
+   * open (throttled to once per five minutes) and the provider plugin wrote the
+   * probed list straight into the store, so a list someone had curated was
+   * replaced by whatever the endpoint answered at that moment. The caller now
+   * has to pass `apply` to make it persist.
    *
    * Runs the provider plugin's own command rather than duplicating the probe:
    * it already knows how to authenticate, which endpoint to hit per protocol,
    * and how to persist the result.
    */
-  async refreshModels(): Promise<unknown> {
-    const result = await this.host.invokeCommand("providers.refresh-models", "");
+  async refreshModels(options: { apply?: boolean } = {}): Promise<unknown> {
+    const payload = options.apply ? JSON.stringify({ apply: true }) : "{}";
+    const result = await this.host.invokeCommand("providers.refresh-models", payload);
     const updated = Number((result as { data?: { updated?: number } })?.data?.updated ?? 0);
     if (updated > 0) {
       // The provider store changed, so the engine's snapshot of it is stale.

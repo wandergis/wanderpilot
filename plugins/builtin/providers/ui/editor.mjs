@@ -63,7 +63,9 @@ export const EDITOR_CSS = `
 .pe-preset-custom { grid-column:1/-1; }
 .pe-key-link { margin-left:6px; font:400 11px/1 var(--font-ui); color:var(--color-accent); text-decoration:none; }
 .pe-key-link:hover { text-decoration:underline; }
-.pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-text-dim); align-self:center; }
+/* Marks are only emitted for a capability the model has, so this is the
+   "supported" colour — the same accent the editor's toggle uses when it is on. */
+.pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); align-self:center; }
 .pe-marks .pe-mark { display:inline-flex; align-items:center; line-height:0; }
 .pe-marks .pe-mark svg { display:block; }
 .pe-form { position:relative; display:flex; flex-direction:column; min-width:0; border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); }

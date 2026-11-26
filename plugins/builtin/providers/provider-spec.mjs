@@ -451,6 +451,28 @@ function extractModelDetails(body, api) {
  * Probes the provider's model catalog. Never includes the key in the result.
  * `fetchImpl` is injectable so tests can assert request shape without network.
  */
+/**
+ * Compares each saved model list against what the endpoint reported.
+ *
+ * Kept separate from the command so the rule has a name and a test: a probe
+ * reports, it does not decide. `probeProvider` returns bare model ids, not
+ * records — reading `.id` off a string yields undefined, which is how this
+ * first went wrong.
+ */
+export function modelDrift(providers, liveById) {
+  return providers
+    .filter((provider) => liveById.has(provider.id))
+    .map((provider) => {
+      const saved = new Set((provider.models ?? []).map((model) => model.id));
+      const liveIds = new Set(liveById.get(provider.id) ?? []);
+      return {
+        id: provider.id,
+        added: [...liveIds].filter((id) => !saved.has(id)),
+        removed: [...saved].filter((id) => !liveIds.has(id)),
+      };
+    });
+}
+
 export async function probeProvider(provider, fetchImpl = fetch) {
   let response;
   try {

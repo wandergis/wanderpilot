@@ -114,7 +114,9 @@ export function registerIpc(core: WorkbenchCore): void {
     core.installCatalogEntry(id),
   );
   ipcMain.handle("workbench:agent:models", () => core.listModels());
-  ipcMain.handle("workbench:agent:refresh-models", () => core.refreshModels());
+  ipcMain.handle("workbench:agent:refresh-models", (_event, options?: { apply?: boolean }) =>
+    core.refreshModels(options ?? {}),
+  );
   ipcMain.handle(
     "workbench:agent:complete",
     (_event, pluginId: string, request: PluginCompletionRequest) =>
