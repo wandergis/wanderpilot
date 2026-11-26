@@ -1846,6 +1846,8 @@ export interface PluginMainContext {
       skillFile: (baseDir: string) => Promise<string>;
       setSkillEnabled: (baseDir: string, enabled: boolean) => Promise<SkillSummary[]>;
       providers: () => Promise<ProviderSummary[]>;
+      /** False while the agent engine is still booting, so `[]` is not final yet. */
+      ready: () => boolean;
       providerImports: (sources?: ProviderImportSource[]) => Promise<ProviderImportScan>;
       mcpServers: () => Promise<McpServerDetail[]>;
       saveMcpServer: (server: McpServerInput) => Promise<McpServerDetail[]>;

@@ -12,7 +12,8 @@
  * machine looks like. The gateway's URL and key are fixed (it is a local
  * process, not an account), so nothing here depends on the environment.
  */
-import { mkdtemp, mkdir, writeFile, readFile, cp } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, cp, rm } from "node:fs/promises";
+import { _electron as electron } from "playwright";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -135,6 +136,103 @@ export async function seedProviders(dir, { provider = MAGPIE, model = DEFAULT_MO
     await writeFile(settingsPath, JSON.stringify(settings, null, 2), "utf8");
   }
   return dir;
+}
+
+/**
+ * Asserts a profile actually has a usable provider before an app is launched
+ * against it.
+ *
+ * `seedProviders` is easy to call and equally easy to skip — one check cleared its
+ * directory to simulate a fresh install, launched, and spent a long time debugging
+ * "the model is unknown" as if it were a product bug. It was the profile.
+ *
+ * A check that genuinely wants an empty profile must say so, which makes the
+ * intent visible in the source and impossible to reach by forgetting:
+ *
+ *   await assertConfigured(dir)              // throws: no provider
+ *   await assertConfigured(dir, { empty: true })   // fine, deliberate
+ */
+export async function assertConfigured(dir, { empty = false } = {}) {
+  const statePath = join(dir, "plugin-state.json");
+  const state = existsSync(statePath) ? JSON.parse(await readFile(statePath, "utf8")) : {};
+  const providers = state?.data?.["builtin.providers"]?.providers ?? [];
+  const usable = providers.filter((p) => p?.enabled !== false && (p?.models?.length ?? 0) > 0);
+
+  if (empty) {
+    if (usable.length > 0) {
+      throw new Error(
+        `assertConfigured(${dir}, { empty: true }) but it has ${usable.length} provider(s): ` +
+          `${usable.map((p) => p.id).join(", ")}. Delete the directory first.`,
+      );
+    }
+    return dir;
+  }
+
+  if (usable.length === 0) {
+    throw new Error(
+      `Profile ${dir} has no usable provider, so the app would boot with no model ` +
+        `and fall back to Pi's catalog. Use seedProviders(dir) first, or pass ` +
+        `{ empty: true } if an empty profile is what this check is about.`,
+    );
+  }
+  return dir;
+}
+
+/**
+ * Launches the app against a prepared profile.
+ *
+ * The point is that a check cannot get this wrong by omission. It names the data
+ * directory; this seeds it, asserts it, and only then starts Electron:
+ *
+ *   const app = await launchApp({ dataDir: join(root, ".workbench", "x-check") });
+ *
+ * Passing `empty: true` is the one way to get a profile with no provider, which is
+ * what a first-run check wants — and it has to be written out loud.
+ */
+export async function launchApp({
+  root,
+  dataDir,
+  empty = false,
+  provider = MAGPIE,
+  model = DEFAULT_MODEL,
+  settings = {},
+  env = {},
+}) {
+  if (empty) {
+    await rm(dataDir, { recursive: true, force: true });
+    await mkdir(dataDir, { recursive: true });
+    if (Object.keys(settings).length > 0) {
+      await writeFile(join(dataDir, "settings.json"), JSON.stringify(settings, null, 2), "utf8");
+    }
+  } else {
+    await seedProviders(dataDir, { provider, model });
+    if (Object.keys(settings).length > 0) {
+      const settingsPath = join(dataDir, "settings.json");
+      const current = existsSync(settingsPath)
+        ? JSON.parse(await readFile(settingsPath, "utf8"))
+        : {};
+      await writeFile(settingsPath, JSON.stringify({ ...current, ...settings }, null, 2), "utf8");
+    }
+  }
+  await assertConfigured(dataDir, { empty });
+
+  const app = await electron.launch({
+    args: [join(root, "apps", "desktop")],
+    cwd: root,
+    env: {
+      ...process.env,
+      WANDERPILOT_DATA_DIR: dataDir,
+      WANDERPILOT_CWD: root,
+      WANDERPILOT_NATIVE: "off",
+      // Nobody can answer a quit dialog here, and an unanswered one holds the
+      // harness open until its timeout.
+      WANDERPILOT_CONFIRM_QUIT: "off",
+      ...env,
+    },
+  });
+  const page = await app.firstWindow();
+  await page.waitForSelector('[data-testid="app-ready"]', { timeout: 60_000 });
+  return { app, page };
 }
 
 /** A workspace folder with one tracked file, for tests that need a cwd. */

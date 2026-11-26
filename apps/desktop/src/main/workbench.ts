@@ -704,6 +704,16 @@ export class WorkbenchCore {
           // nothing is registered yet. Throwing here only produced a startup
           // error in the log with no user-visible effect.
           providers: async () => this.engine?.listProviders() ?? [],
+          /**
+           * Whether the agent engine exists yet.
+           *
+           * `providers()` cannot distinguish "no engine" from "no provider": it
+           * answers `[]` for both, which is why the first-run guide could only
+           * guess by polling for twenty seconds. With this, a probe is either a
+           * settled answer or an early one, and the caller can wait on the boot
+           * instead of on a clock.
+           */
+          ready: () => Boolean(this.engine),
           providerImports: async (sources) => this.scanProviderImports(sources),
           mcpServers: async () => this.engine.listMcpServers(),
           saveMcpServer: async (server) => this.engine.saveMcpServer(server),

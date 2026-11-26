@@ -582,6 +582,7 @@ beforeEach(async () => {
         refreshModels: async () => ({}),
         setSkillEnabled: async () => [],
         providers: async () => [],
+        ready: () => true,
         providerImports: async () => ({ candidates: [], files: [], errors: [], sources: [] }),
         mcpServers: async () => [],
         saveMcpServer: async () => [],

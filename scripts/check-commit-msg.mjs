@@ -134,7 +134,12 @@ for (const { hash, subject, body } of commits) {
   // The repo writes these in Chinese. An English subject is not wrong in
   // general, it is just not what this history reads like — flag it so the
   // choice is deliberate.
-  if (!/[\u4e00-\u9fff]/.test(rest)) {
+  //
+  // A version bump has nothing to translate: the subject is the number. It is
+  // still expected to be a `chore:` with the conventional wording, so the prefix
+  // is checked instead of the text.
+  const isVersionSubject = /^v?\d+\.\d+\.\d+$/.test(rest.trim());
+  if (!/[\u4e00-\u9fff]/.test(rest) && !isVersionSubject) {
     problems.push(`${hash} 标题不是中文 — 「${subject}」`);
   }
   // `%B` already excludes the subject, and git strips the separating blank line,

@@ -167,6 +167,13 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 - **`rm` 在这里是真删**。人的交互式 shell 可能有 `alias rm='trash'`，但脚本跑的是非交互
   shell，alias 不加载，落到 `/bin/rm`。动用户数据前先写到临时目录。
 - 原生发现用 `WANDERPILOT_NATIVE=off` 保证测试确定性。
+- **跑 Electron 的检查脚本一律用 `launchApp()`**（`scripts/lib/test-profile.mjs`）。它会先
+  注入 magpie 提供商、断言 profile 确实能用、再启动应用。忘了注入的后果不是"少一个 provider"
+  而是**引擎没有模型、回落到 Pi 目录里的 Amazon Bedrock**，于是满屏 `unknown`，看起来像产品 bug。
+  空 profile 是例外状态，必须写成 `launchApp({ empty: true })`——让"我要一个没配置的 profile"
+  出现在源码里，而不是从"忘了调用 seedProviders"里猜出来。
+- **改完 `main.mjs` 要 `build:plugins` + `stage-plugins` 再测**。只跑 `pnpm build:plugins`
+  不会更新 `.workbench/dist`，而应用加载的是后者；不 stage 就等于一直在验旧代码。
 - 变更快照只覆盖 `write` / `edit`，且跳过 400 KB 以上文件；不要假设任意工具都可回滚。
 - pnpm 默认跳过 `node-pty` 的安装脚本，回落到 `prebuilds/`，那里 `spawn-helper` 无执行权限，开终端直接
   `posix_spawnp failed`；首次安装后必须跑 `pnpm rebuild:native`。
