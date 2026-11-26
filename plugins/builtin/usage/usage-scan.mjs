@@ -21,7 +21,14 @@ import { join } from "node:path";
  * 2 added `userText`. Without the bump, an existing index kept the old samples and
  * the top-sessions table stayed labelled with timestamps.
  */
-const INDEX_VERSION = 2;
+/**
+ * Bumped when the cached sample shape changes, because a stale index is silently
+ * used as-is.
+ *
+ * 2 added `userText`. 3 added `sessionName` — without a bump, an existing index
+ * kept labelling rows by the opening line while the sidebar used the real name.
+ */
+const INDEX_VERSION = 3;
 
 /**
  * Parses one session file into samples.
@@ -62,6 +69,20 @@ export async function scanSessionFile(file) {
    * conversation happened, not what it was about.
    */
   let firstUserText;
+  /**
+   * The name Pi stores for the session, which the application sets from the first
+   * exchange.
+   *
+   * This is the same value the sidebar shows, so reading it here keeps the two
+   * views in agreement. The scan used to fall back to the first user message
+   * because no name existed; once naming was added, a page that kept labelling
+   * sessions by their opening line was describing a different session than the
+   * one the user just clicked.
+   *
+   * Pi appends a `session_info` entry every time the name changes, so the last
+   * one wins.
+   */
+  let sessionName;
 
   let buffer = "";
   const handle = (line) => {
@@ -86,6 +107,10 @@ export async function scanSessionFile(file) {
     if (entry.type === "model_change") {
       if (typeof entry.provider === "string") provider = entry.provider;
       if (typeof entry.modelId === "string") model = entry.modelId;
+      return;
+    }
+    if (entry.type === "session_info") {
+      if (typeof entry.name === "string" && entry.name.trim()) sessionName = entry.name.trim();
       return;
     }
     if (entry.type === "thinking_level_change") {
@@ -117,6 +142,7 @@ export async function scanSessionFile(file) {
       requestId: message.responseId,
       thinking: message.thinkingLevel ?? thinking,
       userText: firstUserText,
+      sessionName,
       durationMs: typeof message.durationMs === "number" ? message.durationMs : undefined,
     });
     if (sample) samples.push(sample);
@@ -133,6 +159,14 @@ export async function scanSessionFile(file) {
     }
   }
   if (buffer.trim()) handle(buffer);
+
+  // The name is appended after the turn that produced it, so it is usually the last
+  // entry in the file — later than every sample. Stamping it on the samples while
+  // they were built would always read `undefined`; the backfill is what makes a
+  // renamed session show its name on the usage page.
+  if (sessionName) {
+    for (const sample of samples) sample.sessionName = sessionName;
+  }
   return samples;
 }
 

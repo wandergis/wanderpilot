@@ -14,8 +14,10 @@ export interface UsageSample {
   session?: string;
   requestId?: string;
   thinking?: string;
-  /** First user message in the session, used as its display name. */
+  /** First user message in the session. */
   userText?: string;
+  /** Pi's stored session name, set from the first exchange. */
+  sessionName?: string;
   input: number;
   output: number;
   cacheRead: number;
@@ -110,6 +112,7 @@ export function toSample(
     requestId?: string;
     thinking?: string;
     userText?: string;
+    sessionName?: string;
     durationMs?: number;
   },
 ): UsageSample | undefined;

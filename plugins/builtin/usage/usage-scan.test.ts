@@ -19,10 +19,18 @@ afterEach(async () => {
 const line = (entry: Record<string, unknown>) => JSON.stringify(entry) + "\n";
 
 function sessionBody(
-  over: { usage?: Record<string, unknown>; cwd?: string; model?: string; userText?: string } = {},
+  over: {
+    usage?: Record<string, unknown>;
+    cwd?: string;
+    model?: string;
+    userText?: string;
+    /** Session names in write order; Pi appends one per rename. */
+    names?: string[];
+  } = {},
 ) {
   return (
     line({ type: "session", id: "s1", timestamp: "2026-11-21T10:00:00.000Z", cwd: over.cwd ?? "/work/app" }) +
+    (over.names ?? []).map((name) => line({ type: "session_info", name })).join("") +
     line({ type: "model_change", provider: "magpie", modelId: over.model ?? "deepseek-flash" }) +
     line({
       type: "message",
@@ -241,6 +249,43 @@ describe("scanSessions index", () => {
     );
     const [sample] = await scanSessionFile(file);
     expect(sample.userText).toBeUndefined();
+  });
+
+  it("prefers Pi's session name over the first message", async () => {
+    const file = join(dir, "a.jsonl");
+    await writeFile(
+      file,
+      sessionBody({ userText: "用一个词说明 typeof null 返回什么", names: ["typeof null 的返回值"] }),
+    );
+    const [sample] = await scanSessionFile(file);
+    expect(sample.sessionName).toBe("typeof null 的返回值");
+    // The first message is still carried, for the fallback and for search.
+    expect(sample.userText).toContain("typeof null");
+  });
+
+  it("uses the last session_info, which is how a rename lands", async () => {
+    const file = join(dir, "a.jsonl");
+    await writeFile(file, sessionBody({ names: ["旧的标题", "新的标题"] }));
+    const [sample] = await scanSessionFile(file);
+    expect(sample.sessionName).toBe("新的标题");
+  });
+
+  it("ignores an empty session_info name", async () => {
+    const file = join(dir, "a.jsonl");
+    await writeFile(file, sessionBody({ names: ["   "] }));
+    const [sample] = await scanSessionFile(file);
+    expect(sample.sessionName).toBeUndefined();
+  });
+
+  it("reads a name that was appended after the turn it names", async () => {
+    // This is the real ordering: Pi writes the session_info entry when the name is
+    // set, which happens after the first turn has ended — so it comes after every
+    // sample in the file. Stamping the name while samples were built always missed
+    // it.
+    const file = join(dir, "a.jsonl");
+    await writeFile(file, sessionBody({ userText: "typeof null?" }) + line({ type: "session_info", name: "typeof null 的返回值" }));
+    const [sample] = await scanSessionFile(file);
+    expect(sample.sessionName).toBe("typeof null 的返回值");
   });
 
   it("aggregates across several session files", async () => {

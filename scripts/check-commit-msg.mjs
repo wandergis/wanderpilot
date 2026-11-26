@@ -53,6 +53,7 @@ const SCOPES = [
   "packaging",
   "agent",
   "i18n",
+  "layout",
   "agents",
   "automations",
   "changes",
