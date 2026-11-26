@@ -170,7 +170,10 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .model-edit:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="settings"] .pe-limit-row.pe-limit-focus { border-radius:5px; background:var(--color-accent-soft); box-shadow:inset 0 0 0 1px var(--color-accent); }
 [data-pw-ui="settings"] .model-group-empty { padding:6px 8px 8px; font:11px var(--font-ui); color:var(--color-text-dim); }
-[data-pw-ui="settings"] .model-group-actions { display:flex; justify-content:flex-end; gap:5px; padding:2px 2px 6px; }
+/* In the header row, not a row of its own: these act on the whole provider, and a
+   separate line of them read as a section divider. */
+[data-pw-ui="settings"] .model-group-actions { display:inline-flex; align-items:center; gap:5px; margin-left:auto; }
+[data-pw-ui="settings"] .pui-tag.off { color:var(--color-text-dim); border-color:var(--color-border); background:transparent; }
 [data-pw-ui="settings"] .model-group-actions .set-warn-note { margin-right:auto; align-self:center; font:10px var(--font-ui); color:var(--color-warning); }
 [data-pw-ui="settings"] .set-inline-btn.confirm { border-color:var(--color-warning); color:var(--color-warning); }
 [data-pw-ui="settings"] .set-inline-btn.danger:hover, [data-pw-ui="settings"] .set-inline-btn.danger.confirm { border-color:var(--color-danger); color:var(--color-danger); }
@@ -1450,6 +1453,25 @@ export function mount(root, api) {
   const modelGroups = () => {
     const groups = new Map();
     for (const provider of providers) groups.set(provider.id, { provider, models: [] });
+    // A disabled provider contributes no models, so it never reaches the snapshot
+    // and the row vanished the moment the user turned it off — with no way back:
+    // re-adding the same id was refused as a duplicate that the list did not show.
+    // The stored record is still there, so it gets a row of its own.
+    for (const entry of customProviders) {
+      if (groups.has(entry.id)) continue;
+      groups.set(entry.id, {
+        provider: {
+          id: entry.id,
+          name: entry.name || entry.id,
+          baseUrl: entry.baseUrl,
+          api: entry.api,
+          source: t("settings.provider.local"),
+          models: 0,
+          active: false,
+        },
+        models: [],
+      });
+    }
     for (const model of models) {
       if (!groups.has(model.provider)) {
         groups.set(model.provider, {
@@ -2026,18 +2048,20 @@ export function mount(root, api) {
           <span class="model-group-name">${escapeHtml(provider.name)}</span>
           <span class="plugin-tag">${escapeHtml(badge)}</span>
           ${provider.active ? `<span class="pui-tag">${t("settings.active")}</span>` : ""}
+          ${
+            // A disabled provider has no models and no "in use" tag, so without
+            // this it reads as an empty provider rather than a switched-off one.
+            customEntry?.enabled === false
+              ? `<span class="pui-tag off">${t("providers.disabled")}</span>`
+              : ""
+          }
           <span class="model-group-count">${t(countKey, { count: groupModels.length })}</span>
           ${
             !custom && provider.source === "pi"
               ? `<button class="model-group-edit" type="button" data-adopt-provider="${escapeHtml(provider.id)}" title="${escapeHtml(t("settings.provider.adoptHint"))}" aria-label="${escapeHtml(t("settings.provider.adopt"))}">${ICONS.pencil}</button>`
               : ""
           }
-        </summary>
-        <div class="model-group-body">
-          ${
-            custom
-              ? `<div class="model-group-actions">
-                  ${
+          ${custom ? `<span class="model-group-actions">                  ${
                     providerResyncing === provider.id
                       ? `<span class="set-warn-note">${t("providers.resyncWarning")}</span>`
                       : ""
@@ -2050,9 +2074,9 @@ export function mount(root, api) {
                   }
                   <button class="set-inline-btn" type="button" data-toggle-provider="${escapeHtml(provider.id)}">${customEntry.enabled === false ? t("providers.enable") : t("providers.disable")}</button>
                   <button class="set-inline-btn danger${providerRemoving === provider.id ? " confirm" : ""}" type="button" data-remove-provider="${escapeHtml(provider.id)}">${providerRemoving === provider.id ? t("settings.provider.removeConfirm") : t("settings.provider.remove")}</button>
-                </div>`
-              : ""
-          }
+                </span>` : ""}
+        </summary>
+        <div class="model-group-body">
           ${meta.length > 0 ? `<div class="model-group-meta">${meta.join("")}</div>` : ""}
           ${
             visible.length === 0
