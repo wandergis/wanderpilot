@@ -304,7 +304,57 @@ if (missing.length > 0) {
   process.exitCode = 1;
 }
 
-if (findings.length === 0 && missing.length === 0) {
+/*
+ * The reporting layer must stay on top.
+ *
+ * A toast and a tool's progress card both announce something that just happened.
+ * Each had a hardcoded number (70, 69) that fell below the image sheet's 160, so
+ * both were painted underneath it — the action's confirmation was simply invisible.
+ * Nothing catches that by eye until someone happens to open the sheet and perform
+ * an action inside it.
+ *
+ * So: those two selectors must use the token, and the token must be higher than
+ * every other z-index in the file.
+ */
+const REPORT_SELECTORS = [".toast-stack", ".progress-stack"];
+const reportFindings = [];
+for (const selector of REPORT_SELECTORS) {
+  // Built by concatenation: `\\${…}` inside a template literal is an interpolation,
+  // not an escaped dollar.
+  const pattern = new RegExp("\\" + selector + "\\s*\\{([^}]*)\\}", "g");
+  const rule = pattern.exec(shellCss)?.[1];
+  if (!rule) continue;
+  const value = /z-index:\s*([^;]+);/.exec(rule)?.[1]?.trim();
+  if (!value) {
+    reportFindings.push(`${selector} has no z-index, so it stacks wherever it lands`);
+  } else if (value !== "var(--z-report)") {
+    reportFindings.push(`${selector} uses "${value}" — use var(--z-report)`);
+  }
+}
+
+if (reportFindings.length === 0) {
+  const reportValue = Number(/--z-report:\s*(\d+)/.exec(shellCss)?.[1] ?? 0);
+  const others = [...shellCss.matchAll(/z-index:\s*(\d+);/g)]
+    .map((match) => Number(match[1]))
+    .filter((value) => Number.isFinite(value));
+  const highest = others.length > 0 ? Math.max(...others) : 0;
+  // The token itself never appears as a literal, so `others` is every layer below
+  // it. Equality is allowed: two things at the same level cannot cover each other.
+  if (reportValue > 0 && reportValue < highest) {
+    reportFindings.push(
+      `--z-report is ${reportValue} but something else stacks at ${highest}; ` +
+        `a toast could be painted underneath it`,
+    );
+  }
+}
+
+if (reportFindings.length > 0) {
+  for (const finding of reportFindings) console.log(`  \u2717 ${finding}`);
+  console.log(`\nreporting layer: ${reportFindings.length} problem(s)`);
+  process.exitCode = 1;
+}
+
+if (findings.length === 0 && missing.length === 0 && reportFindings.length === 0) {
   console.log("panel tokens ok");
 }
 

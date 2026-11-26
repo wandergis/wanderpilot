@@ -1,4 +1,20 @@
 :root {
+  /*
+   * Stacking, named.
+   *
+   * These three are the layer that has to be visible no matter what is on screen,
+   * because each one reports something the user just did. They were spread across
+   * three numbers (69, 70, 3000) and the first two sat *below* the image sheet at
+   * 160 — a tool's progress card and a "copied" confirmation were both painted
+   * underneath it and simply could not be seen.
+   *
+   * Anything that reports state goes above every panel and overlay. Only the
+   * tooltip is higher: it is the shortest-lived of the three and must clear the
+   * bubble it belongs to.
+   */
+  --z-report: 300; /* toast + progress: the user just did something */
+  --z-tooltip: 3000; /* transient, must clear the thing it describes */
+
   color-scheme: light;
   --color-canvas: #ffffff;
   --color-sidebar: #f6f8fa;
@@ -114,7 +130,7 @@ body {
   position: fixed;
   /* Above every shell overlay (viewer scrim 160, maximized widget 1201):
      icon-only toolbars live inside dialogs, so a lower layer clips the bubble. */
-  z-index: 3000;
+  z-index: var(--z-tooltip);
   max-width: 260px;
   padding: 5px 9px;
   border-radius: 7px;
@@ -5967,10 +5983,7 @@ kbd {
   position: fixed;
   right: 16px;
   bottom: 42px;
-  /* Above every overlay. A toast reports what just happened, so it has to be
-     visible when the thing that happened was inside one — "Image copied" was being
-     painted underneath the image sheet at z-index 160. */
-  z-index: 300;
+  z-index: var(--z-report);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -5996,7 +6009,7 @@ kbd {
   position: fixed;
   right: 16px;
   bottom: 96px;
-  z-index: 69;
+  z-index: var(--z-report);
   display: flex;
   flex-direction: column;
   gap: 8px;
