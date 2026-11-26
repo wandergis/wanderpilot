@@ -40,6 +40,7 @@ const SCOPES = [
   "settings",
   "models",
   "onboarding",
+  "import",
   "plugins",
   "plugin-api",
   "diagnostics",

@@ -84,6 +84,18 @@ const comment = (text) =>
     return "ok";
   })()`);
 
+/** Fill the capsule and press one of its two buttons: 0 = keep, 1 = send now. */
+const commentVia = (text, which) =>
+  guest(`(() => {
+    const input = document.querySelector('[data-wander-card] input');
+    if (!input) return "no-card";
+    input.value = ${JSON.stringify(text)};
+    const buttons = document.querySelectorAll('[data-wander-card] button');
+    if (buttons.length < 2) return "buttons:" + buttons.length;
+    buttons[${which}].click();
+    return "ok";
+  })()`);
+
 const snapshot = () => guest("window.__wanderAnnotate.snapshot()");
 const barCount = () => page.locator('[data-role="annotate-count"]').innerText();
 const listRows = () => page.locator('[data-role="annotate-list"] .b-annotate-item').count();
@@ -124,6 +136,23 @@ try {
   ]) {
     await clickGuest(selector);
     await page.waitForTimeout(350);
+    if (selector === "#hero") {
+      // Typing into the capsule must not steal the outline: move the pointer far
+      // away, then confirm the box is still sitting on the element being described.
+      const held = await guest(`(() => {
+        const before = document.querySelector('[data-wander-box]')?.getBoundingClientRect();
+        document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 2, clientY: 2 }));
+        return new Promise((r) => requestAnimationFrame(() => {
+          const box = document.querySelector('[data-wander-box]');
+          const after = box?.getBoundingClientRect();
+          r({
+            shown: box ? getComputedStyle(box).display !== "none" : false,
+            kept: before && after ? Math.abs(before.top - after.top) < 2 : false,
+          });
+        }));
+      })()`);
+      check("outline stays on the element while typing", held.shown && held.kept, held);
+    }
     const result = await comment(text);
     check(`comment on ${selector}`, result === "ok", result);
     await page.waitForTimeout(300);
@@ -237,6 +266,35 @@ try {
   const secondText = (await chips2.last().locator(".annotation-item").allInnerTexts()).join(" ");
   check("second batch carries its comment", secondText.includes("round two"), secondText);
   check("second batch starts at one entry", (await chips2.last().locator(".annotation-item").count()) === 1, secondText);
+
+  // ------------------------------- 8. the capsule has its own keep / send pair
+  console.log("\n8. the comment capsule can keep or send");
+  await page.click('[data-pw-ui="browser"] [data-action="annotate"]');
+  await page.waitForTimeout(600);
+  await clickGuest("#hero");
+  await page.waitForTimeout(350);
+  const kept = await commentVia("kept note", 0);
+  check("first capsule button keeps the mark", kept === "ok", kept);
+  await page.waitForTimeout(500);
+  const afterKeep = await snapshot();
+  check("keeping leaves the mode on", afterKeep.active === true, afterKeep);
+  check("keeping keeps the mark", afterKeep.count === 1, afterKeep);
+
+  await clickGuest("#lead");
+  await page.waitForTimeout(350);
+  const sent = await commentVia("sent note", 1);
+  check("second capsule button sends", sent === "ok", sent);
+  await page
+    .locator('[data-testid="annotation-message"]')
+    .last()
+    .waitFor({ timeout: 30_000 })
+    .catch(() => {});
+  await page.waitForTimeout(800);
+  const chipsAfter = await page.locator('[data-testid="annotation-message"]').count();
+  check("a chip arrived without touching the bar", chipsAfter >= 1, { chipsAfter });
+  const afterFastSend = await snapshot();
+  check("sending from the capsule leaves the mode", afterFastSend.active === false, afterFastSend);
+  check("sending from the capsule clears the marks", afterFastSend.count === 0, afterFastSend);
 } finally {
   await app.close();
   await new Promise((ready) => server.close(ready));

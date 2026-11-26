@@ -340,7 +340,7 @@ function isLocalPage(url) {
  * strict CSP still get the picker; annotations stay in the page until the host
  * exports them, which keeps comment editing local and immediate.
  */
-const annotateScript = (commentPlaceholder) => String.raw`
+const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw`
 (() => {
   if (window.__wanderAnnotate) return "ready";
 
@@ -381,6 +381,7 @@ const annotateScript = (commentPlaceholder) => String.raw`
     "div",
     "position:fixed;display:none;border-style:solid;border-color:#3b82f6;background:rgba(59,130,246,.12);border-radius:2px;pointer-events:none;",
   );
+  box.dataset.wanderBox = "1";
   const label = make(
     "div",
     "position:fixed;display:none;overflow:hidden;text-overflow:ellipsis;background:#ffffff;color:#111111;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;",
@@ -392,13 +393,23 @@ const annotateScript = (commentPlaceholder) => String.raw`
   const input = make("input", "border:0;outline:none;background:transparent;color:#111111;");
   input.type = "text";
   input.placeholder = ${JSON.stringify(commentPlaceholder)};
+  const stage = make(
+    "button",
+    "flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:rgba(37,99,235,.12);color:#2563eb;cursor:pointer;padding:0;",
+    "＋",
+  );
+  stage.type = "button";
+  stage.title = ${JSON.stringify(stageTitle)};
+  stage.setAttribute("aria-label", ${JSON.stringify(stageTitle)});
   const submit = make(
     "button",
     "flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:#2563eb;color:#ffffff;cursor:pointer;padding:0;",
     "↑",
   );
   submit.type = "button";
-  card.append(input, submit);
+  submit.title = ${JSON.stringify(sendTitle)};
+  submit.setAttribute("aria-label", ${JSON.stringify(sendTitle)});
+  card.append(input, stage, submit);
   layer.append(box, label, card);
   label.dataset.wanderLabel = "1";
   card.dataset.wanderCard = "1";
@@ -411,6 +422,14 @@ const annotateScript = (commentPlaceholder) => String.raw`
   let active = false;
   let hover = null;
   let editing = null;
+  /**
+   * Set when the card's send button is used, cleared once the host has acted.
+   *
+   * The host already polls a snapshot while the picker is open, so this rides that
+   * poll instead of adding a guest-to-host channel for one button. The host clears
+   * it, so a send cannot fire twice.
+   */
+  let sendNow = false;
   let annotations = [];
   let previousCursor = "";
   let frame = 0;
@@ -547,6 +566,9 @@ const annotateScript = (commentPlaceholder) => String.raw`
   const closeCard = () => {
     card.style.display = "none";
     editing = null;
+    // Start following the pointer again from wherever it is now.
+    hover = null;
+    scheduleHover();
   };
 
   /**
@@ -576,6 +598,8 @@ const annotateScript = (commentPlaceholder) => String.raw`
 
   const openCard = (el, comment, index) => {
     editing = { el, comment, index };
+    hover = el;
+    scheduleHover();
     input.value = comment || "";
     placeCard(el);
     setTimeout(() => {
@@ -584,12 +608,13 @@ const annotateScript = (commentPlaceholder) => String.raw`
     }, 0);
   };
 
+  /** Records the open comment and closes the card. Returns the mark it added. */
   const commit = () => {
-    if (!editing) return;
+    if (!editing) return undefined;
     const comment = input.value.trim();
     if (!comment) {
       closeCard();
-      return;
+      return undefined;
     }
     if (editing.index === undefined) {
       const info = describe(editing.el);
@@ -613,10 +638,16 @@ const annotateScript = (commentPlaceholder) => String.raw`
     }
     placeMarkers();
     closeCard();
+    return annotations[annotations.length - 1];
   };
 
   const onMove = (event) => {
     if (!active) return;
+    // While the comment box is open the target is already decided. Tracking the
+    // pointer would drag the outline onto whatever the mouse passes over, and off
+    // the page entirely when it leaves — so the person loses the answer to "which
+    // block am I describing" exactly when they need it most.
+    if (editing) return;
     const target = event.target;
     if (!(target instanceof Element) || layer.contains(target) || markers.contains(target)) {
       hover = null;
@@ -671,9 +702,19 @@ const annotateScript = (commentPlaceholder) => String.raw`
       closeCard();
     }
   });
+  // Two ways to finish a comment: keep it and pick more, or keep it and send the
+  // whole batch right now. The bottom bar can still send later — this is the
+  // shortcut for "that was the last one".
+  stage.addEventListener("click", (event) => {
+    event.preventDefault();
+    commit();
+  });
   submit.addEventListener("click", (event) => {
     event.preventDefault();
     commit();
+    // sendNow is read by the host poll, which then runs the same send path as
+    // the bar's button — one implementation, two triggers.
+    sendNow = true;
   });
 
   const api = {
@@ -734,6 +775,7 @@ const annotateScript = (commentPlaceholder) => String.raw`
       return {
         active,
         count: annotations.length,
+        sendNow,
         items: annotations.map((item, index) => ({
           index,
           tag: item.info.tag,
@@ -741,6 +783,12 @@ const annotateScript = (commentPlaceholder) => String.raw`
           comment: item.comment,
         })),
       };
+    },
+    /** Clears the pending send flag once the host has acted on it. */
+    consumeSendNow() {
+      const was = sendNow;
+      sendNow = false;
+      return was;
     },
     /**
      * Flashes one annotation's element, so hovering the list in the panel shows
@@ -1028,8 +1076,12 @@ export function mount(root, api) {
     if (!tab?.view) return undefined;
     try {
       return await tab.view.executeJavaScript(code, true);
-    } catch {
+    } catch (error) {
+      // Swallowing this turned every guest-script failure into the same toast
+      // ("this page does not allow annotation"), which is wrong for the common
+      // case: a page that can be injected but where the script itself threw.
       tab.annotateInjected = false;
+      tab.annotateError = error instanceof Error ? error.message : String(error);
       return undefined;
     }
   };
@@ -1145,10 +1197,32 @@ export function mount(root, api) {
       return;
     }
     if (!tab.annotateInjected) {
-      const ready = await runAnnotation(tab, annotateScript(t("browser.commentPlaceholder")));
+      const script = annotateScript(
+        t("browser.commentPlaceholder"),
+        t("browser.cardStage"),
+        t("browser.cardSend"),
+      );
+      const ready = await runAnnotation(
+        tab,
+        annotateScript(
+          t("browser.commentPlaceholder"),
+          t("browser.cardStage"),
+          t("browser.cardSend"),
+        ),
+      );
       tab.annotateInjected = ready === "ready";
       if (!tab.annotateInjected) {
-        api.ui.toast(t("browser.blocked"), "error");
+        // A page is only "blocked" when the injected script could not run at all.
+        // Anything else — our own script throwing, or a slow document — is our
+        // problem, and saying "this page does not allow annotation" sends people
+        // looking for a restriction that is not there.
+        const reason = tab.annotateError ? String(tab.annotateError) : "";
+        const blocked = /not allowed|world|isolated|CSP|Content Security/i.test(reason);
+        api.ui.toast(
+          blocked ? t("browser.blocked") : t("browser.annotateFailed", { reason: reason.slice(0, 160) }),
+          "error",
+        );
+        tab.annotateError = undefined;
         return;
       }
     }
@@ -2063,6 +2137,14 @@ export function mount(root, api) {
       tab.annotateCount = snapshot.count ?? 0;
       if (!snapshot.active) tab.annotateOn = false;
       syncAnnotate(snapshot);
+      // The card has a "send now" button of its own. It raises a flag instead of
+      // inventing a guest-to-host channel; this poll is already running while the
+      // picker is open, so it carries the request. Consuming it clears the flag,
+      // so one click sends once.
+      if (snapshot.sendNow) {
+        void runAnnotation(tab, "window.__wanderAnnotate && window.__wanderAnnotate.consumeSendNow()");
+        void sendAnnotations();
+      }
     });
   }, 350);
 

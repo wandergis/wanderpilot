@@ -254,9 +254,22 @@ export class BrowserService {
         userGesture: true,
       },
       tabId,
-    )) as { result?: { value?: unknown; description?: string }; exceptionDetails?: { text?: string } };
+    )) as {
+      result?: { value?: unknown; description?: string };
+      exceptionDetails?: {
+        text?: string;
+        exception?: { description?: string; value?: unknown };
+      };
+    };
     if (result.exceptionDetails) {
-      throw new Error(result.exceptionDetails.text ?? "Evaluation failed");
+      // `text` is the category ("Uncaught"); the useful part — message and stack —
+      // is on `exception.description`. Reporting only `text` turned every guest
+      // script failure into an opaque "Uncaught".
+      const details = result.exceptionDetails;
+      const described =
+        details.exception?.description ??
+        (typeof details.exception?.value === "string" ? details.exception.value : undefined);
+      throw new Error(described ?? details.text ?? "Evaluation failed");
     }
     return result.result?.value ?? result.result?.description ?? null;
   }
