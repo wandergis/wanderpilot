@@ -5979,6 +5979,16 @@ kbd {
   font-size: 12px;
 }
 
+/*
+ * The reporting column, bottom right: progress cards above, toasts below.
+ *
+ * Both used to be separate fixed boxes — `bottom: 42px` and `bottom: 96px` — so the
+ * gap between them was a number that only worked while there was exactly one toast.
+ * A second toast grew upward into the progress card and covered it. The two cannot
+ * see each other in the DOM (one comes from the plugin runtime, the other from the
+ * app), so the column is expressed in CSS: the progress stack owns the offset from
+ * the window, and the toast stack is capped so it can never reach past it.
+ */
 .toast-stack {
   position: fixed;
   right: 16px;
@@ -5988,6 +5998,12 @@ kbd {
   flex-direction: column;
   gap: 7px;
   pointer-events: none;
+  /* Room for three toasts; beyond that they scroll inside this box rather than
+     growing up into the progress cards. 42px is the offset, 3 × 30px + 2 × 7px is
+     the stack, so nothing here can reach the progress stack's lower edge. */
+  max-height: calc(3 * 34px + 2 * 7px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .toast {
@@ -6008,7 +6024,9 @@ kbd {
 .progress-stack {
   position: fixed;
   right: 16px;
-  bottom: 96px;
+  /* Clears the toast stack: its offset (42) plus its capped height (~116) plus a
+     gap. Expressed as one number here because the two stacks are separate boxes. */
+  bottom: 170px;
   z-index: var(--z-report);
   display: flex;
   flex-direction: column;
