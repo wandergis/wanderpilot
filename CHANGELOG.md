@@ -4,9 +4,114 @@ All notable changes to WanderPilot. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-The project has not cut a release yet; everything below is on `main`.
-
 ## [Unreleased]
+
+Nothing yet.
+
+## [0.5.2] - 2026-11-27
+
+### Added
+
+**`models.dev` catalogue, bundled.** Model capabilities used to be guessed from
+the name, which got models wrong in both directions. The full catalogue now ships
+with the app (120 KB, 2810 models) and is consulted first; name patterns are only
+the fallback. It is refreshed by `catalog:update`, which `release:local` runs
+before every build, so a build never carries a stale copy.
+
+**Sessions have a short id and a start time.** Two sessions named the same thing
+were indistinguishable. Each row now carries a `xxxx-xxxx` id derived from the
+UUID, its start time when it differs from the last, and — new in this release —
+the row is searchable by that id.
+
+**Session titles are generated.** A session used to be titled with the user's
+first message verbatim, which made every row a paragraph. The engine now asks the
+model for a name when the first turn ends. The sidebar and the usage page read it
+through the same path, so they cannot disagree.
+
+**The plugin-development skill ships design judgment.** `references/visual.md` is
+new: hard acceptance checks, the questions to answer before laying anything out,
+the defaults worth knowing you are choosing, and how to find problems in your own
+work. `references/example.md` no longer hands out CSS — structure and requirements
+are written out, the styling is left to the author.
+
+### Changed
+
+- **The rail's plugin and extension icons were swapped.** They had drifted into
+  two clusters of small squares, indistinguishable at 18px.
+- **The composer's context pill lost its text at narrow widths** — it is the one
+  label that carries a number, so it stays; the workspace name gives way instead,
+  and the model name gets *more* room than before rather than less.
+- The model picker's right-hand column shows the second-level provider (the
+  sub-provider under a gateway) instead of repeating the gateway's name.
+- Disabled providers keep their row in the settings list. Previously a disabled
+  provider contributed no models and so vanished, and re-adding the same id was
+  refused as a duplicate.
+- The overview panel insets its content; rows no longer touch the divider.
+
+### Fixed
+
+- **Prices are recorded.** Gateway `/v1/models` pricing is mapped onto the
+  engine's cost fields, so a turn reports what it cost instead of `0`.
+- **Every field in a `/models` response is read**, not just the id and name.
+- **Context windows print as `256k`, not `262144`.** The formatter only knew
+  decimal sizes, so every power-of-two window fell through unformatted.
+- **Preset models carry their capability glyphs.** Presets rarely declare vision
+  or reasoning, so the chips were blank; they now go through the same catalogue
+  lookup as everything else.
+- **A stored capability no longer shadows the catalogue.** A value is kept only
+  when it claims *more* than inference does, so five Alibaba models stop being
+  frozen at text-only.
+- **The usage table ranks by tokens, not cost**, and its "most expensive session"
+  label now matches the sidebar's — both read `session_info`.
+- **The image lightbox sits below the report layer**, so a toast cannot be hidden
+  behind it. All overlay z-indices now come from tokens.
+- **Chat scrolls to the bottom after sending.** `maxDepth` capped the tree walk at
+  six levels, so a deep answer left the last turn above the fold.
+- **Freehand annotation stayed a line instead of the drawn path** — it read a stale
+  `markPath` ref.
+- **A reloaded plugin left its old tools registered**, so the next run hung and
+  Stop did nothing.
+- **The backtick lint rule never fired on layout-only stylesheets.** It required
+  the literal `display:` in the file; a stylesheet that only set padding or height
+  was skipped entirely.
+
+### Added (tooling)
+
+- **`check-plugin-docs`** — every `api.*` reference and every host `var(--token)`
+  in the plugin docs is resolved against `types.ts` and `styles.css`. Written after
+  two doc bugs shipped in one day: `var(--radius)`, which is defined nowhere, and
+  `api.ui.clipboard(text)`, which is an object, not a function.
+- **`check-untranslated`** — flags English assigned to `textContent`, `innerHTML`,
+  `title`, `placeholder` and `aria-label`.
+- **`check-alignment --self-test`** — feeds the checker inputs that must fail.
+  The first version of that self-test called the scan directly and passed with the
+  gate deliberately broken; it now runs through the same function `main()` uses.
+
+## [0.5.1] - 2026-11-26
+
+### Added
+
+- **Provider config written by another agent is imported at startup.** A config
+  file dropped into the app data directory is picked up without a manual step.
+- **Onboarding offers a second route** — copy a prompt into your own agent and let
+  it write the config for you.
+- Browser annotations: the input box has a "send now" action, annotated elements
+  keep a faint dashed outline, and the freeze region narrowed to the input.
+
+### Changed
+
+- **Model probing runs once per app run**, not every time the settings page opens.
+- Background probing no longer rewrites model config; capability glyphs are all
+  drawn in the accent colour.
+- **The built-in gateway was removed.** Providers are the only source of models.
+
+### Fixed
+
+- **An undefined variable made browser annotation injection fail wholesale.**
+- The `image-rules` and `memory` vitest aliases were missing, so 18 tests had been
+  silently skipped.
+
+## [0.5.0] - 2026-11-26
 
 ### Added
 
@@ -30,7 +135,7 @@ engine's cost fields, so turns record what they actually cost instead of zero.
 - **Renamed to WanderPilot** (from Pi Workbench): package names, the
   `WANDERPILOT_*` environment variables, the app id and the `wander-*` URL
   schemes all carry the new name. No compatibility aliases are kept — nothing
-  has shipped under the old name.
+  shipped under the old name.
 - **Usage is a full page**, not a dialog: the tables and chart need the width.
 - The first-run screen leads with `Wonder. Wander. Ship.` instead of naming the
   underlying engine.
@@ -67,9 +172,14 @@ engine's cost fields, so turns record what they actually cost instead of zero.
 - `@tintinweb/pi-subagents` 0.26.0 → 0.26.2, `@aliou/pi-processes` 0.13.6 →
   0.13.7.
 
-### Known limitations
+## Known limitations
 
 - Packaged builds are macOS-only and unsigned.
 - No auto-update.
 - `deepseek-chat` and `deepseek-reasoner` are retired upstream; presets use the
   current ids.
+
+[Unreleased]: https://github.com/wandergis/wanderpilot/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/wandergis/wanderpilot/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/wandergis/wanderpilot/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/wandergis/wanderpilot/releases/tag/v0.5.0
