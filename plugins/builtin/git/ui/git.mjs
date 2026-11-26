@@ -10,7 +10,7 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GitFork,
-  FolderPlus,
+  PackagePlus,
   RefreshCw,
   RotateCw,
   Trash2,
@@ -24,11 +24,11 @@ import { EN, ZH_CN } from "./locales.mjs";
 // visibly different weights.
 //
 // Two shapes needed a judgement call, noted where it matters:
-//   submodule / submoduleAdd — lucide has no "square inside a square". The pair
-//     became FolderGit2 (this entry is a submodule) and FolderPlus (create one):
-//     same folder shape, so they read as a pair, with the plus carrying the
-//     difference. That difference is the point — the two buttons used to share a
-//     single shape and the toolbar gave no hint that one creates something.
+//   submodule / submoduleAdd — lucide has no "square inside a square". The pair is
+//     FolderGit2 (this entry is a submodule) and PackagePlus (create one). A
+//     folder-plus was the tidier match, but it is already the "add project" glyph
+//     in the sidebar, and two buttons that look alike doing different things is a
+//     worse trade than two shapes that are merely unalike.
 //   remote — the original was "cloud with a down arrow". CloudDownload is the same
 //     idea, and it is what the button does: pull from the remote.
 const ICONS = {
@@ -41,7 +41,7 @@ const ICONS = {
   alert: iconSvg(TriangleAlert, { size: 14 }),
   worktree: iconSvg(GitFork, { size: 13 }),
   submodule: iconSvg(FolderGit2, { size: 13 }),
-  submoduleAdd: iconSvg(FolderPlus, { size: 13 }),
+  submoduleAdd: iconSvg(PackagePlus, { size: 13 }),
   nested: iconSvg(CornerDownRight, { size: 12 }),
   reveal: iconSvg(FolderOpen, { size: 12 }),
   trash: iconSvg(Trash2, { size: 12 }),
