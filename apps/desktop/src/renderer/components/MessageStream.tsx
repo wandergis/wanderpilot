@@ -155,6 +155,7 @@ function ThinkingRow({
 
 /** User message with expand/collapse for long content */
 function UserMessage({ text }: { text: string }) {
+  const t = useT();
   const [isExpanded, setIsExpanded] = useState(false);
   const [needsExpand, setNeedsExpand] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -186,7 +187,7 @@ function UserMessage({ text }: { text: string }) {
           onClick={() => setIsExpanded(!isExpanded)}
           aria-expanded={isExpanded}
         >
-          {isExpanded ? "Show less" : "Show more"}
+          {isExpanded ? t("chat.userMessage.showLess") : t("chat.userMessage.showMore")}
         </button>
       )}
     </div>
@@ -429,7 +430,7 @@ function ToolImages({ item }: { item: ToolItem }) {
                     onClick={() => void invoke("files:open", path)}
                   >
                     <ExternalLink size={12} />
-                    Open in panel
+                    {t("chat.userMessage.openInPanel")}
                   </button>
                 ) : null}
               </figcaption>

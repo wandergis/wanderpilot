@@ -152,7 +152,7 @@ function escapeHtml(value) {
 
 export function mount(root, api) {
   root.dataset.pwUi = "terminal";
-  const tr = (key) => api.i18n.t(key);
+  const tr = (key, params) => api.i18n.t(key, params);
   const style = document.createElement("style");
   style.textContent = `${xtermCss}\n${STYLE}`;
   root.append(style);
@@ -163,7 +163,7 @@ export function mount(root, api) {
     <div class="t-head">
       <span class="t-cwd">${ICONS.terminal}<span class="t-cwd-name" data-role="cwd"></span></span>
       <span class="t-spacer"></span>
-      <span class="t-state" data-role="state"><span class="dot"></span><span data-role="state-text">starting</span></span>
+      <span class="t-state" data-role="state"><span class="dot"></span><span data-role="state-text">${tr("terminal.starting")}</span></span>
       <button class="t-icon-btn" data-action="clear" title="${tr("terminal.clear")}" aria-label="${tr("terminal.clear")}">${ICONS.clear}</button>
       <button class="t-icon-btn" data-action="restart" title="${tr("terminal.restart")}" aria-label="${tr("terminal.restart")}">${ICONS.restart}</button>
       <button class="t-icon-btn" data-action="new" title="${tr("terminal.new")}" aria-label="${tr("terminal.new")}">${ICONS.plus}</button>
@@ -193,10 +193,10 @@ export function mount(root, api) {
     const running = Boolean(session?.running);
     state.classList.toggle("running", running);
     stateText.textContent = running
-      ? "running"
+      ? tr("terminal.stateRunning")
       : session?.exitCode
-        ? `exited ${session.exitCode}`
-        : "starting";
+        ? tr("terminal.stateExited", { code: session.exitCode })
+        : tr("terminal.starting");
     if (session?.cwd) {
       const parts = session.cwd.split("/").filter(Boolean);
       cwdEl.textContent = parts.at(-1) ?? session.cwd;
@@ -265,7 +265,7 @@ export function mount(root, api) {
       tab.dataset.sessionId = entry.status.id;
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-selected", String(entry.status.id === activeId));
-      tab.innerHTML = `<span class="t-tab-title">${escapeHtml(entry.status.title)}</span>${entry.readOnly ? '<span class="t-tab-ro">read-only</span>' : ""}<button class="t-tab-close" type="button" title="${tr("terminal.close")}" aria-label="${tr("terminal.close")}">${ICONS.close}</button>`;
+      tab.innerHTML = `<span class="t-tab-title">${escapeHtml(entry.status.title)}</span>${entry.readOnly ? `<span class="t-tab-ro">${tr("terminal.readOnly")}</span>` : ""}<button class="t-tab-close" type="button" title="${tr("terminal.close")}" aria-label="${tr("terminal.close")}">${ICONS.close}</button>`;
       tab.addEventListener("click", () => activate(entry.status.id));
       tab.querySelector(".t-tab-close").addEventListener("click", (event) => {
         event.stopPropagation();
@@ -581,7 +581,7 @@ export function mount(root, api) {
   };
   void boot().catch((error) => {
     if (disposed) return;
-    stateText.textContent = "unavailable";
+    stateText.textContent = tr("terminal.stateUnavailable");
     api.ui.toast(String(error instanceof Error ? error.message : error), "error");
   });
 

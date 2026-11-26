@@ -37,7 +37,7 @@ const STYLE = `
 export function mount(root, api) {
   const t = api.i18n.t;
   root.dataset.pwUi = "theme-switcher";
-  root.innerHTML = `<style>${STYLE}</style><button class="t-btn" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="t-dot"></span><span data-role="name">Theme</span>${ICON}</button>`;
+  root.innerHTML = `<style>${STYLE}</style><button class="t-btn" type="button" aria-haspopup="dialog" aria-expanded="false"><span class="t-dot"></span><span data-role="name">${t("themes.button")}</span>${ICON}</button>`;
   const button = root.querySelector(".t-btn");
   const name = root.querySelector('[data-role="name"]');
   const dot = root.querySelector(".t-dot");
