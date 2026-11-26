@@ -12,6 +12,21 @@
 /** Longest side kept when re-encoding. Models downscale past this anyway. */
 export const MAX_IMAGE_EDGE = 2048;
 
+/**
+ * The size Pi accepts without downscaling, per request and per model.
+ *
+ * Kept here next to the other image constants so both sides read one number.
+ * Anything already inside these bounds is sent unchanged: re-encoding it locally
+ * is a round trip and a lossy recompression of a file that needed neither.
+ */
+export const PI_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+export const PI_IMAGE_MAX_EDGE = 2000;
+
+/** Whether an image can go to Pi as-is. */
+export function withinPiLimits(bytes: number, width: number, height: number): boolean {
+  return bytes <= PI_IMAGE_MAX_BYTES && Math.max(width, height) <= PI_IMAGE_MAX_EDGE;
+}
+
 /** JPEG quality for the re-encode. 85 is where artifacts stop being visible. */
 export const IMAGE_JPEG_QUALITY = 85;
 

@@ -16,13 +16,19 @@
  * the UI thread anyway).
  */
 
-import { MAX_IMAGE_EDGE, fitWithin, looksLikeImage } from "@wanderpilot/plugin-api/image-rules";
+import {
+  MAX_IMAGE_EDGE,
+  PI_IMAGE_MAX_BYTES,
+  fitWithin,
+  looksLikeImage,
+  withinPiLimits,
+} from "@wanderpilot/plugin-api/image-rules";
 import { invoke } from "./bridge";
 
 // Re-exported from the shared module, never from `main/`. Importing the main
 // module from here pulled `node:worker_threads` into the renderer bundle and
 // crashed the app at startup with "createRequire is not a function".
-export { fitWithin, looksLikeImage };
+export { fitWithin, looksLikeImage, withinPiLimits };
 
 /** Longest side kept when re-encoding. Mirrors the main-process value. */
 export const MAX_EDGE = MAX_IMAGE_EDGE;
@@ -49,10 +55,57 @@ export interface PreparedImage {
  * Returns `undefined` when the bytes are not a decodable image, which the
  * composer turns into a toast rather than attaching something unusable.
  */
+/** Reads width and height without decoding the pixels. */
+async function measure(blob: Blob): Promise<{ width: number; height: number } | undefined> {
+  try {
+    const bitmap = await createImageBitmap(blob);
+    const size = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return size;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Base64 for a byte array, in chunks so a large image does not blow the stack. */
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+  }
+  return btoa(binary);
+}
+
+function passthrough(file: Blob, bytes: Uint8Array, size: { width: number; height: number }): PreparedImage {
+  const mimeType = file.type || "image/png";
+  const data = toBase64(bytes);
+  return {
+    data,
+    preview: `data:${mimeType};base64,${data}`,
+    mimeType,
+    bytes: bytes.byteLength,
+    width: size.width,
+    height: size.height,
+    originalWidth: size.width,
+    originalHeight: size.height,
+    resized: false,
+  };
+}
+
 export async function prepareImage(
   file: Blob & { name?: string },
 ): Promise<PreparedImage | undefined> {
   const bytes = new Uint8Array(await file.arrayBuffer());
+
+  // Small enough to send as it is: skip the encode entirely.
+  if (bytes.byteLength <= PI_IMAGE_MAX_BYTES) {
+    const size = await measure(file);
+    if (size && withinPiLimits(bytes.byteLength, size.width, size.height)) {
+      return passthrough(file, bytes, size);
+    }
+  }
+
   // A Uint8Array survives structured clone as a typed array, which is what the
   // handler expects; a plain Array would arrive as a plain object.
   const result = await invoke<PreparedImage | null>("ui:prepare-image", bytes).catch(
