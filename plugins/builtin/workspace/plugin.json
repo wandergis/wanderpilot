@@ -29,7 +29,7 @@
         "id": "workspace.projects",
         "slot": "sidebar.primary",
         "title": "%ui.workspace.projects%",
-        "entry": "ui/switcher.mjs",
+        "entry": "build/switcher.mjs",
         "order": 5
       }
     ]

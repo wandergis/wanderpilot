@@ -24,7 +24,7 @@
         "id": "browser.panel",
         "slot": "right.panel",
         "title": "%ui.browser.panel%",
-        "entry": "ui/browser.mjs",
+        "entry": "build/browser.mjs",
         "order": 30
       }
     ],

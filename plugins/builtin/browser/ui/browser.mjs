@@ -1,46 +1,64 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CodeXml,
+  Ellipsis,
+  ExternalLink,
+  Globe,
+  Maximize,
+  Minus,
+  Monitor,
+  PanelTop,
+  Plus,
+  RotateCw,
+  Smartphone,
+  SquareDashedMousePointer,
+  Tablet,
+  Trash2,
+  X,
+} from "lucide";
 import { browserSessionKey, sameWorkspace } from "./scope.mjs";
 import { EN, ZH_CN } from "./locales.mjs";
 import { selectRegion } from "./region-select.mjs";
 
+// lucide glyphs, not hand-drawn. The old map drew the same few shapes three ways —
+// two chevron angles, two circular arrows, a minus and a plus at a heavier weight —
+// across three viewBoxes (16/20/24) and four stroke widths, so neighbouring buttons
+// in one toolbar had visibly different optical weights.
+//
+// Sizes are the old `width` values, untouched. This map is not one toolbar: a 10px
+// tab close sits next to a 22px empty-state globe, and flattening both to a single
+// number would resize controls instead of restyling them.
 const ICONS = {
-  back: '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>',
-  forward:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>',
-  reload:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.5 8.5A5.8 5.8 0 1 0 15 13"/><path d="M15.7 4.8v3.9h-3.9"/></svg>',
-  external:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11.5 4.5h4v4"/><path d="M15.5 4.5 9.2 10.8"/><path d="M14 12v3.5h-9.5V6H8"/></svg>',
-  devtools:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m7 7-3 3 3 3M13 7l3 3-3 3M11.2 5.6 8.8 14.4"/></svg>',
-  globe:
-    '<svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="6.4"/><path d="M3.6 10h12.8M10 3.6c1.9 2 2.8 4.1 2.8 6.4S11.9 14.4 10 16.4c-1.9-2-2.8-4.1-2.8-6.4S8.1 5.6 10 3.6Z"/></svg>',
-  plus: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4.4v11.2M4.4 10h11.2"/></svg>',
-  close:
-    '<svg viewBox="0 0 20 20" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 5.5 9 9M14.5 5.5l-9 9"/></svg>',
-  zoomOut:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 10h10"/></svg>',
-  zoomIn:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 5v10M5 10h10"/></svg>',
-  fit: '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 8V4.8c0-.44.36-.8.8-.8H8M12 4h3.2c.44 0 .8.36.8.8V8M16 12v3.2c0 .44-.36.8-.8.8H12M8 16H4.8a.8.8 0 0 1-.8-.8V12"/></svg>',
-  menu: '<svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="4.6" cy="10" r="1.3"/><circle cx="10" cy="10" r="1.3"/><circle cx="15.4" cy="10" r="1.3"/></svg>',
-  devicePanel:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.4" y="4.2" width="15.2" height="11.6" rx="1.6"/><path d="M2.4 7.4h15.2"/></svg>',
-  deviceDesktop:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.2" y="3.8" width="15.6" height="10.4" rx="1.4"/><path d="M7 17h6M10 14.2V17"/></svg>',
-  deviceTablet:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4.4" y="2.4" width="11.2" height="15.2" rx="1.8"/><path d="M8.8 15.6h2.4"/></svg>',
-  devicePhone:
-    '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="2.2" width="8" height="15.6" rx="1.9"/><path d="M8.9 4.3h2.2"/></svg>',
-  up: '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 12 4.5-4.5 4.5 4.5"/></svg>',
-  down: '<svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5.5 8 4.5 4.5L14.5 8"/></svg>',
-  check: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3.5 8.5 3 3 6-7"/></svg>',
-  reset: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.5 8.5A5.8 5.8 0 1 0 15 13"/><path d="M15.7 4.8v3.9h-3.9"/></svg>',
-  annotate:
-    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"/><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h2"/><path d="M14 3h1"/><path d="M3 9v1"/><path d="M21 9v2"/><path d="M3 14v1"/></svg>',
-  trash:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4.5 6.5h11M8 6.5V5h4v1.5M6 6.5l.7 9h6.6l.7-9"/><path d="M8.6 9v4M11.4 9v4"/></svg>',
-  // Lucide `arrow-up`, verbatim (24×24 grid, kept as-is and sized by CSS).
-  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>',
+  back: iconSvg(ChevronLeft, { size: 14 }),
+  forward: iconSvg(ChevronRight, { size: 14 }),
+  reload: iconSvg(RotateCw, { size: 13 }),
+  external: iconSvg(ExternalLink, { size: 13 }),
+  devtools: iconSvg(CodeXml, { size: 13 }),
+  globe: iconSvg(Globe, { size: 22 }),
+  plus: iconSvg(Plus, { size: 12 }),
+  close: iconSvg(X, { size: 10 }),
+  zoomOut: iconSvg(Minus, { size: 12 }),
+  zoomIn: iconSvg(Plus, { size: 12 }),
+  fit: iconSvg(Maximize, { size: 13 }),
+  menu: iconSvg(Ellipsis, { size: 14 }),
+  devicePanel: iconSvg(PanelTop, { size: 13 }),
+  deviceDesktop: iconSvg(Monitor, { size: 13 }),
+  deviceTablet: iconSvg(Tablet, { size: 13 }),
+  devicePhone: iconSvg(Smartphone, { size: 13 }),
+  up: iconSvg(ChevronUp, { size: 11 }),
+  down: iconSvg(ChevronDown, { size: 11 }),
+  check: iconSvg(Check, { size: 11 }),
+  reset: iconSvg(RotateCw, { size: 12 }),
+  annotate: iconSvg(SquareDashedMousePointer, { size: 14 }),
+  trash: iconSvg(Trash2, { size: 12 }),
+  // Sized by `.b-annotate-send svg` (12px) rather than by an attribute.
+  send: iconSvg(ArrowUp, { size: 12 }),
 };
 
 /**

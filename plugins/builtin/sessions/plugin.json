@@ -37,28 +37,28 @@
         "id": "sessions.actions",
         "slot": "sidebar.primary",
         "title": "%ui.sessions.actions%",
-        "entry": "ui/actions.mjs",
+        "entry": "build/actions.mjs",
         "order": 2
       },
       {
         "id": "sessions.list",
         "slot": "sidebar.primary",
         "title": "%ui.sessions.list%",
-        "entry": "ui/sessions.mjs",
+        "entry": "build/sessions.mjs",
         "order": 10
       },
       {
         "id": "sessions.history",
         "slot": "overlay",
         "title": "%ui.sessions.history%",
-        "entry": "ui/history.mjs",
+        "entry": "build/history.mjs",
         "order": 30
       },
       {
         "id": "sessions.switch",
         "slot": "overlay",
         "title": "%ui.sessions.switch%",
-        "entry": "ui/switcher.mjs",
+        "entry": "build/switcher.mjs",
         "order": 35
       }
     ]

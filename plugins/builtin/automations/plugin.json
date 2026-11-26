@@ -37,7 +37,7 @@
         "id": "automations.rail",
         "slot": "app.rail.top",
         "title": "%ui.automations.rail%",
-        "entry": "ui/rail.mjs",
+        "entry": "build/rail.mjs",
         "order": 40
       }
     ]

@@ -24,7 +24,7 @@
         "id": "git.panel",
         "slot": "right.panel",
         "title": "%ui.git.panel%",
-        "entry": "ui/git.mjs",
+        "entry": "build/git.mjs",
         "order": 20
       }
     ]

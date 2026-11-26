@@ -26,14 +26,14 @@
         "id": "usage.statusbar",
         "slot": "statusbar.right",
         "title": "%ui.usage.statusbar%",
-        "entry": "ui/statusbar.mjs",
+        "entry": "build/statusbar.mjs",
         "order": 10
       },
       {
         "id": "usage.rail",
         "slot": "app.rail.bottom",
         "title": "%ui.usage.rail%",
-        "entry": "ui/rail-usage.mjs",
+        "entry": "build/rail-usage.mjs",
         "order": 12
       }
     ]

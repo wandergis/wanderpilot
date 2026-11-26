@@ -51,6 +51,7 @@ const SCOPES = [
   "browser",
   "lightbox",
   "packaging",
+  "agent",
   "agents",
   "automations",
   "changes",

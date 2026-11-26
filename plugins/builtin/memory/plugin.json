@@ -31,7 +31,7 @@
         "id": "memory.rail",
         "slot": "app.rail.top",
         "title": "%ui.memory.rail%",
-        "entry": "ui/rail.mjs",
+        "entry": "build/rail.mjs",
         "order": 40
       }
     ]

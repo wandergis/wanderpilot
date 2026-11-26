@@ -24,7 +24,7 @@
         "id": "themes.switcher",
         "slot": "statusbar.right",
         "title": "%ui.themes.switcher%",
-        "entry": "ui/switcher.mjs",
+        "entry": "build/switcher.mjs",
         "order": 20
       }
     ],

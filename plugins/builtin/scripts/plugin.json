@@ -19,7 +19,7 @@
         "id": "scripts.activity",
         "slot": "chat.activity",
         "title": "%ui.scripts.activity%",
-        "entry": "ui/scripts.mjs",
+        "entry": "build/scripts.mjs",
         "order": 20
       }
     ]

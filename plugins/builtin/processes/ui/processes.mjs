@@ -1,12 +1,15 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { ChevronRight, Plus, RotateCw, Square, Trash2 } from "lucide";
+
+// lucide glyph, not hand-drawn. The old map mixed three viewBoxes (16/20/24) and
+// two stroke widths, so the plus, the trash and the stop square had different
+// optical weights in one row of buttons.
 const ICONS = {
-  caret:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7.5 4.5 5 5.5-5 5.5"/></svg>',
-  refresh:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
-  stop: '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>',
-  plus: '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 4.4v11.2M4.4 10h11.2"/></svg>',
-  trash:
-    '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>',
+  caret: iconSvg(ChevronRight, { size: 12 }),
+  refresh: iconSvg(RotateCw, { size: 13 }),
+  stop: iconSvg(Square, { size: 12 }),
+  plus: iconSvg(Plus, { size: 13 }),
+  trash: iconSvg(Trash2, { size: 13 }),
 };
 
 const STYLE = `
@@ -25,7 +28,10 @@ const STYLE = `
 [data-pw-ui="processes"] .pa-live { width:5px; height:5px; border-radius:50%; background:var(--color-success);
   box-shadow:0 0 0 3px color-mix(in srgb, var(--color-success) 16%, transparent); }
 [data-pw-ui="processes"] .pa-icon-btn { display:grid; place-items:center; width:var(--panel-control-size); height:var(--panel-control-size); border:1px solid transparent;
-  border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+  border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer;
+  /* The UA gives a button a 1px 6px padding; inside a 20px grid box that pushes the
+     13px glyph 4px off centre, which is exactly what made these three look wrong. */
+  padding:0; }
 [data-pw-ui="processes"] .pa-icon-btn:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="processes"] .pa-body { border-top:1px solid var(--color-border); }
 [data-pw-ui="processes"] .pa-rows { max-height:132px; overflow:auto; padding:2px 0; }

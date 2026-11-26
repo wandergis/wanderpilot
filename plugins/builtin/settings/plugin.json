@@ -44,14 +44,14 @@
         "id": "settings.entry",
         "slot": "app.rail.bottom",
         "title": "%ui.settings.entry%",
-        "entry": "ui/entry.mjs",
+        "entry": "build/entry.mjs",
         "order": 20
       },
       {
         "id": "settings.rail-providers",
         "slot": "app.rail.bottom",
         "title": "%ui.settings.railProviders%",
-        "entry": "ui/rail-providers.mjs",
+        "entry": "build/rail-providers.mjs",
         "order": 15
       }
     ]

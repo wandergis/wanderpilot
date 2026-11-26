@@ -20,7 +20,7 @@
         "id": "palette",
         "slot": "overlay",
         "title": "%ui.palette%",
-        "entry": "ui/palette.mjs",
+        "entry": "build/palette.mjs",
         "order": 10
       }
     ]

@@ -1,11 +1,13 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { ChevronRight, Play, RotateCw, Wrench } from "lucide";
+
+// lucide glyph, not hand-drawn. The play triangle was an 11px filled shape next to a
+// 13px stroked refresh arrow, so the row read as two different icon families.
 const ICONS = {
-  caret:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7.5 4.5 5 5.5-5 5.5"/></svg>',
-  refresh:
-    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
-  play: '<svg viewBox="0 0 20 20" width="11" height="11" fill="currentColor"><path d="M6.5 4.2v11.6l9-5.8z"/></svg>',
-  wrench:
-    '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.12 2.12 0 0 1-3-3z"/><path d="M14.7 6.3 12 3.6"/></svg>',
+  caret: iconSvg(ChevronRight, { size: 12 }),
+  refresh: iconSvg(RotateCw, { size: 13 }),
+  play: iconSvg(Play, { size: 13 }),
+  wrench: iconSvg(Wrench, { size: 13 }),
 };
 
 const STYLE = `
@@ -22,7 +24,9 @@ const STYLE = `
 [data-pw-ui="scripts"] .sc-summary { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   font:10px var(--font-mono); color:var(--color-text-dim); }
 [data-pw-ui="scripts"] .sc-icon-btn { display:grid; place-items:center; width:var(--panel-control-size); height:var(--panel-control-size); border:1px solid transparent;
-  border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
+  border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer;
+  /* UA button padding would push the glyph off centre inside this 20px box. */
+  padding:0; }
 [data-pw-ui="scripts"] .sc-icon-btn:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="scripts"] .sc-body { border-top:1px solid var(--color-border); max-height:214px; overflow:auto; padding:2px 0 4px; }
 [data-pw-ui="scripts"] .sc-group + .sc-group { border-top:1px solid var(--color-border); }

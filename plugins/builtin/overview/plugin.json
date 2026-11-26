@@ -19,7 +19,7 @@
         "id": "overview.environment",
         "slot": "right.panel",
         "title": "%ui.overview.environment%",
-        "entry": "ui/overview.mjs",
+        "entry": "build/overview.mjs",
         "order": 5
       }
     ]
