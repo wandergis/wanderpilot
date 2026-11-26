@@ -1,26 +1,33 @@
+import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import {
+  ArrowUp,
+  Check,
+  ChevronRight,
+  File,
+  FolderTree,
+  MessageSquare,
+  Rows3,
+  TriangleAlert,
+  Undo2,
+  X,
+} from "lucide";
+
+// Real lucide glyphs. These were hand-drawn approximations with two different
+// viewBoxes (16 and 20) in the same map, so the chevron and the file icon had
+// visibly different optical weights next to each other in the same tree.
 export const ICONS = {
-  chevron:
-    '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m6 4 4 4-4 4"/></svg>',
-  check:
-    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m3.5 8.5 3 3 6-7"/></svg>',
-  alert:
-    '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2.8 14 13H2z"/><path d="M8 6.4v3"/></svg>',
-  file:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.5 3.5h6l3 3v10h-9z"/><path d="M11.5 3.5v3h3"/></svg>',
-  revert:
-    '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5.5H2V3.5"/><path d="M2.4 5.4A5.5 5.5 0 1 1 2.5 10"/></svg>',
-  close:
-    '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m5 5 10 10M15 5 5 15"/></svg>',
+  chevron: iconSvg(ChevronRight, { size: 12 }),
+  check: iconSvg(Check, { size: 13 }),
+  alert: iconSvg(TriangleAlert, { size: 13 }),
+  file: iconSvg(File, { size: 14 }),
+  revert: iconSvg(Undo2, { size: 12 }),
+  close: iconSvg(X, { size: 15 }),
   /** Folder + file: the grouped list. */
-  grouped:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.2a1.2 1.2 0 0 1 1.2-1.2h3l1.4 1.6h6.2A1.2 1.2 0 0 1 16 7.8v6a1.2 1.2 0 0 1-1.2 1.2H4.2A1.2 1.2 0 0 1 3 13.8z"/><path d="M6.6 11h6.8"/></svg>',
+  grouped: iconSvg(FolderTree, { size: 14 }),
   /** Three stacked rows: the flat list. */
-  flat:
-    '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.6 6h12.8M3.6 10h12.8M3.6 14h12.8"/></svg>',
-  comment:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 5.2a1.7 1.7 0 0 1 1.7-1.7h9.6a1.7 1.7 0 0 1 1.7 1.7v6.6a1.7 1.7 0 0 1-1.7 1.7H8l-3.4 2.6v-2.6h-.1z"/></svg>',
-  send:
-    '<svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 15.5v-11"/><path d="m5.5 8.8 4.5-4.5 4.5 4.5"/></svg>',
+  flat: iconSvg(Rows3, { size: 14 }),
+  comment: iconSvg(MessageSquare, { size: 12 }),
+  send: iconSvg(ArrowUp, { size: 12 }),
 };
 
 /** Reads a JSON string while the model is still streaming tool arguments. */
