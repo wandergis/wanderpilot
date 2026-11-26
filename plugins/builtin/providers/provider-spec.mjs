@@ -142,6 +142,30 @@ export function parseModelIds(value) {
   return ids;
 }
 
+/**
+ * Reads one field from a `/models` entry, accepting every spelling in the wild.
+ *
+ * The OpenAI shape is `{ id }`; gateways in front of it publish capabilities under
+ * their own names and no two agree. Reading only one spelling meant a gateway that
+ * said `modalities.input: ["text","image","video"]` and `reasoning: true` arrived
+ * as a bare id, and every capability was guessed from the model's name.
+ */
+const pick = (raw, ...keys) => {
+  for (const key of keys) {
+    const value = key.split(".").reduce((node, part) => node?.[part], raw);
+    if (value !== undefined && value !== null) return value;
+  }
+  return undefined;
+};
+
+/** Input modalities under either spelling, as the app's `input` array. */
+function readModalities(raw) {
+  const declared = pick(raw, "input", "modalities.input");
+  if (!Array.isArray(declared)) return undefined;
+  const kept = declared.filter((item) => item === "text" || item === "image");
+  return kept.length ? [...new Set(["text", ...kept])] : undefined;
+}
+
 function normalizeModel(raw, defaults) {
   if (typeof raw === "string") {
     const id = raw.trim();
@@ -163,20 +187,19 @@ function normalizeModel(raw, defaults) {
   const id = asString(raw.id);
   if (!id) return undefined;
   const inferred = inferModelCapabilities(id);
-  const explicitInput = Array.isArray(raw.input)
-    ? raw.input.filter((item) => item === "text" || item === "image")
-    : undefined;
+  const explicitInput = readModalities(raw);
   const inferredInput = inferred.input.includes("image") || defaults.input.includes("image");
+  const reasoning = pick(raw, "reasoning", "capabilities.reasoning");
   return {
     id,
-    name: asString(raw.name) || id,
-    reasoning:
-      typeof raw.reasoning === "boolean"
-        ? raw.reasoning
-        : inferred.reasoning || defaults.reasoning,
+    name: asString(pick(raw, "display_name", "name")) || id,
+    reasoning: typeof reasoning === "boolean" ? reasoning : inferred.reasoning || defaults.reasoning,
     input: explicitInput ?? (inferredInput ? ["text", "image"] : ["text"]),
-    contextWindow: parseTokenCount(raw.contextWindow) ?? defaults.contextWindow,
-    maxTokens: parseTokenCount(raw.maxTokens) ?? defaults.maxTokens,
+    contextWindow:
+      parseTokenCount(pick(raw, "context_length", "context_window", "contextWindow")) ??
+      defaults.contextWindow,
+    maxTokens:
+      parseTokenCount(pick(raw, "max_output_tokens", "maxTokens")) ?? defaults.maxTokens,
     // Dropped here would mean pricing parsed from a probe never reaches the
     // engine, and every turn bills as zero.
     ...(normalizeCost(raw.cost) ? { cost: normalizeCost(raw.cost) } : {}),

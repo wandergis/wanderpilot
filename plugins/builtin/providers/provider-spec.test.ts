@@ -506,3 +506,49 @@ describe("applying a probed list", () => {
     }
   });
 });
+
+describe("capabilities from a /models entry", () => {
+  const normalize = (model: Record<string, unknown>) =>
+    normalizeProvider({ id: "gw", name: "GW", baseUrl: "http://127.0.0.1:1/v1", models: [model] })
+      .provider?.models?.[0];
+
+  it("reads modalities.input, the shape a gateway actually publishes", () => {
+    const model = normalize({
+      id: "qwen-token-plan/glm-5.3",
+      modalities: { input: ["text", "image", "video"] },
+    });
+    expect(model?.input).toEqual(["text", "image"]);
+  });
+
+  it("reads the flat input spelling too", () => {
+    expect(normalize({ id: "x", input: ["text", "image"] })?.input).toEqual(["text", "image"]);
+  });
+
+  it("reads reasoning from the entry instead of guessing it", () => {
+    // "glm-5.3" matches no pattern in the inference table, so without the explicit
+    // flag this model was saved as non-reasoning.
+    const model = normalize({ id: "qwen-token-plan/glm-5.3", reasoning: true });
+    expect(model?.reasoning).toBe(true);
+  });
+
+  it("reads display_name over the raw id", () => {
+    expect(normalize({ id: "qwen-token-plan/glm-5.3", display_name: "GLM-5.3" })?.name).toBe(
+      "GLM-5.3",
+    );
+  });
+
+  it("reads context and output limits under either spelling", () => {
+    const snake = normalize({ id: "x", context_length: 1_000_000, max_output_tokens: 64_000 });
+    expect(snake?.contextWindow).toBe(1_000_000);
+    expect(snake?.maxTokens).toBe(64_000);
+
+    const camel = normalize({ id: "x", contextWindow: 128_000, maxTokens: 8_192 });
+    expect(camel?.contextWindow).toBe(128_000);
+    expect(camel?.maxTokens).toBe(8_192);
+  });
+
+  it("still falls back to inference for a bare id", () => {
+    const model = normalize({ id: "some-vision-model" });
+    expect(model?.input).toEqual(["text", "image"]);
+  });
+});

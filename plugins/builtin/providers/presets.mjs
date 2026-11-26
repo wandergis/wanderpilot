@@ -98,6 +98,9 @@ const ALIBABA_KEY_PAGE = "https://bailian.console.aliyun.com/";
 export const PRESETS = [
   {
     id: "magpie",
+    // Kept in English on purpose. The name is written into the saved provider, so
+    // localizing it would mean a provider that renames itself when the interface
+    // language changes — and it is a product name either way.
     name: "Magpie (local gateway)",
     icon: "magpie",
     group: "Local",
@@ -332,6 +335,18 @@ export function presetDraft(preset) {
       ...(model.maxTokens ? { maxTokens: model.maxTokens } : {}),
     })),
     supportsImages: preset.models.some((model) => model.vision),
+    // The same entries, kept separately from `models`. The form replaces `models`
+    // with whatever the endpoint reports; this list survives that so a probe can
+    // merge the capabilities written here back onto the ids it learned. Without
+    // it, a gateway that reports ids alone saved every model as text-only.
+    presetModels: preset.models.map((model) => ({
+      id: model.id,
+      name: model.name,
+      input: model.vision ? ["text", "image"] : ["text"],
+      reasoning: model.reasoning === true,
+      ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
+      ...(model.maxTokens ? { maxTokens: model.maxTokens } : {}),
+    })),
     // Marks the list above as a starting guess. The provider form probes the
     // endpoint anyway when this is set, so a local gateway reports its real
     // catalogue instead of the entries this file was built with.

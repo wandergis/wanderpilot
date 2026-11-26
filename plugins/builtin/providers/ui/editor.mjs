@@ -468,15 +468,44 @@ const isLocalUrl = (value) => {
   }
 };
 
+/**
+ * Reads the model list entry a provider returned.
+ *
+ * `/models` is not one format. The OpenAI shape is `{ id }`, but gateways in front
+ * of it publish more, and they do not agree on the names:
+ *
+ *   modalities.input / input        what it can take (text, image, video)
+ *   reasoning / capabilities.reasoning
+ *   context_length / context_window / contextWindow
+ *   max_output_tokens / maxTokens
+ *   display_name / name
+ *
+ * This used to read only the second-named keys, so a gateway that published
+ * everything under the first set — images, reasoning, context, price — arrived as a
+ * bare id and every capability had to be guessed from the string. Honouring both
+ * spellings is the difference between "the endpoint knows" and "we asked and threw
+ * it away".
+ */
+const firstDefined = (...values) => values.find((value) => value !== undefined && value !== null);
+
+/** Input modalities, under either spelling, normalized to the app's `input` array. */
+const readInput = (raw) => {
+  const declared = firstDefined(raw.input, raw.modalities?.input);
+  if (Array.isArray(declared) && declared.length) return ["text", ...declared.filter((m) => m !== "text")];
+  return undefined;
+};
+
 const mergeModel = (raw, draft) => {
   const inferred = inferModelCapabilities(raw.id);
+  const input = readInput(raw);
+  const reasoning = firstDefined(raw.reasoning, raw.capabilities?.reasoning);
   return {
     id: raw.id,
-    name: raw.name || raw.id,
-    input: raw.input?.includes("image") ? ["text", "image"] : raw.input ?? inferred.input,
-    reasoning: typeof raw.reasoning === "boolean" ? raw.reasoning : inferred.reasoning,
-    contextWindow: raw.contextWindow ?? draft.contextWindow,
-    maxTokens: raw.maxTokens ?? draft.maxTokens,
+    name: firstDefined(raw.display_name, raw.name, raw.id),
+    input: input ?? inferred.input,
+    reasoning: typeof reasoning === "boolean" ? reasoning : inferred.reasoning,
+    contextWindow: firstDefined(raw.context_length, raw.context_window, raw.contextWindow, draft.contextWindow),
+    maxTokens: firstDefined(raw.max_output_tokens, raw.maxTokens, draft.maxTokens),
   };
 };
 
@@ -664,7 +693,20 @@ export function bindProviderForm(
     const list = Array.isArray(data?.details) && data.details.length
       ? data.details
       : (data?.models ?? []).map((id) => ({ id }));
-    const details = list.map((model) => mergeModel(model, draft));
+    /*
+     * Merge against the preset's own entries as well as the /models answer.
+     *
+     * A gateway lists ids and nothing else, so `mergeModel` had to guess every
+     * capability from the id string — and `qwen-token-plan/glm-5.3` matches no
+     * pattern, so five models that can all see images and think were saved as
+     * text-only and non-reasoning. The preset knows; it is the one place a model's
+     * capabilities were written down by hand. Adopting the probe must not throw
+     * that away.
+     */
+    const presetModels = new Map((draft.presetModels ?? []).map((model) => [model.id, model]));
+    const details = list.map((model) =>
+      mergeModel({ ...(presetModels.get(model.id) ?? {}), ...model }, draft),
+    );
     const adopting = auto && details.length > 0 && (draft.models.length === 0 || draft.modelsFromPreset);
 
     if (adopting) {
