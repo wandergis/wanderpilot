@@ -60,6 +60,23 @@ async function* walk(dir) {
  * before the comment: an odd count means the comment is between a template's
  * opening and closing backtick, so a third one closes it early.
  */
+/**
+ * True when a file holds CSS inside a template literal.
+ *
+ * Detects a template literal whose body looks like CSS — a declaration block with
+ * at least two `prop: value;` pairs. Deliberately loose: a false positive costs one
+ * extra regex pass over a comment, a false negative costs a broken build.
+ */
+function hasTemplatedCss(text) {
+  const template = /`[^`]*`/g;
+  let match;
+  while ((match = template.exec(text))) {
+    const pairs = match[0].match(/[a-z-]+\s*:\s*[^;{}]+;/g);
+    if (pairs && pairs.length >= 2) return true;
+  }
+  return false;
+}
+
 function backtickComments(text) {
   const problems = [];
   const comment = /\/\*[\s\S]*?\*\//g;
@@ -148,6 +165,19 @@ const EXEMPT = new Map([
   ],
 ]);
 
+/**
+ * The backtick rule, gate included.
+ *
+ * The gate is the part that broke: it required the literal "display:" somewhere in
+ * the file, so a stylesheet that only set layout (padding, height, margin) was
+ * skipped entirely. Keeping the gate and the scan in one function means a self-test
+ * cannot pass by calling the scan while the gate stays broken.
+ */
+function cssBacktickComments(file, text) {
+  if (!TEMPLATED.test(file) || !text.includes("/*") || !hasTemplatedCss(text)) return [];
+  return backtickComments(text);
+}
+
 async function main() {
   const failures = [];
   let scanned = 0;
@@ -158,13 +188,11 @@ async function main() {
       scanned += 1;
       const rel = relative(root, file);
 
-      if (TEMPLATED.test(file) && text.includes("/*") && text.includes("display:")) {
-        for (const bad of backtickComments(text)) {
-          failures.push(
-            `${rel}:${bad.line} — CSS comment contains a backtick inside a template literal; ` +
-              `it ends the string early. Write "vertical-align" instead of \`vertical-align\`.`,
-          );
-        }
+      for (const bad of cssBacktickComments(file, text)) {
+        failures.push(
+          `${rel}:${bad.line} — CSS comment contains a backtick inside a template literal; ` +
+            `it ends the string early. Write "vertical-align" instead of \`vertical-align\`.`,
+        );
       }
       for (const bad of inlineFlexWithoutAlign(text)) {
         failures.push(
@@ -184,4 +212,54 @@ async function main() {
   console.log(`alignment ok: ${scanned} file(s) checked`);
 }
 
-await main();
+/**
+ * Feeds the checker inputs that must fail, and inputs that must pass.
+ *
+ * A lint rule that never fires is indistinguishable from a lint rule that works —
+ * both exit 0. The backtick rule already had one silent hole (it required the
+ * literal "display:" in the file), and the only way that was found was by hand
+ * injecting a bad value. This makes that injection a command.
+ */
+function selfTest() {
+  const bt = String.fromCharCode(96);
+  const cases = [
+    {
+      name: "backtick comment in CSS with no display rule",
+      text: `const CSS = ${bt}\n/* uses ${bt}padding${bt} here */\n.a { padding:0 9px; height:22px; }\n${bt};`,
+      expect: "backtick",
+    },
+    {
+      name: "backtick comment in CSS with a display rule",
+      text: `const CSS = ${bt}\n/* uses ${bt}flex${bt} here */\n.a { display:flex; height:22px; }\n${bt};`,
+      expect: "backtick",
+    },
+    {
+      name: "backtick in prose comment outside any template",
+      text: `// Use ${bt}vertical-align${bt} on icons.\nconst x = 1;`,
+      expect: null,
+    },
+    {
+      name: "backtick inside a CSS string value, not a comment",
+      text: `const CSS = ${bt}\n.a::before { content: "${bt}"; height:22px; padding:0; }\n${bt};`,
+      expect: null,
+    },
+  ];
+
+  let failed = 0;
+  for (const c of cases) {
+    const found = cssBacktickComments("target.mjs", c.text);
+    const hit = c.expect === "backtick" ? found.length > 0 : found.length === 0;
+    if (!hit) {
+      console.error(`  ✗ self-test: ${c.name} — expected ${c.expect ?? "no hit"}`);
+      failed += 1;
+    }
+  }
+  if (failed > 0) process.exit(1);
+  console.log(`alignment self-test ok: ${cases.length} case(s)`);
+}
+
+if (process.argv.includes("--self-test")) {
+  selfTest();
+} else {
+  await main();
+}
