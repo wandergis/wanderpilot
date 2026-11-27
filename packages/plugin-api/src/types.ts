@@ -1630,6 +1630,17 @@ export interface PluginMainContext {
   /** Awaitable access to the same persisted plugin store the UI reads. */
   store: {
     get: () => Promise<unknown>;
+    /**
+     * Replaces the whole store, it does not merge.
+     *
+     * `set({ lastId })` drops every other key. To change one field, read first
+     * and spread:
+     *
+     *     const state = (await api.store.get()) ?? {};
+     *     await api.store.set({ ...state, lastId });
+     *
+     * `settings.set` merges; this does not.
+     */
     set: (value: unknown) => Promise<void>;
   };
   /**

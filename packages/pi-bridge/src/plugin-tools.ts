@@ -160,6 +160,7 @@ export function createPluginTools(host: PluginToolHost): HostTool[] {
         const id = String(input.id ?? "").trim();
         if (!id) return { text: "id is required", isError: true };
         try {
+          const startedAt = Date.now();
           const snapshot = await host.reload(id);
           if (snapshot.status === "error") {
             return { text: describePlugin(snapshot), isError: true };
@@ -171,7 +172,15 @@ export function createPluginTools(host: PluginToolHost): HostTool[] {
           // never reaches plugin status. Reporting success here while the panel
           // shows an error is what made "reload worked" untrustworthy — so check
           // whether a UI error was recorded and pass it through.
-          const uiError = host.logsFor(id).filter((entry) => entry.level === "error").at(-1);
+          //
+          // Only errors from *this* reload. The log is a ring buffer that survives
+          // reloads, so "the last error" is usually a stale one from an earlier
+          // attempt: a fixed plugin kept reporting its old failure forever, and a
+          // broken one could report success if its error predated the reload.
+          const uiError = host
+            .logsFor(id)
+            .filter((entry) => entry.level === "error" && Date.parse(entry.at ?? "") >= startedAt)
+            .at(-1);
           if (uiError) {
             lines.push("");
             lines.push(`Its UI failed to mount: ${uiError.message}`);

@@ -80,7 +80,20 @@ export function PluginMount({
       }
       element.innerHTML = "";
     };
-  }, [plugin.id, plugin.version, plugin.dir, contribution.id, contribution.entry, runtime]);
+    // `plugin.revision` is what makes a reload take effect: it is part of the module
+    // URL (`.../r<revision>/...`), so without it in the dependency list the effect
+    // never re-runs on reload and the panel keeps its old module — including an old
+    // failed import. The key on line ~123 changes, but that remounts the element
+    // while this closure still holds the previous `plugin`.
+  }, [
+    plugin.id,
+    plugin.version,
+    plugin.revision,
+    plugin.dir,
+    contribution.id,
+    contribution.entry,
+    runtime,
+  ]);
 
   return (
     <div className="plugin-mount" data-plugin={plugin.id} data-contribution={contribution.id}>

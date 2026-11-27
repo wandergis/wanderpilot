@@ -358,6 +358,15 @@ export function mount(root, api) {
 
 - 纯 DOM 或自带框架；宿主不暴露 React 内部。
 - `api.store`、`api.secrets`（只有 `has/set/delete/keys`，明文不回渲染进程）、`api.settings`。
+  **`store.set(v)` 是整体替换，不是按 key 合并。** `store.set({ lastId })` 会把 store 里
+  其它所有键抹掉。要改一个键，先 `get()` 出来展开再写回：
+
+  ```js
+  const state = (await ctx.store.get()) ?? {};
+  await ctx.store.set({ ...state, lastId });
+  ```
+
+  `settings.set` 才是合并语义 —— 两者不一样，别想当然。
 - `api.rpc.invoke/invokePlugin/on`、`api.services.exports.consume`。
 - `api.events.on(name, listener)`：`theme`、`plugin:data`、`chat`、`file:opened`、`session`、
   `plugins`、`agent`、`changes`、`conflict`、`terminal`、`settings`、`workspace`、`status`。

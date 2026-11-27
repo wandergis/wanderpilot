@@ -890,6 +890,12 @@ export class PluginHost extends EventEmitter {
     if (plugin.source !== "installed") return false;
     const now = Date.now();
     plugin.errorTimes = (plugin.errorTimes ?? []).filter((time) => now - time < 60_000);
+
+    // The same message three times is one broken file mounted three times — a
+    // reload, a workspace switch, a tab reopened — not three separate failures.
+    // Counting them disabled a plugin whose only problem was being reloaded while
+    // the author was fixing it, which is exactly when they are iterating.
+    if (plugin.error === message) return false;
     plugin.errorTimes.push(now);
     plugin.error = message;
     plugin.errorStack = undefined;
