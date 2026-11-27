@@ -59,11 +59,36 @@ try {
 } catch {
   problems.push("could not read remote tags (is origin reachable?)");
 }
+// The tag must be on the current history, not identical to HEAD: a commit made
+// after tagging (a docs fix in the same session) is normal and must not fail this.
+// What must not happen is a tag stranded on an unrelated or older branch tip —
+// 0.6.0's tag landed on the previous release's commit because the version bump
+// was committed but never pushed.
 if (tagSha && head && tagSha !== head) {
-  problems.push(
-    `tag ${tag} points at ${tagSha.slice(0, 7)}, but HEAD is ${head.slice(0, 7)} — ` +
-      `the published source is not the source that was packaged`,
-  );
+  let onHistory = false;
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", tagSha, head], { cwd: root, stdio: "ignore" });
+    onHistory = true;
+  } catch {
+    onHistory = false;
+  }
+  if (!onHistory) {
+    // A tag *ahead* of HEAD is also wrong: local main never received the release.
+    let ahead = false;
+    try {
+      execFileSync("git", ["merge-base", "--is-ancestor", head, tagSha], { cwd: root, stdio: "ignore" });
+      ahead = true;
+    } catch {
+      ahead = false;
+    }
+    problems.push(
+      ahead
+        ? `tag ${tag} (${tagSha.slice(0, 7)}) is ahead of HEAD (${head.slice(0, 7)}) — ` +
+            `local main never received the release commit; run git push`
+        : `tag ${tag} (${tagSha.slice(0, 7)}) is not on HEAD's history (${head.slice(0, 7)}) — ` +
+            `the published source is not the source that was packaged`,
+    );
+  }
 }
 if (!tagSha) problems.push(`tag ${tag} does not exist on origin`);
 
