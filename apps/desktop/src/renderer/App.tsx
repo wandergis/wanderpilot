@@ -43,6 +43,7 @@ import {
   nextAutoPanels,
   type AutoPanelState,
 } from "./layout";
+import { shouldAbortTurn } from "./abort-keys";
 import { I18nProvider } from "./i18n";
 import { installTooltips } from "./tooltip";
 
@@ -910,18 +911,45 @@ export function App() {
     );
   }, [overlayId, overlaySection]);
 
+  /**
+   * Aborts the running turn. Two shortcuts, and a guard that both of them need.
+   *
+   * The guard is the important part. This handler used to fire on Escape with only
+   * `defaultPrevented` and `overlayId` in the way, which meant: pressing Escape to
+   * dismiss a panel that does not call preventDefault (git, memory, palette,
+   * processes, quick-open, search — seven of them) also killed the running turn,
+   * silently. Escape-with-selection, Escape inside the composer, Escape while a
+   * find bar was open: all of it aborted.
+   *
+   * So: Escape no longer aborts at all. It belongs to close/cancel, which is what
+   * every panel in this app already uses it for. Aborting moved to:
+   *
+   *   mod+.    the platform's own stop gesture (macOS: Cmd+., Windows: Ctrl+.)
+   *   ctrl+c   terminal habit, only where it cannot mean copy
+   */
   useEffect(() => {
     if (snapshot?.status !== "running") return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || overlayId) {
-        return;
-      }
+      const abort = shouldAbortTurn(event, {
+        running: true,
+        overlayOpen: Boolean(overlayId),
+        pluginPanelOpen: Boolean(pluginPanel),
+        findOpen,
+        editableTarget: isEditableTarget(event.target),
+        defaultPrevented: event.defaultPrevented,
+        composing: event.isComposing,
+        selectionLength: String(window.getSelection() ?? "").length,
+      });
+      if (!abort) return;
       event.preventDefault();
+      // Say so. The stop button is visible next to the running turn, but a
+      // keystroke has no such anchor — without a word the turn just stops.
+      pushToast(t("chat.turnAborted"), "info");
       void invoke("agent:abort").catch(() => {});
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [snapshot?.status, overlayId]);
+  }, [snapshot?.status, overlayId, pluginPanel, findOpen, pushToast, t]);
 
   // Opening a file or tool focus event must be visible even if the user had
   // collapsed the inspector earlier; otherwise the target opens off-screen.

@@ -262,6 +262,23 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `osx_arm64` 返回 200 而 `osx_amd64` 是 404，只测 Intel 得出「社区还没跟上 2.x」
   是错的。哈希按平台分别 pin。
 
+### 快捷键
+
+- **Escape 只做「关闭 / 取消」，不中止回合。** 这条是拿一个真实的 bug 换来的：
+  中止处理器原先只挡了 `defaultPrevented` 和 `overlayId`，而应用里有七个插件用
+  Escape 关面板却不调 `preventDefault`（git / memory / palette / processes /
+  quick-open / search 等）。于是「按 Esc 关面板」会连带把正在跑的回合杀掉，而且
+  没有任何提示。
+- 中止绑在 **`mod+.`**（macOS `Cmd+.`，其它平台 `Ctrl+.`）和 **Ctrl+C** 上。
+  Ctrl+C 只在「没有选中文本」时才是中止 —— `Cmd+C` 永远是复制，判断里必须排除
+  `metaKey`，否则会破坏最常用的快捷键。
+- 判定逻辑在 `apps/desktop/src/renderer/abort-keys.ts` 的 `shouldAbortTurn()`，
+  是个纯函数，所有守卫分支都有单测。**别把它内联回 App.tsx** —— 之前就是内联在
+  一个 useEffect 里，五个守卫只写了两个。
+- 端到端的按键归属用 `node scripts/check-abort-keys.mjs` 验：它起一个故意慢的本地
+  endpoint，跑真回合，再看状态。注意 **`window.workbenchBridge.invoke` 是 frozen 的**，
+  想靠替换它来计数会静默失败，只能看可观察的状态。
+
 ### 模型与用量
 
 - Pi 的 `cost` 字段是**每百万 token 的单价**，内部还要再除以 `1e6`。网关 `/v1/models`
