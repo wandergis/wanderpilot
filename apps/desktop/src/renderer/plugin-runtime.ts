@@ -114,12 +114,12 @@ export class PluginRuntime {
   }
 
   /** Attributes renderer failures to the owning plugin; the host decides when to disable it. */
-  reportError(pluginId: string, message: string): void {
+  reportError(pluginId: string, message: string, kind: "runtime" | "mount" = "runtime"): void {
     const now = Date.now();
     const last = this.errorReportedAt.get(pluginId) ?? 0;
     if (now - last < 1000) return;
     this.errorReportedAt.set(pluginId, now);
-    void invoke("plugins:report-error", pluginId, message.slice(0, 2000)).catch((error: unknown) => {
+    void invoke("plugins:report-error", pluginId, message.slice(0, 2000), kind).catch((error: unknown) => {
       console.warn(`[plugin:${pluginId}] could not report error`, error);
     });
   }

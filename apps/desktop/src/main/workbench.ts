@@ -2542,8 +2542,8 @@ export class WorkbenchCore {
     this.send({ type: "plugins", plugins: this.host.list() });
   }
 
-  reportPluginError(id: string, message: string): boolean {
-    return this.host.reportError(id, message);
+  reportPluginError(id: string, message: string, kind?: "runtime" | "mount"): boolean {
+    return this.host.reportError(id, message, kind ?? "runtime");
   }
 
   /** Bundled catalog with install state, so the Customize page can list what ships with the app. */

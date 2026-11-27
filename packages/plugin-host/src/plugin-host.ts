@@ -873,28 +873,48 @@ export class PluginHost extends EventEmitter {
   }
 
   /**
-   * Records a runtime failure reported by a plugin UI. Installed plugins are
-   * auto-disabled after three failures inside a minute; builtin plugins only
-   * log, because taking a core surface offline is worse than a broken panel.
+   * Records a failure reported by a plugin's UI half.
+   *
+   * `kind` decides whether it counts toward auto-disable, and the distinction is
+   * the whole point:
+   *
+   *   "runtime"  the plugin is running and throwing — a poll loop, an event
+   *              handler, a timer. It can fire forever, so three inside a minute
+   *              means the plugin is broken and should come out.
+   *   "mount"    the UI entry failed to import or mount. That happens once per
+   *              mount attempt, and reload *is* a mount attempt — so an author
+   *              iterating on a broken file hits the threshold immediately and
+   *              the plugin gets disabled mid-fix, taking its panel tab with it.
+   *              A failed mount is already visible as the fallback box, and the
+   *              next reload retries it; it never spins, so it does not need the
+   *              circuit breaker.
+   *
+   * Both are logged and both set `plugin.error`, so either way the failure is
+   * readable. Only `runtime` counts toward disabling.
    */
-  reportError(id: string, message: string): boolean {
+  reportError(id: string, message: string, kind: "runtime" | "mount" = "runtime"): boolean {
     const plugin = this.plugins.get(id);
     if (!plugin) return false;
-    console.warn(`[plugin:${id}] runtime error: ${message}`);
+    console.warn(`[plugin:${id}] ${kind} error: ${message}`);
     // Record it where someone can actually look. This used to only console.warn
     // and set a field that the UI shows after three failures — so a UI entry that
     // failed to import left `plugins:logs` empty, plugin status `active`, and
     // `plugin_reload` reporting success. The only trace was a tooltip on the
     // fallback box, which you had to hover to find.
     this.appendLog(id, "error", message, undefined, "ui");
+    // A failed mount is recorded but never counted: reloading a half-fixed file
+    // must not disable the plugin the author is working on.
+    if (kind === "mount") {
+      plugin.error = message;
+      plugin.errorStack = undefined;
+      return false;
+    }
     if (plugin.source !== "installed") return false;
     const now = Date.now();
     plugin.errorTimes = (plugin.errorTimes ?? []).filter((time) => now - time < 60_000);
 
-    // The same message three times is one broken file mounted three times — a
-    // reload, a workspace switch, a tab reopened — not three separate failures.
-    // Counting them disabled a plugin whose only problem was being reloaded while
-    // the author was fixing it, which is exactly when they are iterating.
+    // The same message three times is one broken handler hit three times — the
+    // same fault, not three separate ones.
     if (plugin.error === message) return false;
     plugin.errorTimes.push(now);
     plugin.error = message;

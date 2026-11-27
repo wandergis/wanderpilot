@@ -67,7 +67,10 @@ export function PluginMount({
         console.error(`[plugin:${plugin.id}] failed to mount ${contribution.id}`, cause);
         const message = cause instanceof Error ? cause.message : String(cause);
         setError(message);
-        runtime.reportError(plugin.id, message);
+        // A failed mount is reported, not counted: reloading while fixing a file
+        // is a mount attempt too, and three of those used to disable the plugin
+        // mid-edit (which also removed its panel tab).
+        runtime.reportError(plugin.id, message, "mount");
       }
     })();
 

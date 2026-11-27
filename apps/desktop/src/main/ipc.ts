@@ -313,7 +313,8 @@ export function registerIpc(core: WorkbenchCore): void {
   );
   ipcMain.handle(
     "workbench:plugins:report-error",
-    (_event, id: string, message: string) => core.reportPluginError(id, message),
+    (_event, id: string, message: string, kind?: "runtime" | "mount") =>
+      core.reportPluginError(id, message, kind),
   );
 
   ipcMain.handle("workbench:pluginData:get", (_event, id: string) => core.getPluginData(id));

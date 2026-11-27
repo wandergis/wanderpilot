@@ -963,6 +963,44 @@ export function activate(ctx) {
     expect(entry?.message.startsWith("[ui]")).toBe(true);
   });
 
+  it("does not disable a plugin for repeated mount failures", async () => {
+    // Reload is a mount attempt, so an author iterating on a broken UI file hit the
+    // three-errors-a-minute threshold and the plugin got disabled — which also took
+    // its panel tab away, making it look like the plugin had vanished.
+    const source = join(temp, "mount-fail-plugin");
+    await writePlugin(source, { id: "mount.fail", command: "mount.ping" });
+    await host.installFromPath(source);
+
+    // Different messages each time: the same message is deduped before it ever
+    // reaches the threshold, which is what made an earlier version of this test
+    // pass even with the exemption removed.
+    for (let i = 0; i < 5; i += 1) {
+      host.reportError("mount.fail", `mount attempt ${i} failed to import`, "mount");
+    }
+
+    // `setEnabled(false)` is fired and not awaited by reportError, so give the
+    // disable path a chance to run before asserting it did not.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(host.list().find((p) => p.id === "mount.fail")?.status).not.toBe("disabled");
+    // Still recorded, so the failure is readable.
+    expect(host.logsFor("mount.fail").at(-1)?.message).toContain("mount attempt 4");
+  });
+
+  it("still disables after three different runtime failures", async () => {
+    // The circuit breaker exists for a plugin that throws forever; exempting mount
+    // failures must not weaken it.
+    const source = join(temp, "runtime-fail-plugin");
+    await writePlugin(source, { id: "runtime.fail", command: "runtime.ping" });
+    await host.installFromPath(source);
+
+    host.reportError("runtime.fail", "boom one");
+    host.reportError("runtime.fail", "boom two");
+    host.reportError("runtime.fail", "boom three");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(host.list().find((p) => p.id === "runtime.fail")?.status).toBe("disabled");
+  });
+
   it("persists disabled state and plugin data", async () => {
     await host.setEnabled("core.demo", false);
     await host.setData("core.demo", { persisted: true });
