@@ -366,6 +366,8 @@ export function mount(root, api) {
 - 入口导出 `mount(root, api)`，返回清理函数；聊天卡片还可导出 `update(root, context)` 原地更新。
 - UI 是普通 ES 模块：纯 DOM 或自带框架。宿主不提供 React 内部。
 - 需要 npm 依赖时先自行打包成单文件，把 `entry` 指向打包结果；应用不会解析 `node_modules`。
+  **框架随意** —— React 可以直接用宿主那一份（产物约 500 字节），Vue / Svelte / Solid
+  自己打包。要求和示例见 §7.5。
 - `api.store`、`api.settings`、`api.secrets`（只有 `has/set/delete/keys`）是插件作用域。
 - `api.rpc` 打通主模块与 UI；`api.events.on` 订阅主题、会话、插件状态等变化。
 
@@ -497,6 +499,135 @@ export function mount(root, api) {
 
 只有三种：视觉本身就是需求（要截图发出去的东西）；两个方向代价差很大；你已经做了两版
 拿不准。除此之外**做出来给他看**——对着实物提意见比对着「你希望什么风格？」效率高得多。
+
+## 7.5 用框架写 UI：React / Vue / 随便什么
+
+**宿主不限制你用什么框架。** 它只要求一件事：**入口导出一个 `mount(root, api)`，
+返回清理函数**。里面是手写 DOM、React、Vue、Svelte、Solid 还是原生 Web Component，
+宿主不关心 —— 那是一个普通 ES 模块。
+
+### React：不要自己打包 React，宿主已经有了
+
+宿主自己就是 React 应用，所以它把**同一份 React 实例**交给你：
+
+```js
+// ui/panel.jsx
+const { react: React, jsxRuntime } = globalThis.__wanderReact;
+const { jsx, jsxs } = jsxRuntime;
+
+export function mount(root, api) {
+  const { createRoot, useState } = api.react.react;
+
+  function Panel() {
+    const [n, setN] = useState(0);
+    return jsxs("div", {
+      style: { padding: 12, fontFamily: "var(--font-ui)" },
+      children: [
+        jsx("div", { children: `count: ${n}` }),
+        jsx("button", { type: "button", onClick: () => setN((v) => v + 1), children: "+1" }),
+      ],
+    });
+  }
+
+  const el = document.createElement("div");
+  root.appendChild(el);
+  const tree = createRoot(el);
+  tree.render(jsx(Panel, {}));
+  return () => tree.unmount();     // ← 必须卸载，reload 时宿主会调它
+}
+```
+
+打包它：
+
+```bash
+npx esbuild ui/panel.jsx --bundle --format=esm --platform=browser \
+  --target=chrome126 --minify --outfile=build/panel.mjs
+```
+
+**产物约 500 字节**，因为 React 没打进去。
+
+#### 为什么不能 `import React from "react"`
+
+插件模块**没有 import map**，裸导入解析不了。所以：
+
+- **不要把 react 标成 external** —— `--external:react` 只是不打包，却留下
+  `import { jsx } from "react/jsx-runtime"`，运行时直接报解析失败
+- **要改写引入**：从 `globalThis.__wanderReact` 或 `api.react` 取
+
+如果想让代码看起来像普通 React，加一个 `ui/react-shim.mjs`：
+
+```js
+// ui/react-shim.mjs
+const { react, reactDom, jsxRuntime } = globalThis.__wanderReact;
+export default react;
+// Hooks and every other named export come straight from React. Listing them is
+// dull but necessary: `import { useState } from "./react-shim.mjs"` fails at
+// bundle time if the name is not re-exported here.
+export const {
+  createRoot, useState, useEffect, useMemo, useCallback, useRef, useReducer,
+  useContext, useLayoutEffect, useId, useTransition, useDeferredValue,
+  useSyncExternalStore, startTransition, memo, forwardRef, createContext,
+  createElement, cloneElement, Children, Component, Fragment, StrictMode,
+  Suspense, lazy,
+} = react;
+export const { jsx, jsxs } = jsxRuntime;
+export const { createPortal, flushSync } = reactDom;
+```
+
+其余文件 `import { useState } from "./react-shim.mjs"` 即可，删掉 `react` 的裸导入。
+打包加 `--jsx=automatic --jsx-import-source=./ui/react-shim.mjs` 就能继续用 JSX 语法。
+这样写出来和普通 React 项目几乎一样，产物体积仍然只有几百字节。
+
+### Vue / Svelte / Solid：自己打包
+
+宿主只共享 React，别的框架得打进产物里。这仍然完全可行 —— 只是体积由你承担：
+
+```bash
+# Vue 3，约 60 KB minified
+npx vite build            # 或 esbuild + vue 插件
+```
+
+要求一样：**入口 `mount(root, api)`，返回清理函数**。Vue 的话：
+
+```js
+import { createApp } from "vue";
+import Panel from "./Panel.vue";
+
+export function mount(root) {
+  const app = createApp(Panel);
+  app.mount(root);
+  return () => app.unmount();
+}
+```
+
+### 什么时候值得上框架
+
+| 情况 | 建议 |
+| --- | --- |
+| 一个数字、一个按钮、一行状态 | **手写 DOM**。打包 200 KB 的框架换一个按钮不划算 |
+| 列表、表单、多步状态、动画 | **React（用共享的）**。状态管理白拿，产物还是几百字节 |
+| 团队熟悉 Vue/Svelte | **用你熟的**。带进去的体积是真实代价，但开发速度是真实的收益 |
+
+**唯一不可商量的是那两条契约**：`mount(root, api)` 和返回清理函数。其余随便。
+
+### 用 Vite 也行
+
+想看 HMR 的话，Vite 是个合理选择 —— 但要把它配置成**库模式单文件输出**，不是应用：
+
+```js
+// vite.config.js
+export default {
+  build: {
+    lib: { entry: "ui/panel.jsx", formats: ["es"], fileName: () => "panel.mjs" },
+    outDir: "build",
+    emptyOutDir: false,          // 别清掉 plugin.json 之类
+  },
+  define: { "process.env.NODE_ENV": '"production"' },
+};
+```
+
+React 那几个模块在 Vite 里同样要用 `rollupOptions.external` **排除**，再靠上面的 shim
+从全局取 —— 否则又会打进一份。
 
 ## 8. 开发循环与热更新
 

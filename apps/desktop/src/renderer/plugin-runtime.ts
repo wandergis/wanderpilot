@@ -841,6 +841,12 @@ export class PluginRuntime {
           return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
         },
       },
+      // The same modules the host itself renders with. Handing them over means a
+      // React plugin is a few hundred bytes instead of a second copy of React.
+      // `main.tsx` puts them on globalThis for the dsh bundle (which calls
+      // `require("react")` before it has any object from us); this is the
+      // documented way to reach them from a plugin that does get an api object.
+      react: (globalThis as { __wanderReact?: PluginUiApi["react"] }).__wanderReact,
     };
   }
 }

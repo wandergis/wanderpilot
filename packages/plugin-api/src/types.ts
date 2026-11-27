@@ -2204,6 +2204,38 @@ export interface PluginUiApi {
     time: (iso: string) => string;
     duration: (ms: number) => string;
   };
+  /**
+   * React, already loaded — for plugins that want to be React components.
+   *
+   * The host renders with React, so it hands the same instance over instead of
+   * having every plugin bundle its own copy. `react-dom` plus `react` is ~225 KB
+   * minified; a plugin that bundles its own pays that per plugin, and two copies
+   * of React in one window is also two copies of its internals.
+   *
+   *     const { createRoot, useState } = api.react.react;
+   *     const { jsx, jsxs } = api.react.jsxRuntime;
+     *
+   * Build the plugin with JSX as usual, but mark `react`, `react-dom` and
+   * `react/jsx-runtime` external so the bundler emits imports rather than code:
+   *
+   *     esbuild panel.jsx --bundle --format=esm --external:react --external:react-dom \
+   *       --external:react/jsx-runtime --outfile=build/panel.mjs
+   *
+   * The panel has to read these off `api` (or `globalThis.__wanderReact`) instead
+   * of importing them, because plugin modules are loaded without an import map —
+   * a bare `import "react"` cannot resolve. The common pattern is a tiny shim
+   * module that re-exports from the global, so the rest of the code is ordinary
+   * React.
+   *
+   * Absent when the workbench was built without React (it never is, but the field
+   * is optional so a plugin does not break on an unknown host).
+   */
+  react?: {
+    react: typeof import("react");
+    reactDom: typeof import("react-dom");
+    jsxRuntime: typeof import("react/jsx-runtime");
+    jsxDevRuntime: typeof import("react/jsx-dev-runtime");
+  };
 }
 
 export interface CaptureRect {
