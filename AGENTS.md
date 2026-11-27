@@ -117,6 +117,34 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   （`plugin.json` 的 `title`）仍是英文，属于待办项。
 - 危险命令护栏是 UX 拦截而非安全边界；不要把它描述成沙箱或权限系统。
 
+## 先找到实际实现，再动手
+
+**这一条排在所有验证之前，因为搞错实现位置时，后面每一步都是白做的。**
+
+改任何 UI 之前，先确认它到底由谁渲染。这个仓库里同一个概念常常有两套实现，而只有一
+套是活的：
+
+- `ask_user_question` 走 `contributes.chatBlocks` → `plugins/builtin/harness/ui/ask.mjs`，
+  **不经过** `MessageStream` 的 `ToolCard`。我在 `ToolCard` 里加了一整套问答卡片、
+  样式和测试，全是不可达代码 —— 三轮样式调整都打在空气上，直到用户贴出真实截图才
+  发现。
+- 插件 UI 有 `ui/*.mjs` 源文件和 `build/*.mjs` 产物，`plugin.json` 指向后者。
+  改源文件但没 `pnpm build:plugins`，测的还是旧代码。
+
+所以动手前先回答这三句，答不上就别写：
+
+1. **这个界面元素由哪个文件渲染？** 一次 `grep` 找到具体文件，不是“大概是 MessageStream”。
+2. **它注册在哪里？** `plugin.json` 的哪一项、`contributes` 的哪个字段。带 `entry` 的
+   看 `entry` 指向谁。
+3. **我改的文件真的会被加载吗？** 在运行的应用里确认那个 DOM 节点存在，并带着我加的
+   class / `data-testid`。
+
+第 3 步不能省：**改完立刻启动 app，验证那个节点带上了我的改动**，再谈样式好不好。
+样式调参也一样 —— 先截图看现在长什么样，不要凭想象改数字。
+
+> 判断依据是实际跑起来的界面，不是代码读起来像不像。读代码得出的“应该是这里”
+> 经常是错的，而且错的时候不会有任何报错提示你。
+
 ## 验证与证据
 
 改动后的默认顺序：
