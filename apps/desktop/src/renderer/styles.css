@@ -2780,8 +2780,22 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   min-width: 0;
 }
 
+/* Breathing room between the reasoning summary and the answer below it.
+ *
+ * Both live in the same `message-main`, and the row had `margin: 0`, so the
+ * answer's first line sat directly under the chevron — on a short reply the two
+ * read as one cramped block. Slightly more than the gap between prose paragraphs
+ * (.markdown p is 10px): reasoning and answer are different kinds of text, so the
+ * boundary between them should read as a boundary.
+ *
+ * The margin is on the row rather than on the prose, so a thought with no answer
+ * after it does not leave a gap at the bottom. */
 .thought-row {
-  margin: 0;
+  margin: 0 0 14px;
+}
+
+.thought-row:last-child {
+  margin-bottom: 0;
 }
 
 .thought-row.in-group {
