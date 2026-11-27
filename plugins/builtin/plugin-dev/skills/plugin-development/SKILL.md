@@ -5,19 +5,39 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 
 # WanderPilot 插件开发
 
-插件是应用数据目录下的一个文件夹。它是普通 ES 模块，宿主负责加载 —— 不改应用源码，
-也不依赖应用内部的构建脚本。
+**插件就是一段前端代码。** 它是个普通 ES 模块，宿主在你的面板位置给它一个 DOM 容器，
+你把界面渲染进去 —— 和你写任何网页组件没有区别，只是它跑在一个更大的应用里。
 
-**框架、构建器、视觉、目录组织、状态管理都由你决定。** 宿主只要求最后交出来的东西
-符合一个形状。
+宿主负责加载和卸载。除此之外不干涉你：**框架、构建器、依赖、目录结构、视觉风格，
+都由你决定。**
 
 > **不要读宿主的源码。** 如果这个仓库在你眼前，`apps/desktop/src` 和
 > `plugins/builtin` 是宿主的实现，不是插件契约 —— 读它们会让你写出一份依赖内部细节的
-> 插件，下次宿主改代码它就坏。
->
-> 你需要的每个签名都在 `references/` 里。缺了是文档的问题，不是让你去翻源码。
-> 尤其 `api.services.*`（宿主自己的数据：文件树、工作区、搜索、浏览器）的完整签名
-> 在 `capabilities.md` 的 services 一节。
+> 插件，下次宿主改代码它就坏。你要的东西都在 `references/` 里。
+
+## 用成熟的前端库
+
+插件就是前端代码，所以**整个前端生态都能用**。做表格、图表、编辑器、拖拽 ——
+这些都有打磨过很多年的现成库，自己写是在浪费时间，而且大概率更差。
+
+`npm install` 之后照常用。**宿主不限制你装什么，也不规定你怎么打包。**
+
+只有一个约束：产物必须是**一个 ES 模块**，所以依赖要打进产物里。Vite 的库模式
+默认就这么做 —— 别去 `external` 掉它们，插件加载时没有 import map，裸依赖解析不了。
+
+## 宿主额外提供的（可选）
+
+下面这些是宿主自己的东西，用了能更快融入，**但全部可选**：
+
+- **主题 token**：`--color-text`、`--font-ui` 这类 CSS 变量，跟着用户切主题自动变
+- **尺寸阶梯** `--panel-*`：跟着宿主调整自动变
+- **状态、配置、密钥**：`ctx.store` / `ctx.settings` / `ctx.secrets`
+- **交互原语**：`pick` / `input` / `confirm` / `clipboard` / `openPanel` /
+  `openTranscript`，不用自己拼弹窗
+- **宿主的数据**：`api.services.files` / `.workspace` / `.search` / `.browser`
+- **i18n**：用户能切语言
+
+不用它们完全没问题 —— 只是"跟宿主长一样"这件事本身有用户价值，值得权衡。
 
 ---
 
@@ -43,27 +63,6 @@ store 和 rpc 了。
 面板放在哪，由 `ui[].slot` 决定。可选位置：右侧面板、对话侧边、输入框按钮区、
 左侧图标栏、状态栏、顶部工具栏、模态浮层、常驻图层……完整清单见
 [capabilities.md](references/capabilities.md)。
-
-## 宿主能给你什么
-
-不多，但都是真实的便利。**用不用都行。**
-
-- **主题 token**：`--color-text`、`--font-ui` 这类 CSS 变量，跟着用户切主题自动变
-- **尺寸阶梯** `--panel-*`：跟着宿主调整自动变
-- **状态、配置、密钥**：`ctx.store` / `ctx.settings` / `ctx.secrets`
-- **交互原语**：`pick` / `input` / `confirm` / `clipboard` / `openPanel` /
-  `openTranscript`，不用自己用 `<div>` 拼弹窗
-- **宿主的数据**：`api.services.files` / `.workspace` / `.search` / `.browser`
-- **i18n**：用户能切语言，文案不要写死
-
-**React 和图标不在这个列表里。** 它们是普通依赖 —— 像写任何 React 项目一样
-`npm install react`，用 Vite 或 esbuild 打包，产物里就有。Vue、Svelte、Solid、
-原生 Web Component 同理。
-
-（宿主内部自己也在跑 React，但那是它的实现细节。别去读 `globalThis.__wanderReact`
-—— 那样的插件依赖宿主内部结构，下次它改代码你就坏。）
-
----
 
 ## 你必须交出来的形状
 

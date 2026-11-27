@@ -259,18 +259,10 @@ open / close / navigate / evaluate / screenshot / reload …
 
 ## 框架和图标：自己装
 
-**宿主不提供 React，也不提供图标集。** 它们是普通依赖。
-
-```bash
-npm install react react-dom
-npm install lucide-react        # 或者 @heroicons/react、@tabler/icons-react……
-```
+**宿主不提供 React，也不提供图标集。** 它们是普通 npm 依赖 —— 用什么装什么。
 
 用 Vite / esbuild / 你习惯的任何打包器打进产物即可。React、Vue、Svelte、Solid、
 原生 Web Component 都一样 —— 唯一的硬要求是 `entry` 导出的模块形状（见 SKILL.md）。
 
 > 宿主内部自己也在跑 React，但它**不对外暴露实例**。不要读 `globalThis.__wanderReact`
 > 或任何宿主内部全局 —— 那样写出来的插件依赖实现细节，宿主一改代码就坏。
-
-图标也一样：`lucide` 是个 npm 包，`import { Pencil } from "lucide"` 就好。
-用别的图标库、自己画 SVG、或者直接上 emoji —— 都行。
