@@ -152,20 +152,29 @@ localStorage、在 UI 里做长连接会被页面刷新打断。
 
 ---
 
-## 从哪个示例开始
+## 选技术栈
 
-**先按你的需求选一个，读那一个就够了。**
+**先判断你要管多少状态，再选。** 这比"面板复不复杂"准得多。
 
-| 你的情况 | 读这个 |
-| --- | --- |
-| 面板简单（一个数字、一个按钮、一行状态） | [example-plain.md](references/example-plain.md) |
-| 有列表、表单、多步状态 | [example-react.md](references/example-react.md) |
-| 习惯 Vue | [example-vue.md](references/example-vue.md) |
-| 要连数据库、SSH、文件监听、起本地服务 | [example-backend.md](references/example-backend.md) |
+| 状态 | 大概长什么样 | 用什么 |
+| --- | --- | --- |
+| 一个值，几个按钮 | 开关、一个计数、一行状态 | 手写 DOM。加构建步骤不值 |
+| 几个互相影响的值 | 画板、编辑器、多步表单、可拖拽的列表 | 框架。手写 DOM 更新逻辑会散一地 |
+| 有撤销、有键盘、有焦点管理 | 上述任一项再加这些 | 框架，而且别省 |
 
-前三份实现的是**同一个面板**，用不同写法 —— 想比较可以对照看；只想动手就挑一个。
+判断标准一句话：**改一处状态，要在几个地方同步改 DOM？** 超过两处就该上框架。
 
-第四份是另一种结构（UI + Node 两半），不需要后端就不用看。
+**你不需要为"简单"而选手写 DOM。** 构建只要一条 `npm run build`，插件装上之后
+用户感觉不到差别——但你自己维护时会感觉到。React / Vue 不是在写小程序时才值得用。
+
+三份 UI 示例是同一个面板的不同写法，想比较可以对照看：
+
+- [example-plain.md](references/example-plain.md) —— 手写 DOM，零构建
+- [example-react.md](references/example-react.md) —— React + Vite
+- [example-vue.md](references/example-vue.md) —— Vue + Vite
+
+另外 [example-backend.md](references/example-backend.md) 是另一种结构（UI + Node 两半），
+要连数据库、SSH、文件监听、起本地服务时才需要看。
 
 ## 开发循环
 
