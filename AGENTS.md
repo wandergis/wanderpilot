@@ -178,6 +178,17 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 
 ## 已知坑
 
+### 改代码用 Edit，不要用 Python 拼字符串
+
+用 Python 的 `str.replace` 改 JS/TS 文件，反复在转义上翻车，每次都要多花一轮：
+
+- 正则里的 `\n` 在 Python 字符串里被吃掉一层，写进文件变成字面反斜杠 + n
+- 模板字符串里的 `\\` 要根据 Python 的转义规则再猜一次
+- 想改一行，结果把整个文件按 `json.dumps` 重排
+
+**改代码用 Edit 工具，或者 node -e / heredoc 直接写 TS。** Python 只用来改数据
+文件（JSON/YAML）和分析文本，不碰源码里的字符串字面量。
+
 ### 提交信息
 
 - 格式是 `type(scope): 中文描述`，scope 可选。**CONTRIBUTING.md 里一直写着**，
