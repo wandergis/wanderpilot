@@ -2426,6 +2426,13 @@ export function mount(root, api) {
     };
     content.innerHTML = `
       ${head(t("settings.shortcuts.title"), t("settings.shortcuts.desc"))}
+      <div class="set-block">
+        <div class="set-field">
+          <span class="set-field-label">${t("settings.stopShortcut.label")}</span>
+          <button class="set-switch" role="switch" aria-checked="${data.stopShortcut === true}" data-stop-shortcut title="${t("settings.stopShortcut.label")}" aria-label="${t("settings.stopShortcut.label")}"><span></span></button>
+        </div>
+        <p class="set-note">${t("settings.stopShortcut.note")}</p>
+      </div>
       <div class="shortcut-filter">${ICONS.search}<input data-role="shortcut-filter" placeholder="${t("settings.filterCommands")}" value="${escapeHtml(shortcutFilter)}" spellcheck="false" /></div>
       ${
         filtered.length === 0
@@ -2458,6 +2465,18 @@ export function mount(root, api) {
               .join("")}</div>`
       }
     `;
+    content.querySelector("[data-stop-shortcut]")?.addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      const next = button.getAttribute("aria-checked") !== "true";
+      button.setAttribute("aria-checked", String(next));
+      try {
+        await api.services.settings.set({ stopShortcut: next });
+        data.stopShortcut = next;
+      } catch (error) {
+        button.setAttribute("aria-checked", String(!next));
+        api.ui.toast(String(error?.message ?? error), "error");
+      }
+    });
     const input = content.querySelector('[data-role="shortcut-filter"]');
     input.addEventListener("input", () => {
       shortcutFilter = input.value;

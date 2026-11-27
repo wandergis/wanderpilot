@@ -193,6 +193,14 @@ interface AppSettings {
   disabledSkills?: string[];
   notifications?: { enabled?: boolean; onlyWhenUnfocused?: boolean };
   shortcuts?: Record<string, string>;
+  /**
+   * Whether a keystroke may stop the running turn.
+   *
+   * Off by default: the stop button is right there, and a shortcut that ends a
+   * turn is easy to trigger by accident — Escape used to do it, which also made
+   * dismissing a panel kill the run. People who want the terminal habit can opt in.
+   */
+  stopShortcut?: boolean;
   recentWorkspaces?: string[];
   /** Alternate dsh home for the experimental importer; empty uses DSH_HOME. */
   dshHome?: string;
@@ -1580,6 +1588,7 @@ export class WorkbenchCore {
       theme: this.host?.themes.getActive() ?? EMERGENCY_THEME,
       themes: this.host?.themes.list() ?? [],
       uiFont: this.settings.uiFont ?? "",
+      stopShortcut: this.settings.stopShortcut === true,
       plugins: this.host?.list() ?? [],
       commands: this.host?.commands() ?? [],
       piCommands: this.engine?.listPiCommands() ?? [],
@@ -2728,6 +2737,7 @@ export class WorkbenchCore {
       },
       memory: this.memoryInjection(),
       shortcuts: this.settings.shortcuts ?? {},
+      stopShortcut: this.settings.stopShortcut === true,
       layout: this.settings.layout ?? {},
       drafts: this.settings.drafts ?? {},
     };
@@ -2829,6 +2839,11 @@ export class WorkbenchCore {
       this.settings.notifications = next;
       await this.writeSettings();
       this.send({ type: "settings", settings: { notifications: next } });
+    }
+    if (typeof patch.stopShortcut === "boolean") {
+      this.settings.stopShortcut = patch.stopShortcut;
+      await this.writeSettings();
+      this.send({ type: "settings", settings: { stopShortcut: this.settings.stopShortcut } });
     }
     if (patch.shortcuts && typeof patch.shortcuts === "object") {
       const known = new Set((this.host?.commands() ?? []).map((command) => command.id));

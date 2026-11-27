@@ -2457,6 +2457,13 @@ export interface WorkbenchSnapshot {
   themes: WorkbenchTheme[];
   /** User override for `--font-ui`; empty keeps the theme's own stack. */
   uiFont?: string;
+  /**
+   * Whether a keystroke may stop the running turn (`mod+.`, or a bare Ctrl+C).
+   *
+   * Off by default: the stop button is in the composer, and a shortcut that ends a
+   * turn is easy to hit by accident.
+   */
+  stopShortcut?: boolean;
   plugins: PluginSnapshot[];
   commands: CommandSnapshot[];
   piCommands: PiCommandInfo[];

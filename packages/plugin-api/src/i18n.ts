@@ -693,6 +693,9 @@ export const EN_MESSAGES = {
   "settings.loaderNotes.one": "{count} loader note",
   "settings.loaderNotes.other": "{count} loader notes",
   "settings.shortcuts.title": "Shortcuts",
+  "settings.stopShortcut.label": "Stop the turn with a keystroke",
+  "settings.stopShortcut.note":
+    "Adds Cmd+. (Ctrl+. on Windows) and a bare Ctrl+C as ways to stop a running turn. Ctrl+C only counts when nothing is selected, so copying is unaffected. Escape never stops a turn — it only closes panels.",
   "settings.shortcuts.desc":
     "Commands contributed by active plugins. Edit captures the next key combination; duplicate bindings are rejected.",
   "settings.filterCommands": "Filter commands",
@@ -1520,6 +1523,9 @@ export const ZH_CN_MESSAGES: Record<MessageKey, string> = {
   "settings.loaderNotes.one": "{count} 条加载提示",
   "settings.loaderNotes.other": "{count} 条加载提示",
   "settings.shortcuts.title": "快捷键",
+  "settings.stopShortcut.label": "用快捷键停止回合",
+  "settings.stopShortcut.note":
+    "开启后可以用 Cmd+.（Windows 上是 Ctrl+.）或没有选中文本时的 Ctrl+C 停止正在运行的回合。有选中文本时 Ctrl+C 仍然是复制。Escape 永远不会停止回合，它只负责关闭面板。",
   "settings.shortcuts.desc":
     "当前启用插件贡献的命令。点击编辑会捕获下一组按键；重复绑定会被拒绝。",
   "settings.filterCommands": "筛选命令",

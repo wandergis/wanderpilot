@@ -716,6 +716,13 @@ export function App() {
             }
             if (typeof layout.islands === "boolean") setIslands(layout.islands);
           }
+          // Settings that belong to the shell itself, not a plugin. The plug-in
+          // runtime gets its own event below; these have to update this component's
+          // snapshot, or a handler that reads it keeps seeing the old value.
+          if (typeof event.settings.stopShortcut === "boolean") {
+            const enabled = event.settings.stopShortcut;
+            setSnapshot((current) => (current ? { ...current, stopShortcut: enabled } : current));
+          }
           runtime.emit("settings", event.settings);
           break;
         case "workspace":
@@ -926,9 +933,15 @@ export function App() {
    *
    *   mod+.    the platform's own stop gesture (macOS: Cmd+., Windows: Ctrl+.)
    *   ctrl+c   terminal habit, only where it cannot mean copy
+   *
+   * Both are opt-in (`settings.stopShortcut`, off by default). A keystroke that
+   * ends a turn is easy to hit by accident, and the stop button is already in the
+   * composer — so the shortcut is for people who want the terminal habit, not a
+   * default everyone has to work around.
    */
   useEffect(() => {
     if (snapshot?.status !== "running") return;
+    if (snapshot.stopShortcut !== true) return;
     const onKey = (event: KeyboardEvent) => {
       const abort = shouldAbortTurn(event, {
         running: true,
@@ -949,7 +962,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [snapshot?.status, overlayId, pluginPanel, findOpen, pushToast, t]);
+  }, [snapshot?.status, snapshot?.stopShortcut, overlayId, pluginPanel, findOpen, pushToast, t]);
 
   // Opening a file or tool focus event must be visible even if the user had
   // collapsed the inspector earlier; otherwise the target opens off-screen.
