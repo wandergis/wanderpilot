@@ -1,0 +1,23 @@
+{
+  "skill_name": "plugin-development",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我做个插件：右侧面板里放一个番茄钟，25 分钟一轮，结束提醒我一下。",
+      "expected_output": "一个能装上的插件：plugin.json 有 ui 贡献点指向存在的 entry，面板显示倒计时并且能开始/重置。技术选型不限。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我想在应用里加个功能，能快速看当前工作区所有 markdown 文件的标题大纲，点一条跳到那个文件。做成右侧的一个面板吧。",
+      "expected_output": "面板列出工作区 md 文件的标题层级，点击调用 api.services.files.open(path, line)。应在一次会话内装进 app 并看到真实面板，而不是先搭独立 HTML 页面调样式。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "给插件加个能力：把当前会话的对话记录导出成一个 markdown 文件存到桌面。做成命令，我能在命令面板里叫它。",
+      "expected_output": "注册一个命令贡献点，在 main.mjs 里用 Node 的文件能力写文件（因为需要 Node，不能在 UI 侧做），并且有 host 侧的 activate(ctx) 返回清理函数。",
+      "files": []
+    }
+  ]
+}

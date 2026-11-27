@@ -1,6 +1,6 @@
 ---
 name: plugin-development
-description: Build, extend, debug and publish WanderPilot plugins. Use when the user asks to add or change a workbench capability (command, panel, tool, provider, theme, skill, menu, file/artifact renderer), create a plugin from scratch, fix a plugin that fails to load, or package an extension for others to install.
+description: Build, extend, debug and publish WanderPilot plugins. Use this whenever the user wants to add, change or fix anything in the workbench that is not core — a panel anywhere (side, rail, status bar, overlay), a command or shortcut, an agent tool, a model provider, a theme, a skill, a context menu item, a file or artifact renderer. Also use it when they say "make me a plugin", "can this be a plugin", "I want a custom panel for X", when a plugin fails to load or its panel renders blank, and when packaging one for others. Even if they never say "plugin", if the feature would live in one, read this first.
 ---
 
 # WanderPilot 插件开发
@@ -61,6 +61,9 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 面板上显示 `Failed to fetch dynamically imported module`。
 
 源码用 TypeScript 完全没问题，但 `entry` 得是构建出来的 JS。
+
+`ui/`、`src/`、`build/` 这些目录名没有特殊含义 —— 三种常见形态见
+[api.md 的目录结构](references/api.md#目录结构)。
 
 ### 三、UI 入口导出 `mount(root, api)`，返回清理函数
 
@@ -148,26 +151,20 @@ localStorage、在 UI 里做长连接会被页面刷新打断。
 
 ---
 
-## 目录：只有一条规则
-
-**`plugin.json` 在根目录，`entry` 指向的文件真实存在、是相对路径。** 其余随便。
-
-`ui/`、`src/`、`build/` 这些名字没有特殊含义 —— 三种常见形态见
-[api.md 的目录结构](references/api.md#目录结构)。
-
----
-
 ## 从哪个示例开始
 
-同一份东西，三种写法。选你熟的，或者都不看，自己写：
+**先按你的需求选一个，读那一个就够了。**
 
-| 起点 | 什么时候用 | 依赖 |
-| --- | --- | --- |
-| [手写 DOM](references/example-plain.md) | 面板简单、不想引入构建步骤 | 无 |
-| [React + Vite](references/example-react.md) | 有列表、表单、多步状态 | react、vite |
-| [Vue + Vite](references/example-vue.md) | 熟悉 Vue | vue、vite |
+| 你的情况 | 读这个 |
+| --- | --- |
+| 面板简单（一个数字、一个按钮、一行状态） | [example-plain.md](references/example-plain.md) |
+| 有列表、表单、多步状态 | [example-react.md](references/example-react.md) |
+| 习惯 Vue | [example-vue.md](references/example-vue.md) |
+| 要连数据库、SSH、文件监听、起本地服务 | [example-backend.md](references/example-backend.md) |
 
-三份示例实现的是**同一个面板**，可以直接对照着看。
+前三份实现的是**同一个面板**，用不同写法 —— 想比较可以对照看；只想动手就挑一个。
+
+第四份是另一种结构（UI + Node 两半），不需要后端就不用看。
 
 ## 开发循环
 
@@ -224,17 +221,15 @@ node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
 
 ## 参考
 
+示例在上面的「从哪个示例开始」里挑。其余四份按需查：
+
 | 文件 | 什么时候读 |
 | --- | --- |
-| [capabilities.md](references/capabilities.md) | 想知道某个贡献点或 slot 的全部选项 |
-| [api.md](references/api.md) | 写代码时查 `ctx` / `api` 的具体方法签名 |
+| [capabilities.md](references/capabilities.md) | 某个贡献点的全部字段、slot 的完整清单、`api.services.*` 的签名 |
+| [api.md](references/api.md) | 清单校验规则、`ctx` / `api` 的完整方法表、进程模型 |
 | [visual.md](references/visual.md) | 动手写 UI 之前。设计判据，不是规则 |
-| [example-plain.md](references/example-plain.md) | 从零开始，不想要构建步骤 |
-| [example-react.md](references/example-react.md) | 想用 React |
-| [example-vue.md](references/example-vue.md) | 想用 Vue |
-| [example-extras.md](references/example-extras.md) | 清单文案、主题、技能、Agent 工具 |
-| [example-backend.md](references/example-backend.md) | 要连接数据库、SSH、文件监听、起服务 |
-| [debugging.md](references/debugging.md) | 插件装不上、面板空白、reload 没反应 |
+| [debugging.md](references/debugging.md) | 装不上、面板空白、reload 没反应、样式没生效 |
+| [example-extras.md](references/example-extras.md) | 要加清单文案多语言、主题文件、技能或 Agent 工具 |
 
 ## 不用问、直接决定
 
