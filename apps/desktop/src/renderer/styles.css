@@ -2574,20 +2574,21 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
    capsule so the transcript stays readable; the detail is one click away. */
 /* The chip is the message: a bubble drawn around a one-line capsule just adds
    a box inside a box. */
-.user-bubble-plain {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  white-space: normal;
-}
-
+/* The annotation prompt is a user message, so it renders as one: inside the same
+ * bubble, right-aligned with the rest of the user column.
+ *
+ * It used to take the `user-bubble-plain` class, which strips padding, border and
+ * background — a bare chip floating at the left edge of a 82%-wide stack, looking
+ * like a stray widget rather than something the user sent. Shrink to the content
+ * instead of filling the stack, so `align-items: flex-end` on `.user-stack` puts it
+ * on the same axis as every other user bubble. */
 .annotation-message {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  width: 100%;
   max-width: 100%;
+  min-width: 0;
 }
 
 .annotation-chip {
@@ -2649,16 +2650,28 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   list-style: none;
 }
 
-/* User messages align right; a selector list reads better flush left, and it
-   needs the room a normal right-aligned bubble never asked for. */
-.message.user-message:has(.annotation-message) {
+/* Collapsed, an annotation is a user message like any other: it sits on the right
+ * edge, in the same bubble, at whatever width its chip needs.
+ *
+ * The left-alignment rule below used to apply unconditionally, which put the chip
+ * at the far left of a full-width stack — visually a stray widget, not something
+ * the user had sent. It is still right for the *expanded* state: a selector list
+ * reads better flush left and needs room a right-aligned bubble never asked for.
+ * So the override is scoped to the open case, detected by the rendered list. */
+.message.user-message:has(.annotation-list) {
   justify-content: flex-start;
   padding-left: 0;
 }
 
-.message.user-message:has(.annotation-message) .user-stack {
+.message.user-message:has(.annotation-list) .user-stack {
   align-items: flex-start;
   max-width: 100%;
+  width: 100%;
+}
+
+/* The stack widening is not enough: the bubble itself is an inline-size box, so it
+ * kept hugging the chip while the stack around it was already full width. */
+.message.user-message:has(.annotation-list) .user-bubble {
   width: 100%;
 }
 

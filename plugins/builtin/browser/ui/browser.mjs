@@ -358,7 +358,7 @@ function isLocalPage(url) {
  * strict CSP still get the picker; annotations stay in the page until the host
  * exports them, which keeps comment editing local and immediate.
  */
-const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw`
+const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => String.raw`
 (() => {
   if (window.__wanderAnnotate) return "ready";
 
@@ -714,6 +714,20 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
       outline.dataset.wanderAnnotated = "1";
       layer.appendChild(outline);
       const item = { el: editing.el, info, comment, marker, outline };
+      // Clicking the badge reopens the card and edits the note. Nothing said so:
+      // the edit path existed and worked, but the badge looked like a plain label,
+      // so the only discoverable way to change a note was to delete and redo it.
+      // Declared after item: referencing it above hit the temporal dead zone and
+      // took the whole marker listener down with it.
+      marker.title = ${JSON.stringify(editHint)};
+      marker.setAttribute("role", "button");
+      marker.setAttribute("tabindex", "0");
+      marker.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        event.stopPropagation();
+        openCard(item.el, item.comment, annotations.indexOf(item));
+      });
       marker.addEventListener("click", (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -815,10 +829,14 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle) => String.raw
   input.addEventListener("blur", syncFocusHold);
   input.addEventListener("focus", syncFocusHold);
   input.addEventListener("keydown", (event) => {
+    // An IME uses Enter to accept a candidate. Without this guard, typing English
+    // mid-composition in a Chinese input method commits the annotation instead of
+    // inserting the word - the same guard the Escape branch below already had.
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter") {
       event.preventDefault();
       commit();
-    } else if (event.key === "Escape" && !event.isComposing) {
+    } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       closeCard();
@@ -1341,6 +1359,7 @@ export function mount(root, api) {
         t("browser.commentPlaceholder"),
         t("browser.cardStage"),
         t("browser.cardSend"),
+        t("browser.annotate.editHint"),
       );
       const ready = await runAnnotation(
         tab,
@@ -1348,6 +1367,7 @@ export function mount(root, api) {
           t("browser.commentPlaceholder"),
           t("browser.cardStage"),
           t("browser.cardSend"),
+          t("browser.annotate.editHint"),
         ),
       );
       tab.annotateInjected = ready === "ready";

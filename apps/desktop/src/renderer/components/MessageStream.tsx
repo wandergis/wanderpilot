@@ -1696,11 +1696,7 @@ function MessageStreamView({
                     {item.text ? (
                       <div
                         className={
-                          command
-                            ? "user-bubble user-bubble-command"
-                            : annotation
-                              ? "user-bubble user-bubble-plain"
-                              : "user-bubble"
+                          command ? "user-bubble user-bubble-command" : "user-bubble"
                         }
                       >
                         {command ? (
