@@ -62,7 +62,8 @@
     "release:local": "node scripts/update-model-catalog.mjs && node scripts/release-local.mjs",
     "release:check": "node scripts/check-release.mjs",
     "release:upload": "node scripts/release-local.mjs --upload --prerelease",
-    "build:dsh-runtime": "node scripts/build-dsh-runtime.mjs"
+    "build:dsh-runtime": "node scripts/build-dsh-runtime.mjs",
+    "check:plugin": "tsx scripts/plugin-check.mjs"
   },
   "devDependencies": {
     "@lobehub/icons": "^6.16.0",

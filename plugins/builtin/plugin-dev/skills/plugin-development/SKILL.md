@@ -181,7 +181,35 @@ export function mount(root) {
 }
 ```
 
-### 第二步：装上，看它是不是真的出现了
+### 第二步：装上之前先跑一遍检查
+
+有一条命令能在**装之前**查出大部分会让插件加载失败的错：
+
+```bash
+npx tsx scripts/plugin-check.mjs <插件目录>
+```
+
+**它需要宿主的仓库** —— 脚本会拿 `packages/plugin-api/src/types.ts` 里的真实接口
+去比对。你在应用里开发插件、手边没有仓库的话，跳过这一步，直接装上去看那个红框；
+有仓库就用它，能省掉好几轮来回。
+
+它查的是那些只有装进去、点开面板才会暴露的问题：
+
+| 检查 | 不查会怎样 |
+| --- | --- |
+| `entry` 指向的文件存在 | 面板上一行红字，你得回去找哪个路径写错了 |
+| `entry` 是能跑的 JS（不是 `.tsx` 源码） | `Failed to fetch dynamically imported module` |
+| `api.ui` / `ctx.ui` 上的成员名存在 | 运行到那一句才 `undefined is not a function` |
+| UI 入口真的 `export` 了 `mount` | `does not provide an export named 'mount'` |
+| `main.mjs` 真的 `export` 了 `activate` | 命令和工具都不注册，没有任何报错 |
+| `plugin.nls.json` 的 key 覆盖所有语言 | 用户看到 `%command.start%` |
+
+报错会指出文件、行号和正确的成员名。**这一步几秒钟，比装上去再排查快得多。**
+
+（清单本身的字段校验在 `plugin.json` 里，宿主装的时候也会做，两边用的是同一个
+`validateManifest`。）
+
+### 第三步：装上，看它是不是真的出现了
 
 ```
 plugin_install("<插件目录>")
@@ -193,7 +221,7 @@ plugin_install("<插件目录>")
 
 没出现的话，看那个红色虚线框里的原文，或 `plugin_logs`。
 
-### 第三步：每加一块就看一次
+### 第四步：每加一块就看一次
 
 加列表 → `plugin_reload` → 看。加筛选 → `plugin_reload` → 看。
 
@@ -201,7 +229,7 @@ plugin_install("<插件目录>")
 
 用打包器的，先 `npm run build` 再 reload（或者跑 `--watch` 让它自动构建）。
 
-### 第四步：调样式也在那里调
+### 第五步：调样式也在那里调
 
 字号、间距、颜色 —— 在真实面板里改数字，看完再改。因为
 `--color-text` 这类变量是谁定义的、`--font-ui` 实际是什么字体、面板比你想的窄多少，

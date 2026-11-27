@@ -113,7 +113,7 @@ describe("putMcpServer", () => {
 
   it("adds a new server without touching the others", () => {
     const next = putMcpServer(existing, "fresh", { command: "npx" });
-    expect(Object.keys(next).sort()).toEqual(["docs", "fresh", "keep"]);
+    expect(Object.keys(next).toSorted()).toEqual(["docs", "fresh", "keep"]);
     expect(next.keep).toBe(existing.keep);
   });
 
@@ -129,13 +129,13 @@ describe("putMcpServer", () => {
    */
   it("drops the old key when a rename is declared", () => {
     const next = putMcpServer(existing, "renamed", { url: "https://old.dev/mcp" }, "docs");
-    expect(Object.keys(next).sort()).toEqual(["keep", "renamed"]);
+    expect(Object.keys(next).toSorted()).toEqual(["keep", "renamed"]);
     expect(next.docs).toBeUndefined();
   });
 
   it("treats an unchanged name as no rename", () => {
     const next = putMcpServer(existing, "docs", { url: "https://x.dev" }, "docs");
-    expect(Object.keys(next).sort()).toEqual(["docs", "keep"]);
+    expect(Object.keys(next).toSorted()).toEqual(["docs", "keep"]);
   });
 
   it("refuses to rename away from a server that is not there", () => {
