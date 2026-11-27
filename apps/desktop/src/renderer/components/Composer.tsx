@@ -33,7 +33,7 @@ import { looksLikeImage, prepareImage } from "../image-intake";
 import { FileTypeIcon } from "../file-icons";
 import { ProviderBrandMark } from "./ProviderBrandMark";
 import { CapabilityMark } from "./CapabilityMark";
-import { splitModelId } from "../model-id";
+import { modelLabel, splitModelId } from "../model-id";
 import { ImageLightbox } from "./ImageLightbox";
 import { findMention, removeMention } from "../mention";
 import {
@@ -239,7 +239,21 @@ export function Composer({
   const thinkingBox = useRef<HTMLDivElement>(null);
   const addFilesRef = useRef<(incoming: File[]) => void>(() => {});
   const providers = useRef<LoadedContextProvider[]>([]);
-  const activeModel = snapshot.activeModel ?? snapshot.models.find((model) => model.active);
+  // `snapshot.activeModel` is the engine's view of the selection: id plus provider,
+  // no display name. The full row lives in `snapshot.models`, so join on both to
+  // recover it, then let `modelLabel` decide what to print (it also looks the same
+  // model up under other providers when this one publishes no display name).
+  const activeModelRaw = snapshot.activeModel ?? snapshot.models.find((model) => model.active);
+  const activeModelRow = activeModelRaw
+    ? (snapshot.models.find(
+        (model) =>
+          model.id === activeModelRaw.id && model.provider === activeModelRaw.provider,
+      ) ?? activeModelRaw)
+    : undefined;
+  const activeLabel = modelLabel(activeModelRow, snapshot.models);
+  const activeModel = activeModelRow
+    ? { ...activeModelRow, label: activeLabel ?? activeModelRow.id }
+    : undefined;
   const providersList = Array.from(new Set(snapshot.models.map((model) => model.provider)));
   const visibleModels = snapshot.models.filter((model) => {
     if (modelProvider !== "all" && model.provider !== modelProvider) return false;
@@ -1378,8 +1392,12 @@ export function Composer({
                 <ProviderBrandMark provider={activeModel?.provider} name={activeModel?.name} size={12} />
                 {/* Just the model: the button sits in a narrow row, and the full id
                     with its plan prefix pushed the label into an ellipsis. */}
+                {/* The readable name, not the id. `splitModelId` only strips the
+                    gateway's plan prefix, so `qwen-token-plan/deepseek-v4.1-flash-1017`
+                    became `deepseek-v4.1-flash-1017` — worse than the picker, which
+                    already shows "DeepSeek V4.1 Flash 1017" from display_name. */}
                 <span title={activeModel?.id}>
-                  {activeModel ? splitModelId(activeModel.id).model : t("composer.noModel")}
+                  {activeModel ? activeModel.label : t("composer.noModel")}
                 </span>
                 <ChevronDown size={11} />
               </button>
@@ -1509,7 +1527,7 @@ export function Composer({
                       <div className="mp-side-head">
                         <span>{t("composer.thinking")}</span>
                         <span className="mp-side-model">
-                          {activeModel?.name ?? t("composer.noModel")}
+                          {activeModel?.label ?? t("composer.noModel")}
                         </span>
                       </div>
                       {thinking && thinking.levels.length > 0 ? (
@@ -1536,7 +1554,7 @@ export function Composer({
                   </div>
                   <div className="mp-foot">
                     <span className="mp-foot-model">
-                      {activeModel?.name ?? t("composer.noModel")}
+                      {activeModel?.label ?? t("composer.noModel")}
                     </span>
                     <span className="mp-foot-access">
                       <Unlock size={11} />
