@@ -6,11 +6,11 @@
 
 1. [贡献点](#贡献点)
 2. [面板 slot 完整清单](#面板-slot-完整清单)
-3. [交互原语](#交互原语)
-4. [主题 token](#主题-token)
-5. [尺寸阶梯](#尺寸阶梯)
-6. [共享 React](#共享-react)
-7. [图标](#图标)
+3. [services：宿主的数据](#services--宿主自己的数据)
+4. [交互原语](#交互原语)
+5. [主题 token](#主题-token)
+6. [尺寸阶梯](#尺寸阶梯)
+7. [框架和图标](#框架和图标自己装)
 
 ---
 
@@ -133,6 +133,68 @@
 
 ---
 
+## services —— 宿主自己的数据
+
+`api.services.*` 是**宿主能干的事**，比你自己去读文件系统靠谱。下面每个签名都是从
+`packages/plugin-api/src/types.ts` 抄的，不用去源码里猜。
+
+### `api.services.files` —— 工作区文件
+
+```ts
+list(path?: string): Promise<FileTreeEntry[]>   // 一层目录，不递归
+tree(): Promise<string[]>                       // 整个工作区，相对路径的扁平数组
+read(path: string): Promise<FilePreview>        // { content, name, kind, … }
+open(path: string, line?: number): Promise<void> // 在编辑器里打开，可选跳到某行
+write(path: string, content: string, expectedModified?: string): Promise<FilePreview>
+recent(): Promise<string[]>
+artifacts(): Promise<ArtifactEntry[]>
+thumbnail(path: string): Promise<string | undefined>
+reveal(path: string): Promise<void>             // 在 Finder 里显示
+openExternal(path: string): Promise<void>
+rename / remove / revert / revertHunk / saveCopy
+```
+
+`tree()` 返回的是**相对 cwd 的路径**，不递归读取内容 —— 想要某个文件的内容还得
+`read()` 一次。
+
+### `api.services.workspace` —— 工程与会话
+
+```ts
+state(): Promise<WorkspaceState>                // { cwd, projects, … }
+snapshot(): Promise<WorkspaceSnapshot>
+pick(): Promise<string | undefined>             // 让用户选一个目录
+projects(): Promise<ProjectSummary[]>
+sessions(path: string): Promise<SessionSummary[]>
+openSession(path: string, id: string): Promise<void>
+newSession(path: string): Promise<string>
+switch / remove / setAlias / worktree / worktrees / removeWorktree
+```
+
+### `api.services.search`
+
+```ts
+query(text: string)   // 同时搜会话和工作区文件
+```
+
+### `api.services.commands`
+
+```ts
+invoke(id: string, args?: string): Promise<CommandResult>
+list(): Promise<CommandSnapshot[]>
+```
+
+UI 里调别的插件的命令用这个。
+
+### `api.services.browser`
+
+```ts
+open / close / navigate / evaluate / screenshot / reload …
+```
+
+截图是 `screenshot(tabId, { mode: "viewport" | "full" })`。
+
+---
+
 ## 交互原语
 
 不要自己用 `<div>` 拼这些：
@@ -195,45 +257,20 @@
 
 ---
 
-## 共享 React
+## 框架和图标：自己装
 
-```js
-const { createRoot, useState } = api.react.react;
-const { jsx, jsxs } = api.react.jsxRuntime;
-const { createPortal, flushSync } = api.react.reactDom;
+**宿主不提供 React，也不提供图标集。** 它们是普通依赖。
+
+```bash
+npm install react react-dom
+npm install lucide-react        # 或者 @heroicons/react、@tabler/icons-react……
 ```
 
-打包时 React 不进产物：**约 500 字节**，而不是 218 KB。
+用 Vite / esbuild / 你习惯的任何打包器打进产物即可。React、Vue、Svelte、Solid、
+原生 Web Component 都一样 —— 唯一的硬要求是 `entry` 导出的模块形状（见 SKILL.md）。
 
-**插件模块没有 import map**，所以不能 `import React from "react"`。要么从 `api.react`
-取，要么加一个 shim（见 `example-react.md`）。
+> 宿主内部自己也在跑 React，但它**不对外暴露实例**。不要读 `globalThis.__wanderReact`
+> 或任何宿主内部全局 —— 那样写出来的插件依赖实现细节，宿主一改代码就坏。
 
-`api.react` 在宿主没构建 React 时是 `undefined` —— 那种情况不存在，但字段是可选的，
-写的时候可以防御一下。
-
----
-
-## 图标
-
-宿主用 `lucide`。内置插件可以直接 import，外部插件把下面这十几行抄进去：
-
-```js
-// 把 lucide 的 iconNode（[["path", { d }], …]）转成 svg 字符串
-export function iconSvg(node, { size = 14, strokeWidth = 1.6 } = {}) {
-  const body = node
-    .map(([tag, attrs]) =>
-      `<${tag} ` +
-      Object.entries(attrs)
-        .map(([k, v]) => `${k}="${String(v).replace(/"/g, "&quot;")}"`)
-        .join(" ") +
-      "/>")
-    .join("");
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none"` +
-    ` stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round"` +
-    ` stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
-}
-```
-
-描边固定 `currentColor` —— 写死颜色就跟不上主题。
-
-**也可以自带图标集。** 唯一要避免的是混用：同一面板里两个图标看起来像两套系统。
+图标也一样：`lucide` 是个 npm 包，`import { Pencil } from "lucide"` 就好。
+用别的图标库、自己画 SVG、或者直接上 emoji —— 都行。

@@ -11,6 +11,14 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 **框架、构建器、视觉、目录组织、状态管理都由你决定。** 宿主只要求最后交出来的东西
 符合一个形状。
 
+> **不要读宿主的源码。** 如果这个仓库在你眼前，`apps/desktop/src` 和
+> `plugins/builtin` 是宿主的实现，不是插件契约 —— 读它们会让你写出一份依赖内部细节的
+> 插件，下次宿主改代码它就坏。
+>
+> 你需要的每个签名都在 `references/` 里。缺了是文档的问题，不是让你去翻源码。
+> 尤其 `api.services.*`（宿主自己的数据：文件树、工作区、搜索、浏览器）的完整签名
+> 在 `capabilities.md` 的 services 一节。
+
 ---
 
 ## 你的插件能做什么
@@ -36,21 +44,24 @@ store 和 rpc 了。
 左侧图标栏、状态栏、顶部工具栏、模态浮层、常驻图层……完整清单见
 [capabilities.md](references/capabilities.md)。
 
-## 宿主已经准备好的
+## 宿主能给你什么
 
-用不用都行 —— 它们是便利，不是要求。
+不多，但都是真实的便利。**用不用都行。**
 
-- **React 实例。** 宿主自己就是 React 应用，把同一份实例给你。打包时 React 不进产物：面板本身多少
-  字节就是多少，React 那 218 KB 不算你的。
-- **`lucide` 图标**，或者自带图标集。
-- **主题 token**：`--color-*`、`--font-*`，跟着用户切主题自动变。
-- **尺寸阶梯** `--panel-*`：跟着宿主调整自动变。
-- **状态、配置、密钥**：`ctx.store` / `ctx.settings` / `ctx.secrets`。
+- **主题 token**：`--color-text`、`--font-ui` 这类 CSS 变量，跟着用户切主题自动变
+- **尺寸阶梯** `--panel-*`：跟着宿主调整自动变
+- **状态、配置、密钥**：`ctx.store` / `ctx.settings` / `ctx.secrets`
 - **交互原语**：`pick` / `input` / `confirm` / `clipboard` / `openPanel` /
-  `openTranscript`，不用自己用 `<div>` 拼。
-- **i18n**：用户能切语言，文案不要写死。
+  `openTranscript`，不用自己用 `<div>` 拼弹窗
+- **宿主的数据**：`api.services.files` / `.workspace` / `.search` / `.browser`
+- **i18n**：用户能切语言，文案不要写死
 
-Vue、Svelte、Solid、原生 Web Component 都可以 —— 自己打包进产物即可。
+**React 和图标不在这个列表里。** 它们是普通依赖 —— 像写任何 React 项目一样
+`npm install react`，用 Vite 或 esbuild 打包，产物里就有。Vue、Svelte、Solid、
+原生 Web Component 同理。
+
+（宿主内部自己也在跑 React，但那是它的实现细节。别去读 `globalThis.__wanderReact`
+—— 那样的插件依赖宿主内部结构，下次它改代码你就坏。）
 
 ---
 
@@ -128,11 +139,11 @@ export function activate(ctx) {
 
 同一份东西，三种写法。选你熟的，或者都不看，自己写：
 
-| 起点 | 什么时候用 | 产物大小 |
+| 起点 | 什么时候用 | 依赖 |
 | --- | --- | --- |
-| [手写 DOM](references/example-plain.md) | 面板简单、不想引入构建步骤 | 几 KB |
-| [React + Vite](references/example-react.md) | 有列表、表单、多步状态 | 约 3 KB（React 用宿主的） |
-| [Vue + Vite](references/example-vue.md) | 熟悉 Vue | 约 97 KB（自带 Vue 运行时） |
+| [手写 DOM](references/example-plain.md) | 面板简单、不想引入构建步骤 | 无 |
+| [React + Vite](references/example-react.md) | 有列表、表单、多步状态 | react、vite |
+| [Vue + Vite](references/example-vue.md) | 熟悉 Vue | vue、vite |
 
 三份示例实现的是**同一个面板**，可以直接对照着看。
 
@@ -141,8 +152,41 @@ export function activate(ctx) {
 改文件 → `plugin_reload` → 看结果。**没有构建步骤**（纯 ES 模块，宿主直接加载源码）。
 用了打包器的，重新打包再 reload。改了清单的贡献点才需要重启。
 
-完整的分界、失败怎么读、被自动禁用了怎么恢复 —— 见
-[debugging.md](references/debugging.md)。
+### 先把它装进 app，然后再谈细节
+
+**顺序是：写出能加载的最小版本 → `plugin_install` → 看那个面板 → 再改。**
+
+反过来做的代价很大，而且看起来每一步都很合理：
+
+- 先在 `/tmp` 里写一个独立页面试样式 —— 那份 UI 的容器宽度、主题变量、相邻面板
+  都不存在，搬进插件必然要再调一轮
+- 先搭一套 headless DOM 探针把所有交互都断言一遍 —— 你在测一个**不存在于任何地方**
+  的面板，而且调试探针本身会花掉比调面板更多的时间
+- 遇到一个 React key 警告就去读 `react-dom` 的源码 —— 那和你的插件无关
+
+这三个坑我实测都踩过。第三轮里，23 次工具调用全花在追一个 key 警告上，
+而插件那时候**一次都还没装进 app**。
+
+所以：
+
+```bash
+# 1. 写 plugin.json + ui/panel.mjs（能渲染出一行字就够）
+# 2. plugin_install("<插件目录>")
+# 3. 看那个面板
+# 4. 改 → plugin_reload → 再看
+```
+
+**第 2 步不要跳过。** 面板能加载之后，后面每一轮改动都有真实反馈；
+在加载之前，你调的每一样东西都是猜的。
+
+**什么时候才值得离开真实面板：**
+
+- **纯函数**（解析、格式化、状态转换）—— 直接 `node` 跑，比什么都快
+- 宿主起不来，或插件根本装不上 —— 那时目标不是调样式
+
+**样式、间距、层级、对比度、key 警告 —— 永远在真实面板里看。** 用 `browser_open`
+开一个 `file://` 页面调插件 UI，或者为了弄懂一条 React 警告去读 `node_modules`
+里的框架源码，都是在浪费双方的时间。
 
 ---
 

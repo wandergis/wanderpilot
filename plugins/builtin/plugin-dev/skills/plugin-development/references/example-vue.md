@@ -233,6 +233,8 @@ export default defineConfig({
 **`cssCodeSplit: false` 单独不够。** 它只是不拆成多个文件，库模式下 CSS 仍然不注入。
 必须再加那个 `inlineCssInJs` 插件 —— 少了它，面板能显示但完全没有样式。
 
+React（`example-react.md`）也是同一个坑，只是那个示例里插件叫 `inlineCss`。
+
 另一个副作用：`emptyOutDir: false` 意味着上次残留的 `.css` 文件不会自动删掉。第一次
 构建完检查一下 `build/` 里有没有多余的 `.css`，有就手动删掉，别让它跟着发布。
 
@@ -274,3 +276,13 @@ build/panel.mjs   97.5 KB   （Vue 运行时 + 内联的样式）
 - `defineProps` 里的 `api` 不能从全局拿 —— 它是每个插件实例独立的
 - `<style scoped>` 可以用。Vue 会给选择器加 data 属性，和宿主的 CSS 不冲突
 - 主题 token（`--color-text` 这类）在 scoped 样式里照常可用，它们定义在 `:root`
+
+---
+
+## 别在 test.html 里调这个面板
+
+写完 `mount` 之后，**直接 `plugin_reload` 看那个面板**。不要另外建一个 HTML 页面把
+同样的 DOM 搭一遍 —— 那等于写两遍，而且搬回来之后容器宽度、主题变量、宿主的 CSS
+全都会变，你还是得再调一轮。
+
+真面板里有你要的一切：真实宽度、真实主题、真实相邻面板。**看到的就是最终效果。**

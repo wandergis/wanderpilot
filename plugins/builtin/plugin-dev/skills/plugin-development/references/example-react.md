@@ -3,23 +3,26 @@
 一个专注计时器面板。**同一个面板的另外两种写法**见 `example-plain.md`（手写 DOM）和
 `example-vue.md`（Vue）。
 
-用 React 的理由：这个面板有倒计时、状态机、两个操作按钮 —— React 的状态管理省事。
-产物 **3 KB**，因为 React 用宿主那份，不打进包里（自带 React 的话是 218 KB）。
+这就是一个**普通的 React 项目** —— `npm install react`，正常 `import`，Vite 打包。
+没有任何要向宿主的特殊写法。
 
 ## 目录
 
 ```text
 demo.focus/
   plugin.json
-  main.mjs
-  ui/
-    panel.jsx
-    react-shim.mjs
-  build/
-    panel.mjs          ← 由 vite 生成，提交进仓库
+  src/
+    panel.jsx        ← entry：导出 mount
+    App.jsx
+    styles.css
+  dist/
+    panel.mjs        ← 由 vite 生成
   vite.config.mjs
   package.json
 ```
+
+`src/` 和 `dist/` 是**普通 React 项目**的布局，不是宿主规定的。叫 `ui/`、`app/`、
+`client/` 都行 —— `plugin.json` 的 `entry` 指对就行。
 
 ## plugin.json
 
@@ -30,203 +33,18 @@ demo.focus/
   "version": "1.0.0",
   "apiVersion": "1.0",
   "description": "A focus timer in the chat aside.",
-  "main": "main.mjs",
   "contributes": {
-    "commands": [{ "id": "focus.start", "title": "Start focus block" }],
     "ui": [
       {
         "id": "focus.hud",
         "slot": "chat.aside",
         "title": "Focus",
-        "entry": "build/panel.mjs"
+        "entry": "dist/panel.mjs"
       }
     ]
   }
 }
 ```
-
-## main.mjs
-
-```js
-export function activate(ctx) {
-  ctx.commands.handle("focus.start", async () => {
-    const minutes = (await ctx.settings.get()).duration ?? 25;
-    await ctx.store.set({ startedAt: Date.now(), minutes });
-    return { refresh: true };
-  });
-  return () => {};
-}
-```
-
-## ui/react-shim.mjs
-
-**这一步不能省。** 插件模块没有 import map，`import React from "react"` 解析不了。
-shim 从全局拿宿主那一份，其余文件从 shim 导入 —— 看起来就像普通 React 项目。
-
-```js
-const { react, reactDom, jsxRuntime } = globalThis.__wanderReact;
-
-export default react;
-
-// 具名导出要逐个列出来：`import { useState } from "./react-shim.mjs"` 在打包时
-// 要能在 shim 里找到这个名字，否则直接报 "No matching export"。
-export const {
-  createRoot,
-  useState,
-  useEffect,
-  useMemo,
-  useCallback,
-  useRef,
-  useReducer,
-  useContext,
-  useLayoutEffect,
-  useId,
-  useTransition,
-  useDeferredValue,
-  useSyncExternalStore,
-  startTransition,
-  memo,
-  forwardRef,
-  createContext,
-  createElement,
-  cloneElement,
-  Children,
-  Component,
-  Fragment,
-  StrictMode,
-  Suspense,
-  lazy,
-} = react;
-
-export const { jsx, jsxs } = jsxRuntime;
-export const { createPortal, flushSync } = reactDom;
-```
-
-## ui/panel.jsx
-
-```jsx
-import { useEffect, useState } from "./react-shim.mjs";
-
-function formatLeft(ms) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-export function mount(root, api) {
-  const { createRoot } = api.react.react;
-  const { jsx } = api.react.jsxRuntime;
-
-  function Panel() {
-    const [state, setState] = useState(undefined);   // undefined = 还没读到
-    const [now, setNow] = useState(Date.now());
-
-    useEffect(() => {
-      let alive = true;
-      const load = async () => {
-        const value = await api.store.get();
-        if (alive) setState(value ?? {});
-      };
-      void load();
-      const off = api.events.on("plugin:data", load);
-      return () => {
-        alive = false;
-        off();
-      };
-    }, []);
-
-    // 每秒重绘一次，只在计时进行中。
-    useEffect(() => {
-      if (!state?.startedAt) return;
-      const timer = setInterval(() => setNow(Date.now()), 1000);
-      return () => clearInterval(timer);
-    }, [state?.startedAt]);
-
-    if (state === undefined) {
-      // 加载中：骨架，不是转圈 —— 转圈不告诉用户什么东西在等。
-      return jsx("div", {
-        style: { padding: "12px", opacity: 0.5, fontSize: "12px" },
-        children: "…",
-      });
-    }
-
-    const running = Boolean(state.startedAt);
-    const left = running ? state.minutes * 60_000 - (now - state.startedAt) : 0;
-    const done = running && left <= 0;
-
-    return jsx("div", {
-      style: { padding: "12px 14px", fontFamily: "var(--font-ui)" },
-      children: [
-        // 第一眼看到的东西：还剩多久。等宽字体让数字不左右抖。
-        jsx("div", {
-          style: {
-            font: "600 26px/1.1 var(--font-mono)",
-            fontVariantNumeric: "tabular-nums",
-            color: running && !done ? "var(--color-accent)" : "var(--color-text)",
-          },
-          children: running ? formatLeft(left) : "—",
-        }),
-        jsx("div", {
-          style: {
-            marginTop: "4px",
-            fontSize: "11.5px",
-            color: "var(--color-text-dim)",
-          },
-          children: done
-            ? "区块已结束"
-            : running
-              ? `${state.minutes} 分钟区块进行中`
-              : "今天还没开始",
-        }),
-        jsx("button", {
-          type: "button",
-          onClick: () => void api.services.commands.invoke("focus.start"),
-          disabled: running && !done,
-          style: {
-            marginTop: "10px",
-            padding: "5px 12px",
-            border: "1px solid var(--color-border-strong)",
-            borderRadius: "6px",
-            background: "transparent",
-            color: "var(--color-text)",
-            font: "500 12px var(--font-ui)",
-            cursor: running && !done ? "default" : "pointer",
-            opacity: running && !done ? 0.45 : 1,
-          },
-          children: running && !done ? "进行中" : "开始",
-        }),
-      ],
-    });
-  }
-
-  const el = document.createElement("div");
-  root.appendChild(el);
-  const tree = createRoot(el);
-  tree.render(jsx(Panel, {}));
-  return () => tree.unmount();
-}
-```
-
-## vite.config.mjs
-
-```js
-import { defineConfig } from "vite";
-
-export default defineConfig({
-  build: {
-    lib: { entry: "ui/panel.jsx", formats: ["es"], fileName: () => "panel.mjs" },
-    outDir: "build",
-    emptyOutDir: false,     // 别清掉 plugin.json 之类
-    minify: "esbuild",
-    target: "chrome126",
-  },
-});
-```
-
-**不要写 `external: [/react/]`。** 那只会阻止打包，却留下
-`import { jsx } from "react/jsx-runtime"` —— 插件没有 import map，运行时直接解析失败。
-React 只能通过 shim 从全局取，shim 本身要打进产物。
 
 ## package.json
 
@@ -234,31 +52,196 @@ React 只能通过 shim 从全局取，shim 本身要打进产物。
 {
   "private": true,
   "type": "module",
-  "scripts": { "build": "vite build" },
-  "devDependencies": { "vite": "^8.0.0" }
+  "scripts": {
+    "build": "vite build",
+    "watch": "vite build --watch"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0",
+    "esbuild": "^0.28.0",
+    "@vitejs/plugin-react": "^5.0.0"
+  }
 }
 ```
 
-Vite 8 把 esbuild 拆成了独立依赖，用 `minify: "esbuild"` 时要自己装：
+Vite 8 把 esbuild 拆成了独立依赖，用 `minify: "esbuild"` 时要自己装。
+
+## src/App.jsx
+
+```jsx
+import { useEffect, useState } from "react";
+import "./styles.css";
+
+const formatLeft = (ms) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
+
+export function App({ api }) {
+  const [state, setState] = useState(undefined);   // undefined = 还没读到
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      const value = await api.store.get();
+      if (alive) setState(value ?? {});
+    };
+    void load();
+    const off = api.events.on("plugin:data", load);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [api]);
+
+  // 每秒重绘一次，只在计时进行中。
+  useEffect(() => {
+    if (!state?.startedAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [state?.startedAt]);
+
+  if (state === undefined) return <div className="focus-pending">…</div>;
+
+  const running = Boolean(state.startedAt);
+  const left = running ? state.minutes * 60_000 - (now - state.startedAt) : 0;
+  const done = running && left <= 0;
+
+  return (
+    <div className="focus">
+      <div className={`focus-time${running && !done ? " live" : ""}`}>
+        {running ? formatLeft(left) : "—"}
+      </div>
+      <div className="focus-sub">
+        {done ? "区块已结束" : running ? `${state.minutes} 分钟区块进行中` : "今天还没开始"}
+      </div>
+      <button
+        type="button"
+        className="focus-btn"
+        disabled={running && !done}
+        onClick={() => void api.services.commands.invoke("focus.start")}
+      >
+        {running && !done ? "进行中" : "开始"}
+      </button>
+    </div>
+  );
+}
+```
+
+## src/styles.css
+
+```css
+.focus { padding: 12px 14px; font-family: var(--font-ui); }
+.focus-pending { padding: 12px 14px; font-size: 12px; opacity: .5; }
+
+.focus-time {
+  font: 600 26px/1.1 var(--font-mono);
+  /* 每秒变一次的数字，不用等宽字体会左右抖 */
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+.focus-time.live { color: var(--color-accent); }
+
+.focus-sub { margin-top: 4px; font-size: 11.5px; color: var(--color-text-dim); }
+
+.focus-btn {
+  margin-top: 10px; padding: 5px 12px;
+  border: 1px solid var(--color-border-strong); border-radius: 6px;
+  background: transparent; color: var(--color-text);
+  font: 500 12px var(--font-ui); cursor: pointer;
+}
+.focus-btn:disabled { cursor: default; opacity: .45; }
+```
+
+## src/panel.jsx
+
+`entry` 指向这个文件 —— 普通的 React 挂载：
+
+```jsx
+import { createRoot } from "react-dom/client";
+import { App } from "./App.jsx";
+
+export function mount(root, api) {
+  const el = document.createElement("div");
+  root.appendChild(el);
+  const tree = createRoot(el);
+  tree.render(<App api={api} />);
+  return () => tree.unmount();
+}
+```
+
+**返回清理函数不能省。** `tree.unmount()` 不调，reload 之后旧的 React 树还在跑。
+
+## vite.config.mjs
+
+```js
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+/**
+ * 插件只加载 entry 一个模块，旁边的 .css 永远不会被 import —— 样式必须进 JS。
+ *
+ * Vite 库模式即使设了 cssCodeSplit: false 也会把 CSS 抽成独立文件（实测过），
+ * 所以要自己把它塞进产物末尾。
+ */
+function inlineCss() {
+  return {
+    name: "inline-css",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const css = Object.entries(bundle).filter(([name]) => name.endsWith(".css"));
+      if (css.length === 0) return;
+      const text = css.map(([, chunk]) => String(chunk.source)).join("\n");
+      const entry = Object.values(bundle).find((c) => c.type === "chunk" && c.isEntry);
+      if (!entry) return;
+      entry.code +=
+        `\nconst s = document.createElement("style");` +
+        `s.textContent = ${JSON.stringify(text)};` +
+        `document.head.appendChild(s);\n`;
+      for (const [name] of css) delete bundle[name];
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [react(), inlineCss()],
+  build: {
+    lib: { entry: "src/panel.jsx", formats: ["es"], fileName: () => "panel.mjs" },
+    outDir: "dist",
+    cssCodeSplit: false,
+    minify: "esbuild",
+    target: "chrome126",
+  },
+  // React 的运行时读 process.env.NODE_ENV。浏览器里没有 process，不替换就会在
+  // 面板加载时报 "process is not defined"。
+  define: { "process.env.NODE_ENV": '"production"' },
+});
+```
+
+**构建完 `ls dist/` 确认一下。** 应该只有 `panel.mjs`。如果看到 `.css`，说明样式没进
+产物 —— 面板会显示出来但完全没有样式，看起来像 UA 默认渲染的裸元素，而且不报错。
+
+## 开发
 
 ```bash
-npm install -D vite esbuild
-npm run build
+npm install
+npm run watch     # 改 src/ 自动重打包
 ```
 
-## 实测大小
+然后 `plugin_reload("demo.focus")` 看结果。
 
-```text
-build/panel.mjs   3.0 KB   （React 用宿主的）
-```
+---
 
-如果自己打包 React，是 218 KB。差别在于有没有走 shim。
+## 别在 test.html 里调这个面板
 
-这 3 KB 是面板自己的逻辑（倒计时格式化、两个 effect、样式），不是框架开销。
+写完 `mount` 之后，**直接 `plugin_reload` 看那个面板**。不要另外建一个 HTML 页面把
+同样的 DOM 搭一遍 —— 那等于写两遍，而且搬回来之后容器宽度、主题变量、宿主的 CSS
+全都会变，你还是得再调一轮。
 
-## 开发中
-
-改 `ui/panel.jsx` → `npm run build` → `plugin_reload("demo.focus")`。
-
-Vite 的 HMR 在插件里用不上（插件不走 dev server），所以是「存盘 → 构建 → reload」
-三步。构建本身 < 100ms。
+真面板里有你要的一切：真实宽度、真实主题、真实相邻面板。**看到的就是最终效果。**
