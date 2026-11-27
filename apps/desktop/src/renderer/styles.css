@@ -1221,14 +1221,33 @@ body.resizing-inspector {
 }
 
 .plugin-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
   padding: 6px 8px;
   border: 1px dashed var(--color-danger);
   border-radius: 6px;
   color: var(--color-danger);
   font: 10px var(--font-mono);
+  /* The old rule was a single nowrap line with an ellipsis, which put the actual
+     error in a tooltip nobody hovers. A stack trace fragment is the one thing the
+     author needs to read, so let it wrap and select. */
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.plugin-fallback-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.plugin-fallback-detail {
+  max-height: 120px;
+  overflow: auto;
+  color: var(--color-text-muted);
+  font: 10px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 [data-slot="composer.actions"] {

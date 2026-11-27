@@ -86,8 +86,14 @@ export function PluginMount({
     <div className="plugin-mount" data-plugin={plugin.id} data-contribution={contribution.id}>
       <div ref={host} className="plugin-host" />
       {error ? (
-        <div className="plugin-fallback" title={error}>
-          {plugin.name} · {contribution.title ?? contribution.id} unavailable
+        <div className="plugin-fallback" data-testid="plugin-mount-error">
+          <span className="plugin-fallback-title">
+            {plugin.name} · {contribution.title ?? contribution.id} unavailable
+          </span>
+          {/* The message itself, not just a tooltip. The failure that prompted
+              this was an import error naming a missing export; the author could
+              only reach it by noticing the dashed box and hovering it. */}
+          <code className="plugin-fallback-detail">{error}</code>
         </div>
       ) : null}
     </div>

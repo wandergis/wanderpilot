@@ -165,6 +165,21 @@ export function createPluginTools(host: PluginToolHost): HostTool[] {
             return { text: describePlugin(snapshot), isError: true };
           }
           const lines = [describePlugin(snapshot)];
+
+          // A UI entry can fail to import while the plugin itself stays `active`:
+          // the mount happens in the renderer, after activation, and the failure
+          // never reaches plugin status. Reporting success here while the panel
+          // shows an error is what made "reload worked" untrustworthy — so check
+          // whether a UI error was recorded and pass it through.
+          const uiError = host.logsFor(id).filter((entry) => entry.level === "error").at(-1);
+          if (uiError) {
+            lines.push("");
+            lines.push(`Its UI failed to mount: ${uiError.message}`);
+            lines.push(
+              "The plugin is still active, so its commands and tools work; only the panel is broken.",
+            );
+            return { text: lines.join("\n"), isError: true };
+          }
           // Put the result in front of the user instead of leaving them on whatever
           // tab was open. Only after a successful reload — a broken plugin would
           // just flash an error panel.

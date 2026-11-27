@@ -881,6 +881,12 @@ export class PluginHost extends EventEmitter {
     const plugin = this.plugins.get(id);
     if (!plugin) return false;
     console.warn(`[plugin:${id}] runtime error: ${message}`);
+    // Record it where someone can actually look. This used to only console.warn
+    // and set a field that the UI shows after three failures — so a UI entry that
+    // failed to import left `plugins:logs` empty, plugin status `active`, and
+    // `plugin_reload` reporting success. The only trace was a tooltip on the
+    // fallback box, which you had to hover to find.
+    this.appendLog(id, "error", message, undefined, "ui");
     if (plugin.source !== "installed") return false;
     const now = Date.now();
     plugin.errorTimes = (plugin.errorTimes ?? []).filter((time) => now - time < 60_000);

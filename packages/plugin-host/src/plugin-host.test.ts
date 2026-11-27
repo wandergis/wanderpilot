@@ -949,6 +949,20 @@ export function activate(ctx) {
     });
   });
 
+  it("records a reported UI failure in the plugin's log", () => {
+    // The bug: a UI entry that failed to import left `plugins:logs` empty, plugin
+    // status `active`, and `plugin_reload` reporting success. The only trace was a
+    // tooltip on the fallback box. The log is the one place both a person and an
+    // agent can look.
+    host.reportError("core.demo", "The requested module './shared.mjs' does not provide an export named 'x'");
+    const logs = host.logsFor("core.demo");
+    const entry = logs.at(-1);
+    expect(entry?.level).toBe("error");
+    expect(entry?.message).toContain("does not provide an export named 'x'");
+    // Tagged so it is distinguishable from whatever the plugin logged itself.
+    expect(entry?.message.startsWith("[ui]")).toBe(true);
+  });
+
   it("persists disabled state and plugin data", async () => {
     await host.setEnabled("core.demo", false);
     await host.setData("core.demo", { persisted: true });

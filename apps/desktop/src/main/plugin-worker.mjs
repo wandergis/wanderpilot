@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { watch } from "node:fs";
+import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -318,8 +318,15 @@ const activate = async (payload) => {
   if (inside.startsWith("..")) {
     throw new Error(`main module escapes plugin directory: ${payload.manifest.main}`);
   }
-  module = await import(`${pathToFileURL(mainPath).href}?v=${Date.now()}`);
-  disposer = await module.activate?.(ctx);
+  // A plugin with only UI contributions has no main module, and that is allowed:
+  // the manifest defaults `main` to "main.mjs" and the in-process path skips a
+  // missing file. This worker used to import it unconditionally and fail with
+  // ERR_MODULE_NOT_FOUND, so the same plugin worked or broke depending on which
+  // process loaded it.
+  if (existsSync(mainPath)) {
+    module = await import(`${pathToFileURL(mainPath).href}?v=${Date.now()}`);
+    disposer = await module.activate?.(ctx);
+  }
 };
 
 const deactivate = async () => {
