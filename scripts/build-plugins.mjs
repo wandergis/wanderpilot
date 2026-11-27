@@ -1,4 +1,4 @@
-import { build } from "esbuild";
+import { build, context as esbuildContext } from "esbuild";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -36,7 +36,6 @@ const trimShikiCatalog = {
 };
 
 const dirs = await readdir(pluginsDir, { withFileTypes: true });
-let built = 0;
 const require = createRequire(join(root, "package.json"));
 
 /**
@@ -57,6 +56,13 @@ const inlineText = {
   },
 };
 
+/**
+ * Every plugin with a buildable entry, as an esbuild config.
+ *
+ * Collected up front so `--watch` can hand each one to esbuild's own watcher
+ * instead of re-running this script on a timer.
+ */
+const configs = [];
 for (const dir of dirs) {
   if (!dir.isDirectory()) continue;
   const pluginDir = join(pluginsDir, dir.name);
@@ -81,7 +87,9 @@ for (const dir of dirs) {
     entryPoints[name] = source;
   }
 
-  await build({
+  configs.push({
+    label: `${dir.name}: ${Object.keys(entryPoints).join(", ")}`,
+    options: {
     entryPoints,
     outdir: join(pluginDir, "build"),
     bundle: true,
@@ -108,14 +116,69 @@ for (const dir of dirs) {
     platform: "browser",
     target: "chrome126",
     minify: true,
-    chunkNames: "chunks/[name]-[hash]",
-    outExtension: { ".js": ".mjs" },
-    loader: { ".css": "text" },
-    logLevel: "warning",
-    plugins: [inlineText, trimShikiCatalog],
+      chunkNames: "chunks/[name]-[hash]",
+      outExtension: { ".js": ".mjs" },
+      loader: { ".css": "text" },
+      logLevel: "warning",
+      plugins: [inlineText, trimShikiCatalog],
+    },
   });
+}
+
+/**
+ * `--watch` keeps esbuild's own watcher alive instead of rebuilding on a timer.
+ *
+ * Editing a plugin's `ui/*.mjs` meant running `pnpm build:plugins` and waiting for
+ * the whole set to rebuild before the panel could show anything — every single
+ * iteration. With this, the bundle is rebuilt the moment a file is saved, and
+ * `plugin_reload` picks it up.
+ *
+ * It watches source, not the output, so it does not loop on its own writes.
+ */
+if (process.argv.includes("--watch")) {
+  const contexts = await Promise.all(
+    configs.map(async (config) => {
+      const ctx = await esbuildContext({
+        ...config.options,
+        plugins: [
+          ...(config.options.plugins ?? []),
+          {
+            name: "report-rebuild",
+            setup(build) {
+              build.onEnd((result) => {
+                const at = new Date().toLocaleTimeString();
+                if (result.errors.length > 0) {
+                  console.error(`[${at}] ${config.label} — ${result.errors.length} error(s)`);
+                } else {
+                  console.log(`[${at}] rebuilt ${config.label}`);
+                }
+              });
+            },
+          },
+        ],
+      });
+      await ctx.watch();
+      return ctx;
+    }),
+  );
+  console.log(
+    `watching ${contexts.length} plugin bundle${contexts.length === 1 ? "" : "s"} — ` +
+      "save a ui/*.mjs file, then plugin_reload the plugin",
+  );
+  // Stay alive until interrupted; esbuild's watcher does the rest.
+  await new Promise((resolve) => {
+    process.on("SIGINT", resolve);
+    process.on("SIGTERM", resolve);
+  });
+  await Promise.all(contexts.map((ctx) => ctx.dispose()));
+  process.exit(0);
+}
+
+let built = 0;
+for (const config of configs) {
+  await build(config.options);
   built += 1;
-  console.log(`built ${dir.name}: ${Object.keys(entryPoints).join(", ")}`);
+  console.log(`built ${config.label}`);
 }
 
 console.log(`built ${built} plugin bundle${built === 1 ? "" : "s"}`);

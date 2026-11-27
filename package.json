@@ -46,6 +46,7 @@
     "docs:manifest": "tsx scripts/docs-manifest.ts",
     "icons:app": "node scripts/build-app-icon.mjs",
     "build:plugins": "pnpm icons:providers && node scripts/build-plugins.mjs",
+    "watch:plugins": "pnpm icons:providers && node scripts/build-plugins.mjs --watch",
     "fetch:tools": "node scripts/fetch-tools.mjs",
     "sync:duckdb-skills": "node scripts/sync-duckdb-skills.mjs",
     "rebuild:native": "node scripts/rebuild-native.mjs",
