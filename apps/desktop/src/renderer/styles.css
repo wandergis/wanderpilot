@@ -2782,22 +2782,30 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 
 /* Breathing room between the reasoning summary and the answer below it.
  *
- * Both live in the same `message-main`, and the row had `margin: 0`, so the
- * answer's first line sat directly under the chevron — on a short reply the two
- * read as one cramped block. Slightly more than the gap between prose paragraphs
- * (.markdown p is 10px): reasoning and answer are different kinds of text, so the
- * boundary between them should read as a boundary.
+ * The boundary is a property of the *answer*, not of the reasoning: what needs
+ * separating is "the reply starts here". Putting the margin on the thought row made
+ * it fire in two places it was never meant for — under a thought whose next sibling
+ * is a tool card (where the group already spaces rows 1px apart), and at the bottom
+ * of any message that ends in a thought. `.thought-row:last-child` was a patch over
+ * the second case; the first was still there, and it is the one people notice.
  *
- * The margin is on the row rather than on the prose, so a thought with no answer
- * after it does not leave a gap at the bottom. */
+ * As a sibling rule it only applies where both actually exist, and nothing needs to
+ * undo it elsewhere. */
+.thought-row + .markdown {
+  margin-top: 14px;
+}
+
 .thought-row {
-  margin: 0 0 14px;
+  margin: 0;
 }
 
-.thought-row:last-child {
-  margin-bottom: 0;
-}
-
+/* Inside a tool run the rows are a single sequence — `.tool-run-items` already sets
+   a 1px gap, and the thought row's 14px boundary margin belongs to the *conversation*
+   level (reasoning vs. answer), not between a thought and the step it produced. Left
+   on, a thought followed by a tool card hangs 14px above it while every other row
+   sits 1px apart — the tallest gap in the group lands in the least meaningful place.
+   With the boundary margin moved onto `.thought-row + .markdown`, there is nothing to
+   cancel here; only the bleed reset is still needed. */
 .thought-row.in-group {
   margin-left: 0;
 }
