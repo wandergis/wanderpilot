@@ -91,6 +91,7 @@ import {
 } from "./mcp-json";
 import {
   applyUiEvent,
+  settleRunningTools,
   contentToText,
   createPiEventMapper,
   displayUserPrompt,
@@ -2070,6 +2071,13 @@ export class PiEngine {
         });
       }
       if (event.type === "agent_end") {
+        // Nothing else closes a tool card whose result never arrived: a turn that
+        // is aborted mid-tool leaves `status: "running"` on that row forever, and
+        // the spinner keeps turning through every later turn.
+        // `agent_end` carries no abort flag; the last message's stopReason is the
+        // signal the mapper already uses (see the "aborted" case above).
+        const last = event.messages.at(-1) as { stopReason?: string } | undefined;
+        this.settleTools(last?.stopReason === "aborted");
         this.emitState();
         void this.nameSessionIfNeeded();
         if (this.reloadQueued) {
@@ -2595,6 +2603,46 @@ export class PiEngine {
     const model = this.session.modelRuntime.getModel(target.provider, target.id);
     if (model) await this.session.setModel(model);
   }
+
+  /**
+   * Closes tool cards left running by a turn that ended without their result.
+   *
+   * `event.aborted` decides the wording, not whether this runs: a provider that
+   * drops the stream has the same problem and no abort flag.
+   */
+  private settleTools(aborted: boolean): void {
+    const hadRunning = this.transcript.some(
+      (item) => item.kind === "tool" && item.status === "running",
+    );
+    const settled = settleRunningTools(
+      this.transcript,
+      aborted ? "Stopped before this finished." : "The turn ended before this finished.",
+    );
+    if (settled === this.transcript) return;
+
+    // Leave a line in the transcript. A toast is easy to miss and disappears; a run
+    // that stops on its own — or on a stray keystroke — should be readable later.
+    //
+    // The text is an i18n key, not prose: this lives in the main process, which has
+    // no locale. The renderer translates it like any other label.
+    const items: typeof settled = aborted
+      ? [
+          ...settled,
+          {
+            kind: "notice",
+            id: `turn-aborted-${Date.now()}`,
+            text: hadRunning ? "chat.stoppedWithTool" : "chat.stopped",
+            tone: "info",
+            timestamp: Date.now(),
+          },
+        ]
+      : settled;
+
+    this.transcript = items;
+    // A `reset` carries the whole transcript, which is exactly what changed here.
+    this.callbacks.onUiEvent({ type: "reset", items });
+  }
+
 
   private apply(event: PiUiEvent): void {
     this.transcript = applyUiEvent(this.transcript, event);

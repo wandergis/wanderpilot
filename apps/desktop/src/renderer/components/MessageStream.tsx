@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  CircleSlash,
   Archive,
   ArrowDown,
   Ban,
@@ -636,6 +637,10 @@ function ToolCard({ item, embedded = false }: { item: ToolItem; embedded?: boole
             <Loader2 className="spin" size={13} />
           ) : item.status === "ok" ? (
             <Check className="tool-ok" size={13} />
+          ) : item.status === "aborted" ? (
+            // A stop is not a failure: the turn ended before the tool did. A red
+            // warning triangle would say the tool broke.
+            <CircleSlash className="tool-aborted" size={13} />
           ) : (
             <AlertTriangle className="tool-error" size={13} />
           )}
@@ -1849,7 +1854,7 @@ function MessageStreamView({
             return (
               <div className={`notice ${item.tone}`} key={item.id} role={item.tone === "error" ? "alert" : undefined}>
                 {item.tone === "error" ? <AlertTriangle size={13} /> : null}
-                <span>{item.text}</span>
+                <span>{t(item.text)}</span>
               </div>
             );
           })}

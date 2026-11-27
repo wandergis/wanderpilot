@@ -76,7 +76,12 @@ export type PiUiEvent =
   | {
       type: "tool-end";
       callId: string;
-      status: "ok" | "error";
+      /**
+       * `aborted` exists because a turn can end while a tool is mid-flight. Before
+       * it did not, an interrupted turn left its card spinning forever — the card
+       * renders on `status === "running"` and nothing ever changed it.
+       */
+      status: "ok" | "error" | "aborted";
       output: string;
       images?: PromptImage[];
       details?: unknown;
@@ -330,6 +335,28 @@ export function createPiEventMapper(
       }
     },
   };
+}
+
+/**
+ * Closes every tool card that is still running.
+ *
+ * A turn can end — aborted, or a provider that dies mid-stream — between
+ * `tool-start` and `tool-end`. The card renders its spinner on
+ * `status === "running"`, so without this it spins forever, including after the
+ * next turn starts. The turn itself goes idle correctly, which is why the
+ * transcript looks alive while one row is stuck.
+ *
+ * Called on `agent_end` rather than on abort alone: the same hole exists whenever
+ * the run ends without a tool result, and the abort path is just the one users hit.
+ */
+export function settleRunningTools(items: ChatItem[], text: string): ChatItem[] {
+  let changed = false;
+  const next = items.map((item) => {
+    if (item.kind !== "tool" || item.status !== "running") return item;
+    changed = true;
+    return { ...item, status: "aborted" as const, output: item.output || text };
+  });
+  return changed ? next : items;
 }
 
 export function applyUiEvent(items: ChatItem[], event: PiUiEvent): ChatItem[] {

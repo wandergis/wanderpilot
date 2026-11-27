@@ -2339,7 +2339,12 @@ export type ChatItem =
       argsText?: string;
       /** Image blocks returned by the tool, decoded as base64 for preview. */
       images?: PromptImage[];
-      status: "running" | "ok" | "error";
+      /**
+       * `aborted` is a terminal state for a tool whose turn ended before it did —
+       * an interrupted run, or a provider that dropped the stream. Without it the
+       * card kept rendering its spinner forever.
+       */
+      status: "running" | "ok" | "error" | "aborted";
       output: string;
       details?: unknown;
       durationMs?: number;

@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+// @ts-expect-error - the runtime half is plain ESM with no separate declaration,
+// same arrangement as icons.mjs / icons.ts in this package.
 import { selectPanelContent } from "./selection.mjs";
 
 /**
@@ -99,9 +101,8 @@ describe("selectPanelContent", () => {
   });
 
   it("stops handling after dispose", () => {
-    dispose = selectPanelContent(root, [".content"]);
-    dispose();
-    dispose = undefined;
+    const stop = selectPanelContent(root, [".content"]);
+    stop();
 
     expect(press().defaultPrevented).toBe(false);
   });

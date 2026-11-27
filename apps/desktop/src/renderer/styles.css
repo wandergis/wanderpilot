@@ -3866,6 +3866,12 @@ button.approval-head:hover {
   color: var(--color-danger);
 }
 
+/* Stopped, not broken: muted rather than red, because the tool did nothing wrong. */
+.tool-aborted {
+  color: var(--color-text-dim);
+}
+
+
 .tool-body {
   padding: 2px 8px 8px;
 }

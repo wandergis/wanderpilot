@@ -6,6 +6,7 @@ import {
   toolImagesFromSession,
   transcriptFromBranch,
   transcriptFromMessages,
+  settleRunningTools,
 } from "./events";
 
 const assistantMessage = (content: unknown[], extra: Record<string, unknown> = {}) => ({
@@ -805,5 +806,41 @@ describe("compaction events", () => {
       tone: "error",
       text: "Compaction failed: boom",
     });
+  });
+});
+
+describe("settleRunningTools", () => {
+  const tool = (id: string, status: "running" | "ok" | "error") => ({
+    kind: "tool" as const,
+    id,
+    callId: id,
+    name: "bash",
+    args: {},
+    status,
+    output: "",
+    timestamp: 1,
+  });
+
+  it("closes a tool left running by an interrupted turn", () => {
+    // The bug: the card renders its spinner on `status === "running"` and nothing
+    // ever changed it, so it span through every later turn.
+    const settled = settleRunningTools([tool("a", "running")], "stopped");
+    expect(settled[0]).toMatchObject({ status: "aborted", output: "stopped" });
+  });
+
+  it("leaves finished tools alone", () => {
+    const items = [tool("a", "ok"), tool("b", "error")];
+    expect(settleRunningTools(items, "stopped")).toBe(items);
+  });
+
+  it("returns the same array when nothing was running", () => {
+    // Identity matters: the caller skips a repaint on `===`.
+    const items = [tool("a", "ok")];
+    expect(settleRunningTools(items, "x")).toBe(items);
+  });
+
+  it("keeps output a tool already produced", () => {
+    const withOutput = { ...tool("a", "running"), output: "line 1" };
+    expect(settleRunningTools([withOutput], "stopped")[0]).toMatchObject({ output: "line 1" });
   });
 });
