@@ -1,22 +1,83 @@
 # Plugin API 1.0 参考
 
-插件是一个目录：`plugin.json` 声明贡献，`main.mjs` 跑宿主侧逻辑，UI 入口模块负责渲染，
-可选 `themes/`、`skills/`、`plugin.nls.json`。本文件是写插件时的字段与接口依据。
+插件是一个目录。`plugin.json` 声明它做什么，每个 `entry` 是一个导出 `mount()` 的
+ES 模块。**除此之外的结构由你决定** —— 手写 DOM、React + Vite、Vue + Vite 都可以。
+
+本文件是写插件时的字段与接口依据。
 
 ## 目录结构
 
+**唯一的硬规定：`plugin.json` 在根目录，`main` 和每个 `entry` 指向的文件真实存在、
+且是插件目录内的相对路径**（不能 `..`，不能绝对路径）。
+
+其余随便 —— 下面是三种真实项目的实际形态，不是模板，只是说明可以长成什么样。
+
+### 手写 DOM，零构建
+
 ```text
-<plugin-dir>/
-  plugin.json            # 必需
-  plugin.nls.json        # 可选：清单文案的多语言
-  main.mjs               # 可选：主模块（命令、工具、Provider、RPC）
-  ui/*.mjs               # 可选：面板、聊天卡片、文件预览等 UI 入口
-  themes/*.json          # 可选：主题
-  skills/<name>/SKILL.md # 可选：给 Agent 的技能
+todo.board/
+  plugin.json
+  main.mjs
+  ui/board.mjs         ← entry 直接指向源文件，宿主加载的就是它
 ```
 
-安装后的插件位于应用数据目录的 `plugins/<id>/`。`entry`、`main`、主题和技能路径都必须
-是插件目录内的相对路径，不能包含 `..` 或绝对路径。
+### React + Vite
+
+```text
+todo.board/
+  plugin.json
+  package.json
+  vite.config.mjs
+  tsconfig.json
+  src/
+    panel.tsx          ← mount 入口
+    Board.tsx
+    types.ts
+    styles.css
+  dist/
+    panel.mjs          ← Vite 生成，提交进仓库
+```
+
+`src/` 和 `dist/` 是 React 项目的常规布局。叫 `app/`、`client/`、`ui/` 都行。
+
+`.jsx` 也完全可以 —— 没装 TypeScript 就用它。`entry` 和 `vite.config` 的
+`lib.entry` 跟着改后缀就行。
+
+### Vue + Vite
+
+```text
+todo.board/
+  plugin.json
+  package.json
+  vite.config.mjs
+  src/
+    panel.ts           ← mount 入口
+    Board.vue
+    Board.css
+  dist/
+    panel.mjs          ← 构建产物（样式内联在里面）
+```
+
+### 任意组合
+
+`main.mjs`、`themes/`、`skills/`、`plugin.nls.json` 都是**可选的附加件**，跟 UI
+用不用框架无关：
+
+```text
+plugin.json                     必需
+<entry 指向的文件>               必需（有几个 UI 贡献点就有几个）
+main.mjs                        可选 —— 命令、工具、Provider、RPC
+themes/*.json                   可选
+skills/<name>/SKILL.md          可选
+plugin.nls.json                 可选 —— 清单文案的多语言
+```
+
+安装后的插件位于应用数据目录的 `plugins/<id>/`。
+
+**`entry` 指向的必须是能直接跑的 JS** —— 构建产物，或者手写的 `.mjs` / `.js`。
+指向 `.ts` / `.tsx` 源码会加载失败（协议层按扩展名给 MIME，`.tsx` 拿到的是
+`application/octet-stream`，浏览器拒绝执行）。源码用 TypeScript 没问题，
+但要让构建器把它编成 JS。
 
 ## plugin.json
 
