@@ -8,6 +8,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Nothing yet.
 
+## [0.6.1] - 2026-11-27
+
+### Fixed
+
+- **Typing English in a Chinese input method sent the annotation instead of
+  inserting it.** The comment box guarded Escape with `isComposing` but not Enter,
+  so accepting a candidate committed the note. Both keys now share the guard.
+- **Annotation messages sat bare at the far left.** They carried a class that
+  stripped the bubble's padding, border and background, and the row was pinned
+  left unconditionally. Collapsed, they now use the same bubble and right-hand
+  axis as any other user message; expanding still goes flush left and full width,
+  which is what the selector list needs.
+- **Clicking a page marker now reopens the note for editing, visibly.** The edit
+  path already worked — it was just unreachable by discovery, because the badge
+  carried no title and no button semantics.
+
+### Changed
+
+- **The inspector's width ceiling moved from 900 to 1400, or 68% of the window.**
+  900 was the previous raise from 680, and had itself become the fixed wall: at
+  1792px the panel stopped at exactly 50%, at 2560px at 35%. Measured on a 1792px
+  window, the drag limit goes from 903px to 1114px while the chat column keeps
+  678px.
+
 ## [0.6.0] - 2026-11-27
 
 ### Added
@@ -179,7 +203,8 @@ engine's cost fields, so turns record what they actually cost instead of zero.
 - `deepseek-chat` and `deepseek-reasoner` are retired upstream; presets use the
   current ids.
 
-[Unreleased]: https://github.com/wandergis/wanderpilot/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/wandergis/wanderpilot/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/wandergis/wanderpilot/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/wandergis/wanderpilot/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/wandergis/wanderpilot/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wandergis/wanderpilot/releases/tag/v0.5.0
