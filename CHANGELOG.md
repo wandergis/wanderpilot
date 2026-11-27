@@ -8,6 +8,38 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Nothing yet.
 
+## [0.6.2] - 2026-11-27
+
+### Fixed
+
+- **Escape no longer stops the running turn.** It only closes panels, which is what
+  every surface in the app already used it for. Stopping a turn moved to `Cmd+.`
+  (Windows: `Ctrl+.`) and a bare `Ctrl+C` — both opt-in, see below.
+- **A tool card left spinning forever after an interrupted turn.** The card renders
+  its spinner on `status === "running"` and nothing ever closed it, so one stuck row
+  kept turning through every later turn. Interrupted tools now settle to `aborted`.
+- **Cmd+A in a panel selected the whole application.** Panels are containers of DOM,
+  not focusable widgets, so the shortcut fell through to the document default — it
+  took the sidebar, the header and the chat with it. Applies to the file preview and
+  source editor, the process output and the Git diffs.
+- **A plugin whose UI failed to mount reported success everywhere.** The failure now
+  writes to the plugin log, shows its message in the panel instead of a tooltip, and
+  makes `plugin_reload` return an error instead of "brought its panel to the front".
+- **The model chip under the composer showed the id** (`deepseek-v4.1-flash-1017`)
+  while the picker showed the readable name. Endpoints that publish no display name
+  now borrow the name another provider gives the same model.
+- **A UI-only plugin failed to install with `ERR_MODULE_NOT_FOUND`.** The in-process
+  loader skips a missing `main.mjs`; the worker imported it unconditionally.
+
+### Changed
+
+- **Stopping a turn with a keystroke is now a setting, off by default.** The stop
+  button sits in the composer, and a shortcut that ends a turn is easy to hit by
+  accident. Settings → Shortcuts turns on `Cmd+.` and a bare `Ctrl+C`; with text
+  selected, `Ctrl+C` still copies.
+- An interrupted turn leaves a line in the transcript saying it stopped, and whether
+  a running tool was cut short.
+
 ## [0.6.1] - 2026-11-27
 
 ### Fixed
@@ -203,7 +235,8 @@ engine's cost fields, so turns record what they actually cost instead of zero.
 - `deepseek-chat` and `deepseek-reasoner` are retired upstream; presets use the
   current ids.
 
-[Unreleased]: https://github.com/wandergis/wanderpilot/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/wandergis/wanderpilot/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/wandergis/wanderpilot/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/wandergis/wanderpilot/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/wandergis/wanderpilot/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/wandergis/wanderpilot/compare/v0.5.0...v0.5.1
