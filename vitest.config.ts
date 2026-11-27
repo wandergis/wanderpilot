@@ -17,6 +17,7 @@ export default defineConfig({
       // Built plugins get this alias from esbuild; a test that imports a plugin's
       // source module directly needs it here too, or the import fails to resolve.
       "@wanderpilot/plugin-api/icons": resolve("packages/plugin-api/src/icons.mjs"),
+      "@wanderpilot/plugin-api/selection": resolve("packages/plugin-api/src/selection.mjs"),
       "@wanderpilot/plugin-api": resolve("packages/plugin-api/src/index.ts"),
       "@wanderpilot/plugin-host": resolve("packages/plugin-host/src/index.ts"),
       "@wanderpilot/pi-bridge": resolve("packages/pi-bridge/src/index.ts"),

@@ -1,4 +1,5 @@
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { selectPanelContent } from "@wanderpilot/plugin-api/selection";
 import {
   Box,
   Braces,
@@ -1805,6 +1806,15 @@ export function mount(root, api) {
     renamingId = null;
     render();
   };
+  // Cmd+A selects the open file. The preview and the source editor are not
+  // focusable, so without this the shortcut selects the whole window. The shared
+  // helper carries the reasoning and the scope rules.
+  const stopSelectAll = selectPanelContent(root, [
+    ".f-md",
+    ".f-editor diffs-container",
+    ".f-code",
+  ]);
+
   root.addEventListener("keydown", onEscapeRename, true);
 
   const renderPreview = (record) => {
@@ -2219,6 +2229,7 @@ export function mount(root, api) {
     tree?.cleanUp();
     tree = null;
     root.removeEventListener("keydown", onTabKey);
+    stopSelectAll();
     root.removeEventListener("keydown", onEscapeRename, true);
     window.removeEventListener("workbench:files-refresh", refreshListener);
     window.removeEventListener("workbench:files-restored", restoredListener);

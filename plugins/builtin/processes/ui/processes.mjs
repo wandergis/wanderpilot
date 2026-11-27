@@ -1,4 +1,5 @@
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { selectPanelContent } from "@wanderpilot/plugin-api/selection";
 import { ChevronRight, Plus, RotateCw, Square, Trash2 } from "lucide";
 
 // lucide glyph, not hand-drawn. The old map mixed three viewBoxes (16/20/24) and
@@ -292,6 +293,10 @@ export function mount(root, api) {
   const offAgent = api.events.on("agent", () => void refresh());
 
   paint();
+  // Command output is the thing people copy out of this panel, and it is not
+  // focusable, so Cmd+A used to select the whole window.
+  const stopSelectAll = selectPanelContent(root, [".pa-output", ".pa-body"]);
+
   void refresh();
   const timer = setInterval(() => {
     if (disposed || !root.isConnected) return;
@@ -303,6 +308,7 @@ export function mount(root, api) {
     disposed = true;
     clearInterval(timer);
     offAgent();
+    stopSelectAll();
     window.removeEventListener("workbench:processes-focus", onFocus);
   };
 }

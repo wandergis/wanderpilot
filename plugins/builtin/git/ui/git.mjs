@@ -1,4 +1,5 @@
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { selectPanelContent } from "@wanderpilot/plugin-api/selection";
 import {
   ArrowDown,
   ArrowUp,
@@ -1425,8 +1426,13 @@ export function mount(root, api) {
 
   void refresh();
 
+  // Diff bodies and commit messages are copied out of here constantly, and none of
+  // them are focusable.
+  const stopSelectAll = selectPanelContent(root, [".g-body", ".g-commit", ".g-log"]);
+
   return () => {
     disposed = true;
+    stopSelectAll();
     window.clearInterval(poll);
     window.clearTimeout(timer);
     window.removeEventListener("workbench:git-refresh", onExternalRefresh);
