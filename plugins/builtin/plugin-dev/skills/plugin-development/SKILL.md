@@ -15,32 +15,6 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 > `plugins/builtin` 是宿主的实现，不是插件契约 —— 读它们会让你写出一份依赖内部细节的
 > 插件，下次宿主改代码它就坏。你要的东西都在 `references/` 里。
 
-## 用成熟的前端库
-
-插件就是前端代码，所以**整个前端生态都能用**。做表格、图表、编辑器、拖拽 ——
-这些都有打磨过很多年的现成库，自己写是在浪费时间，而且大概率更差。
-
-`npm install` 之后照常用。**宿主不限制你装什么，也不规定你怎么打包。**
-
-只有一个约束：产物必须是**一个 ES 模块**，所以依赖要打进产物里。Vite 的库模式
-默认就这么做 —— 别去 `external` 掉它们，插件加载时没有 import map，裸依赖解析不了。
-
-## 宿主额外提供的（可选）
-
-下面这些是宿主自己的东西，用了能更快融入，**但全部可选**：
-
-- **主题 token**：`--color-text`、`--font-ui` 这类 CSS 变量，跟着用户切主题自动变
-- **尺寸阶梯** `--panel-*`：跟着宿主调整自动变
-- **状态、配置、密钥**：`ctx.store` / `ctx.settings` / `ctx.secrets`
-- **交互原语**：`pick` / `input` / `confirm` / `clipboard` / `openPanel` /
-  `openTranscript`，不用自己拼弹窗
-- **宿主的数据**：`api.services.files` / `.workspace` / `.search` / `.browser`
-- **i18n**：用户能切语言
-
-不用它们完全没问题 —— 只是"跟宿主长一样"这件事本身有用户价值，值得权衡。
-
----
-
 ## 你的插件能做什么
 
 | 想做的事 | 用哪个贡献点 |
@@ -60,9 +34,25 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 一个插件可以同时声明多个。**不要为每个小功能拆一个插件** —— 拆开就没有共享的
 store 和 rpc 了。
 
-面板放在哪，由 `ui[].slot` 决定。可选位置：右侧面板、对话侧边、输入框按钮区、
-左侧图标栏、状态栏、顶部工具栏、模态浮层、常驻图层……完整清单见
+### 面板放在哪
+
+由 `ui[].slot` 决定。常用这几个：
+
+| slot | 在哪 | 适合 |
+| --- | --- | --- |
+| `right.panel` | 右侧面板 | 主力工作区，空间最大 |
+| `chat.aside` | 对话区侧边 | 和当前会话强相关 |
+| `composer.actions` | 输入框按钮区 | 发送前的快捷动作 |
+| `app.rail.top` / `.bottom` | 左侧图标栏 | 全局入口，只有图标 |
+| `statusbar.left` / `.right` | 状态栏 | 一行状态 |
+| `overlay` | 模态浮层 | 弹窗、向导 |
+| `overlay.persistent` | 常驻图层 | 装饰、氛围，默认不挡点击 |
+
+还有 `chat.header`、`chat.floating`、`chat.activity`、`titlebar.right`、
+`sidebar.header` / `.bottom` —— 完整清单和各自的注意事项在
 [capabilities.md](references/capabilities.md)。
+
+（`sidebar.primary` 是会话列表本体，放进去会把列表挤变形 —— 唯一不建议的位置。）
 
 ## 你必须交出来的形状
 
@@ -83,9 +73,15 @@ store 和 rpc 了。
 
 `id` 匹配 `^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$`。命令和 UI 的 id 全小写、点分隔。
 
-### 二、每个 `entry` 指向的文件存在，且是相对路径
+### 二、每个 `entry` 指向的文件存在、是相对路径、是**能直接跑的 JS**
 
-不能以 `/` 或 `\` 开头，不能含 `..`。指向什么格式都行，只要是浏览器能加载的 ES 模块。
+不能以 `/` 或 `\` 开头，不能含 `..`。
+
+**指向的必须是 JS** —— 构建产物，或者手写的 `.mjs` / `.js`。指向 `.ts` / `.tsx` 源码
+会失败：协议层按扩展名给 MIME，`.tsx` 拿到 `application/octet-stream`，浏览器拒绝执行，
+面板上显示 `Failed to fetch dynamically imported module`。
+
+源码用 TypeScript 完全没问题，但 `entry` 得是构建出来的 JS。
 
 ### 三、UI 入口导出 `mount(root, api)`，返回清理函数
 
@@ -98,7 +94,8 @@ export function mount(root, api) {
 }
 ```
 
-**返回值不能省。** 宿主靠它卸载旧实例 —— 没有它，reload 会泄漏。
+**返回值不能省。** 宿主靠它卸载旧实例。漏了不会立刻报错 —— 表现是 reload 之后
+旧面板的定时器还在跑、事件还绑着、React 树还没 unmount，越 reload 越卡。
 
 ### 四、主模块导出 `activate(ctx)`
 
@@ -111,6 +108,104 @@ export function activate(ctx) {
 
 `main.mjs` 是**可选的** —— 只有 UI 的插件不需要它。声明工具或 Provider 的插件必须
 `"activationEvents": ["onStartup"]`，否则激活前它们不存在。
+
+## 插件有两半：一个 Node 进程，一个网页
+
+这是最容易低估的一件事。
+
+| | 跑在哪 | 能干什么 |
+| --- | --- | --- |
+| `main.mjs` | **独立的 Node 进程**（Electron utilityProcess） | 任何 Node 能力 |
+| UI `entry` | 应用窗口里的网页 | 任何浏览器能力 |
+
+`main.mjs` 里可以 `import "node:net"`、`import "ssh2"`、`createServer()`、
+`child_process`、读写任意文件 —— **它不沙箱化，就是一个普通的 Node 进程**。
+
+我实测过：一个插件在 `main.mjs` 里 `createServer()` 起 HTTP 服务，UI 通过
+`ctx.commands` 触发它，`fetch` 回 `127.0.0.1:<port>` 拿到响应。正常。
+
+所以**带服务端的插件是支持的**：
+
+```js
+// main.mjs
+import { createServer } from "node:http";
+
+export function activate(ctx) {
+  const server = createServer((req, res) => { /* … */ });
+  server.listen(0, "127.0.0.1", () => {
+    ctx.ui.emit("ready", { port: server.address().port });
+  });
+  ctx.commands.handle("sync.now", async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/sync`);
+    return { refresh: true };
+  });
+  return () => server.close();   // 清理函数里关掉，别让 reload 泄漏端口
+}
+```
+
+**`main.mjs` 也能用 npm 依赖。** 在插件目录里放 `package.json` 装依赖，
+`import "ssh2"` 就能解析到插件自己的 `node_modules`（实测过）。
+
+所以带后端的插件是完整能力：
+
+```text
+my.plugin/
+  plugin.json
+  package.json          ← dependencies: { "ssh2": "…" }
+  node_modules/         ← 跟着插件一起分发
+  main.mjs              ← SSH 连接池、HTTP 服务、文件监听
+  ui/panel.mjs          ← 只负责界面
+```
+
+`ssh2`、`chokidar`、`pg`、`yaml` —— 这类纯 JS 的包直接用。
+
+原生模块（`.node`）要匹配 Electron 的 ABI，比纯 JS 麻烦 —— 先确认能不能装，
+再决定要不要绕开。
+
+**两边怎么通信**：UI 用 `api.services.commands.invoke(id)` 触发主模块注册的命令，
+主模块用 `ctx.ui.emit(name, payload)` 推给 UI，两边都能读写 `ctx.store`（同一个）。
+
+想跑一个真正的后端（SSH 连接池、数据库、文件监听）就走这条路 —— 不要试图在 UI
+里做只有 Node 能做的事。完整例子（React 面板 + SSH 连接池）见
+[example-backend.md](references/example-backend.md)。
+
+---
+
+## 用成熟的前端库
+
+插件就是前端代码，所以**整个前端生态都能用**。做表格、图表、编辑器、拖拽 ——
+都有打磨过很多年的现成库，自己写是浪费时间，而且大概率更差。
+
+`npm install` 之后照常用，**宿主不限制你装什么**。
+
+### 重的东西也装得下
+
+这条值得单独说，因为它反直觉。我实测过：一个 React 面板同时用 Three.js 和一个
+图表库，产物 **2.5 MB（gzip 660 KB），构建 774 毫秒**。加载正常。
+
+所以别因为"这个库有点大"就退而求其次 —— 也别为了省体积自己实现一个
+渲染引擎、图表引擎或者代码编辑器。
+
+**体积不是你的约束条件。** 唯一的约束见下。
+
+### 一个真约束
+
+产物必须是**一个 ES 模块**，所以依赖得打进产物里。Vite 的库模式默认就这么做 ——
+别去 `external` 掉它们，插件加载时没有 import map，裸依赖解析不了。
+
+## 宿主额外提供的（可选）
+
+下面这些是宿主自己的东西，用了能更快融入，**但全部可选**：
+
+- **主题 token**：`--color-text`、`--font-ui` 这类 CSS 变量，跟着用户切主题自动变
+- **尺寸阶梯** `--panel-*`：跟着宿主调整自动变
+- **状态、配置、密钥**：`ctx.store` / `ctx.settings` / `ctx.secrets`
+- **交互原语**：`pick` / `input` / `confirm` / `clipboard` / `openPanel` /
+  `openTranscript`，不用自己拼弹窗
+- **宿主的数据**：`api.services.files` / `.workspace` / `.search` / `.browser`
+- **i18n**：用户能切语言
+
+不用它们完全没问题 —— 只是"跟宿主长一样"这件事本身有用户价值，值得权衡。
 
 ---
 
@@ -200,6 +295,7 @@ export function activate(ctx) {
 | [example-react.md](references/example-react.md) | 想用 React |
 | [example-vue.md](references/example-vue.md) | 想用 Vue |
 | [example-extras.md](references/example-extras.md) | 清单文案、主题、技能、Agent 工具 |
+| [example-backend.md](references/example-backend.md) | 要连接数据库、SSH、文件监听、起服务 |
 | [debugging.md](references/debugging.md) | 插件装不上、面板空白、reload 没反应 |
 
 ## 不用问、直接决定
