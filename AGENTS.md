@@ -29,7 +29,13 @@ pnpm lint
 pnpm test                    # vitest，测试文件与被测代码同目录
 pnpm build                   # typecheck + 构建插件 + Electron 三端构建
 pnpm dev                     # 开发模式；默认网关 http://127.0.0.1:3425/v1
+
+pnpm watch:plugins           # 只构建插件，且持续监听（改一个文件只重建那一个）
 ```
+
+**`watch:plugins` 只对改这个仓库里的内置插件有用。** 第三方插件的 UI 是纯 ES 模块，
+宿主直接加载源码，改完 `plugin_reload` 就生效，根本没有构建这一步 —— 插件开发技能里
+也**不能**写这条命令，那边的读者没有这个仓库。
 
 本地真实会话环境：
 
