@@ -429,10 +429,10 @@ await ctx.store.set({ ...prev, selection: { alias, output } });
 | 连接池、重试 | 任何用户能看见的东西 |
 | **任何碰密钥的东西** | 任何用户交互 |
 
-判断依据一句话：**这件事需要 Node 吗？** 需要就放 `main.mjs`。
-
 放错的代价很具体：在 React 里读文件要用户授权目录、在 React 里存密钥等于存进
 localStorage、在 React 里做长连接会被页面刷新打断。
+
+（判断依据和分工的理由在 SKILL.md 的「插件有两半」一节。）
 
 ## 密钥
 

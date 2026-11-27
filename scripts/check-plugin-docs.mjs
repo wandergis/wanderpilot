@@ -21,7 +21,7 @@
  * itself. The primitives (`pick`, `input`, `confirm`, `clipboard`) are declared in
  * `PluginUiPrimitives` and spread into `ui`, so both sets are legal.
  */
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -201,6 +201,56 @@ function repeatedText(text) {
     }
   }
   return found;
+}
+
+/**
+ * SKILL.md is the index; references/ hold the detail. When the same prose lands in
+ * both, the two copies drift — one gets the fix, the other keeps the bug. Only the
+ * index is loaded into context by default, so a stale reference copy is worse than
+ * no copy: it looks authoritative and is never read.
+ *
+ * Long prose lines only. Short ones ("这里不复制", a one-line conclusion) legitimately
+ * appear on both sides — a conclusion stated in the index and again where it is
+ * derived is not duplication.
+ */
+const CROSS_FILE_MIN = 18;
+
+function proseLines(text) {
+  const out = new Map();
+  let fenced = false;
+  text.split("\n").forEach((raw, i) => {
+    if (/^\s*```/.test(raw)) {
+      fenced = !fenced;
+      return;
+    }
+    if (fenced) return;
+    const line = raw.trim();
+    if (line.length < CROSS_FILE_MIN) return;
+    if (/^[|#>-]/.test(line)) return;
+    if (!out.has(line)) out.set(line, i + 1);
+  });
+  return out;
+}
+
+{
+  const skillFile = join(DOC_DIR, "SKILL.md");
+  const skillLines = existsSync(skillFile)
+    ? proseLines(readFileSync(skillFile, "utf8"))
+    : new Map();
+
+  for (const file of docs(DOC_DIR)) {
+    if (file === skillFile) continue;
+    const rel = relative(root, file);
+    for (const [line, at] of proseLines(readFileSync(file, "utf8"))) {
+      const first = skillLines.get(line);
+      if (first === undefined) continue;
+      checked += 1;
+      failures.push(
+        `${rel}:${at} — repeats SKILL.md:${first} verbatim; keep it in one place and ` +
+          `point at it: "${line.slice(0, 60)}…"`,
+      );
+    }
+  }
 }
 
 for (const file of docs(DOC_DIR)) {

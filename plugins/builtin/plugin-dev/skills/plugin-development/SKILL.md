@@ -17,42 +17,21 @@ description: Build, extend, debug and publish WanderPilot plugins. Use when the 
 
 ## 你的插件能做什么
 
-| 想做的事 | 用哪个贡献点 |
-| --- | --- |
-| 加一个命令、快捷键 | `contributes.commands` |
-| 加一个常驻面板 | `contributes.ui` + `slot` |
-| 接管某个工具的输出渲染 | `contributes.chatBlocks` |
-| 加一个 `@` 上下文来源 | `contributes.context` |
-| 右键菜单加一项 | `contributes.menus` |
-| 定义一种文件的预览方式 | `contributes.fileViewers` |
-| 定义产物的展示方式 | `contributes.artifactRenderers` |
-| 加一套主题 / 一个技能 | `contributes.themes` / `.skills` |
-| 给 Agent 加一个工具 | `ctx.agent.registerTool` |
-| 接入一个模型提供商 | `ctx.agent.registerProvider` |
-| 让用户能配置你的插件 | `contributes.configuration` |
+一个插件可以声明一种或几种贡献：
 
-一个插件可以同时声明多个。**不要为每个小功能拆一个插件** —— 拆开就没有共享的
-store 和 rpc 了。
+**加功能** —— 命令和快捷键、常驻面板、给 Agent 加工具、接一个模型提供商。
+**接进现有界面** —— 接管工具输出的渲染、右键菜单加一项、给 `@` 加一个上下文来源、
+定义某种文件或产物的展示方式。
+**换皮** —— 主题、技能、用户可配置项。
 
-### 面板放在哪
+**不要为每个小功能拆一个插件** —— 拆开就没有共享的 store 和 rpc 了。
 
-由 `ui[].slot` 决定。常用这几个：
+具体的贡献点是：`commands`、`ui`、`chatBlocks`、`context`、`menus`、`fileViewers`、
+`artifactRenderers`、`themes`、`skills`、`configuration`，加上 `ctx.agent.registerTool`
+和 `ctx.agent.registerProvider`。
 
-| slot | 在哪 | 适合 |
-| --- | --- | --- |
-| `right.panel` | 右侧面板 | 主力工作区，空间最大 |
-| `chat.aside` | 对话区侧边 | 和当前会话强相关 |
-| `composer.actions` | 输入框按钮区 | 发送前的快捷动作 |
-| `app.rail.top` / `.bottom` | 左侧图标栏 | 全局入口，只有图标 |
-| `statusbar.left` / `.right` | 状态栏 | 一行状态 |
-| `overlay` | 模态浮层 | 弹窗、向导 |
-| `overlay.persistent` | 常驻图层 | 装饰、氛围，默认不挡点击 |
-
-还有 `chat.header`、`chat.floating`、`chat.activity`、`titlebar.right`、
-`sidebar.header` / `.bottom` —— 完整清单和各自的注意事项在
-[capabilities.md](references/capabilities.md)。
-
-（`sidebar.primary` 是会话列表本体，放进去会把列表挤变形 —— 唯一不建议的位置。）
+各自干什么、字段怎么写、面板能放哪（`ui[].slot` 的完整清单）——
+全在 [capabilities.md](references/capabilities.md)。**它是唯一真相，这里不复制。**
 
 ## 你必须交出来的形状
 
@@ -111,65 +90,25 @@ export function activate(ctx) {
 
 ## 插件有两半：一个 Node 进程，一个网页
 
-这是最容易低估的一件事。
+最容易低估的一件事。
 
 | | 跑在哪 | 能干什么 |
 | --- | --- | --- |
-| `main.mjs` | **独立的 Node 进程**（Electron utilityProcess） | 任何 Node 能力 |
+| `main.mjs` | **独立 Node 进程**（Electron utilityProcess） | 任何 Node 能力 |
 | UI `entry` | 应用窗口里的网页 | 任何浏览器能力 |
 
-`main.mjs` 里可以 `import "node:net"`、`import "ssh2"`、`createServer()`、
-`child_process`、读写任意文件 —— **它不沙箱化，就是一个普通的 Node 进程**。
+`main.mjs` **不沙箱化** —— `node:net`、`ssh2`、`createServer()`、`child_process`、
+读写任意文件都可以。它也能 `import` 插件自己 `node_modules` 里的包。
 
-我实测过：一个插件在 `main.mjs` 里 `createServer()` 起 HTTP 服务，UI 通过
-`ctx.commands` 触发它，`fetch` 回 `127.0.0.1:<port>` 拿到响应。正常。
+所以**带服务端的插件是支持的**：SSH 连接池、数据库、文件监听、本地 HTTP 服务都行。
 
-所以**带服务端的插件是支持的**：
+判断依据一句话：**这件事需要 Node 吗？** 需要就放 `main.mjs`。
 
-```js
-// main.mjs
-import { createServer } from "node:http";
+放错的代价很具体：在 UI 里读文件要用户授权目录、在 UI 里存密钥等于存进
+localStorage、在 UI 里做长连接会被页面刷新打断。
 
-export function activate(ctx) {
-  const server = createServer((req, res) => { /* … */ });
-  server.listen(0, "127.0.0.1", () => {
-    ctx.ui.emit("ready", { port: server.address().port });
-  });
-  ctx.commands.handle("sync.now", async () => {
-    const res = await fetch(`http://127.0.0.1:${port}/sync`);
-    return { refresh: true };
-  });
-  return () => server.close();   // 清理函数里关掉，别让 reload 泄漏端口
-}
-```
-
-**`main.mjs` 也能用 npm 依赖。** 在插件目录里放 `package.json` 装依赖，
-`import "ssh2"` 就能解析到插件自己的 `node_modules`（实测过）。
-
-所以带后端的插件是完整能力：
-
-```text
-my.plugin/
-  plugin.json
-  package.json          ← dependencies: { "ssh2": "…" }
-  node_modules/         ← 跟着插件一起分发
-  main.mjs              ← SSH 连接池、HTTP 服务、文件监听
-  ui/panel.mjs          ← 只负责界面
-```
-
-`ssh2`、`chokidar`、`pg`、`yaml` —— 这类纯 JS 的包直接用。
-
-原生模块（`.node`）要匹配 Electron 的 ABI，比纯 JS 麻烦 —— 先确认能不能装，
-再决定要不要绕开。
-
-**两边怎么通信**：UI 用 `api.services.commands.invoke(id)` 触发主模块注册的命令，
-主模块用 `ctx.ui.emit(name, payload)` 推给 UI，两边都能读写 `ctx.store`（同一个）。
-
-想跑一个真正的后端（SSH 连接池、数据库、文件监听）就走这条路 —— 不要试图在 UI
-里做只有 Node 能做的事。完整例子（React 面板 + SSH 连接池）见
-[example-backend.md](references/example-backend.md)。
-
----
+两边怎么通信、依赖怎么分别分发、完整例子 ——
+见 [example-backend.md](references/example-backend.md)。
 
 ## 用成熟的前端库
 
@@ -211,21 +150,10 @@ my.plugin/
 
 ## 目录：只有一条规则
 
-**`plugin.json` 在根目录，`entry` 指向的文件在它指的地方。** 其余随便。
+**`plugin.json` 在根目录，`entry` 指向的文件真实存在、是相对路径。** 其余随便。
 
-下面是我们自己的习惯，你可以照抄，也可以完全不一样：
-
-```text
-<plugin-id>/
-  plugin.json              ← 必须有
-  main.mjs                 ← 可选
-  ui/<panel>.mjs           ← 名字随意，entry 指对就行
-  build/<panel>.mjs        ← 如果你要打包
-  skills/…  themes/…  plugin.nls.json   ← 都是可选
-```
-
-`ui/` 和 `build/` **没有特殊含义**，只是路径字符串的一部分。放 `src/`、`dist/`、
-`lib/` 都行。
+`ui/`、`src/`、`build/` 这些名字没有特殊含义 —— 三种常见形态见
+[api.md 的目录结构](references/api.md#目录结构)。
 
 ---
 
@@ -243,44 +171,54 @@ my.plugin/
 
 ## 开发循环
 
-改文件 → `plugin_reload` → 看结果。**没有构建步骤**（纯 ES 模块，宿主直接加载源码）。
-用了打包器的，重新打包再 reload。改了清单的贡献点才需要重启。
+**每一步都在真实面板里看结果。** 这是唯一的开发方式。
 
-### 先把它装进 app，然后再谈细节
+### 第一步：写出能加载的最小版本
 
-**顺序是：写出能加载的最小版本 → `plugin_install` → 看那个面板 → 再改。**
+`plugin.json` + 一个 `mount()`，里面先只渲染一行文字。不用好看，先让它出现。
 
-反过来做的代价很大，而且看起来每一步都很合理：
-
-- 先在 `/tmp` 里写一个独立页面试样式 —— 那份 UI 的容器宽度、主题变量、相邻面板
-  都不存在，搬进插件必然要再调一轮
-- 先搭一套 headless DOM 探针把所有交互都断言一遍 —— 你在测一个**不存在于任何地方**
-  的面板，而且调试探针本身会花掉比调面板更多的时间
-- 遇到一个 React key 警告就去读 `react-dom` 的源码 —— 那和你的插件无关
-
-这三个坑我实测都踩过。第三轮里，23 次工具调用全花在追一个 key 警告上，
-而插件那时候**一次都还没装进 app**。
-
-所以：
-
-```bash
-# 1. 写 plugin.json + ui/panel.mjs（能渲染出一行字就够）
-# 2. plugin_install("<插件目录>")
-# 3. 看那个面板
-# 4. 改 → plugin_reload → 再看
+```js
+export function mount(root) {
+  root.textContent = "hello from my plugin";
+  return () => { root.innerHTML = ""; };
+}
 ```
 
-**第 2 步不要跳过。** 面板能加载之后，后面每一轮改动都有真实反馈；
-在加载之前，你调的每一样东西都是猜的。
+### 第二步：装上，看它是不是真的出现了
 
-**什么时候才值得离开真实面板：**
+```
+plugin_install("<插件目录>")
+```
 
-- **纯函数**（解析、格式化、状态转换）—— 直接 `node` 跑，比什么都快
-- 宿主起不来，或插件根本装不上 —— 那时目标不是调样式
+面板出现在你声明的位置上（`right.panel` 就在右侧，`chat.aside` 就在对话旁边）——
+**这时候你已经有了真实的容器宽度、真实的主题、真实的相邻面板**，后面所有判断都以
+它为准。
 
-**样式、间距、层级、对比度、key 警告 —— 永远在真实面板里看。** 用 `browser_open`
-开一个 `file://` 页面调插件 UI，或者为了弄懂一条 React 警告去读 `node_modules`
-里的框架源码，都是在浪费双方的时间。
+没出现的话，看那个红色虚线框里的原文，或 `plugin_logs`。
+
+### 第三步：每加一块就看一次
+
+加列表 → `plugin_reload` → 看。加筛选 → `plugin_reload` → 看。
+
+一次只改一件事，改完立刻 reload。这样出问题时你知道是刚才那次改动造成的。
+
+用打包器的，先 `npm run build` 再 reload（或者跑 `--watch` 让它自动构建）。
+
+### 第四步：调样式也在那里调
+
+字号、间距、颜色 —— 在真实面板里改数字，看完再改。因为
+`--color-text` 这类变量是谁定义的、`--font-ui` 实际是什么字体、面板比你想的窄多少，
+都只有在那儿才能看见。
+
+### 什么可以离开真实面板
+
+**纯函数** —— 解析、格式化、状态转换 —— 直接 `node` 跑一个脚本，比什么都快：
+
+```bash
+node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
+```
+
+只有这种情况值得离开。样式、布局、交互、报错 —— 都在面板里看。
 
 ---
 

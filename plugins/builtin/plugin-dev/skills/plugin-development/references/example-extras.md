@@ -1,6 +1,6 @@
 # 示例补充：清单文案、主题、技能、Agent 工具
 
-三份 UI 示例（`example-plain` / `example-react` / `example-vue`）只演示了面板。
+UI 示例（`example-plain` / `example-react` / `example-vue` / `example-backend`）都在演示面板本身。
 这几样东西和 UI 无关，单独放这里 —— 它们都可以独立加进任何插件。
 
 ## plugin.nls.json —— 清单文案
