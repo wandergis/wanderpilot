@@ -236,83 +236,26 @@ Component、或者干脆不用 UI 框架只上 Vite——都可以，只要 `ent
 
 ## 开发循环
 
-**每一步都在真实面板里看结果。** 这是唯一的开发方式。
-
-### 第一步：写出能加载的最小版本
-
-`plugin.json` + 一个 `mount()`，里面先只渲染一行文字。不用好看，先让它出现。
-
-```js
-export function mount(root) {
-  root.textContent = "hello from my plugin";
-  return () => { root.innerHTML = ""; };
-}
-```
-
-### 第二步：装上之前先跑一遍检查
-
-这个技能自带一个检查脚本，**装之前**就能查出大部分会让插件加载失败的错：
-
-```bash
-node <技能目录>/scripts/plugin-check.mjs <你的插件目录>
-```
-
-它自己带着 API 成员名的快照（`scripts/api-surface.json`），**不需要宿主仓库、
-不需要 `tsx`、不需要装任何依赖** —— 复制那个目录就能跑。
-
-它查的是那些只有装进去、点开面板才会暴露的问题：
-
-| 检查 | 不查会怎样 |
-| --- | --- |
-| `entry` 指向的文件存在 | 面板上一行红字，你得回去找哪个路径写错了 |
-| `entry` 是能跑的 JS（不是 `.tsx` 源码） | `Failed to fetch dynamically imported module` |
-| `api.ui` / `ctx.ui` 上的成员名存在 | 运行到那一句才 `undefined is not a function` |
-| UI 入口真的 `export` 了 `mount` | `does not provide an export named 'mount'` |
-| `main.mjs` 真的 `export` 了 `activate` | 命令和工具都不注册，没有任何报错 |
-| `plugin.nls.json` 的 key 覆盖所有语言 | 用户看到 `%command.start%` |
-
-报错会指出文件、行号和正确的成员名。**这一步几秒钟，比装上去再排查快得多。**
-
-宿主装的时候还会跑一遍完整的清单校验（`validateManifest`）—— 那里查的是 schema、
-重复 id、自依赖这类。脚本查的是它**不查**的那些，两者互补。
-
-### 第三步：装上，看它是不是真的出现了
+**每一步都在真实面板里看结果。**
 
 ```
-plugin_install("<插件目录>")
+写一个能加载的最小版本
+  → plugin-check（装之前查错）
+    → plugin_install
+      → 看那个面板
+        → 改 → plugin_reload → 再看
 ```
 
-面板出现在你声明的位置上（`right.panel` 就在右侧，`chat.aside` 就在对话旁边）——
-**这时候你已经有了真实的容器宽度、真实的主题、真实的相邻面板**，后面所有判断都以
-它为准。
+三条不能跳的：
 
-没出现的话，看那个红色虚线框里的原文，或 `plugin_logs`。
+- **先装上，再谈细节。** 面板能加载之后每轮都有真实反馈；在那之前你调的每样东西
+  都是猜的。别先搭 HTML 页面调样式，也别搭 headless 探针断言交互。
+- **别用鼠标点。** `plugin_reload` 会自动把面板切到前台，返回里会写
+  `Brought its panel "…" to the front.` 验证交互用 `workbenchBridge.invoke()`
+  直接调命令、读 DOM，不要 `osascript` / `cliclick` / Swift 去点标签页。
+- **每改一件事就看一次。** 出问题时你才知道是刚才那次造成的。
 
-### 第四步：每加一块就看一次
-
-加列表 → `plugin_reload` → 看。加筛选 → `plugin_reload` → 看。
-
-一次只改一件事，改完立刻 reload。这样出问题时你知道是刚才那次改动造成的。
-
-用打包器的，先 `npm run build` 再 reload（或者跑 `--watch` 让它自动构建）。
-
-### 第五步：调样式也在那里调
-
-字号、间距、颜色 —— 在真实面板里改数字，看完再改。因为
-`--color-text` 这类变量是谁定义的、`--font-ui` 实际是什么字体、面板比你想的窄多少，
-都只有在那儿才能看见。
-
-### 什么可以离开真实面板
-
-**纯函数** —— 解析、格式化、状态转换 —— 直接 `node` 跑一个脚本，比什么都快：
-
-```bash
-node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
-```
-
-只有这种情况值得离开。样式、布局、交互、报错 —— 都在面板里看。
-
----
+详细的五步、装到哪里、出错时怎么办 —— [workflow.md](references/workflow.md)。
 
 ## 参考
 
@@ -323,8 +266,27 @@ node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
 | [capabilities.md](references/capabilities.md) | 某个贡献点的全部字段、slot 的完整清单、`api.services.*` 的签名 |
 | [api.md](references/api.md) | 清单校验规则、`ctx` / `api` 的完整方法表、进程模型 |
 | [visual.md](references/visual.md) | 动手写 UI 之前。设计判据，不是规则 |
+| [workflow.md](references/workflow.md) | 开发循环的五步、装到哪里、什么时候该离开真实面板 |
 | [debugging.md](references/debugging.md) | 装不上、面板空白、reload 没反应、样式没生效 |
 | [example-extras.md](references/example-extras.md) | 要加清单文案多语言、主题文件、技能或 Agent 工具 |
+
+## 交出去之前，再说一句你做对了什么
+
+不是让你邀功。是因为**用户看不出你避开了什么坑** —— 一个不抖的计时器和一个抖的，
+在他看来都只是「计时器」；直到他盯着看三十秒才发现有一半时间数字在左右挪。
+
+值得说一句的，通常是这三类：
+
+**你按什么更新的。** 「每秒只重绘钟表那一行，天气和水量按分钟推导、值没变就不写 DOM」
+—— 这句话解释了为什么没有卡顿，也告诉用户以后加东西该放哪。
+
+**你降级到了什么。** 「`api.ui.clipboard` 拿不到时回落 `navigator.clipboard`」
+—— 用户以后遇到环境差异，会知道你已经想过了。
+
+**你量了什么数。** 做主题时报一下对比度（正文 14.9:1、最弱的 3.7:1），
+做面板时报一下实际尺寸 —— 这些数让「我觉得不错」变成「它确实不错」。
+
+一句话就行，跟交付说明放一起，不要单独一节。
 
 ## 不用问、直接决定
 
