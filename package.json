@@ -38,7 +38,7 @@
     "dev": "pnpm build:plugins && node scripts/dev.mjs",
     "dev:hidden": "pnpm build:plugins && WANDERPILOT_HIDE_INTERNALS=1 node scripts/dev.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "oxlint packages/plugin-api/src packages/plugin-host/src packages/pi-bridge/src apps/desktop/src scripts && node scripts/check-plugin-parse.mjs && node scripts/check-panel-tokens.mjs && node scripts/check-icon-system.mjs && node scripts/check-alignment.mjs --self-test && node scripts/check-alignment.mjs && node scripts/check-untranslated.mjs && node scripts/check-plugin-docs.mjs && node scripts/check-shell-generator.mjs && node scripts/check-commit-msg.mjs && tsx scripts/check-docs.ts",
+    "lint": "oxlint packages/plugin-api/src packages/plugin-host/src packages/pi-bridge/src apps/desktop/src scripts && node scripts/check-plugin-parse.mjs && node scripts/check-panel-tokens.mjs && node scripts/check-icon-system.mjs && node scripts/check-alignment.mjs --self-test && node scripts/check-alignment.mjs && node scripts/check-untranslated.mjs && node scripts/check-plugin-docs.mjs && node scripts/check-shell-generator.mjs && node scripts/check-commit-msg.mjs --range origin/main..HEAD && tsx scripts/check-docs.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "bench:boot": "tsx scripts/bench-engine-boot.ts",
@@ -59,6 +59,7 @@
     "check:native-arch": "node scripts/check-native-arch.mjs",
     "catalog:update": "node scripts/update-model-catalog.mjs",
     "release:local": "node scripts/update-model-catalog.mjs && node scripts/release-local.mjs",
+    "release:check": "node scripts/check-release.mjs",
     "release:upload": "node scripts/release-local.mjs --upload --prerelease",
     "build:dsh-runtime": "node scripts/build-dsh-runtime.mjs"
   },

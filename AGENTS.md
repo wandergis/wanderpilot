@@ -223,6 +223,36 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
   `release.yml` 也加了一步 `node -e "require('electron')"` 提前预热。
   往 `pnpm-workspace.yaml` 加 `onlyBuiltDependencies: [electron]` **没用** ——
   那个包根本没有 `scripts` 字段。
+- **打完包、建 release 之前，先 `git push`。** 0.6.0 时把「commit 版本号」和「开始
+  打包」写在同一条命令里，push 忘了 —— 远端 `main` 还停在上一个提交，于是
+  `gh release create v0.6.0` 把 tag 建在 **0.5.2 那个 commit** 上，打包产出的二进制
+  和 tag 指向的源码不是同一份。这类错误不会报错，只有事后比
+  `git rev-parse HEAD` 和 `git ls-remote --tags` 才看得出来。
+  发布前固定查一遍：
+  ```
+  git rev-parse HEAD
+  git ls-remote --tags origin | grep v<version>
+  ```
+  两个哈希必须一致。
+- **`gh release create` 建出来的可能是 draft，且 `gh release view` 不会告诉你。**
+  0.6.0 建完显示正常 URL，`gh release list` 也有，但 `releases/latest` 仍然指向
+  0.5.1 —— 它是 `draft: true`，只有作者看得见。上一次这个坑是上传失败留下的 draft，
+  这次成因没查清（`created_at` 比我执行命令早了八分钟，脚本那条路径又不会建
+  release），所以**不要靠推断判断，去查字段**：
+  ```
+  gh release view v<version> --json isDraft
+  gh api repos/OWNER/REPO/releases/latest --jq .tag_name
+  ```
+  第二个命令返回的不是刚发的版本，就说明没发出去。修：
+  `gh release edit v<version> --draft=false --latest`。
+- **发布判据是四个字段，不是「看起来成功」。** 每次发完逐条核：
+  `isDraft=false`、`releases/latest` 指向本次 tag、tag 哈希 == HEAD、
+  每个 asset 的 `.size` == 本地 `stat -f%z`。任何一条不对，都还差一步。
+
+  这四条已经写成脚本，**发完直接跑 `pnpm release:check`**（或
+  `node scripts/check-release.mjs <version>`）。它把四个判据一次查完，
+  并给出对应的修复命令。不要手动一条条查 —— 0.6.0 那次就是漏了 `latest`
+  那一条才没发现是 draft。
 - 扩展目录按架构清理是必须的。先打 x64 再打 arm64 时，`duckdb-ext/<version>/`
   下两个平台都会留着，electron-builder 会把 214 MB 塞进每个包 —— 多出来的那份是
   **跑不了的二进制**，目录列表看着却正常。注意平台名有两种拼法：

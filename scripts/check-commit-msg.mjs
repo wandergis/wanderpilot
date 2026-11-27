@@ -14,6 +14,11 @@
  * Run: node scripts/check-commit-msg.mjs [--range <rev>]
  *   default range is the last 20 commits
  *   --range origin/main..HEAD  checks only what has not been pushed
+ *
+ * `pnpm lint` passes `origin/main..HEAD`. A published commit cannot be rewritten,
+ * so checking it forever would make lint fail permanently over something nobody
+ * can fix — and a check that is always red stops being read. Unpushed commits are
+ * the ones still worth stopping.
  */
 import { execFileSync } from "node:child_process";
 
