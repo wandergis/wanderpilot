@@ -10,6 +10,19 @@ export const RAIL_WIDTH = 54;
  * column of code is what the reader is looking at, so the floor gives way first.
  */
 export const MIN_CHAT_WIDTH = 380;
+
+/**
+ * Hard ceiling for the inspector, and the share of the window it may take.
+ *
+ * 900 was the number before this: it was already a raise from 680, and it became
+ * the new fixed wall — at a 1792px window the panel stopped at exactly 50% and on
+ * a 2560px display at 35%, because the constant bound long before either the
+ * ratio or the chat floor did. The constant only exists to stop the panel from
+ * swallowing the whole window on a very wide display, so it sits well above the
+ * width anyone actually drags to and lets the ratio do the real work.
+ */
+const INSPECTOR_MAX_WIDTH = 1400;
+const INSPECTOR_MAX_RATIO = 0.68;
 /** The floor it may fall to on a screen with room to spare. */
 export const MIN_CHAT_WIDTH_FLEX = 300;
 /** Island mode: 8 px padding on both sides plus three 8 px grid gaps. */
@@ -72,8 +85,8 @@ export function clampInspectorWidth(
   // which is where the extra width is genuinely free.
   const chatFloor = viewportWidth >= 1600 ? MIN_CHAT_WIDTH_FLEX : MIN_CHAT_WIDTH;
   const ceiling = Math.min(
-    900,
-    viewportWidth * 0.62,
+    INSPECTOR_MAX_WIDTH,
+    viewportWidth * INSPECTOR_MAX_RATIO,
     viewportWidth - reservedWidth - chatFloor,
   );
   return Math.round(clamp(value, 280, Math.max(280, ceiling)));

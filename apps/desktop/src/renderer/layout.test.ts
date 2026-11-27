@@ -10,6 +10,7 @@ import {
   MIN_CHAT_WIDTH,
   RAIL_WIDTH,
   clampInspectorWidth,
+  MIN_CHAT_WIDTH_FLEX,
   clampSidebarWidth,
   fitPanelWidths,
   nextAutoPanels,
@@ -20,6 +21,18 @@ describe("clampSidebarWidth", () => {
     expect(clampSidebarWidth(120, 1600)).toBe(200);
     expect(clampSidebarWidth(900, 1600)).toBe(420);
     expect(clampSidebarWidth(312.4, 1600)).toBe(312);
+  });
+
+  it("keeps growing with the window instead of stopping at a fixed number", () => {
+    // 900 used to bind at 1792 and every width above it, so the handle stopped
+    // moving at 50% and 35% respectively. The ratio is what should decide.
+    const at1792 = clampInspectorWidth(4000, 1792);
+    const at2200 = clampInspectorWidth(4000, 2200);
+    expect(at1792).toBeGreaterThan(1000);
+    expect(at2200).toBeGreaterThan(at1792);
+    expect(clampInspectorWidth(4000, 1440)).toBeLessThan(at1792);
+    // ...and the chat column never disappears.
+    expect(1792 - at1792).toBeGreaterThanOrEqual(MIN_CHAT_WIDTH_FLEX);
   });
 
   it("shrinks its ceiling on narrow windows", () => {
@@ -33,9 +46,12 @@ describe("clampSidebarWidth", () => {
 });
 
 describe("clampInspectorWidth", () => {
-  it("keeps values inside the 280-900 range", () => {
+  it("keeps values inside the 280-1400 range", () => {
     expect(clampInspectorWidth(120, 1600)).toBe(280);
-    expect(clampInspectorWidth(2000, 1600)).toBe(900);
+    expect(clampInspectorWidth(2000, 1600)).toBe(1088);
+    // The hard ceiling still exists: a very wide window must not let the panel
+    // swallow everything.
+    expect(clampInspectorWidth(4000, 3200)).toBe(1400);
   });
 
   it("gives a wide window more panel than the old flat 680", () => {
@@ -47,8 +63,9 @@ describe("clampInspectorWidth", () => {
 
   it("still hands the extra width to the panel, not the chat, on a normal window", () => {
     // Below 1600 the conversation keeps its full 380 and the ceiling is set by it.
-    expect(clampInspectorWidth(900, 1440)).toBe(893);
-    expect(clampInspectorWidth(900, 1280, RAIL_WIDTH + 268)).toBe(578);
+    // Pass more than the ceiling to read where the ceiling actually lands.
+    expect(clampInspectorWidth(2000, 1440)).toBe(979);
+    expect(clampInspectorWidth(2000, 1280, RAIL_WIDTH + 268)).toBe(578);
   });
 
   it("shrinks its ceiling on narrow windows", () => {
