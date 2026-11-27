@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "generatedFrom": "packages/plugin-api/src/types.ts",
+  "api": {
+    "plugin": [
+      "plugin",
+      "slot",
+      "i18n",
+      "services",
+      "store",
+      "secrets",
+      "settings",
+      "rpc",
+      "menus",
+      "fileViewers",
+      "artifactRenderers",
+      "ui",
+      "events",
+      "format",
+      "react"
+    ],
+    "ui": [
+      "toast",
+      "showOverlay",
+      "closeOverlay",
+      "openPanel",
+      "closePanel",
+      "pick",
+      "input",
+      "confirm",
+      "clipboard",
+      "openFile",
+      "openExternal",
+      "copyScreenshot",
+      "copyDocumentScreenshot",
+      "saveTextFile",
+      "openTranscript"
+    ],
+    "format": [
+      "time",
+      "duration"
+    ],
+    "services": [
+      "diagnostics",
+      "workspace",
+      "sessions",
+      "files",
+      "search",
+      "changes",
+      "git",
+      "terminal",
+      "browser",
+      "commands",
+      "skillMarket",
+      "dsh",
+      "themes",
+      "settings",
+      "plugins",
+      "exports",
+      "memory",
+      "runtime",
+      "harness",
+      "dshImport",
+      "processes",
+      "scripts",
+      "catalog",
+      "agent",
+      "automations"
+    ],
+    "panel": [
+      "plugin",
+      "slot",
+      "i18n",
+      "services",
+      "store",
+      "secrets",
+      "settings",
+      "rpc",
+      "menus",
+      "fileViewers",
+      "artifactRenderers",
+      "ui",
+      "events",
+      "format",
+      "react"
+    ]
+  },
+  "ctx": {
+    "ui": [
+      "showOverlay",
+      "closeOverlay",
+      "progress",
+      "emit",
+      "pick",
+      "input",
+      "confirm",
+      "clipboard"
+    ],
+    "commands": [
+      "handle"
+    ]
+  }
+}
