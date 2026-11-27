@@ -238,22 +238,24 @@ open / close / navigate / evaluate / screenshot / reload …
 
 ## 尺寸阶梯
 
-面板里的高度和字号。**可选** —— 图表、时间轴、仪表盘本来就不该套行高。
+宿主自己的界面用这套值。**你可以用，也可以完全不用** —— 图表、时间轴、
+仪表盘这类本来就不该套行高。
 
-| 变量 | 值 | 用在哪 |
-| --- | --- | --- |
-| `--panel-head-h` | 26px | 面板头部 / 工具栏行高 |
-| `--panel-tab-size` + `-weight` | 10.5px / 600 | 面板名 |
-| `--panel-subtab-size` + `-weight` | 10px / 500 | 面板内子视图 |
-| `--panel-control-size` | 20px | 方形图标按钮 |
-| `--panel-row-h` | 22px | 列表行高 |
-| `--panel-code-size` + `-line` | 12.5px / 1.55 | 代码预览 |
-| `--panel-icon-size` | 15px | 面板图标 |
+| 变量 | 值 |
+| --- | --- |
+| `--panel-head-h` | 26px |
+| `--panel-tab-size` / `--panel-tab-weight` | 10.5px / 600 |
+| `--panel-subtab-size` / `--panel-subtab-weight` | 10px / 500 |
+| `--panel-control-size` | 20px |
+| `--panel-row-h` | 22px |
+| `--panel-code-size` / `--panel-code-line` | 12.5px / 1.55 |
+| `--panel-icon-size` | 15px |
 
-**两级标签要同时降字号和字重**。只缩字号不降字重，读起来仍是同级标题。
+用它的唯一好处是**宿主调整尺寸时你自动跟上**。如果你的面板有自己的尺度，
+用 `calc()` 从 `--reader-size` 或 `--panel-code-size` 推一个基数，也是合理的。
 
-要大数字（倒计时、总计）时阶梯不够用 —— `calc(var(--panel-code-size) * 2.4)`，
-倍数 2.2–2.8。
+**怎么排、用多大、要不要跟宿主一致 —— 你自己定。** 没人会因为你用了 15px 标题
+而觉得插件坏了；但所有人都会因为深色主题下出现一块白斑而觉得它坏了。
 
 ---
 

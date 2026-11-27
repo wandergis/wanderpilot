@@ -139,8 +139,9 @@ localStorage、在 UI 里做长连接会被页面刷新打断。
 
 下面这些是宿主自己的东西，用了能更快融入，**但全部可选**：
 
-- **主题 token**：`--color-text`、`--font-ui` 这类 CSS 变量，跟着用户切主题自动变
-- **尺寸阶梯** `--panel-*`：跟着宿主调整自动变
+- **颜色和字体 token**：`--color-text`、`--color-accent`、`--font-ui` 这类 CSS 变量。
+  写死 `#fff` 在深色主题下是白斑——这是唯一一件建议一定要做的事，因为它会坏。
+  **具体怎么配色、用多大的字，你自己定。**
 - **状态、配置、密钥**：`ctx.store` / `ctx.settings` / `ctx.secrets`
 - **交互原语**：`pick` / `input` / `confirm` / `clipboard` / `openPanel` /
   `openTranscript`，不用自己拼弹窗
