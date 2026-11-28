@@ -100,18 +100,41 @@ WANDERPILOT_CDP_PORT=9333 open -a WanderPilot
 WANDERPILOT_CDP_PORT=9333 <app>/Contents/MacOS/WanderPilot
 ```
 
-然后：
+**不需要装任何东西。** `fetch`、`WebSocket`、`Buffer` 都是 Node 自带 —— 不用
+Playwright，不用 puppeteer，不要 `npm install`。
 
 ```js
+// 保存成 shot.mjs，然后 `node shot.mjs`
 const targets = await (await fetch("http://127.0.0.1:9333/json/list")).json();
 const page = targets.find((t) => t.type === "page");
-// page.webSocketDebuggerUrl —— 用 CDP 的 Page.captureScreenshot 截图，
-// 或 Runtime.evaluate 读 DOM、量尺寸、派发 PointerEvent
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+
+let id = 0;
+const send = (method, params = {}) =>
+  new Promise((resolve) => {
+    const mid = ++id;
+    const onMsg = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.id === mid) { ws.removeEventListener("message", onMsg); resolve(m.result); }
+    };
+    ws.addEventListener("message", onMsg);
+    ws.send(JSON.stringify({ id: mid, method, params }));
+  });
+
+const shot = await send("Page.captureScreenshot", { format: "png" });
+writeFileSync("shot.png", Buffer.from(shot.data, "base64"));
+ws.close();
 ```
 
-实测过整条链路：设 `WANDERPILOT_CDP_PORT=9334` 起应用 → `/json/list` 拿到 page target
-→ `Runtime.evaluate` 调 `workbenchBridge.invoke("plugins:link", …)` 装上插件 →
-`Page.captureScreenshot` 拿到 324 KB 的 PNG → 图里能看到面板 tab 出现了。
+同一个连接还能：
+
+- `Runtime.evaluate` 读 DOM、量尺寸、派发 PointerEvent、调 `workbenchBridge.invoke()`
+- `Input.dispatchMouseEvent` 真的点一下
+
+实测过整条链路（用 `/Applications/WanderPilot.app` 这个**已安装版本**，不是仓库里的开发版）：
+设端口起应用 → `/json/list` 拿到 page target → `Page.captureScreenshot` 拿到 926 KB 的 PNG
+→ 图里是正在使用的会话，22 个已装插件的 DOM 都在。
 
 ⚠️ 装上不等于画好了 —— 面板 tab 在，但**内容区宽度是 0**，因为那个 tab 没被选中。
 截图前先点开它，或者直接用 `plugin_reload` 让宿主替你切到前台。
