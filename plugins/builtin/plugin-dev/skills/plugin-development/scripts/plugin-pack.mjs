@@ -2,11 +2,19 @@
 /**
  * Packs a plugin directory into a `.zip` that `plugin_install` accepts.
  *
- * Why a script and not a `zip -r` line in the docs: the exclude list is the whole
- * value here. A plugin folder in development holds `node_modules`, `src`, a preview
- * harness, `.git`, and often a `dist/` that was built for the wrong platform. Zip all
- * of it and the archive is tens of megabytes of things the host will never load —
- * and worse, it ships the sources next to the build output, so the two drift.
+ * Why a script and not a `zip -r` line in the docs: deciding what to leave out is the
+ * whole value, and it is not one list — it is one question asked per dependency.
+ *
+ * The acceptance test is: **it runs on someone else's machine with nothing installed.**
+ * A plugin folder in development is nowhere near that. It holds `vite` and
+ * `typescript` (tens of megabytes of build tools the plugin never loads), `src/` next
+ * to `dist/` (two copies that drift), a preview harness, `.git` — and, on the other
+ * side, it may be missing the one thing that is genuinely required: the package
+ * `main.mjs` imports at runtime.
+ *
+ * So the rule is not "drop node_modules". It is "drop everything the host will not
+ * look for while the plugin runs, and keep everything it will". See the two helpers
+ * below, which is where that question actually gets answered.
  *
  * Writes `<id>-<version>.zip` next to the plugin directory by default.
  *

@@ -37,6 +37,8 @@ description: Build, extend, debug and publish WanderPilot plugins. Use this when
 
 **交付物是一个 `.zip`。** 不是那个目录，不是源码。
 
+标准只有一句：**在别人的机器上装完就能跑 —— 不用 npm install，不用装任何东西。**
+
 插件目录是**你**开发时的工作区；别人拿到的东西是打包后的文件：
 
 ```bash
@@ -44,9 +46,18 @@ node <技能目录>/scripts/plugin-pack.mjs <插件目录>
 # → <id>-<version>.zip
 ```
 
-这不是流程洁癖。目录里有 `node_modules`（几十 MB，还可能是别的平台的原生模块）、
-`src/`（和 `dist/` 会漂移）、`preview/`（你自己搭的调试页）。原样交出去，
-对方装到的是一个你不认识的东西。
+这条标准决定了包里放什么：
+
+- `main.mjs` 里 `import` 的包 —— **必须带**，宿主不会替插件装依赖
+- 被 Vite 打进 `dist/` 的 UI 依赖（react、xterm）—— 不用带，已经在产物里
+- `vite` / `typescript` / `@types` —— 绝不带，它们只在你构建时存在
+
+最容易错的是第一条：UI 依赖打了进去，容易以为「依赖都在产物里」，然后忘了
+`main.mjs` 是运行时解析 import 的。装到别人机器上第一条命令就 `ERR_MODULE_NOT_FOUND`。
+
+这不是流程洁癖。目录里有一堆不该出去的东西：`vite` 和 `typescript`（几十 MB
+的构建工具）、`src/`（和 `dist/` 会漂移）、`preview/`（你自己搭的调试页）。
+原样交出去，对方装到的是一个你不认识的东西。
 
 包里只有跑起来要用到的文件，而且脚本会**核对清单里每个 `entry` 真的在里面** ——
 忘了 build 的包能装上但面板挂不起来，那个错要到对方打开时才出现。
