@@ -22,7 +22,7 @@
  * `PluginUiPrimitives` and spread into `ui`, so both sets are legal.
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative, dirname } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -295,6 +295,59 @@ for (const file of docs(DOC_DIR)) {
     );
   }
 
+  /*
+   * Links between the skill's own files.
+   *
+   * The file path was never checked, and neither was the `#anchor`. A three-line
+   * pointer (`流程在那儿 —— workflow.md#开发循环`) survived a rewrite of the target
+   * section and pointed at nothing; every other checker was green, because none of
+   * them look at links at all.
+   *
+   * Anchors are computed the way GitHub does: lowercase, punctuation dropped, spaces
+   * to hyphens. Headings here are Chinese, which have no case and no punctuation in
+   * the slug, so the transform is mostly "drop spaces and backticks".
+   */
+  /*
+   * `\]\(…\)` also matches the inside of a regex literal — `(?:[a-z0-9._-]*[a-z0-9])?`
+   * reads as a link label followed by a parenthesised target. Requiring the target to
+   * look like a path or an anchor keeps regex out without maintaining a blacklist of
+   * patterns the docs happen to contain.
+   */
+  for (const m of text.matchAll(/\]\(((?:[\w./-]+\.md)?#[\w\u4e00-\u9fff-]+|[\w./-]+\.md)\)/g)) {
+    const href = m[1];
+    if (/^[a-z]+:/i.test(href)) continue; // external
+    checked += 1;
+
+    const [target, anchor] = href.split("#");
+    const resolved = target ? resolve(dirname(file), target) : file;
+    if (!existsSync(resolved)) {
+      failures.push(`${rel}: links to a file that does not exist: ${href}`);
+      continue;
+    }
+    if (!anchor) continue;
+
+    const headings = readFileSync(resolved, "utf8")
+      .split("\n")
+      .filter((line) => /^#{1,6}\s/.test(line))
+      .map((line) =>
+        line
+          .replace(/^#{1,6}\s+/, "")
+          .toLowerCase()
+          // GitHub's slug: keep word characters (including CJK), drop everything
+          // else, then turn runs of whitespace into single hyphens.
+          //
+          // The first version listed the punctuation by hand and missed `——`, which
+          // produced `services-——-宿主…` and reported a correct anchor as broken.
+          // A whitelist cannot drift the way a blacklist does.
+          .replace(/[^\w\u4e00-\u9fff\s-]/g, "")
+          .trim()
+          .replace(/\s+/g, "-"),
+      );
+    if (!headings.includes(anchor)) {
+      failures.push(`${rel}: links to a heading that does not exist: ${href}`);
+    }
+  }
+
   // `var(--host-token)` must be declared. Plugin-local custom properties are the
   // plugin's own business, so only host namespaces are checked.
   for (const m of text.matchAll(/var\((--[a-z0-9-]+)/g)) {
@@ -312,4 +365,4 @@ if (failures.length > 0) {
   console.error(`plugin docs: ${failures.length} broken reference(s) in ${checked} checked`);
   process.exit(1);
 }
-console.log(`plugin docs ok: ${checked} reference(s) resolve`);
+console.log(`plugin docs ok: ${checked} check(s) passed`);
