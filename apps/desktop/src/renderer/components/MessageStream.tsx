@@ -1330,6 +1330,29 @@ function MessageStreamView({
   const [atBottom, setAtBottom] = useState(true);
   const [hasNew, setHasNew] = useState(false);
   const [activeTurn, setActiveTurn] = useState<string>();
+  /**
+   * Sending is an explicit request to see the answer.
+   *
+   * `follow` is what decides whether new content pulls the view down, and every way
+   * it gets cleared is a *gesture* — the reader scrolled up. Sending a message is a
+   * gesture in the opposite direction, and it used to reset nothing: if you had
+   * scrolled up to re-read something, your next message was appended below the fold
+   * and the view stayed where it was. From the outside it looks like nothing was
+   * sent at all.
+   *
+   * Keyed on the newest user item's id rather than on length, because a pending
+   * prompt is replaced in place when the turn starts — the count can stay the same
+   * across two different messages.
+   */
+  const lastUserKey = items.findLast((item) => item.kind === "user")?.id;
+  useEffect(() => {
+    if (!lastUserKey) return;
+    follow.current = true;
+    setAtBottom(true);
+    setHasNew(false);
+    const node = scrollRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [lastUserKey]);
   const [inlineImage, setInlineImage] = useState<{
     path: string;
     name: string;
