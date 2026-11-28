@@ -15,7 +15,7 @@
  * `--keep-src` includes `src/` for plugins that ship prebuilt JS and want the sources
  * alongside. Off by default: a deliverable is the thing that runs.
  */
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 // fflate ships inside the skill: a plugin author has no node_modules of their own.
@@ -39,16 +39,29 @@ const dir = resolve(dirArg);
 /**
  * Never shipped. Each entry is a decision, not a default:
  *
- *   node_modules  the host resolves a plugin's own deps at its install location; a
- *                 copied tree from another machine may hold the wrong platform's
- *                 native builds, and it is always the largest thing in the folder
  *   src           the sources, unless --keep-src; the entry points at built JS
  *   .git          history, not content
  *   .workbench    local scratch — preview harnesses, screenshots
- *   dist          rebuilt below from whatever the manifest actually points at, so a
- *                 stale build cannot ride along
+ *
+ * `node_modules` is not on this list — see below.
  */
-const EXCLUDE = new Set(["node_modules", ".git", ".workbench", "preview", ".DS_Store"]);
+/**
+ * `node_modules` is not a blanket exclude, and getting this wrong ships a plugin that
+ * installs and then dies on its first command.
+ *
+ * Two kinds of dependency live in one folder:
+ *
+ *   UI deps (react, xterm)   bundled into `dist/` by Vite — shipping the tree again
+ *                            would double the archive for nothing
+ *   main.mjs deps (ssh2)     resolved by Node at runtime from the plugin's own
+ *                            `node_modules` — leaving them out means
+ *                            ERR_MODULE_NOT_FOUND on someone else's machine
+ *
+ * So the tree is kept when the main module imports anything that is not a `node:`
+ * builtin or a relative path, and dropped otherwise. Checked before the walk, because
+ * the exclude list is what the walk reads.
+ */
+const EXCLUDE = new Set([".git", ".workbench", "preview", ".DS_Store"]);
 if (!flag("keep-src")) EXCLUDE.add("src");
 
 let manifest;
@@ -65,17 +78,139 @@ for (const key of ["id", "version"]) {
   }
 }
 
+/**
+ * Does the main module need the dependency tree at runtime?
+ *
+ * Only bare specifiers count: `node:fs` is a builtin, `./x.mjs` ships with the
+ * plugin, and both resolve without a `node_modules`. Anything else is a package the
+ * host will look for next to the plugin.
+ */
+/**
+ * The bare package names `main.mjs` imports.
+ *
+ * `node:fs` is a builtin and `./x.mjs` ships with the plugin — neither needs a
+ * `node_modules`. Everything else is a package the host resolves from the plugin
+ * folder at runtime.
+ */
+function mainImports() {
+  if (!manifest.main) return [];
+  const mainPath = join(dir, manifest.main);
+  if (!existsSync(mainPath)) return [];
+  const source = readFileSync(mainPath, "utf8");
+  const found = new Set();
+  for (const match of source.matchAll(/(?:^|\n)\s*import\s+(?:[^'"]*?\s+from\s+)?["']([^"']+)["']/g)) {
+    const specifier = match[1];
+    if (specifier.startsWith(".") || specifier.startsWith("node:")) continue;
+    // `@scope/name/sub` → `@scope/name`; `name/sub` → `name`.
+    const parts = specifier.split("/");
+    found.add(specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]);
+  }
+  return [...found];
+}
+
+/**
+ * The packages that must ship, or `null` for "the whole tree".
+ *
+ * Keeping the entire `node_modules` works and is what a first pass does — measured at
+ * 2853 files / 34 MB for this plugin, because it drags TypeScript (23 MB) and Vite
+ * along. Those are build tools; they exist to produce `dist/`, and the plugin never
+ * loads them.
+ *
+ * So the walk keeps only the names under `dependencies` plus their transitive
+ * dependencies, read from each package's own manifest. Anything not reachable from a
+ * declared runtime dependency is a dev tool and is dropped.
+ */
+function runtimePackages(imports) {
+  const pkgPath = join(dir, "package.json");
+  if (!existsSync(pkgPath)) return null;
+  let pkg;
+  try {
+    pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+  } catch {
+    return null;
+  }
+  /*
+   * Start from what `main.mjs` actually imports, not from every declared dependency.
+   *
+   * A plugin with a React panel declares react, react-dom and xterm too — but those
+   * are bundled into `dist/` by Vite and the host never resolves them from the plugin
+   * folder. Shipping them again added 3 MB of files that nothing loads.
+   */
+  const declared = Object.keys(pkg.dependencies ?? {}).filter((name) => imports.includes(name));
+  if (declared.length === 0) return new Set();
+
+  const keep = new Set();
+  const queue = [...declared];
+  while (queue.length > 0) {
+    const name = queue.shift();
+    if (keep.has(name)) continue;
+    keep.add(name);
+    const manifestPath = join(dir, "node_modules", name, "package.json");
+    if (!existsSync(manifestPath)) continue;
+    let dep;
+    try {
+      dep = JSON.parse(readFileSync(manifestPath, "utf8"));
+    } catch {
+      continue;
+    }
+    queue.push(...Object.keys(dep.dependencies ?? {}));
+    // Optional deps are skipped on purpose: they are platform-specific accelerators,
+    // and a missing one degrades to the pure-JS path the package already has.
+  }
+  return keep;
+}
+
+const bareImports = mainImports();
+const keepModules = bareImports.length > 0;
+const runtime = keepModules ? runtimePackages(bareImports) : new Set();
+if (!keepModules) EXCLUDE.add("node_modules");
+
 const files = {};
 let total = 0;
+
+/**
+ * Walks a `node_modules` directory, keeping only the packages the plugin loads at
+ * runtime.
+ *
+ * Scoped packages (`@xterm/xterm`) take two segments, so the shape differs by one
+ * level: `<nm>/react` versus `<nm>/@xterm/xterm`. Handling them in one recursive walk
+ * needs a "am I inside a scope?" check on every step, which is where this kind of code
+ * usually goes wrong. Splitting on whether the entry starts with `@` keeps each branch
+ * a straight line.
+ */
+async function walkModules(nodeModules) {
+  for (const entry of await readdir(nodeModules, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const full = join(nodeModules, entry.name);
+
+    if (entry.name.startsWith("@")) {
+      for (const child of await readdir(full, { withFileTypes: true })) {
+        if (!child.isDirectory()) continue;
+        if (runtime && !runtime.has(`${entry.name}/${child.name}`)) continue;
+        await walk(join(full, child.name));
+      }
+      continue;
+    }
+
+    if (runtime && !runtime.has(entry.name)) continue;
+    await walk(full);
+  }
+}
 
 async function walk(current) {
   for (const entry of await readdir(current, { withFileTypes: true })) {
     const full = join(current, entry.name);
     if (EXCLUDE.has(entry.name)) continue;
+
     if (entry.isDirectory()) {
+      if (entry.name === "node_modules") {
+        if (keepModules) await walkModules(full);
+        continue;
+      }
       await walk(full);
       continue;
     }
+
     if (!entry.isFile()) continue;
     const rel = relative(dir, full).split(sep).join("/");
     const bytes = new Uint8Array(readFileSync(full));
@@ -113,3 +248,4 @@ const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
 console.log(`packed ${basename(dir)} → ${out}`);
 console.log(`  ${Object.keys(files).length} files, ${kb(total)} raw, ${kb(statSync(out).size)} zipped`);
 console.log(`  entry points present: ${referenced.length}`);
+console.log(`  node_modules: ${keepModules ? "included (main.mjs imports a package)" : "excluded (no runtime deps)"}`);
