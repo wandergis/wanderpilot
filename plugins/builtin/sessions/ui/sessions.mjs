@@ -295,8 +295,27 @@ export function mount(root, api) {
     sessionMenuKey = null;
     document.removeEventListener("mousedown", onMenuOutside, true);
     document.removeEventListener("keydown", onMenuKey, true);
-    window.removeEventListener("scroll", closeSessionMenu, true);
+    window.removeEventListener("scroll", onMenuScroll, true);
     window.removeEventListener("resize", closeSessionMenu);
+  };
+  /**
+   * Closes the menu only when the list under it moved.
+   *
+   * The menu is `position: fixed`, so it does not travel with the row it points at —
+   * if the session list scrolls, it is left pointing at the wrong session and has to
+   * go. But listening for every scroll in the window is far too broad: while a reply
+   * streams, the transcript scrolls every frame to stay pinned to the bottom, and each
+   * of those closed the menu. What the user saw was a menu that flickered shut on its
+   * own, roughly once a frame, and looked like it kept losing focus.
+   *
+   * Only the scrollers this menu actually depends on count.
+   */
+  const onMenuScroll = (event) => {
+    if (!sessionMenu) return;
+    const target = event.target;
+    if (target instanceof Element && (target === list || target.contains(sessionMenu))) {
+      closeSessionMenu();
+    }
   };
   const sessionMenuItem = (menu, label, icon, action, danger = false) => {
     const button = document.createElement("button");
@@ -370,7 +389,7 @@ export function mount(root, api) {
     menu.style.top = `${top}px`;
     document.addEventListener("mousedown", onMenuOutside, true);
     document.addEventListener("keydown", onMenuKey, true);
-    window.addEventListener("scroll", closeSessionMenu, true);
+    window.addEventListener("scroll", onMenuScroll, true);
     window.addEventListener("resize", closeSessionMenu);
   };
 
@@ -447,7 +466,7 @@ export function mount(root, api) {
     menu.style.top = `${top}px`;
     document.addEventListener("mousedown", onMenuOutside, true);
     document.addEventListener("keydown", onMenuKey, true);
-    window.addEventListener("scroll", closeSessionMenu, true);
+    window.addEventListener("scroll", onMenuScroll, true);
     window.addEventListener("resize", closeSessionMenu);
   };
 
