@@ -35,9 +35,28 @@ description: Build, extend, debug and publish WanderPilot plugins. Use this when
 
 ## 你必须交出来的形状
 
-**只有这四条。**
+**交付物是一个 `.zip`。** 不是那个目录，不是源码。
+
+插件目录是**你**开发时的工作区；别人拿到的东西是打包后的文件：
+
+```bash
+node <技能目录>/scripts/plugin-pack.mjs <插件目录>
+# → <id>-<version>.zip
+```
+
+这不是流程洁癖。目录里有 `node_modules`（几十 MB，还可能是别的平台的原生模块）、
+`src/`（和 `dist/` 会漂移）、`preview/`（你自己搭的调试页）。原样交出去，
+对方装到的是一个你不认识的东西。
+
+包里只有跑起来要用到的文件，而且脚本会**核对清单里每个 `entry` 真的在里面** ——
+忘了 build 的包能装上但面板挂不起来，那个错要到对方打开时才出现。
+
+详细的排除规则和为什么 —— [workflow.md 的交付一节](references/workflow.md#交付打成插件包)。
 
 ### 一、`plugin.json` 在插件根目录
+
+（下面四条讲的是包里必须有什么。）
+
 
 ```json
 {
