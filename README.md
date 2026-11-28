@@ -260,4 +260,16 @@ edit. See [CONTRIBUTING.md](CONTRIBUTING.md) for the verification ladder and
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) — decided now so the terms never have to change later.
+
+The repository is private while the feature set is still moving. MIT is the license it
+will carry when it opens, not a claim that it is open today: nothing here is granted
+yet. Keeping the choice settled means the day it opens there is no relicensing to
+announce, no contributor to re-ask, and no plugin author wondering whether their work
+is still usable.
+
+MIT rather than Apache-2.0 because the extra clauses in Apache — the patent grant and
+its retaliation term — protect a patent portfolio, and this project has none. What
+Apache adds for that, it costs in friction: a `NOTICE` file to carry and changes to
+mark. For a project whose whole premise is that a third party can write a plugin
+without asking, the shorter license is the better fit.
