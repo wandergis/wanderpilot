@@ -1,6 +1,6 @@
 # Pi Integration
 
-The integration targets `@earendil-works/pi-coding-agent` 1.6.0 through its public SDK and
+The integration targets `@earendil-works/pi-coding-agent` 1.7.0 through its public SDK and
 extension APIs. No Pi source is forked or patched. All five `@earendil-works/pi-*` packages
 are pinned to the same exact version: two copies of the runtime in one tree make
 `ModelRuntime`'s private members incompatible across them.
@@ -65,6 +65,85 @@ returns details; it never mutates Pi tool output or blocks the call. Within one 
 snapshots also become the turn checkpoint (`before` from the first edit, `after` from the last),
 which is persisted beside the app profile session file and drives the per-prompt restore action.
 The change cards diff against the first snapshot of the session, not the last tool call.
+
+## 升级 Pi 的流程
+
+一次实测走过的顺序。跳过任何一步都可能得到「构建成功、行为不对」的结果。
+
+### 1. 先读 changelog，找 breaking changes
+
+```bash
+npm view @earendil-works/pi-coding-agent version
+npm pack @earendil-works/pi-coding-agent@<新版本> --silent
+tar xzf earendil-works-pi-coding-agent-*.tgz package/CHANGELOG.md
+```
+
+Pi 的 changelog 会把 **Breaking Changes** 单独列出来。1.7.0 那次的全部内容只有一条
+（移除 install telemetry：`/api/report-install`、`enableInstallTelemetry`、`PI_TELEMETRY`），
+一行 `grep` 就能确认我们有没有用：
+
+```bash
+grep -rn "InstallTelemetry\|PI_TELEMETRY\|showCacheMissNotices" \
+  packages apps plugins
+```
+
+这一步的意义是：**先知道要改什么，再开始改。** 直接升级然后看哪里报错，
+会被 typecheck 通过但运行时报错的问题漏掉。
+
+### 2. 改 pin —— 两处，不是一处
+
+`@earendil-works/pi-coding-agent` 和 `@earendil-works/pi-ai` 在**两个** manifest 里：
+
+```
+apps/desktop/package.json
+packages/pi-bridge/package.json
+```
+
+只改一处，pnpm 会装出**第二份副本**。症状很有欺骗性：
+
+- `apps/desktop/node_modules/@earendil-works/` 下多出一份旧版本
+- typecheck 报 `ModelRuntime` 的 `private property 'models'` 有两份声明 —— 看起来像 TS 的怪癖
+- 运行时解析到旧的那份，界面右下角一直显示旧版本号，而顶层 `node_modules` 明明是新的
+
+**`pnpm install` 时如果只说 "2 dependencies are mismatched"，那就是这个原因**，
+配 `--no-frozen-lockfile` 重装。
+
+事后检查：
+
+```bash
+node scripts/check-version-pins.mjs      # 已挂进 pnpm lint
+```
+
+### 3. 跑门禁，但别只信它
+
+```bash
+pnpm typecheck && pnpm lint && npx vitest run
+```
+
+typecheck 通过不代表运行时用对了版本 —— 上面那个 bug 就是这样漏掉的。
+
+### 4. 真机验证版本号和一次真实对话
+
+```bash
+pnpm build
+./node_modules/electron/dist/Electron.app/Contents/MacOS/Electron apps/desktop
+```
+
+然后确认两件事：
+
+```js
+window.workbenchBridge.invoke("snapshot").then(r => r.piVersion)   // 应该是新版本
+window.workbenchBridge.invoke("agent:prompt", { text: "Say exactly: OK" })
+```
+
+**版本号必须是新的。** 如果还是旧的，先跑 `check-version-pins.mjs`，
+不要去清 vite 缓存 —— 那条路我走过，没用。
+
+### 什么时候只升级插件包
+
+`@aliou/pi-processes`、`@juicesharp/rpiv-*`、`@tintinweb/pi-subagents`、
+`pi-mcp-adapter` 只在根 `package.json` 出现一次，改动风险低，跑一次门禁就够。
+它们通过 host API 通信，Pi 小版本升级通常不影响。
 
 ## Compatibility Matrix
 
