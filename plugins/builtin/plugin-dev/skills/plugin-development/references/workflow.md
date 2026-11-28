@@ -90,19 +90,44 @@ node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
 > 实测有一次，一个「随手画两笔」的插件需求花掉 37 次 bash 调用在模拟鼠标上，
 > 只为了点开一个本来就自动打开的标签页。那 37 次里没有一次让插件变得更好。
 
-### 你看不见那个面板，这是真的
+### 想真的看见它：用 CDP
 
-当前没有工具能读宿主窗口的截图，也读不到它的 DOM。`browser_screenshot` /
-`browser_eval` 操作的是**浏览器面板**，不是应用本身。
+默认启动的应用**没有**开调试端口。但设一个环境变量就有：
 
-所以：
+```bash
+WANDERPILOT_CDP_PORT=9333 open -a WanderPilot
+# 或者用 electron 直接起
+WANDERPILOT_CDP_PORT=9333 <app>/Contents/MacOS/WanderPilot
+```
 
-- 你能确认它**加载成功**（`plugin_reload` 的返回、`plugin_logs`）
-- 你能确认它**渲染了**（没有红色虚线框）
-- 你**不能**确认它好不好看
+然后：
+
+```js
+const targets = await (await fetch("http://127.0.0.1:9333/json/list")).json();
+const page = targets.find((t) => t.type === "page");
+// page.webSocketDebuggerUrl —— 用 CDP 的 Page.captureScreenshot 截图，
+// 或 Runtime.evaluate 读 DOM、量尺寸、派发 PointerEvent
+```
+
+实测过整条链路：设 `WANDERPILOT_CDP_PORT=9334` 起应用 → `/json/list` 拿到 page target
+→ `Runtime.evaluate` 调 `workbenchBridge.invoke("plugins:link", …)` 装上插件 →
+`Page.captureScreenshot` 拿到 324 KB 的 PNG → 图里能看到面板 tab 出现了。
+
+⚠️ 装上不等于画好了 —— 面板 tab 在，但**内容区宽度是 0**，因为那个 tab 没被选中。
+截图前先点开它，或者直接用 `plugin_reload` 让宿主替你切到前台。
+
+**这是唯一能真看到插件的方式**，因为它连的就是应用自己的窗口 —— 真实宽度、真实主题、
+真实相邻面板。比 mock 一套 api 的独立页面强得多。
+
+⚠️ 它需要重启应用才能生效（环境变量在启动时读）。开发途中改一次就够，之后一直有效。
+
+### 没开 CDP 的时候
+
+那就只能确认**加载成功**（`plugin_reload` 的返回、`plugin_logs`）和**渲染了**
+（没有红色虚线框），不能确认好不好看。
 
 **不要为此搭一套 mock api 的测试台。** 那验证的是一个不存在于宿主的页面：真实宽度、
-真实主题、真实相邻面板都没有，mock 还容易和真 api 不一致。花的时间比写完插件还多。
+真实主题、真实相邻面板都没有，mock 还容易和真 api 不一致。
 
 看不到的时候，做法是：**把可控的部分做对，然后说清楚你没验证什么。**
 
@@ -110,6 +135,9 @@ node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
 > 宽度和行高请你打开看一眼。**」
 
 这比假装验证过、或者花二十分钟造一个假的验证环境，都更诚实也更有用。
+
+（`browser_screenshot` / `browser_eval` 操作的是**浏览器面板**，不是应用本身 ——
+它们看见的是你在里面打开的网页，不是你的插件。）
 
 ## 装到哪里
 
