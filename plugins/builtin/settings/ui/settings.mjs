@@ -269,7 +269,7 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .shortcut-key.recording { border-color:var(--color-accent); color:var(--color-accent); animation:pulse 1.1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity:.45; } }
 [data-pw-ui="settings"] .about-author { display:flex; align-items:center; gap:12px; padding:1px 0 16px; }
-[data-pw-ui="settings"] .about-avatar { width:52px; height:52px; border-radius:12px; object-fit:cover; display:block; background:var(--color-code-bg); border:1px solid var(--color-border); }
+[data-pw-ui="settings"] .about-avatar { width:52px; height:52px; padding:7px; border-radius:12px; object-fit:contain; display:block; background:var(--color-code-bg); border:1px solid var(--color-border); }
 :root[data-appearance="dark"] [data-pw-ui="settings"] .about-avatar { filter:invert(1); }
 [data-pw-ui="settings"] .about-sign { display:flex; flex-direction:column; gap:3px; }
 [data-pw-ui="settings"] .about-name { font:600 12.5px var(--font-ui); color:var(--color-text); }

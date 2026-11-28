@@ -27,13 +27,6 @@
     ],
     "ui": [
       {
-        "id": "settings.author",
-        "slot": "app.rail.bottom",
-        "title": "%ui.settings.author%",
-        "entry": "build/author.mjs",
-        "order": 10
-      },
-      {
         "id": "settings",
         "slot": "overlay",
         "title": "%ui.settings%",
