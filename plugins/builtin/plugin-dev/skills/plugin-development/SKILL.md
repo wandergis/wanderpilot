@@ -250,9 +250,10 @@ Component、或者干脆不用 UI 框架只上 Vite——都可以，只要 `ent
 
 - **先装上，再谈细节。** 面板能加载之后每轮都有真实反馈；在那之前你调的每样东西
   都是猜的。别先搭 HTML 页面调样式，也别搭 headless 探针断言交互。
-- **别用鼠标点。** `plugin_reload` 会自动把面板切到前台，返回里会写
-  `Brought its panel "…" to the front.` 验证交互用 `workbenchBridge.invoke()`
-  直接调命令、读 DOM，不要 `osascript` / `cliclick` / Swift 去点标签页。
+- **别用鼠标点，也别只用眼睛猜。** `plugin_reload` 会自动把面板切到前台。想真的
+  看见它长什么样、量到 px、点一下看反馈 —— 用技能自带的
+  [`scripts/plugin-look.mjs`](references/workflow.md#想真的看见它用-cdp)（走 CDP，
+  不需要装任何东西）。不要 `osascript` / `cliclick` / Swift 去点标签页。
 - **每改一件事就看一次。** 出问题时你才知道是刚才那次造成的。
 
 详细的五步、装到哪里、出错时怎么办 —— [workflow.md](references/workflow.md)。

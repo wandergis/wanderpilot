@@ -92,57 +92,33 @@ node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
 
 ### 想真的看见它：用 CDP
 
-默认启动的应用**没有**开调试端口。但设一个环境变量就有：
+默认启动的应用**没有**开调试端口。设一个环境变量就有：
 
 ```bash
 WANDERPILOT_CDP_PORT=9333 open -a WanderPilot
-# 或者用 electron 直接起
-WANDERPILOT_CDP_PORT=9333 <app>/Contents/MacOS/WanderPilot
 ```
 
-**不需要装任何东西。** `fetch`、`WebSocket`、`Buffer` 都是 Node 自带 —— 不用
-Playwright，不用 puppeteer，不要 `npm install`。
+然后技能自带一个脚本，**不需要装任何东西**（`fetch` / `WebSocket` / `Buffer` 都是
+Node 自带，不用 Playwright）：
 
-```js
-// 保存成 shot.mjs，然后 `node shot.mjs`
-const targets = await (await fetch("http://127.0.0.1:9333/json/list")).json();
-const page = targets.find((t) => t.type === "page");
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+```bash
+S=<技能目录>/scripts/plugin-look.mjs
 
-let id = 0;
-const send = (method, params = {}) =>
-  new Promise((resolve) => {
-    const mid = ++id;
-    const onMsg = (ev) => {
-      const m = JSON.parse(ev.data);
-      if (m.id === mid) { ws.removeEventListener("message", onMsg); resolve(m.result); }
-    };
-    ws.addEventListener("message", onMsg);
-    ws.send(JSON.stringify({ id: mid, method, params }));
-  });
-
-const shot = await send("Page.captureScreenshot", { format: "png" });
-writeFileSync("shot.png", Buffer.from(shot.data, "base64"));
-ws.close();
+node $S --port 9333 --shot /tmp/panel.png           # 截整个窗口
+node $S --port 9333 --eval 'document.querySelector(".chat-aside")?.getBoundingClientRect().width'
+node $S --port 9333 --click '[data-panel="my.panel"]' --wait 500 --shot after.png
 ```
 
-同一个连接还能：
+`--click` 派发真实的 mousePressed/mouseReleased，不是 `element.click()` ——
+canvas 和拖拽面只认指针序列。
 
-- `Runtime.evaluate` 读 DOM、量尺寸、派发 PointerEvent、调 `workbenchBridge.invoke()`
-- `Input.dispatchMouseEvent` 真的点一下
+同一台机器上，这就是**唯一能真看到插件的方式**：它连的是应用自己的窗口，真实宽度、
+真实主题、真实相邻面板。比 mock 一套 api 的独立页面强得多，而且快。
 
-实测过整条链路（用 `/Applications/WanderPilot.app` 这个**已安装版本**，不是仓库里的开发版）：
-设端口起应用 → `/json/list` 拿到 page target → `Page.captureScreenshot` 拿到 926 KB 的 PNG
-→ 图里是正在使用的会话，22 个已装插件的 DOM 都在。
+⚠️ 它需要重启应用才生效（环境变量在启动时读）。开发途中改一次就够。
 
-⚠️ 装上不等于画好了 —— 面板 tab 在，但**内容区宽度是 0**，因为那个 tab 没被选中。
-截图前先点开它，或者直接用 `plugin_reload` 让宿主替你切到前台。
-
-**这是唯一能真看到插件的方式**，因为它连的就是应用自己的窗口 —— 真实宽度、真实主题、
-真实相邻面板。比 mock 一套 api 的独立页面强得多。
-
-⚠️ 它需要重启应用才能生效（环境变量在启动时读）。开发途中改一次就够，之后一直有效。
+⚠️ **装上不等于画好了。** 面板 tab 在，但没被选中时内容区宽度是 0。截图前先
+`--click '[data-panel="…"]'` 点开它，或者用 `plugin_reload` 让宿主替你切到前台。
 
 ### 没开 CDP 的时候
 
