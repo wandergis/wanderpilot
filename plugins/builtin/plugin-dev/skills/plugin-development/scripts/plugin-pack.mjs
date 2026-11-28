@@ -18,7 +18,7 @@
  *
  * Writes `<id>-<version>.zip` next to the plugin directory by default.
  *
- *   node plugin-pack.mjs <plugin-dir> [--out <file.zip>] [--keep-src]
+ *   node plugin-pack.mjs <plugin-dir> [--out <file.zip>] [--keep-src] [--no-readme]
  *
  * `--keep-src` includes `src/` for plugins that ship prebuilt JS and want the sources
  * alongside. Off by default: a deliverable is the thing that runs.
@@ -247,6 +247,27 @@ if (missing.length > 0) {
   for (const m of missing) console.error(`    ${m}`);
   console.error("  Build first (npm run build), or drop the exclude that removed them.");
   process.exit(1);
+}
+
+/*
+ * A README is required, not suggested.
+ *
+ * Once shipped, the zip is the only thing the recipient has — there is no folder to
+ * browse, no source to read. Without a README the plugin is a tab with an unclear
+ * name, and the questions that follow ("what does this do", "does it phone home")
+ * have nowhere to be answered.
+ *
+ * `--no-readme` exists for a throwaway build, not as a routine path.
+ */
+if (!("README.md" in files)) {
+  if (!flag("no-readme")) {
+    console.error("✗ no README.md in the plugin");
+    console.error("  The zip is all the recipient gets — write the four lines that say what");
+    console.error("  it is, where it appears, how to use it, and what it touches.");
+    console.error("  (--no-readme packs anyway.)");
+    process.exit(1);
+  }
+  console.error("· packed without a README (--no-readme)");
 }
 
 const out = resolve(opt("out") ?? join(dirname(dir), `${manifest.id}-${manifest.version}.zip`));
