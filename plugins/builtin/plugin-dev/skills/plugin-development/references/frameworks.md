@@ -121,6 +121,10 @@ plugins: []
 | Vue 3 | `example-vue.md` | 样式的坑在这一份里讲得最细 |
 | Svelte 5 | 没有 | 按上面三处改的，一次构建通过 |
 
+样式方案也一样能接，不跟框架绑定：**Tailwind 4 测过**（`@tailwindcss/vite`，
+加第 2 条那个 `inlineCss` 插件就行，别的不用改）。组件库、CSS Modules、
+styled-components 同理 —— 它们最终都变成 CSS，而 CSS 只要进了产物就能用。
+
 其它框架没测。**没测不等于不行** —— 只要产物导出了 `mount` 并返回清理函数，
 宿主不关心里面是什么。
 
@@ -147,7 +151,8 @@ function inlineCss() {
 }
 ```
 
-（Svelte 和 Lit 的样式本来就在组件里，不需要这一步；React、Vue 需要。）
+（Svelte 和 Lit 的样式本来就在组件里，不需要这一步；React、Vue、Tailwind 需要 ——
+Tailwind 编译出来的就是一份独立 CSS，走的是同一个问题。）
 
 **② `process.env.NODE_ENV`。** React 和 Vue 的运行时都读它，浏览器里没有 `process`。
 
