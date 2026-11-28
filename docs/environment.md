@@ -52,6 +52,7 @@
 |---|---|
 | `WANDERPILOT_TARGET` | 打包目标：`mac` / `win` / `linux` |
 | `WANDERPILOT_ARCH` | 目标架构：`arm64` / `x64` |
+| `WANDERPILOT_PLATFORM` | 目标操作系统：`darwin` / `win32`。交叉构建时用，默认取当前系统 |
 | `WANDERPILOT_SKIP_OBFUSCATE` | 打包时跳过混淆（排障用） |
 | `WANDERPILOT_RELEASES_URL` | 更新检查指向的发布页 |
 

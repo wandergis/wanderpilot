@@ -24,7 +24,14 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["packages/**/*.test.ts", "apps/**/*.test.ts", "plugins/**/*.test.ts"],
+    include: [
+      "packages/**/*.test.ts",
+      "apps/**/*.test.ts",
+      "plugins/**/*.test.ts",
+      // Build-script logic that is platform-dependent: Windows branches can only
+      // be exercised as data, never by running the script here.
+      "scripts/**/*.test.mjs",
+    ],
     environment: "node",
     testTimeout: 15000,
   },

@@ -15,6 +15,20 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { basename, isAbsolute, join, resolve } from "node:path";
+import { gunzipSync } from "node:zlib";
+import {
+  archiveExtension,
+  binaryPathInArchive,
+  duckdbExtensionPlatform,
+  duckdbNeedsWrapper,
+  exeSuffix,
+  gitLayout,
+  npmLayout,
+  npmTargetDir,
+  resolveTarget,
+  toolArchiveFormat,
+  unsupportedReason,
+} from "./tool-targets.mjs";
 
 /**
  * Builds the self-contained runtime payload: the commands Pi, the terminal and
@@ -37,23 +51,6 @@ const NODE_VERSION = "24.22.3";
 const GIT_VERSION = "2.56.1";
 const DUCKDB_VERSION = "2.0.1";
 
-const targets = {
-  arm64: {
-    rg: "aarch64-apple-darwin",
-    fd: "aarch64-apple-darwin",
-    node: "darwin-arm64",
-    git: "macOS-arm64",
-    duckdb: "osx-arm64",
-  },
-  x64: {
-    rg: "x86_64-apple-darwin",
-    fd: "x86_64-apple-darwin",
-    node: "darwin-x64",
-    git: "macOS-x64",
-    duckdb: "osx-amd64",
-  },
-};
-
 /**
  * The bundled tools ship inside the app, so they must match the app's target
  * architecture, not the build machine's. Reading `process.arch` here meant an
@@ -62,11 +59,21 @@ const targets = {
  */
 const requestedArch = process.env.WANDERPILOT_ARCH?.trim().toLowerCase();
 const arch = requestedArch === "arm64" || requestedArch === "x64" ? requestedArch : process.arch;
-const target = targets[arch];
-if (process.platform !== "darwin" || !target) {
-  console.log(`fetch-tools: skipping unsupported platform ${process.platform}/${arch}`);
+// A cross-build names its target platform too; the asset to download is the one
+// for the platform that will run the app, not the one doing the building.
+const requestedPlatform = process.env.WANDERPILOT_PLATFORM?.trim().toLowerCase();
+const platform = requestedPlatform || process.platform;
+const target = resolveTarget(platform, arch);
+const blocked = unsupportedReason(platform, arch);
+if (blocked) {
+  console.log(`fetch-tools: skipping ${platform}/${arch} — ${blocked}`);
   process.exit(0);
 }
+const ext = archiveExtension(platform);
+const suffix = exeSuffix(platform);
+// dugite publishes tar.gz on Windows too; the per-tool format is not the
+// platform default. See toolArchiveFormat.
+const gitExt = toolArchiveFormat(platform, "git") === "zip" ? ".zip" : ".tar.gz";
 
 const GIT_LFS_LOCALES = new Set([
   "cs",
@@ -89,8 +96,8 @@ const PACKAGES = [
     name: "ripgrep",
     key: "rg",
     version: "14.1.1",
-    archive: () => `ripgrep-14.1.1-${target.rg}.tar.gz`,
-    url: () => `https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-${target.rg}.tar.gz`,
+    archive: () => `ripgrep-14.1.1-${target.rg}${ext}`,
+    url: () => `https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-${target.rg}${ext}`,
     sha256: {
       "aarch64-apple-darwin":
         "24ad76777745fbff131c8fbc466742b011f925bfa4fffa2ded6def23b5b937be",
@@ -103,8 +110,8 @@ const PACKAGES = [
     name: "fd",
     key: "fd",
     version: "10.5.2",
-    archive: () => `fd-v10.5.2-${target.fd}.tar.gz`,
-    url: () => `https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-${target.fd}.tar.gz`,
+    archive: () => `fd-v10.5.2-${target.fd}${ext}`,
+    url: () => `https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-${target.fd}${ext}`,
     sha256: {
       "aarch64-apple-darwin":
         "81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162",
@@ -117,8 +124,8 @@ const PACKAGES = [
     name: "node",
     key: "node",
     version: NODE_VERSION,
-    archive: () => `node-v${NODE_VERSION}-${target.node}.tar.gz`,
-    url: () => `https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-${target.node}.tar.gz`,
+    archive: () => `node-v${NODE_VERSION}-${target.node}${ext}`,
+    url: () => `https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-${target.node}${ext}`,
     sha256: {
       "darwin-arm64": "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd",
       "darwin-x64": "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
@@ -129,9 +136,9 @@ const PACKAGES = [
     name: "git",
     key: "git",
     version: GIT_VERSION,
-    archive: () => `dugite-native-v${GIT_VERSION}-238326e-${target.git}.tar.gz`,
+    archive: () => `dugite-native-v${GIT_VERSION}-238326e-${target.git}${gitExt}`,
     url: () =>
-      `https://github.com/desktop/dugite-native/releases/download/v${GIT_VERSION}/dugite-native-v${GIT_VERSION}-238326e-${target.git}.tar.gz`,
+      `https://github.com/desktop/dugite-native/releases/download/v${GIT_VERSION}/dugite-native-v${GIT_VERSION}-238326e-${target.git}${gitExt}`,
     sha256: {
       "macOS-arm64": "a882ec6882416b57d212a22bac845ae27944f96cf73453a864f6a12c17863a79",
       "macOS-x64": "3fdb0c2f102fe0273d64b5d5fb77315c19f2b4648a154593723cb9ed98f2bc7d",
@@ -142,9 +149,9 @@ const PACKAGES = [
     name: "duckdb",
     key: "duckdb",
     version: DUCKDB_VERSION,
-    archive: () => `duckdb-cli-${target.duckdb}.tar.gz`,
+    archive: () => `duckdb-cli-${target.duckdb}${ext}`,
     url: () =>
-      `https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb-cli-${target.duckdb}.tar.gz`,
+      `https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb-cli-${target.duckdb}${ext}`,
     sha256: {
       "osx-arm64": "7809dc1ea9215db53f76bdd539e38186c2310b6a3b5800581bf65876048556aa",
       "osx-amd64": "f63131b6e1e69ded1a55e0b96f2f1d77658e4cf5b666346487c927820a4d53c5",
@@ -183,7 +190,6 @@ const DUCKDB_EXTENSIONS = [
   {
     name: "httpfs",
     version: DUCKDB_VERSION,
-    platform: { arm64: "osx_arm64", x64: "osx_amd64" },
     sha256: {
       osx_arm64: "62d27c7ba72598151f89628d90ff93203db594bb9b22e853d2760eacc8c72b43",
       osx_amd64: "f7f512b71a5bcec58542b27e099a9bb934096570e549f9b8de487c01759374f2",
@@ -196,7 +202,6 @@ const DUCKDB_EXTENSIONS = [
     // reading, filtering and reprojecting it.
     name: "spatial",
     version: DUCKDB_VERSION,
-    platform: { arm64: "osx_arm64", x64: "osx_amd64" },
     sha256: {
       osx_arm64: "6493025f2914e4c4dbf12dd8bb5e488808a39526f14280b5a5b76b7ad96180f7",
       osx_amd64: "42a7b2ae2086e0bce4d17276d599e22c3347768f2dc95096b4423f586479b59f",
@@ -208,7 +213,6 @@ const DUCKDB_EXTENSIONS = [
     version: DUCKDB_VERSION,
     community: true,
     optional: true,
-    platform: { arm64: "osx_arm64", x64: "osx_amd64" },
     sha256: {},
   },
   {
@@ -220,7 +224,6 @@ const DUCKDB_EXTENSIONS = [
     version: DUCKDB_VERSION,
     community: true,
     optional: true,
-    platform: { arm64: "osx_arm64", x64: "osx_amd64" },
     sha256: {
       osx_arm64: "32d4d0137a3d3a256b2dec97268b58091c1862e2a7f6c4d73a93676b66cb4c94",
     },
@@ -246,14 +249,15 @@ await mkdir(duckdbExtDir, { recursive: true });
 // DuckDB's own platform string uses an underscore (`osx_arm64`) in extension
 // directories, while the release assets use a hyphen (`osx-arm64`). Take it
 // from the extension definitions so there is one spelling, not two.
-const keepPlatform = DUCKDB_EXTENSIONS[0].platform[arch];
+const keepPlatform = duckdbExtensionPlatform(platform, arch);
 if (existsSync(duckdbExtDir)) {
   for (const version of await readdir(duckdbExtDir)) {
     const versionDir = join(duckdbExtDir, version);
-    for (const platform of await readdir(versionDir)) {
-      if (platform === keepPlatform) continue;
-      await rm(join(versionDir, platform), { recursive: true, force: true });
-      console.log(`fetch-tools: dropped ${version}/${platform} (this build is ${keepPlatform})`);
+    for (const present of await readdir(versionDir)) {
+      if (present === keepPlatform) continue;
+      // Never delete the platform this build targets, only the stale others.
+      await rm(join(versionDir, present), { recursive: true, force: true });
+      console.log(`fetch-tools: dropped ${version}/${present} (this build is ${keepPlatform})`);
     }
   }
 }
@@ -355,17 +359,36 @@ function stripSymbols(file) {
   }
 }
 
+/**
+ * Extracts a downloaded archive, picking the tool from its format.
+ *
+ * `tar` handles `.tar.gz` on every platform we build on (bsdtar, which ships with
+ * macOS and Windows 10+, reads both). A literal `.zip` is different: bsdtar would
+ * also open it, but `unzip` is the one guaranteed on Windows CI images, and using
+ * the native tool keeps the failure message readable.
+ */
 async function extractArchive(archive, destination) {
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
-  const result = spawnSync("tar", ["xzf", archive, "-C", destination], { stdio: "inherit" });
+  const isZip = archive.toLowerCase().endsWith(".zip");
+  const result = isZip
+    ? spawnSync("unzip", ["-q", "-o", archive, "-d", destination], { stdio: "inherit" })
+    : spawnSync("tar", ["xzf", archive, "-C", destination], { stdio: "inherit" });
+  if (result.error) {
+    throw new Error(
+      `fetch-tools: cannot extract ${archive} — ${isZip ? "unzip" : "tar"} is not available`,
+    );
+  }
   if (result.status !== 0) throw new Error(`fetch-tools: failed to extract ${archive}`);
 }
 
-async function installBinary(extractDir, binary) {
-  const source = findBinary(extractDir, binary);
-  if (!source) throw new Error(`fetch-tools: ${binary} missing from archive`);
-  const destination = join(binDir, binary);
+async function installBinary(extractDir, key) {
+  // The lookup name carries the platform suffix: `rg` on darwin, `rg.exe` on
+  // Windows. The destination does too, because that is what PATH lookup finds.
+  const name = `${key}${suffix}`;
+  const source = findBinary(extractDir, name);
+  if (!source) throw new Error(`fetch-tools: ${name} missing from archive`);
+  const destination = join(binDir, name);
   await copyFile(source, destination);
   await chmod(destination, 0o755);
   stripSymbols(destination);
@@ -378,20 +401,22 @@ async function installNode(extractDir) {
   );
   if (!base) throw new Error("fetch-tools: node archive has no root directory");
   const source = join(extractDir, base.name);
-  const destination = join(binDir, "node");
-  await copyFile(join(source, "bin", "node"), destination);
+  // windows: node-v24.22.3-win-x64/node.exe at the root, no bin/ directory.
+  const destination = join(binDir, `node${suffix}`);
+  await copyFile(join(source, binaryPathInArchive(platform, "node")), destination);
   await chmod(destination, 0o755);
   stripSymbols(destination);
-  for (const shim of ["npm", "npx"]) {
-    await cp(join(source, "bin", shim), join(binDir, shim), {
-      recursive: false,
-      verbatimSymlinks: true,
-    });
+
+  const layout = npmLayout(platform);
+  for (const shim of layout.shims) {
+    const from = join(source, platform === "win32" ? shim : join("bin", shim));
+    await cp(from, join(binDir, shim), { recursive: false, verbatimSymlinks: true });
   }
-  const npmSource = join(source, "lib", "node_modules", "npm");
-  const npmDestination = join(runtimeDir, "lib", "node_modules", "npm");
+  const npmSource = join(source, layout.nodeModules, "npm");
+  const targetDir = join(runtimeDir, npmTargetDir(platform));
+  const npmDestination = join(targetDir, "npm");
   await rm(npmDestination, { recursive: true, force: true });
-  await mkdir(join(runtimeDir, "lib", "node_modules"), { recursive: true });
+  await mkdir(targetDir, { recursive: true });
   await cp(npmSource, npmDestination, { recursive: true });
   return destination;
 }
@@ -419,8 +444,21 @@ async function installNode(extractDir) {
  * binaries, and asking for unsigned would only make the check weaker.
  */
 async function installDuckdb(extractDir) {
-  const source = findBinary(extractDir, "duckdb");
+  const source = findBinary(extractDir, `duckdb${suffix}`);
   if (!source) throw new Error("fetch-tools: duckdb missing from archive");
+
+  if (!duckdbNeedsWrapper(platform)) {
+    // Windows has no /bin/sh, so the extension pre-loading wrapper cannot exist
+    // there. Install the archive's binary under its own name and leave the
+    // extensions on disk for the app to pass with `-cmd` (it already knows the
+    // directory) — see duckdbExtensionPlatform() for the path it expects.
+    const destination = join(binDir, `duckdb${suffix}`);
+    await copyFile(source, destination);
+    await chmod(destination, 0o755);
+    stripSymbols(destination);
+    return destination;
+  }
+
   const binary = join(binDir, "duckdb-bin");
   await copyFile(source, binary);
   await chmod(binary, 0o755);
@@ -470,20 +508,29 @@ async function installDuckdb(extractDir) {
 
 async function installGit(extractDir) {
   const destination = join(runtimeDir, "git");
+  const layout = gitLayout(platform);
   await rm(destination, { recursive: true, force: true });
   await cp(extractDir, destination, { recursive: true, dereference: false });
-  await rebaseGitSymlinks(join(destination, "libexec", "git-core"));
-  await pruneGitLfs(join(destination, "libexec", "git-core"));
+  await rebaseGitSymlinks(join(destination, layout.execPath));
+  await pruneGitLfs(join(destination, layout.execPath));
+
+  if (!layout.needsWrapper) {
+    // dugite's `cmd/git.exe` resolves its own tree, so nothing needs to wrap it.
+    // It still has to be reachable as `git`: the app puts resources/runtime/git
+    // on PATH for Windows (see runtime.ts), and cmd/ is where it looks.
+    return join(destination, layout.binary);
+  }
+
   const wrapper = join(binDir, "git");
   await writeFile(
     wrapper,
     [
       "#!/bin/sh",
       'root="$(cd "$(dirname "$0")/.." && pwd)"',
-      'export GIT_EXEC_PATH="$root/git/libexec/git-core"',
-      'export GIT_CONFIG_SYSTEM="$root/git/etc/gitconfig"',
-      'export GIT_TEMPLATE_DIR="$root/git/share/git-core/templates"',
-      'exec "$root/git/bin/git" "$@"',
+      `export GIT_EXEC_PATH="$root/git/${layout.execPath}"`,
+      `export GIT_CONFIG_SYSTEM="$root/git/${layout.configSystem}"`,
+      `export GIT_TEMPLATE_DIR="$root/git/${layout.templateDir}"`,
+      `exec "$root/git/${layout.binary}" "$@"`,
       "",
     ].join("\n"),
   );
@@ -590,25 +637,25 @@ for (const pkg of PACKAGES) {
  * reason to inflate 20 MB into `resources/` at build time.
  */
 for (const ext of DUCKDB_EXTENSIONS) {
-  const platform = ext.platform[arch];
-  const pinned = ext.sha256[platform];
+  const extPlatform = duckdbExtensionPlatform(platform, arch);
+  const pinned = ext.sha256[extPlatform];
   if (!pinned && !ext.optional) {
-    throw new Error(`fetch-tools: no pinned sha256 for ${ext.name} on ${platform}`);
+    throw new Error(`fetch-tools: no pinned sha256 for ${ext.name} on ${extPlatform}`);
   }
   const repo = EXTENSION_REPOS[ext.community ? "community" : "core"];
   const asset = `${ext.name}.duckdb_extension.gz`;
-  const url = `${repo}/v${ext.version}/${platform}/${asset}`;
-  const archive = join(cacheDir, `${ext.name}-${platform}-v${ext.version}.gz`);
+  const url = `${repo}/v${ext.version}/${extPlatform}/${asset}`;
+  const archive = join(cacheDir, `${ext.name}-${extPlatform}-v${ext.version}.gz`);
   const label = ext.community ? `${ext.name} (community)` : ext.name;
 
   if (!existsSync(archive) || (pinned && (await sha256(archive))) !== pinned) {
-    console.log(`fetch-tools: downloading ${asset} (${platform})`);
+    console.log(`fetch-tools: downloading ${asset} (${extPlatform})`);
     const ok = await downloadOptional(url, archive);
     if (!ok) {
       // Only reachable for an optional extension: a required one throws inside
       // downloadOptional. Say which URL 404'd so the next person checking
       // "is h3 available yet" gets the answer without opening a browser.
-      console.warn(`fetch-tools: ${label} not published for v${ext.version}/${platform} — skipped`);
+      console.warn(`fetch-tools: ${label} not published for v${ext.version}/${extPlatform} — skipped`);
       await rm(archive, { force: true });
       continue;
     }
@@ -632,14 +679,17 @@ for (const ext of DUCKDB_EXTENSIONS) {
   // `-unsigned` for those and must not for the signed core ones, so the
   // distinction has to be visible on disk.
   const dir = ext.community
-    ? join(duckdbExtDir, "community", `v${ext.version}`, platform)
-    : join(duckdbExtDir, `v${ext.version}`, platform);
+    ? join(duckdbExtDir, "community", `v${ext.version}`, extPlatform)
+    : join(duckdbExtDir, `v${ext.version}`, extPlatform);
   await mkdir(dir, { recursive: true });
   const destination = join(dir, `${ext.name}.duckdb_extension`);
-  const gunzip = spawnSync("gunzip", ["-c", archive], { maxBuffer: 512 * 1024 * 1024 });
-  if (gunzip.status !== 0 || !gunzip.stdout?.length) {
+  // zlib rather than the `gunzip` binary: it is a Node built-in, so the build
+  // works on Windows (which has no gunzip) and cannot fail because a tool is
+  // missing from the machine running it.
+  const inflated = gunzipSync(await readFile(archive));
+  if (!inflated.length) {
     throw new Error(`fetch-tools: failed to decompress ${asset}`);
   }
-  await writeFile(destination, gunzip.stdout);
-  console.log(`fetch-tools: ${label} ${ext.version} (${platform}) -> ${destination}`);
+  await writeFile(destination, inflated);
+  console.log(`fetch-tools: ${label} ${ext.version} (${extPlatform}) -> ${destination}`);
 }
