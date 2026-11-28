@@ -10,9 +10,9 @@
  * No dependencies. `fetch`, `WebSocket` and `Buffer` are Node built-ins; Playwright is
  * not needed and is not assumed to be installed.
  *
- * The app opens a debug port on 46023 by default — no setup. (Deliberately not 9222
- * or 9229: those are Chrome's and Node's, and a debug port that resolves to the wrong
- * process is worse than none.) Override with WANDERPILOT_CDP_PORT, or disable with
+ * The app opens a debug port on 9333 by default — no setup. Not 9222 or 9229: those
+ * belong to Chrome and Node, and a debug port that resolves to the wrong process is
+ * worse than none. Override with WANDERPILOT_CDP_PORT, or disable with
  * WANDERPILOT_CDP_PORT=0.
  *
  * Then:
@@ -31,7 +31,7 @@ const arg = (name, fallback) => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 
-const port = arg("port", process.env.WANDERPILOT_CDP_PORT ?? "46023");
+const port = arg("port", process.env.WANDERPILOT_CDP_PORT ?? "9333");
 const shotPath = arg("shot");
 const expression = arg("eval");
 const clickSelector = arg("click");

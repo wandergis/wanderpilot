@@ -39,14 +39,21 @@ app.setName("WanderPilot");
  *
  * Port choice matters more than it looks. 9222 is Chrome's default and 9229 is Node's
  * inspector; either would fight with whatever the user already runs, and a debug port
- * that silently points at the wrong process is worse than none. 46023 sits in the
- * ephemeral-adjacent range where nothing else in the usual toolchain lives.
+ * that silently points at the wrong process is worse than none.
+ *
+ * 9333 is chosen for a different reason: it is guessable. A number whose meaning is
+ * obvious from the digits ("1337", "31337", "9333") costs nothing to remember and
+ * costs one probe to confirm. In a real session the agent tried exactly 9333 among
+ * 9222/9223/9334 — the number was already the vocabulary.
+ *
+ * The embedded browser panel is not a concern here: it drives its guest through
+ * `webContents.debugger.attach()`, an in-process API that opens no socket at all.
  *
  * Bound to 127.0.0.1 only. This exposes the renderer to anything running as the same
  * user — which is what makes the screenshots possible, and is also why it must never
  * listen on 0.0.0.0.
  */
-const DEBUG_PORT = process.env.WANDERPILOT_CDP_PORT ?? "46023";
+const DEBUG_PORT = process.env.WANDERPILOT_CDP_PORT ?? "9333";
 if (/^\d+$/.test(DEBUG_PORT) && process.env.WANDERPILOT_CDP_PORT !== "0") {
   app.commandLine.appendSwitch("remote-debugging-port", DEBUG_PORT);
   app.commandLine.appendSwitch("remote-debugging-address", "127.0.0.1");

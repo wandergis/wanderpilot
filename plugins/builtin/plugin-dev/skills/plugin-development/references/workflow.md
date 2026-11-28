@@ -92,8 +92,8 @@ node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
 
 ### 想真的看见它：用 CDP
 
-应用默认开着调试端口 `46023`，**不用做任何准备**。（不选 9222 或 9229 ——
-那是 Chrome 和 Node 的，调试端口连到别的进程上比没有更糟。）
+应用默认开着调试端口 `9333`，**不用做任何准备**。这个数字好记也好猜 ——
+排除掉 9222（Chrome）和 9229（Node）之后，9333 是最容易被想到的那个。
 
 技能自带一个脚本，不需要装任何东西（`fetch` / `WebSocket` / `Buffer` 都是 Node 自带，
 不用 Playwright）：
