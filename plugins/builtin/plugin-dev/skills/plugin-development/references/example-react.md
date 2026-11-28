@@ -15,6 +15,7 @@
 ```text
 demo.focus/
   plugin.json
+  README.md
   package.json
   tsconfig.json
   vite.config.mjs

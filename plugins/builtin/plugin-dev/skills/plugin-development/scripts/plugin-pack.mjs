@@ -258,7 +258,19 @@ if (missing.length > 0) {
  * following, which leaves the warning unread as well.
  */
 if (!("README.md" in files)) {
-  console.error("· no README.md — the zip is all the recipient gets, so a short one helps");
+  // Say what is missing *and* what to write. "Add a README" alone leaves the author
+  // staring at an empty file; naming the four sections is the difference between a
+  // reminder that gets acted on and one that gets ignored.
+  console.error("");
+  console.error("· no README.md");
+  console.error("  The zip is all the recipient gets — no folder to browse, no source to read.");
+  console.error("  A short one answers what they will actually ask:");
+  console.error("    1. 一句话是什么");
+  console.error("    2. 装完在哪（哪个 slot，标签叫什么）");
+  console.error("    3. 怎么用");
+  console.error("    4. 它碰了什么（读哪些文件、连什么网络、存到哪）");
+  console.error("  半屏以内就够。打包继续。");
+  console.error("");
 }
 
 const out = resolve(opt("out") ?? join(dirname(dir), `${manifest.id}-${manifest.version}.zip`));

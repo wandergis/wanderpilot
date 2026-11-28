@@ -55,9 +55,9 @@ node <技能目录>/scripts/plugin-pack.mjs <插件目录>
 最容易错的是第一条：UI 依赖打了进去，容易以为「依赖都在产物里」，然后忘了
 `main.mjs` 是运行时解析 import 的。装到别人机器上第一条命令就 `ERR_MODULE_NOT_FOUND`。
 
-**顺手写个 `README.md`。** 装上之后别人手里只有这个 zip，它是唯一能回答「这是什么、
-装完在哪、怎么用、它碰了什么」的东西。半屏以内就够 ——
-写法见 [workflow.md](references/workflow.md#建议配一个-readmemd)。
+**根目录要有一个 `README.md`。** 装上之后别人手里只有这个 zip —— 没有它，插件就是
+一个名字不明、不知道碰了什么的标签页。半屏以内，回答四件事：是什么、装完在哪、
+怎么用、碰了什么。写法见 [workflow.md](references/workflow.md#readmemd)。
 
 这不是流程洁癖。目录里有一堆不该出去的东西：`vite` 和 `typescript`（几十 MB
 的构建工具）、`src/`（和 `dist/` 会漂移）、`preview/`（你自己搭的调试页）。

@@ -15,6 +15,7 @@
 ```text
 demo.focus-plain/
   plugin.json
+  README.md
   main.mjs
   ui/
     panel.mjs      ← entry 直接指这里，没有 build/

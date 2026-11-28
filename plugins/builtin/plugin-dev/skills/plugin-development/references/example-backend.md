@@ -17,6 +17,7 @@
 ```text
 demo.ssh/
   plugin.json
+  README.md
   package.json           ← 两种依赖都在这里，装法不同（见下）
   tsconfig.json
   vite.config.mjs

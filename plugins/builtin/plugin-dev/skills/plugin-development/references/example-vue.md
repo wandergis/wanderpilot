@@ -14,6 +14,7 @@ Vue 不在宿主里，所以要**自己打包进产物** —— 约 97 KB。这�
 ```text
 demo.focus-vue/
   plugin.json
+  README.md
   main.mjs
   ui/
     Panel.vue
