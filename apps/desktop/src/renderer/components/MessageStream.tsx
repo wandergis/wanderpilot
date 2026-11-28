@@ -37,6 +37,7 @@ import {
   type TokenUsage,
   type WorkbenchSnapshot,
 } from "@wanderpilot/plugin-api";
+import { formatQuantity } from "@wanderpilot/plugin-api/format";
 import { useI18n, useT } from "../i18n";
 import { invoke } from "../bridge";
 import { hasLaterAssistantText, runIntentKind } from "../run-intent";
@@ -2004,11 +2005,11 @@ function findPreviousPrompt(items: ChatItem[], index: number): string | undefine
   return undefined;
 }
 
-function formatTokens(value: number): string {
-  if (value < 1000) return String(value);
-  if (value < 1_000_000) return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)}k`;
-  return `${(value / 1_000_000).toFixed(1)}m`;
-}
+/**
+ * A turn's token usage: a running count, not a window. Base ten — `12.5k` rather
+ * than the exact `12800`, which would widen the footer on every reply.
+ */
+const formatTokens = (value: number): string => formatQuantity(value) || "0";
 
 function TurnStatus({ since }: { since: number }) {
   const t = useT();

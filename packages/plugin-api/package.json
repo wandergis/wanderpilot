@@ -10,7 +10,11 @@
     "./capability-icons": "./src/capability-icons.mjs",
     "./memory": "./src/memory.ts",
     "./image-rules": "./src/image-rules.ts",
-    "./icons": "./src/icons.ts"
+    "./icons": "./src/icons.ts",
+    "./format": {
+      "types": "./src/format.d.mts",
+      "default": "./src/format.mjs"
+    }
   },
   "dependencies": {
     "@deepseek-ai/dsh-client-ui-slots": "0.0.1-rc.1",

@@ -1,3 +1,4 @@
+import { formatQuantity, formatTokenCount } from "@wanderpilot/plugin-api/format";
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
 import {
   BarChart3,
@@ -144,14 +145,16 @@ const compactPath = (path) => {
 };
 /** Only values long enough to ellipsize in the narrow rail earn a native tip. */
 const longValue = (value) => (String(value).length > 24 ? String(value) : undefined);
-/** 180K / 1M, matching how the rest of the workbench abbreviates tokens. */
-const fmtTokens = (value) => {
-  const number = Math.max(0, Math.round(Number(value) || 0));
-  const short = (scaled, digits) => scaled.toFixed(digits).replace(/\.0+$/, "");
-  if (number >= 1e6) return `${short(number / 1e6, number >= 1e7 ? 1 : 2)}M`;
-  if (number >= 1e3) return `${short(number / 1e3, number >= 1e5 ? 0 : 1)}K`;
-  return String(number);
-};
+/**
+ * A running count (billed tokens, remaining budget) — base ten, because there is
+ * no round scale for an arbitrary total.
+ */
+const fmtTokens = (value) => formatQuantity(value) || "0";
+/**
+ * A window size, which is a whole number of KiB: 1048576 reads as `1m`, not
+ * `1.05M`. Only the window uses this; everything else on the page is a count.
+ */
+const fmtWindow = (value) => formatTokenCount(value) || "0";
 /** A non-zero share below one percent should not read as "0%". */
 const fmtPercent = (value) => (value > 0 && value < 1 ? "<1" : String(Math.round(value)));
 
@@ -463,7 +466,7 @@ export function mount(root, api) {
       value.textContent = `${context?.estimated ? "~" : ""}${fmtTokens(used)}`;
       if (context?.estimated) value.title = t("overview.estimatedNote");
       const total = document.createElement("span");
-      total.textContent = window > 0 ? `/ ${fmtTokens(window)} tokens` : "tokens";
+      total.textContent = window > 0 ? `/ ${fmtWindow(window)} tokens` : "tokens";
       big.append(value, total);
       const health = document.createElement("span");
       const tone = percent == null ? "ok" : percent < 75 ? "ok" : percent < 90 ? "warn" : "bad";

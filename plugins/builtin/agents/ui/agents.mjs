@@ -1,3 +1,4 @@
+import { formatQuantity } from "@wanderpilot/plugin-api/format";
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
 import {
   ArrowRight,
@@ -58,11 +59,10 @@ const escapeHtml = (value) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
+/** A run's token spend — a running count, so base ten. */
 const compactTokens = (tokens) => {
-  if (!Number.isFinite(tokens) || tokens <= 0) return "";
-  if (tokens < 1000) return `${tokens} tok`;
-  if (tokens < 1_000_000) return `${(tokens / 1000).toFixed(1)}k tok`;
-  return `${(tokens / 1_000_000).toFixed(1)}m tok`;
+  const label = formatQuantity(tokens);
+  return label ? `${label} tok` : "";
 };
 
 function elapsed(run, now) {

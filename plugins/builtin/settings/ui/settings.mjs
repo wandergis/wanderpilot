@@ -1,3 +1,4 @@
+import { formatTokenCount } from "@wanderpilot/plugin-api/format";
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
 import {
   Check,
@@ -1991,15 +1992,7 @@ export function mount(root, api) {
     });
   };
 
-  const formatContext = (tokens) => {
-    if (!tokens) return "";
-    if (tokens >= 1_000_000) {
-      const millions = tokens / 1_000_000;
-      return `${Number.isInteger(millions) ? millions : millions.toFixed(1)}M`;
-    }
-    const thousands = tokens / 1000;
-    return `${Number.isInteger(thousands) ? thousands : thousands.toFixed(1)}k`;
-  };
+  const formatContext = (tokens) => formatTokenCount(tokens);
 
   const modelRow = (model, editable) => `
     <div class="model-item">

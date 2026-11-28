@@ -110,6 +110,7 @@ for (const dir of dirs) {
       ),
       "@wanderpilot/plugin-api/icons": join(root, "packages", "plugin-api", "src", "icons.mjs"),
       "@wanderpilot/plugin-api/selection": join(root, "packages", "plugin-api", "src", "selection.mjs"),
+      "@wanderpilot/plugin-api/format": join(root, "packages", "plugin-api", "src", "format.mjs"),
     },
     splitting: true,
     format: "esm",

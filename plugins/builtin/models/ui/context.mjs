@@ -1,3 +1,4 @@
+import { formatQuantity, formatTokenCount } from "@wanderpilot/plugin-api/format";
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
 import {
   ChevronDown,
@@ -56,12 +57,20 @@ const STYLE = `
 [data-pw-ui="models-context"] .cx-empty { font:10.5px var(--font-mono); color:var(--color-text-dim); }
 `;
 
-function formatTokens(value) {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1)}m`;
-  if (value >= 1000) return `${(value / 1000).toFixed(value >= 100_000 ? 0 : 1)}k`;
-  return String(Math.round(value));
-}
+/**
+ * Two different questions, two formatters.
+ *
+ * The window is a round number of Ki: 1048576 is exactly 1 MiB and reads as `1m`,
+ * which formatTokenCount reports exactly and a decimal formatter would round to
+ * `1.05M`.
+ *
+ * Usage is an arbitrary running count (21244 and rising). There is no round scale
+ * for it, so exact division would print the raw integer and the chip would read
+ * `21244/1m` — the digits adding nothing and the width jumping every few seconds.
+ * A base-ten abbreviation (`21.2k`) is what you actually want there.
+ */
+const formatWindow = (value) => formatTokenCount(value) || "—";
+const formatUsed = (value) => formatQuantity(value) || "—";
 
 function arc(percent) {
   const clamped = Math.max(0, Math.min(100, percent ?? 0));
@@ -113,13 +122,13 @@ export function mount(root, api) {
     root.classList.toggle("danger", percent >= 90);
     arcHost.innerHTML = arc(percent);
     if (info?.tokens) {
-      label.innerHTML = `<span class="cx-used">${formatTokens(info.tokens)}</span><span class="cx-sep">/</span><span class="cx-window">${formatTokens(info.contextWindow)}</span>`;
+      label.innerHTML = `<span class="cx-used">${formatUsed(info.tokens)}</span><span class="cx-sep">/</span><span class="cx-window">${formatWindow(info.contextWindow)}</span>`;
       pill.setAttribute(
         "aria-label",
         t("models.context.usedAria", {
           percent: percent.toFixed(0),
-          used: formatTokens(info.tokens),
-          total: formatTokens(info.contextWindow),
+          used: formatUsed(info.tokens),
+          total: formatWindow(info.contextWindow),
         }),
       );
     } else {
@@ -148,7 +157,7 @@ export function mount(root, api) {
       ${
         info?.contextWindow
           ? `<div class="cx-bar"><span style="width:${Math.min(100, percent)}%"></span></div>
-             <div class="cx-row"><span>${t("models.context.used", { tokens: formatTokens(info?.tokens ?? null) })}</span><span>${t("models.context.windowValue", { tokens: formatTokens(info.contextWindow) })}</span></div>`
+             <div class="cx-row"><span>${t("models.context.used", { tokens: formatUsed(info?.tokens ?? null) })}</span><span>${t("models.context.windowValue", { tokens: formatWindow(info.contextWindow) })}</span></div>`
           : `<div class="cx-empty">${t("models.context.empty")}</div>`
       }
       ${
