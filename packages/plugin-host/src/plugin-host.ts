@@ -1,7 +1,9 @@
 import { EventEmitter } from "node:events";
-import { cp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { unzipSync } from "fflate";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import {
   PLUGIN_HOOK_NAMES,
@@ -754,8 +756,59 @@ export class PluginHost extends EventEmitter {
     this.emit("data", { pluginId, data });
   }
 
+  /**
+   * Installs from a `.zip` that contains `plugin.json` at its root.
+   *
+   * This is the shape a plugin travels in — one file you can download, send, or drop
+   * into a chat. The unpacked result is handed to `installFromPath`, so the archive
+   * path and the directory path share every rule downstream (duplicate ids, status,
+   * activation). The only thing new here is the unpacking.
+   *
+   * Two shapes show up in practice and both are accepted, because both are what a
+   * person actually produces: a zip of the plugin folder's *contents* (`plugin.json`
+   * at the top), and a zip of the *folder* (`plugin.json` inside one directory). The
+   * macOS Finder makes the second one by default when you right-click a folder.
+   */
+  async installFromArchive(archivePath: string): Promise<PluginSnapshot> {
+    const archive = resolve(archivePath);
+    if (!existsSync(archive)) throw new Error(`Archive not found: ${archive}`);
+    if (!archive.toLowerCase().endsWith(".zip")) {
+      throw new Error(`Only .zip archives are supported (got ${basename(archive)})`);
+    }
+
+    const staging = await mkdtemp(join(tmpdir(), "wander-plugin-"));
+    try {
+      await unpackZip(archive, staging);
+
+      // A zip of a folder has one directory at the top and nothing else. Descend into
+      // it rather than requiring the author to re-zip from inside.
+      let root = staging;
+      if (!existsSync(join(root, "plugin.json"))) {
+        const entries = (await readdir(root, { withFileTypes: true })).filter(
+          (entry) => entry.isDirectory() && !entry.name.startsWith("__MACOSX"),
+        );
+        if (entries.length === 1) root = join(root, entries[0].name);
+      }
+
+      if (!existsSync(join(root, "plugin.json"))) {
+        throw new Error(
+          "Archive has no plugin.json at its root (or inside a single top-level folder)",
+        );
+      }
+      // `root` is a directory we just created, so this cannot loop back into
+      // `installFromArchive` — only a `.zip` suffix takes that branch.
+      return await this.installFromPath(root);
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
+  }
+
   async installFromPath(sourcePath: string): Promise<PluginSnapshot> {
     const source = resolve(sourcePath);
+    // One entry point for both shapes. A caller that has a path should not have to
+    // know whether it points at a folder or an archive — and the plugin tools, the
+    // IPC layer and the UI all hand over whatever the user picked.
+    if (source.toLowerCase().endsWith(".zip")) return this.installFromArchive(source);
     const { manifest, rawManifest, nls } = await this.readManifest(source);
     if (this.plugins.has(manifest.id)) throw new Error(`Plugin already exists: ${manifest.id}`);
     const target = join(this.userDir, manifest.id);
@@ -2105,6 +2158,48 @@ export class PluginHost extends EventEmitter {
   private async saveState(): Promise<void> {
     await mkdir(join(this.statePath, ".."), { recursive: true });
     await writeFile(this.statePath, `${JSON.stringify(this.state, null, 2)}\n`, "utf8");
+  }
+}
+
+/**
+ * Extracts a zip into `destination`, refusing anything that would land outside it.
+ *
+ * `unzipSync` returns the archive's entry names verbatim — including `../../x` and
+ * `/abs/x`, both of which a crafted archive can contain. Verified: it does not
+ * sanitize them. So every name is checked here before a single byte is written, and
+ * the whole archive is rejected rather than partially unpacked — a plugin that
+ * silently loses files is worse than one that refuses to install.
+ *
+ * No shelling out to `unzip`: that exists on macOS and most Linux, but not on
+ * Windows, and a plugin system that only installs on one OS is not a plugin system.
+ */
+async function unpackZip(archive: string, destination: string): Promise<void> {
+  const entries = unzipSync(new Uint8Array(await readFile(archive)));
+
+  const root = `${resolve(destination)}${sep}`;
+  const writes: Array<[string, Uint8Array]> = [];
+
+  for (const [name, bytes] of Object.entries(entries)) {
+    // Directory entries carry no payload and need no file.
+    if (name.endsWith("/")) continue;
+    // macOS adds this to every archive it makes; it is not part of the plugin.
+    if (name.startsWith("__MACOSX/") || name.endsWith(".DS_Store")) continue;
+
+    // Normalize before comparing: `a/../../b` must be judged by where it lands, not
+    // by how it is spelled.
+    const target = resolve(destination, name);
+    if (target !== resolve(destination) && !target.startsWith(root)) {
+      throw new Error(`Archive entry escapes the plugin directory: ${name}`);
+    }
+    if (target === resolve(destination)) {
+      throw new Error(`Archive entry resolves to the directory itself: ${name}`);
+    }
+    writes.push([target, bytes]);
+  }
+
+  for (const [target, bytes] of writes) {
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, bytes);
   }
 }
 

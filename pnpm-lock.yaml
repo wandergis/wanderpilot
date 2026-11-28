@@ -211,6 +211,9 @@ importers:
       '@wanderpilot/plugin-api':
         specifier: workspace:*
         version: link:../plugin-api
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       typebox:
         specifier: ^1.3.27
         version: 1.3.27
@@ -2746,6 +2749,9 @@ packages:
 
   ffi-rs@1.3.7:
     resolution: {integrity: sha512-5MMZQS2t/6f/ec3sx0f51gBcKGZPGfolPAW04lvLOSYnr7gmOKs8YzH1Rh+34WGO+VtcgcTuxaUUoJLcR4Tirg==}
+
+  fflate@0.8.3:
+    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   file-selector@0.5.0:
     resolution: {integrity: sha512-s8KNnmIDTBoD0p9uJ9uD0XY38SCeBOtj0UMXyQSLg1Ypfrfj8+dAvwsLjYQkQ2GjhVtp2HrnF5cJzMhBjfD8HA==}
@@ -7527,6 +7533,8 @@ snapshots:
       '@yuuang/ffi-rs-win32-arm64-msvc': 1.3.7
       '@yuuang/ffi-rs-win32-ia32-msvc': 1.3.7
       '@yuuang/ffi-rs-win32-x64-msvc': 1.3.7
+
+  fflate@0.8.3: {}
 
   file-selector@0.5.0:
     dependencies:

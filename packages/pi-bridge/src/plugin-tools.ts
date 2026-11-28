@@ -102,16 +102,17 @@ export function createPluginTools(host: PluginToolHost): HostTool[] {
       name: "plugin_install",
       label: "Install plugin",
       description:
-        "Install a plugin from a directory. Use mode=link while developing: the plugin " +
-        "directory becomes a symlink to your source, so edits take effect on reload " +
-        "without reinstalling. Use mode=copy for a finished plugin you want to be " +
-        "independent of its source folder.",
+        "Install a plugin from a directory or a .zip archive (plugin.json at the root, " +
+        "or inside a single top-level folder). Use mode=link while developing: the " +
+        "plugin directory becomes a symlink to your source, so edits take effect on " +
+        "reload without reinstalling. Use the default copy — or hand over a .zip — for " +
+        "a finished plugin that should be independent of its source folder.",
       parameters: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "Directory containing plugin.json. Relative paths resolve from the workspace.",
+            description: "Directory containing plugin.json, or a .zip of it. Relative paths resolve from the workspace.",
           },
           mode: {
             type: "string",

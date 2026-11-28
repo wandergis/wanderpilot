@@ -136,6 +136,32 @@ canvas 和拖拽面只认指针序列。
 （`browser_screenshot` / `browser_eval` 操作的是**浏览器面板**，不是应用本身 ——
 它们看见的是你在里面打开的网页，不是你的插件。）
 
+## 交付：打成插件包
+
+开发时用目录（`plugin_install` 直接指过去）。**交付时打成 `.zip`** —— 一个文件，
+可以传、可以存、可以丢进对话里，对方 `plugin_install` 指一下就装上。
+
+技能自带打包脚本：
+
+```bash
+node <技能目录>/scripts/plugin-pack.mjs <插件目录>
+# → <id>-<version>.zip，就在插件目录旁边
+```
+
+它做的事值得知道，因为手写 `zip -r` 一定会漏：
+
+- 排除 `node_modules`（宿主在自己的位置解析依赖；从别的机器拷来的树还可能是错的
+  平台原生模块，而且永远是最大的那个）
+- 排除 `src/`（除非 `--keep-src`）—— 交付物是能跑的东西，源码在旁边只会漂移
+- 排除 `.git`、`preview`、`.workbench`、`.DS_Store`
+- **检查清单里每个 `entry` 真的在包里**。`dist/` 是构建出来的，如果忘了 build，
+  打出来的包能装上、但面板挂不起来 —— 那个错要到对方打开时才出现
+
+再装：`plugin_install("<path>/<id>-<version>.zip")`，跟给目录一样。
+
+宿主接受两种 zip：`plugin.json` 在根目录，或者在唯一的一层顶目录里（Finder 右键
+压缩文件夹默认是后者）。
+
 ## 装到哪里
 
 - 开发中：插件目录放哪都行，`plugin_install` 会记下路径
