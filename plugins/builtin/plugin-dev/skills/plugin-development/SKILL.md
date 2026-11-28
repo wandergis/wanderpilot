@@ -273,6 +273,9 @@ Component、或者干脆不用 UI 框架只上 Vite——都可以，只要 `ent
   看见它长什么样、量到 px、点一下看反馈 —— 用技能自带的
   [`scripts/plugin-look.mjs`](references/workflow.md#想真的看见它用-cdp)（走 CDP，
   不需要装任何东西）。不要 `osascript` / `cliclick` / Swift 去点标签页。
+
+  **CDP 看的就是那个插件面板本身** —— 不是另一个调试环境，是让你能看见它的眼睛。
+  所以不存在「先在浏览器里调好界面，再进面板验证」这种两步走：全程在同一个窗口里。
 - **每改一件事就看一次。** 出问题时你才知道是刚才那次造成的。
 
 详细的五步、装到哪里、出错时怎么办 —— [workflow.md](references/workflow.md)。
