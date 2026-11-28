@@ -92,33 +92,31 @@ node -e 'import("./ui/parse.mjs").then(m => console.log(m.parse("# hi")))'
 
 ### 想真的看见它：用 CDP
 
-默认启动的应用**没有**开调试端口。设一个环境变量就有：
+应用默认开着调试端口 `46023`，**不用做任何准备**。（不选 9222 或 9229 ——
+那是 Chrome 和 Node 的，调试端口连到别的进程上比没有更糟。）
 
-```bash
-WANDERPILOT_CDP_PORT=9333 open -a WanderPilot
-```
-
-然后技能自带一个脚本，**不需要装任何东西**（`fetch` / `WebSocket` / `Buffer` 都是
-Node 自带，不用 Playwright）：
+技能自带一个脚本，不需要装任何东西（`fetch` / `WebSocket` / `Buffer` 都是 Node 自带，
+不用 Playwright）：
 
 ```bash
 S=<技能目录>/scripts/plugin-look.mjs
 
-node $S --port 9333 --shot /tmp/panel.png           # 截整个窗口
-node $S --port 9333 --eval 'document.querySelector(".chat-aside")?.getBoundingClientRect().width'
-node $S --port 9333 --click '[data-panel="my.panel"]' --wait 500 --shot after.png
+node $S --shot /tmp/panel.png                      # 截整个窗口
+node $S --eval 'document.querySelector(".chat-aside")?.getBoundingClientRect().width'
+node $S --click '[data-panel="my.panel"]' --wait 500 --shot after.png
 ```
 
 `--click` 派发真实的 mousePressed/mouseReleased，不是 `element.click()` ——
 canvas 和拖拽面只认指针序列。
 
-同一台机器上，这就是**唯一能真看到插件的方式**：它连的是应用自己的窗口，真实宽度、
-真实主题、真实相邻面板。比 mock 一套 api 的独立页面强得多，而且快。
-
-⚠️ 它需要重启应用才生效（环境变量在启动时读）。开发途中改一次就够。
+这就是**唯一能真看到插件的方式**：它连的是应用自己的窗口，真实宽度、真实主题、
+真实相邻面板。比 mock 一套 api 的独立页面强得多，而且快。
 
 ⚠️ **装上不等于画好了。** 面板 tab 在，但没被选中时内容区宽度是 0。截图前先
 `--click '[data-panel="…"]'` 点开它，或者用 `plugin_reload` 让宿主替你切到前台。
+
+端口相关：`WANDERPILOT_CDP_PORT=<n>` 换一个，`WANDERPILOT_CDP_PORT=0` 关掉。
+只监听 `127.0.0.1`。
 
 ### 没开 CDP 的时候
 

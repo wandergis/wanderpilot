@@ -29,8 +29,26 @@ registerPluginScheme();
 registerMediaScheme();
 app.setName("WanderPilot");
 
-if (/^\d+$/.test(process.env.WANDERPILOT_CDP_PORT ?? "")) {
-  app.commandLine.appendSwitch("remote-debugging-port", process.env.WANDERPILOT_CDP_PORT!);
+/**
+ * A debug port, on by default, so an agent can actually look at the UI it built.
+ *
+ * Without one, the only way to see a plugin is to mock the api in a standalone page —
+ * which verifies a page that does not exist in the host. Measured: a real session
+ * spent 37 browser_* calls on a preview harness because every port it probed was
+ * closed.
+ *
+ * Port choice matters more than it looks. 9222 is Chrome's default and 9229 is Node's
+ * inspector; either would fight with whatever the user already runs, and a debug port
+ * that silently points at the wrong process is worse than none. 46023 sits in the
+ * ephemeral-adjacent range where nothing else in the usual toolchain lives.
+ *
+ * Bound to 127.0.0.1 only. This exposes the renderer to anything running as the same
+ * user — which is what makes the screenshots possible, and is also why it must never
+ * listen on 0.0.0.0.
+ */
+const DEBUG_PORT = process.env.WANDERPILOT_CDP_PORT ?? "46023";
+if (/^\d+$/.test(DEBUG_PORT) && process.env.WANDERPILOT_CDP_PORT !== "0") {
+  app.commandLine.appendSwitch("remote-debugging-port", DEBUG_PORT);
   app.commandLine.appendSwitch("remote-debugging-address", "127.0.0.1");
 }
 

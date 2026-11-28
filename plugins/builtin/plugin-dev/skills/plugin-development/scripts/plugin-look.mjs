@@ -10,15 +10,16 @@
  * No dependencies. `fetch`, `WebSocket` and `Buffer` are Node built-ins; Playwright is
  * not needed and is not assumed to be installed.
  *
- * The app must have been started with a debug port:
- *
- *   WANDERPILOT_CDP_PORT=9333 open -a WanderPilot
+ * The app opens a debug port on 46023 by default — no setup. (Deliberately not 9222
+ * or 9229: those are Chrome's and Node's, and a debug port that resolves to the wrong
+ * process is worse than none.) Override with WANDERPILOT_CDP_PORT, or disable with
+ * WANDERPILOT_CDP_PORT=0.
  *
  * Then:
  *
- *   node plugin-look.mjs --port 9333 --shot /tmp/my-plugin.png
- *   node plugin-look.mjs --port 9333 --eval 'document.querySelector("[data-plugin]")?.getBoundingClientRect().width'
- *   node plugin-look.mjs --port 9333 --click '[data-panel="my.panel"]' --shot after.png
+ *   node plugin-look.mjs --shot /tmp/my-plugin.png
+ *   node plugin-look.mjs --eval 'document.querySelector("[data-plugin]")?.getBoundingClientRect().width'
+ *   node plugin-look.mjs --click '[data-panel="my.panel"]' --shot after.png
  *
  * Exit codes: 0 ok, 1 the app is not reachable on that port, 2 bad usage.
  */
@@ -30,7 +31,7 @@ const arg = (name, fallback) => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 
-const port = arg("port", "9333");
+const port = arg("port", process.env.WANDERPILOT_CDP_PORT ?? "46023");
 const shotPath = arg("shot");
 const expression = arg("eval");
 const clickSelector = arg("click");
@@ -47,7 +48,7 @@ try {
   targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 } catch {
   console.error(`✗ nothing listening on 127.0.0.1:${port}`);
-  console.error("  Start the app with a debug port first:");
+  console.error("  The app opens this by default; if it was disabled:");
   console.error(`    WANDERPILOT_CDP_PORT=${port} open -a WanderPilot`);
   process.exit(1);
 }
