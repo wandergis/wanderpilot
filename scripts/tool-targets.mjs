@@ -62,6 +62,32 @@ export const TARGETS = {
       duckdb: "windows-arm64",
     },
   },
+  linux: {
+    // dugite names its Linux builds after the distro (`Ubuntu-x64`), not the
+    // kernel — `Linux-x64` 404s while `Ubuntu-x64` is a 200. Both arches exist.
+    //
+    // ripgrep and fd prefer musl: statically linked, so the binary does not care
+    // which glibc the user's distro ships. That matters more for a bundled tool
+    // than for anything else here — a glibc-linked `rg` fails on an older Ubuntu
+    // than the one it was built on, with no useful error.
+    //
+    // ripgrep has no arm64 musl build (404 at 14.1.1), so arm64 falls back to
+    // gnu; fd publishes both and stays on musl. The asymmetry is upstream's.
+    x64: {
+      rg: "x86_64-unknown-linux-musl",
+      fd: "x86_64-unknown-linux-musl",
+      node: "linux-x64",
+      git: "Ubuntu-x64",
+      duckdb: "linux-amd64",
+    },
+    arm64: {
+      rg: "aarch64-unknown-linux-gnu",
+      fd: "aarch64-unknown-linux-musl",
+      node: "linux-arm64",
+      git: "Ubuntu-arm64",
+      duckdb: "linux-arm64",
+    },
+  },
 };
 
 /**
@@ -168,6 +194,11 @@ export function gitLayout(platform) {
       needsWrapper: false,
     };
   }
+  // darwin and the Linux build (dugite calls it `Ubuntu-`) share one tree shape.
+  // Linux differs only in that the tarball has no top-level folder — `./bin/git`
+  // rather than `dugite-native-…/bin/git`. findBinary() recurses, so it does not
+  // care; gitLayout describes the path *inside* the built directory, which is the
+  // same either way.
   return {
     execPath: "libexec/git-core",
     configSystem: "etc/gitconfig",
