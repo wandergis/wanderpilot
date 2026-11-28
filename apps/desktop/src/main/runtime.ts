@@ -36,6 +36,31 @@ export function resolveBundledToolsDir(projectRoot: string, packaged: boolean): 
 }
 
 /**
+ * Extra directories the bundled Git needs on PATH, by platform.
+ *
+ * On darwin the shipped `git` is a shell wrapper in `bin/`, which is already the
+ * bundled dir — it exports GIT_EXEC_PATH and re-execs the real binary, so nothing
+ * else has to be on PATH.
+ *
+ * Windows has no such wrapper (no /bin/sh to write one for). dugite ships
+ * `cmd/git.exe` plus a `ucrt64/` tree that it resolves relative to itself, so the
+ * way to make `git` resolvable is to put `cmd/` on PATH. Without this the app
+ * ships a working git that nothing can find, and `git status` in the workbench
+ * falls back to whatever the user happens to have installed — or nothing.
+ */
+export function bundledGitPathDirs(
+  projectRoot: string,
+  packaged: boolean,
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  if (platform !== "win32") return [];
+  const runtime = packaged
+    ? join(projectRoot, "runtime")
+    : join(projectRoot, "resources", "runtime");
+  return [join(runtime, "git", "cmd")];
+}
+
+/**
  * Dedupes while keeping the first occurrence, so bundled tools win.
  *
  * The delimiter follows the platform: splitting a Windows PATH on `:` cuts
@@ -97,8 +122,14 @@ export async function prepareRuntimePaths(options: {
     loginPath = await queryShell(shell, ["-ilc"]);
     loginPath ??= await queryShell(shell, ["-lc"]);
   }
+  // The git directories come after bin/ so a bundled `rg`/`fd` still wins, but
+  // before the login shell's PATH so the app's git beats a system install.
+  const gitDirs = bundledGitPathDirs(options.projectRoot, options.packaged).filter((dir) =>
+    existsSync(dir),
+  );
   process.env.PATH = mergePathList([
     existsSync(bundledDir) ? bundledDir : undefined,
+    ...gitDirs,
     loginPath,
     process.env.PATH,
   ]);

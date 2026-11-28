@@ -20,7 +20,7 @@ import {
   archiveExtension,
   binaryPathInArchive,
   duckdbExtensionPlatform,
-  duckdbNeedsWrapper,
+  duckdbWrapperKind,
   exeSuffix,
   gitLayout,
   npmLayout,
@@ -459,6 +459,66 @@ async function installNode(extractDir) {
 }
 
 /**
+ * Writes the Windows equivalent of the DuckDB wrapper: a `.cmd` batch file.
+ *
+ * It has to do what the sh version does — build a `-cmd "LOAD '<path>';"` list
+ * from the extension directories, prepend `-unsigned` only when a community
+ * extension is present, then exec the real binary with every argument intact.
+ *
+ * Batch quoting is the fragile part, so a few choices are deliberate:
+ *
+ *   %~dp0        the wrapper's own directory with a trailing backslash, so the
+ *                script works no matter which directory it is launched from
+ *   "%*"         forwards the caller's arguments as one token, keeping the quotes
+ *                that a path with spaces depends on
+ *   quoting the whole `-cmd` value with embedded single quotes around the SQL
+ *   `setlocal enabledelayedexpansion` not needed — the loops build a plain
+ *                variable, and `!` never appears in a Windows path
+ *
+ * A batch file cannot be `exec`'d like a POSIX shell can: `call` runs the target
+ * in-process and returns, so a non-zero exit code has to be propagated by hand or
+ * the caller always sees success.
+ */
+async function writeDuckdbCmdWrapper() {
+  const wrapper = join(binDir, "duckdb.cmd");
+  await writeFile(
+    wrapper,
+    [
+      "@echo off",
+      "rem Pre-loads the extensions shipped in ..\\duckdb-ext, then passes every",
+      "rem argument through unchanged. See scripts/fetch-tools.mjs for the reasoning.",
+      "setlocal enabledelayedexpansion",
+      "set root=%~dp0..",
+      "set args=",
+      "set unsigned=",
+      "",
+      "rem Community extensions are built by their own maintainers and DuckDB",
+      "rem refuses them without -unsigned. Core ones are signed and must not get it.",
+      "rem Delayed expansion (!var!) is required: inside a parenthesised block,",
+      "rem %args% is expanded once, before the loop runs, so appending to it with",
+      "rem %args% silently drops every entry but the last.",
+      'for %%f in ("%root%\\duckdb-ext\\community\\*\\*\\*.duckdb_extension") do (',
+      '  if exist "%%f" (',
+      "    set unsigned=-unsigned",
+      "    set args=!args! -cmd \"LOAD '%%f';\"",
+      "  )",
+      ")",
+      'for %%f in ("%root%\\duckdb-ext\\*\\*\\*.duckdb_extension") do (',
+      '  if exist "%%f" (',
+      "    set args=!args! -cmd \"LOAD '%%f';\"",
+      "  )",
+      ")",
+      "",
+      "rem -unsigned has to precede the -cmd switches it governs.",
+      '"%~dp0duckdb-bin.exe" !unsigned! !args! %*',
+      "exit /b %ERRORLEVEL%",
+      "",
+    ].join("\r\n"),
+  );
+  return wrapper;
+}
+
+/**
  * Installs the DuckDB CLI behind a wrapper that pre-loads bundled extensions.
  *
  * DuckDB has no runtime environment variable for the extension directory —
@@ -484,22 +544,14 @@ async function installDuckdb(extractDir) {
   const source = findBinary(extractDir, `duckdb${suffix}`);
   if (!source) throw new Error("fetch-tools: duckdb missing from archive");
 
-  if (!duckdbNeedsWrapper(platform)) {
-    // Windows has no /bin/sh, so the extension pre-loading wrapper cannot exist
-    // there. Install the archive's binary under its own name and leave the
-    // extensions on disk for the app to pass with `-cmd` (it already knows the
-    // directory) — see duckdbExtensionPlatform() for the path it expects.
-    const destination = join(binDir, `duckdb${suffix}`);
-    await copyFile(source, destination);
-    await chmod(destination, 0o755);
-    stripSymbols(destination);
-    return destination;
-  }
-
-  const binary = join(binDir, "duckdb-bin");
+  const binary = join(binDir, `duckdb-bin${suffix}`);
   await copyFile(source, binary);
   await chmod(binary, 0o755);
   stripSymbols(binary);
+
+  if (duckdbWrapperKind(platform) === "cmd") {
+    return writeDuckdbCmdWrapper();
+  }
 
   const wrapper = join(binDir, "duckdb");
   await writeFile(
@@ -634,7 +686,10 @@ async function pruneGitLfs(gitCoreDir) {
     const full = join(gitCoreDir, entry.name);
     const isDotnet =
       entry.isFile() && (entry.name.endsWith(".dll") || entry.name.endsWith(".dylib"));
-    if (isDotnet || entry.name === "git-lfs" || GIT_LFS_LOCALES.has(entry.name)) {
+    // Windows names the same binary `git-lfs.exe`, 13 MB of it. Matching only the
+    // bare name left it in every Windows build while the darwin one dropped it.
+    const isLfs = entry.name === "git-lfs" || entry.name === "git-lfs.exe";
+    if (isDotnet || isLfs || GIT_LFS_LOCALES.has(entry.name)) {
       await rm(full, { recursive: true, force: true });
     }
   }

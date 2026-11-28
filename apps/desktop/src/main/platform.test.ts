@@ -1,7 +1,8 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { bundledGitPathDirs } from "./runtime";
 import {
   defaultShell,
-  executableSuffixes,
   resolveInside,
   pathDelimiter,
   shellCommand,
@@ -59,18 +60,24 @@ describe("whichCommand", () => {
   });
 });
 
-describe("executableSuffixes", () => {
-  it("is just the bare name on POSIX", () => {
-    expect(executableSuffixes(mac)).toEqual([""]);
+describe("bundledGitPathDirs", () => {
+  it("adds nothing on darwin, where bin/git is the wrapper", () => {
+    // The sh wrapper exports GIT_EXEC_PATH and re-execs; bin/ is already on PATH.
+    expect(bundledGitPathDirs("/app", true, mac)).toEqual([]);
   });
 
-  it("covers .cmd and .bat on Windows", () => {
-    // npm is npm.cmd on Windows; spawn("npm") is ENOENT without this.
-    const suffixes = executableSuffixes(win);
-    expect(suffixes).toContain(".cmd");
-    expect(suffixes).toContain(".bat");
-    expect(suffixes).toContain(".exe");
-    expect(suffixes[0]).toBe("");
+  it("puts dugite's cmd/ on PATH on windows", () => {
+    // Without this the app ships a git nothing can find: there is no wrapper on
+    // Windows, and runtime/ is not on PATH by default.
+    expect(bundledGitPathDirs("/app", true, win)).toEqual([
+      join("/app", "runtime", "git", "cmd"),
+    ]);
+  });
+
+  it("points at resources/ in a source checkout", () => {
+    expect(bundledGitPathDirs("/repo", false, win)).toEqual([
+      join("/repo", "resources", "runtime", "git", "cmd"),
+    ]);
   });
 });
 

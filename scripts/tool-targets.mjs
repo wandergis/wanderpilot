@@ -209,15 +209,28 @@ export function gitLayout(platform) {
 }
 
 /**
- * The DuckDB binary name the wrapper execs.
+ * Which kind of wrapper the DuckDB command needs, if any.
  *
- * The shipped `duckdb` is a shell script that pre-loads extensions and then runs
- * the real binary under a different name, so `duckdb` itself can stay the
- * friendly command. Windows has no `/bin/sh`, so there the archive's `duckdb.exe`
- * is installed as-is and extensions are passed by the app instead.
+ * The shipped `duckdb` is a wrapper that pre-loads the bundled extensions and then
+ * runs the real binary under a different name (`duckdb-bin`), so `duckdb` itself
+ * stays the friendly command. Extensions are not optional — without them a
+ * `s3://` or GeoParquet query fails — and the wrapper is the only thing that loads
+ * them, so every platform needs one.
+ *
+ * Windows has no `/bin/sh`, so it gets a `.cmd` batch file instead of a POSIX
+ * shell script. Leaving it out (as an earlier version did) shipped a Windows
+ * build where `duckdb` ran but no extension was ever loaded.
+ *
+ *   darwin/linux  bin/duckdb      sh script        execs bin/duckdb-bin
+ *   win32         bin/duckdb.cmd  batch file       execs bin\duckdb-bin.exe
+ *
+ * `.cmd` rather than an extensionless file because Windows resolves executables
+ * by PATHEXT: a bare `duckdb` cannot be launched at all, while `duckdb.cmd` is
+ * found for the command name `duckdb`.
  */
-export function duckdbNeedsWrapper(platform) {
-  return platform !== "win32";
+export function duckdbWrapperKind(platform) {
+  if (platform === "win32") return "cmd";
+  return "sh";
 }
 
 /** Where unpacked npm lives in the runtime payload, per platform. */

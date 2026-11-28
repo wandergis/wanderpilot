@@ -4,7 +4,7 @@ import {
   archiveFormat,
   binaryPathInArchive,
   duckdbExtensionPlatform,
-  duckdbNeedsWrapper,
+  duckdbWrapperKind,
   exeSuffix,
   gitLayout,
   npmLayout,
@@ -172,13 +172,17 @@ describe("gitLayout", () => {
   });
 });
 
-describe("duckdbNeedsWrapper", () => {
-  it("wraps on darwin, where the shipped duckdb is a /bin/sh script", () => {
-    expect(duckdbNeedsWrapper(mac)).toBe(true);
+describe("duckdbWrapperKind", () => {
+  it("uses a sh script on darwin, where /bin/sh exists", () => {
+    expect(duckdbWrapperKind(mac)).toBe("sh");
+    expect(duckdbWrapperKind("linux")).toBe("sh");
   });
 
-  it("does not wrap on windows, which has no /bin/sh", () => {
-    expect(duckdbNeedsWrapper(win)).toBe(false);
+  it("uses a .cmd batch file on windows", () => {
+    // Every platform needs a wrapper: it is the only thing that loads the
+    // bundled extensions. Leaving Windows without one shipped a duckdb that ran
+    // but could not open s3:// or GeoParquet.
+    expect(duckdbWrapperKind(win)).toBe("cmd");
   });
 });
 

@@ -59,19 +59,6 @@ export function whichCommand(
 }
 
 /**
- * The executable suffixes to try when resolving a bare command name.
- *
- * Windows `npm` is `npm.cmd`; `spawn("npm")` fails with ENOENT because the PATHEXT
- * lookup that cmd.exe does is not something Node does for you. Notably this
- * includes `.cmd` and `.bat` — Node refuses to `execFile` those without
- * `shell: true` on some versions, which is a call-site decision, not a lookup one.
- */
-export function executableSuffixes(platform: NodeJS.Platform = process.platform): string[] {
-  if (platform !== "win32") return [""];
-  return ["", ".exe", ".cmd", ".bat", ".com"];
-}
-
-/**
  * Windows will not `execFile` a `.cmd`/`.bat` script directly — the CLI shims that
  * npm, npx, pnpm and yarn ship are exactly that, so `execFile("npx", ...)` fails
  * with ENOENT while `execFile("npx.cmd", ...)` also fails unless a shell wraps it.
