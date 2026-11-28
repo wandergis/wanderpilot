@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.6.2",
   "description": "A plugin-first desktop workbench for the Pi coding agent.",
+  "author": "wandergis",
+  "license": "MIT",
   "type": "module",
   "main": "apps/desktop/out/main/index.js",
   "packageManager": "pnpm@10.13.1",
