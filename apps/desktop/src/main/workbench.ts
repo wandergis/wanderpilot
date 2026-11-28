@@ -69,6 +69,7 @@ import {
   probeRegistries,
 } from "./runtime";
 import { ensureMcpFileCredentialStore } from "./mcp-credentials";
+import { resolveInside } from "./platform";
 import { createSecretStore, type SecretStore } from "./secrets";
 import type {
   AgentCapabilities,
@@ -2513,7 +2514,7 @@ export class WorkbenchCore {
   }
 
   async installPlugin(path: string): Promise<PluginSnapshot> {
-    const source = path.startsWith("/") ? path : resolve(this.options.cwd, path);
+    const source = isAbsolute(path) ? path : resolve(this.options.cwd, path);
     const plugin = await this.host.installFromPath(source);
     this.send({ type: "plugins", plugins: this.host.list() });
     return plugin;
@@ -2526,7 +2527,7 @@ export class WorkbenchCore {
    * the agent writes the plugin inside the project, then names it relatively.
    */
   async linkPlugin(path: string): Promise<PluginSnapshot> {
-    const source = path.startsWith("/") ? path : resolve(this.options.cwd, path);
+    const source = isAbsolute(path) ? path : resolve(this.options.cwd, path);
     const plugin = await this.host.linkFromPath(source);
     this.send({ type: "plugins", plugins: this.host.list() });
     return plugin;
@@ -2989,13 +2990,9 @@ export class WorkbenchCore {
    * answer cannot leak arbitrary filesystem existence.
    */
   async existingPaths(paths: string[]): Promise<string[]> {
-    const root = resolve(this.options.cwd);
-    return paths.filter((path) => {
-      const target = resolve(path.startsWith("/") ? path : `${root}/${path}`);
-      if (target !== root && !target.startsWith(root.endsWith("/") ? root : `${root}/`)) {
-        return false;
-      }
-      return existsSync(target);
+    return paths.flatMap((path) => {
+      const target = resolveInside(this.options.cwd, path);
+      return target && existsSync(target) ? [target] : [];
     });
   }
 
@@ -3141,7 +3138,7 @@ export class WorkbenchCore {
   }
 
   async artifactThumbnail(path: string): Promise<string | undefined> {
-    const target = resolve(path.startsWith("/") ? path : join(this.options.cwd, path));
+    const target = resolve(isAbsolute(path) ? path : join(this.options.cwd, path));
     const extension = extname(target).toLowerCase();
     if (![".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].includes(extension)) {
       return undefined;
@@ -3191,7 +3188,7 @@ export class WorkbenchCore {
     path: string,
     max = 1800,
   ): Promise<{ dataUrl: string; width?: number; height?: number } | undefined> {
-    const target = resolve(path.startsWith("/") ? path : join(this.options.cwd, path));
+    const target = resolve(isAbsolute(path) ? path : join(this.options.cwd, path));
     const extension = extname(target).toLowerCase();
     if (![".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].includes(extension)) {
       return undefined;
@@ -3433,7 +3430,7 @@ export class WorkbenchCore {
   }
 
   async revertChange(path: string): Promise<void> {
-    const target = resolve(path.startsWith("/") ? path : join(this.options.cwd, path));
+    const target = resolve(isAbsolute(path) ? path : join(this.options.cwd, path));
     this.assertInsideWorkspace(target);
     const change = this.engine?.getChange(target);
     if (!change) throw new Error("This file has no tracked change in the current session.");
@@ -3809,7 +3806,7 @@ export class WorkbenchCore {
   }
 
   private resolveFile(path: string): string {
-    const target = resolve(path.startsWith("/") ? path : join(this.options.cwd, path));
+    const target = resolve(isAbsolute(path) ? path : join(this.options.cwd, path));
     if (!existsSync(target)) throw new Error(`File not found: ${path}`);
     return target;
   }

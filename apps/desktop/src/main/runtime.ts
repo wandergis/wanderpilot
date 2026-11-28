@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 import { promisify } from "node:util";
 import type { RuntimeReport, RuntimeToolReport } from "@wanderpilot/plugin-api";
+import { needsShellWrapper, pathDelimiter, whichCommand } from "./platform";
 
 const exec = promisify(execFile);
 const PROBE_TIMEOUT_MS = 4_000;
@@ -24,7 +25,8 @@ export interface RuntimePaths {
 
 export interface RuntimeProbe {
   which: (command: string) => Promise<string | undefined>;
-  version: (command: string) => Promise<string | undefined>;
+  /** Pass the path `which` returned so Windows can tell a `.cmd` shim apart. */
+  version: (command: string, resolvedPath?: string) => Promise<string | undefined>;
 }
 
 export function resolveBundledToolsDir(projectRoot: string, packaged: boolean): string {
@@ -33,17 +35,26 @@ export function resolveBundledToolsDir(projectRoot: string, packaged: boolean): 
     : join(projectRoot, "resources", "runtime", "bin");
 }
 
-/** Dedupes while keeping the first occurrence, so bundled tools win. */
-export function mergePathList(entries: Array<string | undefined>): string {
+/**
+ * Dedupes while keeping the first occurrence, so bundled tools win.
+ *
+ * The delimiter follows the platform: splitting a Windows PATH on `:` cuts
+ * `C:\Windows\system32` into `C` and `\Windows\system32`.
+ */
+export function mergePathList(
+  entries: Array<string | undefined>,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const delimiter = pathDelimiter(platform);
   const seen = new Set<string>();
   const parts: string[] = [];
-  for (const entry of entries.flatMap((value) => (value ?? "").split(":"))) {
+  for (const entry of entries.flatMap((value) => (value ?? "").split(delimiter))) {
     const part = entry.trim();
     if (!part || seen.has(part)) continue;
     seen.add(part);
     parts.push(part);
   }
-  return parts.join(":");
+  return parts.join(delimiter);
 }
 
 export function parseLoginShellPath(output: string): string | undefined {
@@ -280,7 +291,7 @@ export async function inspectRuntime(options: {
   const tools: RuntimeToolReport[] = [];
   for (const tool of TOOLS) {
     const path = await probe.which(tool.command);
-    const version = path ? await probe.version(tool.command) : undefined;
+    const version = path ? await probe.version(tool.command, path) : undefined;
     tools.push(classify(tool.id, tool.command, path, version, options.bundledDir));
   }
   return { tools, bundledDir: options.bundledDir };
@@ -288,25 +299,30 @@ export async function inspectRuntime(options: {
 
 async function which(command: string): Promise<string | undefined> {
   try {
-    const { stdout } = await exec("/bin/sh", ["-c", 'command -v "$1"', "_", command], {
+    // `command -v` on POSIX, `where` on Windows — see platform.ts.
+    const probe = whichCommand(command);
+    const { stdout } = await exec(probe.file, probe.args, {
       timeout: PROBE_TIMEOUT_MS,
     });
-    const path = stdout.trim().split("\n").pop()?.trim();
+    const path = stdout.trim().split(/\r?\n/).pop()?.trim();
     return path || undefined;
   } catch {
     return undefined;
   }
 }
 
-async function version(command: string): Promise<string | undefined> {
+async function version(command: string, resolvedPath?: string): Promise<string | undefined> {
   try {
-    const { stdout } = await exec(command, ["--version"], {
-      timeout: PROBE_TIMEOUT_MS,
-      maxBuffer: 256 * 1024,
-    });
+    const target = resolvedPath ?? command;
+    const opts = { timeout: PROBE_TIMEOUT_MS, maxBuffer: 256 * 1024 };
+    // execFile cannot launch a `.cmd` shim, but it can hand the command to a shell
+    // when asked to. Only Windows needs that, and only for the shims.
+    const { stdout } = needsShellWrapper(target)
+      ? await exec(target, ["--version"], { ...opts, shell: true })
+      : await exec(target, ["--version"], opts);
     const lines = stdout
       .trim()
-      .split("\n")
+      .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean);
     const line = lines.find((entry) => /\d+\.\d+/.test(entry)) ?? lines[0];

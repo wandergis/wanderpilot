@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { basename } from "node:path";
 import type { TerminalRun, TerminalSessionStatus } from "@wanderpilot/plugin-api";
+import { defaultShell } from "./platform";
 
 const OUTPUT_LIMIT = 200_000;
 const HISTORY_LIMIT = 20;
@@ -73,7 +74,7 @@ export class TerminalService {
     private readonly cwd: string,
     private readonly onData: (id: string, chunk: string, stream: "stdout" | "stderr") => void,
     private readonly onExit: (run: TerminalRun) => void,
-    private readonly shell = process.env.SHELL ?? "/bin/zsh",
+    private readonly shell = defaultShell(),
     private readonly onSessionData: (id: string, chunk: string) => void = () => {},
     private readonly onSessionChange: (status: TerminalSessionStatus) => void = () => {},
     // Tests inject an in-memory pty so they never load the native addon.
