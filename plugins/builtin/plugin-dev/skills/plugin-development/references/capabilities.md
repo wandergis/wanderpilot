@@ -266,5 +266,7 @@ open / close / navigate / evaluate / screenshot / reload …
 用 Vite / esbuild / 你习惯的任何打包器打进产物即可。React、Vue、Svelte、Solid、
 原生 Web Component 都一样 —— 唯一的硬要求是 `entry` 导出的模块形状（见 SKILL.md）。
 
+换框架具体改哪三处：[frameworks.md](frameworks.md)。
+
 > 宿主内部自己也在跑 React，但它**不对外暴露实例**。不要读 `globalThis.__wanderReact`
 > 或任何宿主内部全局 —— 那样写出来的插件依赖实现细节，宿主一改代码就坏。

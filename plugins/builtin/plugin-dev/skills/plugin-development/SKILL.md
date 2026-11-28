@@ -262,8 +262,9 @@ localStorage、在 UI 里做长连接会被页面刷新打断。
 - [example-react.md](references/example-react.md) —— React + Vite
 - [example-vue.md](references/example-vue.md) —— Vue + Vite
 
-**读哪一份由你的判断决定，不是由这张清单决定。** 想用 Svelte、Solid、原生 Web
-Component、或者干脆不用 UI 框架只上 Vite——都可以，只要 `entry` 导出的还是那个形状。
+**读哪一份由你的判断决定，不是由这张清单决定。** 想用 Svelte、Solid、Preact、Lit、
+原生 Web Component——都可以。**换框架只改三处**（挂载、Vite 的 `plugins`、
+`entry` 指向），其余一字不动 —— 见 [frameworks.md](references/frameworks.md)。
 
 [example-backend.md](references/example-backend.md) 是另一种结构（UI + Node 两半），
 要连数据库、SSH、文件监听、起本地服务时才需要看。
@@ -300,13 +301,14 @@ Component、或者干脆不用 UI 框架只上 Vite——都可以，只要 `ent
 
 ## 参考
 
-示例在上面的「从哪个示例开始」里挑。其余四份按需查：
+示例在上面的「从哪个示例开始」里挑。其余按需查：
 
 | 文件 | 什么时候读 |
 | --- | --- |
 | [capabilities.md](references/capabilities.md) | 某个贡献点的全部字段、slot 的完整清单、`api.services.*` 的签名 |
 | [api.md](references/api.md) | 清单校验规则、`ctx` / `api` 的完整方法表、进程模型 |
 | [visual.md](references/visual.md) | 动手写 UI 之前。设计判据，不是规则 |
+| [frameworks.md](references/frameworks.md) | 想用 React/Vue 之外的框架 |
 | [workflow.md](references/workflow.md) | 开发循环的五步、装到哪里、什么时候该离开真实面板 |
 | [debugging.md](references/debugging.md) | 装不上、面板空白、reload 没反应、样式没生效 |
 | [example-extras.md](references/example-extras.md) | 要加清单文案多语言、主题文件、技能或 Agent 工具 |
