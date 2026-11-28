@@ -176,6 +176,32 @@ docs                  architecture / pi-integration / plugin-api / generative-ui
 - `pnpm e2e` 失败时只复现失败的那一步（或那条断言），不要用“再跑一遍全量 e2e”
   当回归手段；它一次要重拍几十张截图，成本高且会掩盖真正的失败点。
 
+### 跑不到的分支，等于没写
+
+平台分支（`win32` / `linux`）、缺工具时的回退、只在 CI 上走的那条路 —— 它们的
+共同点是**在这台机器上永远不会执行**。写的时候看着没问题，因为验证不了；
+等到真的跑到，已经是别人的机器上了。
+
+两条做法：
+
+**① 能抽成数据的，就抽成数据。** 平台差异写成表 + 纯函数（`scripts/tool-targets.mjs`
+是例子），参数传 `platform`，测试里直接按 `win32` 断言。这比 `if (process.platform)`
+散在流程里强的地方不是整洁，是**它能被测**。
+
+**② 调外部命令，优先用系统自带的，并且准备降级。** 一个命令在 macOS 上有，
+不代表 Windows 上有 —— `unzip` 就是典型：stock Windows 没有它，而我们那条分支
+只在 Windows 上跑。所以解压 zip 的顺序是 `System32\tar.exe`（bsdtar，认 zip）
+→ `tar` → PowerShell `Expand-Archive` → `unzip`，每层失败都记原因，全挂时把
+试过的命令都打出来。**优雅降级不会报错，硬依赖会在别人机器上报错。**
+
+两个具体的教训：
+
+- **GNU tar 和 bsdtar 不同名同行为**：PATH 里 Git-bash 的 GNU tar 更靠前时，
+  `tar xf *.zip` 会静默失败。要认 zip 就用绝对路径调 `System32\tar.exe`。
+- **查上游命名不要靠命名规律推。** dugite 的 Linux 构建叫 `Ubuntu-x64` 不叫
+  `Linux-x64`；ripgrep 没有 `aarch64-pc-windows-msvc`。都是真发一次请求才知道的，
+  猜名字然后 404 会让人得出“上游不支持”的错误结论。
+
 ## 已知坑
 
 ### 改代码用 Edit，不要用 Python 拼字符串
