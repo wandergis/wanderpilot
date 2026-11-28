@@ -22,12 +22,34 @@ export function sticksToBottom(
 }
 
 /**
- * An upward wheel gesture is explicit intent to leave the tail, even when the
- * viewport has not cleared the threshold yet. Downward scrolling alone never
- * re-pins; reaching the bottom still does that through `sticksToBottom`.
+ * Wheel intent, both directions.
+ *
+ * Upward means "let me read", and it does not wait for the viewport to clear the
+ * threshold — the reader has decided.
+ *
+ * Downward alone does not resume following, though. While a reply streams the content
+ * grows under the pointer every frame, so a downward nudge is as likely to be the
+ * reader fighting a jump as it is to be a request to follow again. Resuming is decided
+ * by `reachesBottom` below, which needs the viewport to actually arrive.
  */
 export function nextFollow(previous: boolean, deltaY: number): boolean {
   return deltaY < 0 ? false : previous;
+}
+
+/**
+ * Whether the reader has deliberately come back to the tail.
+ *
+ * This is the resume condition, and it is stricter than `sticksToBottom`: the 24 px
+ * band exists for "is the view close enough that streaming should keep it pinned", and
+ * during a stream the growing content crosses that band on its own. Using the band to
+ * *resume* following is what made scrolling up feel like a tug-of-war — the view
+ * drifted back into the band between frames and follow turned itself on again, pulling
+ * the reader down.
+ *
+ * Arriving at the bottom is a different claim from being near it. One pixel of slop.
+ */
+export function reachesBottom(metrics: ScrollMetrics): boolean {
+  return distanceFromBottom(metrics) <= 1;
 }
 
 /**

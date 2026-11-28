@@ -52,7 +52,7 @@ import { actionableError, missingModelId } from "../actionable-error";
 import type { PluginRuntime } from "../plugin-runtime";
 import { SlashIcon } from "./SlashIcon";
 import { pickAnchor, recallScroll, rememberScroll } from "../scroll-memory";
-import { leavesTail, nextFollow, sticksToBottom } from "../follow-scroll";
+import { leavesTail, nextFollow, reachesBottom, sticksToBottom } from "../follow-scroll";
 import { easeScrollTo, scrollDuration } from "../smooth-scroll";
 import { streamedToolPreview } from "../tool-preview";
 import {
@@ -1621,9 +1621,20 @@ function MessageStreamView({
            */
           if (leavesTail(lastScrollTop.current, node.scrollTop)) follow.current = false;
           lastScrollTop.current = node.scrollTop;
-          if (stick) follow.current = true;
+          /*
+           * Resuming is stricter than staying: `reachesBottom`, not `stick`.
+           *
+           * While a reply streams, the content grows every frame, which pushes the
+           * viewport out of the 24 px band and then back into it without anyone
+           * touching the mouse. Resuming on the band meant that after scrolling up to
+           * read, the view would drift back within 24 px a few frames later and yank
+           * the reader to the bottom — a tug-of-war that reads as jitter.
+           *
+           * Arriving at the bottom is something only a gesture can do.
+           */
+          if (reachesBottom(node)) follow.current = true;
           setAtBottom(stick);
-          if (stick) setHasNew(false);
+          if (follow.current && stick) setHasNew(false);
         }}
         onWheel={(event) => {
           if (event.deltaY >= 0) return;

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { distanceFromBottom, leavesTail, nextFollow, sticksToBottom } from "./follow-scroll";
+import {
+  distanceFromBottom,
+  leavesTail,
+  nextFollow,
+  reachesBottom,
+  sticksToBottom,
+} from "./follow-scroll";
 
 describe("streaming scroll follow", () => {
   it("measures the clamped distance to the end", () => {
@@ -54,5 +60,28 @@ describe("leavesTail", () => {
 
   it("treats a downward move as staying", () => {
     expect(leavesTail(400, 500)).toBe(false);
+  });
+});
+
+describe("reachesBottom", () => {
+  const base = { clientHeight: 600, scrollHeight: 1200 };
+
+  it("is false in the 24 px band that sticksToBottom accepts", () => {
+    // The gap between the two: streaming wants to stay pinned within 24 px, but
+    // coming back to follow should need an actual arrival.
+    const inBand = { ...base, scrollTop: 580 };
+    expect(sticksToBottom(inBand)).toBe(true);
+    expect(reachesBottom(inBand)).toBe(false);
+  });
+
+  it("is true only at the bottom, within a pixel", () => {
+    expect(reachesBottom({ ...base, scrollTop: 599 })).toBe(true);
+    expect(reachesBottom({ ...base, scrollTop: 600 })).toBe(true);
+    expect(reachesBottom({ ...base, scrollTop: 598 })).toBe(false);
+  });
+
+  it("tolerates a sub-pixel resting position", () => {
+    // Browsers land on fractional offsets; 0.4 px off is still the bottom.
+    expect(reachesBottom({ ...base, scrollTop: 599.6 })).toBe(true);
   });
 });
