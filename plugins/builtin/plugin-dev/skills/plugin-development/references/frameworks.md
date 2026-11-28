@@ -99,18 +99,30 @@ plugins: []
 `lib.entry` 指 `src/panel.tsx` 还是 `src/panel.js`，`plugin.json` 的 `entry` 就跟着指
 构建产物（`dist/panel.mjs`）。这个从来没变过。
 
+三份示例的差别就这一处：
+
+| 示例 | 源码 | `entry` 指向 | 目录 |
+| --- | --- | --- | --- |
+| 手写 DOM | `ui/panel.mjs` | 同一个文件（没构建） | `ui/` |
+| React | `src/panel.tsx` | `dist/panel.mjs` | `src/` → `dist/` |
+| Vue | `ui/panel.js` | `build/panel.mjs` | `ui/` → `build/` |
+
+`src/`、`ui/`、`dist/`、`build/` 这些名字**都是示例自己的习惯，没有含义**。换个项目叫
+`app/`、`lib/`、`out/` 一样跑 —— 只有 `entry` 那个字符串要紧。
+
 ## 实测过的框架
 
-| 框架 | 产物 | 验证方式 |
-| --- | --- | --- |
-| 手写 DOM | 2.7 KB | 零构建，见 `example-plain.md` |
-| React 19 | 3 KB（运行时用宿主的） | 构建 + 装进 app + 点过 |
-| Svelte 5 | 67 KB | 构建 + 装进 app + 点过（0 → 2） |
-| Vue 3 | 97 KB | 构建 + 装进 app + 倒计时跑过 |
+这套做法在下面几种上跑通过 —— 构建成功、装进应用、点得动：
 
-**体积差异是运行时，不是你的代码。** Svelte 的 67 KB 里几乎全是它自己的运行时；
-面板本身的逻辑在哪个框架下都是几 KB。所以选框架看的是**写起来顺手**，不是体积
-（体积也不是约束条件，见 SKILL.md）。
+| 框架 | 有示例 | 备注 |
+| --- | --- | --- |
+| 手写 DOM | `example-plain.md` | 零构建 |
+| React 19 | `example-react.md` | |
+| Vue 3 | `example-vue.md` | 样式的坑在这一份里讲得最细 |
+| Svelte 5 | 没有 | 按上面三处改的，一次构建通过 |
+
+其它框架没测。**没测不等于不行** —— 只要产物导出了 `mount` 并返回清理函数，
+宿主不关心里面是什么。
 
 ## 三个通用坑
 

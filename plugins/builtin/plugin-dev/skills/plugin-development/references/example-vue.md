@@ -2,8 +2,7 @@
 
 和 `example-react.md` **同一个面板**，换成 Vue。对照着看两种写法差在哪。
 
-Vue 不在宿主里，所以要**自己打包进产物** —— 约 97 KB。这是真实的代价，换来的是
-你熟悉的开发方式。
+Vue 不在宿主里，所以要**自己打包进产物**。换来的是你熟悉的开发方式。
 
 
 
@@ -260,17 +259,6 @@ React（`example-react.md`）也是同一个坑，只是那个示例里插件叫
 **Vite 8 把 esbuild 拆成了独立依赖。** `minify: "esbuild"` 需要它，否则构建时
 报 `transformWithEsbuild is deprecated and it now requires esbuild to be installed
 separately`。上面已经列进去了。
-
-## 实测大小
-
-```text
-build/panel.mjs   97.5 KB   （Vue 运行时 + 内联的样式）
-```
-
-对比 React 版的 3 KB。差的 94 KB 就是 Vue 运行时 —— 这是自己带框架的真实代价。
-
-值不值：如果一个面板有复杂的响应式状态，Vue 的写法能省下的时间通常超过这 94 KB。
-如果只是一个数字加一个按钮，手写 DOM（`example-plain.md`）是几百字节。
 
 ## 注意
 
