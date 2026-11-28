@@ -226,28 +226,48 @@ function proseLines(text) {
     if (fenced) return;
     const line = raw.trim();
     if (line.length < CROSS_FILE_MIN) return;
-    if (/^[|#>-]/.test(line)) return;
-    if (!out.has(line)) out.set(line, i + 1);
+    // Structure, not prose: tables, headings, horizontal rules.
+    if (/^([|#]|[-=]{3,}$)/.test(line)) return;
+    /*
+     * Blockquotes count, with the marker stripped.
+     *
+     * `>` used to sit in the skip list next to the separators, which hid the most
+     * duplicable thing in these docs: the same callout pasted at the top of four
+     * example files. The checker read "all good" while that sentence appeared
+     * verbatim in four places.
+     */
+    const body = line.replace(/^>\s?/, "");
+    if (body.length < CROSS_FILE_MIN) return;
+    if (!out.has(body)) out.set(body, i + 1);
   });
   return out;
 }
 
 {
-  const skillFile = join(DOC_DIR, "SKILL.md");
-  const skillLines = existsSync(skillFile)
-    ? proseLines(readFileSync(skillFile, "utf8"))
-    : new Map();
-
+  /*
+   * No prose line may appear twice anywhere in the skill — not just "twice with
+   * SKILL.md".
+   *
+   * The first version compared every file against SKILL.md only. Four example files
+   * could therefore share a paragraph word for word and the check stayed green — and
+   * they did: the same callout sat at the top of all four.
+   *
+   * Copied prose is the expensive kind of duplicate. One copy gets edited, the rest
+   * drift, and the reader has no way to tell which is current.
+   */
+  const seen = new Map();
   for (const file of docs(DOC_DIR)) {
-    if (file === skillFile) continue;
     const rel = relative(root, file);
     for (const [line, at] of proseLines(readFileSync(file, "utf8"))) {
-      const first = skillLines.get(line);
-      if (first === undefined) continue;
+      const previous = seen.get(line);
+      if (!previous) {
+        seen.set(line, { rel, at });
+        continue;
+      }
       checked += 1;
       failures.push(
-        `${rel}:${at} — repeats SKILL.md:${first} verbatim; keep it in one place and ` +
-          `point at it: "${line.slice(0, 60)}…"`,
+        `${rel}:${at} — same sentence as ${previous.rel}:${previous.at}; keep it in ` +
+          `one place and point at it: "${line.slice(0, 60)}…"`,
       );
     }
   }

@@ -268,6 +268,9 @@ Component、或者干脆不用 UI 框架只上 Vite——都可以，只要 `ent
 [example-backend.md](references/example-backend.md) 是另一种结构（UI + Node 两半），
 要连数据库、SSH、文件监听、起本地服务时才需要看。
 
+**示例里的样式、字号、间距都只是那一份的样子，不是规范。** 照抄结构就行，
+视觉是你的活 —— [visual.md](references/visual.md)。
+
 ## 开发循环
 
 **每一步都在真实面板里看结果。**
