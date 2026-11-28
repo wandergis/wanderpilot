@@ -114,5 +114,10 @@ export function defaultShell(
   env: NodeJS.ProcessEnv = process.env,
 ): string {
   if (platform === "win32") return env.COMSPEC || "cmd.exe";
+  // zsh is the macOS default and is NOT installed on most Linux distributions —
+  // Ubuntu ships bash. Falling back to /bin/zsh there makes the terminal fail to
+  // spawn on a machine that is otherwise fine, which is the worst kind: the
+  // feature looks broken rather than misconfigured.
+  if (platform === "linux") return env.SHELL || "/bin/bash";
   return env.SHELL || "/bin/zsh";
 }

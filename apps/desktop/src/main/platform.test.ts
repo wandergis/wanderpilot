@@ -130,8 +130,15 @@ describe("defaultShell", () => {
     expect(defaultShell(win, {})).toBe("cmd.exe");
   });
 
-  it("keeps zsh as the POSIX default", () => {
+  it("keeps zsh as the macOS default", () => {
     expect(defaultShell(mac, { SHELL: "/bin/bash" })).toBe("/bin/bash");
     expect(defaultShell(mac, {})).toBe("/bin/zsh");
+  });
+
+  it("falls back to bash on linux, where zsh is usually not installed", () => {
+    // /bin/zsh on a stock Ubuntu does not exist, so the terminal would fail to
+    // spawn on a machine that is otherwise fine.
+    expect(defaultShell("linux", {})).toBe("/bin/bash");
+    expect(defaultShell("linux", { SHELL: "/usr/bin/fish" })).toBe("/usr/bin/fish");
   });
 });

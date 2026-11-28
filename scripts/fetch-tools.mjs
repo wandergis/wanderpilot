@@ -14,7 +14,7 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { basename, isAbsolute, join, resolve } from "node:path";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import {
   archiveExtension,
@@ -342,10 +342,17 @@ function findBinary(directory, name) {
  * terminal but fails the signature check the app performs on launch.
  */
 function stripSymbols(file) {
-  // Mach-O only. The platform guard above already restricts this script to
-  // darwin, but a future Linux target must not inherit `strip` semantics that
-  // differ (GNU strip has no -x, and would break the ELF).
-  if (process.platform !== "darwin") return;
+  // Keyed on the *target* platform, not the build machine. `platform` comes from
+  // WANDERPILOT_PLATFORM when set, so a darwin host cross-building for Windows
+  // used to strip an ELF/PE with Mach-O flags: `strip -x` does not exist in GNU
+  // strip and `codesign` cannot sign either format. Both only warned, so the
+  // build "succeeded" with two scary lines and an unstripped binary.
+  //
+  // ELF is left alone deliberately. GNU `strip` has no `-x` (it means something
+  // else there) and the right flags differ per linker, so getting it wrong
+  // corrupts the binary — while the size saving is a few MB. Mach-O is the only
+  // one this script understands well enough to touch.
+  if (platform !== "darwin") return;
   const stripped = spawnSync("strip", ["-x", file], { stdio: "pipe" });
   if (stripped.status !== 0) {
     console.warn(`fetch-tools: strip failed for ${file}; shipping it unstripped`);
@@ -649,7 +656,14 @@ async function installGit(extractDir) {
  * binary, so copying them out would add ~312 MB to the bundle.
  */
 async function rebaseGitSymlinks(gitCoreDir) {
-  const GIT_BINARY = join("..", "..", "bin", "git");
+  // Computed from gitLayout rather than hardcoded as ../../bin/git. The literal
+  // happens to be right for both darwin and the Ubuntu build, but it is only
+  // right by coincidence — the Windows tree puts the binary at `ucrt64/bin/git`
+  // under a `ucrt64/libexec/git-core`, so the same "../../bin/git" would land on
+  // `ucrt64/bin/git` (correct there, wrong here) and nobody would notice if a
+  // future build moved either half.
+  const layout = gitLayout(platform);
+  const GIT_BINARY = relative(join(layout.execPath), layout.binary);
   let rewritten = 0;
   for (const entry of await readdir(gitCoreDir, { withFileTypes: true })) {
     if (!entry.isSymbolicLink()) continue;
