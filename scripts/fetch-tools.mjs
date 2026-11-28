@@ -360,26 +360,63 @@ function stripSymbols(file) {
 }
 
 /**
- * Extracts a downloaded archive, picking the tool from its format.
+ * Extracts a downloaded archive, trying each available tool in turn.
  *
- * `tar` handles `.tar.gz` on every platform we build on (bsdtar, which ships with
- * macOS and Windows 10+, reads both). A literal `.zip` is different: bsdtar would
- * also open it, but `unzip` is the one guaranteed on Windows CI images, and using
- * the native tool keeps the failure message readable.
+ * Windows is the reason this is a list rather than one command. There is no
+ * `unzip` on a stock Windows machine, and `tar.exe` there is bsdtar — which does
+ * read zip, but is only trustworthy when invoked from `System32` (a Git-bash GNU
+ * tar earlier on PATH silently fails on zip archives). So the order is:
+ *
+ *   .zip on Windows   System32\tar.exe → tar → PowerShell Expand-Archive → unzip
+ *   .zip elsewhere    unzip → tar
+ *   .tar.gz anywhere  tar
+ *
+ * Each attempt reports why it failed, so a machine with none of them produces a
+ * message naming all of them instead of a bare exit code.
  */
 async function extractArchive(archive, destination) {
   await rm(destination, { recursive: true, force: true });
   await mkdir(destination, { recursive: true });
   const isZip = archive.toLowerCase().endsWith(".zip");
-  const result = isZip
-    ? spawnSync("unzip", ["-q", "-o", archive, "-d", destination], { stdio: "inherit" })
-    : spawnSync("tar", ["xzf", archive, "-C", destination], { stdio: "inherit" });
-  if (result.error) {
-    throw new Error(
-      `fetch-tools: cannot extract ${archive} — ${isZip ? "unzip" : "tar"} is not available`,
-    );
+  const attempts = [];
+
+  if (isZip) {
+    if (process.platform === "win32") {
+      const systemTar = join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+      if (existsSync(systemTar)) {
+        attempts.push({ file: systemTar, args: ["xf", archive, "-C", destination] });
+      }
+      attempts.push({ file: "tar", args: ["xf", archive, "-C", destination] });
+      attempts.push({
+        file: "powershell.exe",
+        args: [
+          "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+          "-Command",
+          "& { param($a, $d) $ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $a -DestinationPath $d -Force }",
+          archive,
+          destination,
+        ],
+      });
+    }
+    attempts.push({ file: "unzip", args: ["-q", "-o", archive, "-d", destination] });
+    attempts.push({ file: "tar", args: ["xf", archive, "-C", destination] });
+  } else {
+    attempts.push({ file: "tar", args: ["xzf", archive, "-C", destination] });
   }
-  if (result.status !== 0) throw new Error(`fetch-tools: failed to extract ${archive}`);
+
+  const failures = [];
+  for (const { file, args } of attempts) {
+    const result = spawnSync(file, args, { stdio: "pipe", encoding: "utf-8" });
+    // A command that does not exist is a different failure from one that ran and
+    // returned non-zero, and both are worth naming.
+    if (result.error) {
+      failures.push(`${file}: ${result.error.code === "ENOENT" ? "not found" : result.error.message}`);
+      continue;
+    }
+    if (result.status === 0) return;
+    failures.push(`${file}: exit ${result.status}${result.stderr ? ` — ${result.stderr.trim().split("\n")[0]}` : ""}`);
+  }
+  throw new Error(`fetch-tools: failed to extract ${archive}\n  ${failures.join("\n  ")}`);
 }
 
 async function installBinary(extractDir, key) {
