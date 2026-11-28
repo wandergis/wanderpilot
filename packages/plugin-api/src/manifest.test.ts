@@ -42,10 +42,25 @@ describe("validateManifest", () => {
     ]);
   });
 
-  it("rejects an unknown API version", () => {
+  it("rejects a plugin built for a different major", () => {
+    // A major bump is where removals live, so 2.0 and 1.x cannot run each other.
     const result = validateManifest({ ...valid, apiVersion: "2.0" });
     expect(result.ok).toBe(false);
     expect(result.errors.join(" ")).toContain("apiVersion");
+  });
+
+  it("accepts an apiVersion older than the host's", () => {
+    // `apiVersion` is a floor, not a pin: a plugin declaring 1.0 must still load
+    // after the host reaches 1.1, or every future additive change breaks the
+    // whole installed base.
+    expect(validateManifest({ ...valid, apiVersion: "1.0" }).ok).toBe(true);
+  });
+
+  it("rejects a malformed apiVersion", () => {
+    for (const bad of ["latest", "1.0.0", "", "1.x"]) {
+      const result = validateManifest({ ...valid, apiVersion: bad });
+      expect(result.ok).toBe(false);
+    }
   });
 
   it("rejects path traversal in entry points", () => {

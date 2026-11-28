@@ -3,6 +3,12 @@
 The public contract is `packages/plugin-api`. A plugin is a directory with `plugin.json`, a main
 module for host-side contributions, and optional UI entry modules, theme files and skills.
 
+**Compatibility.** Within `1.x` the surface only grows: something that works against `1.0`
+keeps working on `1.1`, `1.2` and so on. Removals and renames wait for `2.0`, and a `2.0` host
+refuses `1.x` plugins rather than pretending the old contract still holds. This is why
+`apiVersion` is a floor — declare the oldest version you actually need and you will not have to
+republish when the API gains features you never use.
+
 **Precedence.** This file is the contract: when it disagrees with the code, the code is wrong (and
 the tests in `packages/plugin-api`, `packages/plugin-host` and `packages/pi-bridge` say so).
 [plugin-development-guide.md](plugin-development-guide.md) is a walkthrough, not a second spec;
@@ -128,7 +134,11 @@ an empty folder, see [plugin-development-guide.md](plugin-development-guide.md).
 Rules enforced by `validateManifest`:
 
 - `id` is lowercase letters/digits/dots/dashes/underscores, 3-64 chars.
-- `version` is semver; `apiVersion` is exactly `1.0`.
+- `version` is semver; `apiVersion` is `MAJOR.MINOR` and names the **oldest** API the plugin
+  was written against — a floor, not a pin. A plugin declaring `1.0` runs on any `1.x` host,
+  because within a major version the contract is additive only. A different major is refused
+  in both directions: a major bump is where removals are allowed, so neither side can promise
+  the other's contract survives.
 - `main`, `entry`, theme paths and skill paths are relative paths and cannot escape the plugin
   directory.
 - Command, UI and chat block ids are unique inside the plugin; every chat block declares `tools`

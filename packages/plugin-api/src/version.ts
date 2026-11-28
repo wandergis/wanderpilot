@@ -7,6 +7,43 @@ export function compareVersions(left: number[], right: number[]): number {
   return 0;
 }
 
+/** Splits `1.2.3-beta` into `[1, 2, 3]`, ignoring any pre-release suffix. */
+function parseVersion(value: string): number[] {
+  return value
+    .trim()
+    .replace(/^v/, "")
+    .split("-")[0]!
+    .split(".")
+    .map((part) => Number(part) || 0);
+}
+
+/**
+ * Whether a plugin written against `required` can run on `provided`.
+ *
+ * `apiVersion` is a **floor**, not an equality check. A plugin declares the
+ * oldest API it was written against; the host answers whether it is new enough.
+ *
+ *   1.0 plugin, 1.0 host  → true
+ *   1.0 plugin, 1.1 host  → true   (1.1 only adds; nothing 1.0 relied on is gone)
+ *   1.1 plugin, 1.0 host  → false  (the host lacks what the plugin asks for)
+ *   2.0 plugin, 1.x host  → false  (a major bump is where removals live)
+ *   1.x plugin, 2.0 host  → false  (1.x relied on things 2.0 may have removed)
+ *
+ * The last line is the important one: compatibility is not "provided >= required
+ * numerically", it is "same major, and provided is not older". A 2.0 host cannot
+ * promise it still honours the 1.x contract even though 2.0 > 1.0.
+ *
+ * Within a major version the contract is additive only — that is the whole point
+ * of declaring a floor instead of pinning an exact build.
+ */
+export function isApiVersionCompatible(required: string, provided: string): boolean {
+  const want = parseVersion(required);
+  const have = parseVersion(provided);
+  if (want.length === 0 || have.length === 0) return false;
+  if (want[0] !== have[0]) return false;
+  return compareVersions(have, want) >= 0;
+}
+
 /**
  * Engine range check used by `engines.workbench` and registry entries.
  * Accepts `^`, `~`, `>=`, `<=`, `>`, `<`, `=` or a bare version.

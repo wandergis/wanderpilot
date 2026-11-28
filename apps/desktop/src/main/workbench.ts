@@ -121,6 +121,7 @@ import type {
 } from "@wanderpilot/plugin-api";
 import {
   EMERGENCY_THEME,
+  isApiVersionCompatible,
   matchGlob,
   PLUGIN_API_VERSION,
   resolveLocale,
@@ -2563,9 +2564,12 @@ export class WorkbenchCore {
         `${entry.name} requires workbench ${entry.minAppVersion}, running ${app.getVersion()}`,
       );
     }
-    if (entry.apiVersion && entry.apiVersion !== PLUGIN_API_VERSION) {
+    // `apiVersion` is the oldest API the plugin needs, so an older declaration is
+    // fine on a newer host. Equality here would reject every catalog entry the
+    // day the API gains a feature.
+    if (entry.apiVersion && !isApiVersionCompatible(entry.apiVersion, PLUGIN_API_VERSION)) {
       throw new Error(
-        `${entry.name} targets plugin API ${entry.apiVersion}, running ${PLUGIN_API_VERSION}`,
+        `${entry.name} requires plugin API ${entry.apiVersion}, this build provides ${PLUGIN_API_VERSION}`,
       );
     }
     const dir = catalogEntryPath(this.options.projectRoot, entry);

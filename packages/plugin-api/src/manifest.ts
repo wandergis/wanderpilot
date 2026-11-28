@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CONTRIBUTION_LIMITS, MANIFEST_LIMITS } from "./manifest-limits";
 import { assertWhenClause } from "./menus";
+import { isApiVersionCompatible } from "./version";
 
 export const PLUGIN_API_VERSION = "1.0";
 
@@ -330,7 +331,24 @@ export const pluginManifestSchema = z.object({
   id: pluginIdSchema,
   name: z.string().min(1).max(80),
   version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/, "must be semver"),
-  apiVersion: z.literal(PLUGIN_API_VERSION),
+  /**
+   * The oldest plugin API this plugin was written against — a floor, not a pin.
+   *
+   * It used to be `z.literal(PLUGIN_API_VERSION)`, which rejected every plugin
+   * the moment the host gained a feature: `1.0 !== 1.1`. That makes an additive
+   * change a breaking one for every plugin in the wild, which is the opposite of
+   * what a version number is for.
+   *
+   * Within a major version the contract is additive, so any plugin requiring
+   * `1.0` runs on a `1.1` host. A major bump is where removals are allowed, and
+   * `isApiVersionCompatible` refuses across majors in both directions.
+   */
+  apiVersion: z
+    .string()
+    .regex(/^\d+\.\d+$/, "must be MAJOR.MINOR, e.g. \"1.0\"")
+    .refine((value) => isApiVersionCompatible(value, PLUGIN_API_VERSION), {
+      message: `this build provides plugin API ${PLUGIN_API_VERSION}, which cannot run a plugin requiring a different major or a newer API`,
+    }),
   description: z.string().max(400).default(""),
   author: z.string().max(120).optional(),
   main: relativePath.default("main.mjs"),
