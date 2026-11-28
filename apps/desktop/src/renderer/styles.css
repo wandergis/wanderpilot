@@ -161,11 +161,34 @@ body {
   transform: translateY(0);
 }
 
-button,
-input,
-textarea {
-  font: inherit;
-  color: inherit;
+/*
+ * Shell resets live in a layer, and that is not cosmetic.
+ *
+ * A plugin brings its own CSS — Tailwind, a component library, hand-written rules.
+ * Tailwind puts everything inside `@layer utilities`, and per spec an **unlayered**
+ * rule beats a layered one regardless of specificity. So these three properties,
+ * sitting unlayered, silently overrode every utility class a plugin shipped:
+ *
+ *   .text-white { color: #fff }        ← 0,1,0, loses to a bare `button` selector
+ *   button { color: inherit }          ← 0,0,1, wins because it has no @layer
+ *
+ * Measured: a Tailwind button rendered with the shell's text colour instead of white,
+ * and there was nothing in the plugin to point at — the rule winning was in here.
+ *
+ * Putting the reset in the lowest layer flips that: any plugin rule outranks it, and
+ * the shell's own components still get the reset because nothing else targets a bare
+ * `button`.
+ *
+ * ONLY resets belong in here. Shell component styles must stay unlayered — they are
+ * what plugins are supposed to lose to when they overlap the chrome.
+ */
+@layer shell-reset {
+  button,
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
 }
 
 button {
