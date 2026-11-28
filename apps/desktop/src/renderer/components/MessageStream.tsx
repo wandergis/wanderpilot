@@ -53,6 +53,7 @@ import type { PluginRuntime } from "../plugin-runtime";
 import { SlashIcon } from "./SlashIcon";
 import { pickAnchor, recallScroll, rememberScroll } from "../scroll-memory";
 import { leavesTail, nextFollow, sticksToBottom } from "../follow-scroll";
+import { easeScrollTo, scrollDuration } from "../smooth-scroll";
 import { streamedToolPreview } from "../tool-preview";
 import {
   formatMessageTime,
@@ -1327,6 +1328,8 @@ function MessageStreamView({
   const pinUntil = useRef(0);
   /** Previous scrollTop, to tell "the reader went up" from "the content grew". */
   const lastScrollTop = useRef(0);
+  /** Cancels an in-flight eased scroll so a new jump cannot fight the old one. */
+  const scrollCancel = useRef<(() => void) | undefined>(undefined);
   const [atBottom, setAtBottom] = useState(true);
   const [hasNew, setHasNew] = useState(false);
   const [activeTurn, setActiveTurn] = useState<string>();
@@ -1351,7 +1354,15 @@ function MessageStreamView({
     setAtBottom(true);
     setHasNew(false);
     const node = scrollRef.current;
-    if (node) node.scrollTop = node.scrollHeight;
+    if (!node) return;
+    // Eased, not instant: this is a jump the reader asked for, and the eye needs to
+    // follow where the new message came from. While a reply streams the pinning
+    // observer takes over again and goes back to instant placement, which is correct
+    // there — content grows every frame and an animation would always lag a frame.
+    scrollCancel.current?.();
+    scrollCancel.current = easeScrollTo(node, () => node.scrollHeight, {
+      onDone: () => { scrollCancel.current = undefined; },
+    });
   }, [lastUserKey]);
   const [inlineImage, setInlineImage] = useState<{
     path: string;
@@ -1453,6 +1464,15 @@ function MessageStreamView({
       setHasNew(true);
       return;
     }
+    // An eased jump started by the send effect owns the position until it finishes.
+    // Without this guard the jump is dead on arrival: this effect runs on the same
+    // commit, snaps to the bottom first, and the animation then measures a zero
+    // distance — measured as 0 → 1813 in a single frame.
+    if (scrollCancel.current) {
+      setHasNew(false);
+      requestAnimationFrame(syncActiveTurn);
+      return;
+    }
     node.scrollTop = node.scrollHeight;
     setHasNew(false);
     requestAnimationFrame(syncActiveTurn);
@@ -1477,6 +1497,11 @@ function MessageStreamView({
     if (!node) return;
     const observer = new ResizeObserver(() => {
       if (!follow.current) return;
+      // An eased jump owns scrollTop while it runs. The observer fires on every
+      // growth, and pinning to the bottom here would overwrite the animation's
+      // position on the very first frame — the jump would look instant and the curve
+      // would never be visible.
+      if (scrollCancel.current) return;
       // Setting scrollTop inside the observer is fine: it cannot change the
       // content's size, so it cannot re-trigger this callback.
       node.scrollTop = node.scrollHeight;
@@ -1499,6 +1524,9 @@ function MessageStreamView({
     return () => {
       observer.disconnect();
       mutations.disconnect();
+      // A jump still running when the stream unmounts would keep writing scrollTop
+      // on a detached node.
+      scrollCancel.current?.();
     };
   }, []);
 
@@ -1544,8 +1572,16 @@ function MessageStreamView({
   const scrollToLatest = () => {
     const node = scrollRef.current;
     if (!node) return;
-    pinUntil.current = performance.now() + 600;
-    node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
+    const distance = node.scrollHeight - node.scrollTop - node.clientHeight;
+    // Our own curve instead of `behavior: "smooth"`: the browser picks that duration
+    // and it does not ease out, so a long jump arrives abruptly at the end. The extra
+    // few milliseconds of pinning cover the tail of the animation, during which the
+    // scroll handler would otherwise see the reader "leaving the tail".
+    pinUntil.current = performance.now() + scrollDuration(distance) + 80;
+    scrollCancel.current?.();
+    scrollCancel.current = easeScrollTo(node, () => node.scrollHeight, {
+      onDone: () => { scrollCancel.current = undefined; },
+    });
     follow.current = true;
     setAtBottom(true);
     setHasNew(false);
