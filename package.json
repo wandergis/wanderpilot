@@ -118,7 +118,8 @@
       "!**/*.map",
       "!**/node_modules/**/docs/**",
       "!**/node_modules/**/examples/**",
-      "!**/node_modules/**/CHANGELOG.md"
+      "!**/node_modules/**/CHANGELOG.md",
+      "!**/*.pdb"
     ],
     "extraResources": [
       {
