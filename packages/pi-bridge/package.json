@@ -10,8 +10,8 @@
     "./questionnaire": "./src/questionnaire.ts"
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "1.6.0",
-    "@earendil-works/pi-coding-agent": "1.6.0",
+    "@earendil-works/pi-ai": "1.7.0",
+    "@earendil-works/pi-coding-agent": "1.7.0",
     "@wanderpilot/plugin-api": "workspace:*",
     "typebox": "^1.3.27",
     "yaml": "^2.9.0"
