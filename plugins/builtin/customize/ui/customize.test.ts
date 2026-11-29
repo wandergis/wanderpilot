@@ -87,6 +87,23 @@ describe("renderSkillMarkdown", () => {
     const html = renderSkillMarkdown("1. 甲\n2. 乙\n");
     expect(html).toContain("<ol><li>甲</li><li>乙</li></ol>");
   });
+
+  it("keeps an escaped pipe inside its cell", () => {
+    // `\|` is a literal pipe in GFM, not a column break. Splitting on every `|`
+    // turned this row into four cells against a two-column header, which sheared
+    // the table — data-analysis is the first skill whose table contains pipes.
+    const html = renderSkillMarkdown(
+      "| a | b |\n|---|---|\n| x | `\\| id:BIGINT \\| name:VARCHAR \\|` y |\n",
+    );
+    expect(html.match(/<td>/g)).toHaveLength(2);
+    expect(html).toContain("<td><code>| id:BIGINT | name:VARCHAR |</code> y</td>");
+  });
+
+  it("does not treat the separator row as data", () => {
+    const html = renderSkillMarkdown("| a | b |\n|---|---|\n| 1 | 2 |\n");
+    expect(html).toContain("<th>a</th>");
+    expect(html).not.toContain("---");
+  });
 });
 
 describe("renderSkillMarkdown tables", () => {

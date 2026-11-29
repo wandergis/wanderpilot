@@ -355,11 +355,18 @@ export const renderSkillMarkdown = (source) => {
   const closeTable = () => {
     if (!table) return;
     const [head, ...rows] = table;
-    const cells = (line) =>
-      line
+    // `\|` is a literal pipe inside a cell, not a column break. Splitting first
+    // chopped a row like `| a | \| x \|` into four cells against a two-column
+    // header, which threw off that row and any alignment after it. Latent until
+    // a table actually contained a pipe — data-analysis is the first one that does.
+    const cells = (line) => {
+      const PIPE = "\u0000";
+      return line
         .replace(/^\||\|$/g, "")
+        .replace(/\\\|/g, PIPE)
         .split("|")
-        .map((cell) => cell.trim());
+        .map((cell) => cell.trim().replaceAll(PIPE, "|"));
+    };
     out.push(`<table><thead><tr>${cells(head).map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>`);
     for (const row of rows) {
       out.push(`<tr>${cells(row).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`);
