@@ -66,7 +66,8 @@
     "release:upload": "node scripts/release-local.mjs --upload --prerelease",
     "build:dsh-runtime": "node scripts/build-dsh-runtime.mjs",
     "check:plugin": "node plugins/builtin/plugin-dev/skills/plugin-development/scripts/plugin-check.mjs",
-    "check:api-surface": "node scripts/gen-plugin-api-surface.mjs --check"
+    "check:api-surface": "node scripts/gen-plugin-api-surface.mjs --check",
+    "build:market": "node scripts/build-market.mjs"
   },
   "devDependencies": {
     "@lobehub/icons": "^6.16.0",

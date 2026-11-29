@@ -1,0 +1,38 @@
+{
+  "id": "ssh-deck",
+  "name": "%name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%description%",
+  "author": "wandergis",
+  "main": "main.mjs",
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "commands": [
+      {
+        "id": "ssh.refresh",
+        "title": "%cmd.ssh.refresh%",
+        "description": "%cmd.ssh.refresh.desc%"
+      },
+      {
+        "id": "ssh.connect",
+        "title": "%cmd.ssh.connect%",
+        "description": "%cmd.ssh.connect.desc%"
+      },
+      {
+        "id": "ssh.new-host",
+        "title": "%cmd.ssh.newHost%",
+        "description": "%cmd.ssh.newHost.desc%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "ssh-deck.panel",
+        "slot": "right.panel",
+        "title": "%ui.panel%",
+        "entry": "dist/panel.mjs",
+        "order": 55
+      }
+    ]
+  }
+}

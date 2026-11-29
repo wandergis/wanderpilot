@@ -23,6 +23,10 @@ resources/runtime/lib/
 resources/runtime/duckdb-ext/
 # Built by scripts/build-dsh-runtime.mjs at build time.
 resources/runtime/dsh/
+# Built by scripts/build-market.mjs: the zips are delivery artifacts, the source
+# they come from is plugins/market/.
+resources/market/
+plugins/market/*/node_modules/
 e2e-workbench-proof.txt
 search-e2e-fixture.txt
 packaged-diff-proof.txt
