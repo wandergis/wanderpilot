@@ -4,13 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  catalogEntryPath,
   downloadEntryZip,
   fetchCatalog,
   isRemoteEntry,
   parseCatalog,
   readCatalog,
-  verifyCatalogChecksums,
 } from "./catalog";
 
 const withRegistry = async (plugins: unknown) => {
@@ -29,23 +27,23 @@ describe("catalog", () => {
         description: "Timer",
         category: "Productivity",
         version: "0.2.0",
-        path: "plugins/example-focus",
+        download: "packages/example.focus-0.2.0.zip",
       },
     ]);
     const { entries, notes } = await readCatalog(root);
     expect(notes).toEqual([]);
     expect(entries).toHaveLength(1);
     expect(entries[0].category).toBe("Productivity");
-    expect(catalogEntryPath(root, entries[0])).toBe(join(root, "plugins/example-focus"));
+    expect(entries[0].download).toBe("packages/example.focus-0.2.0.zip");
   });
 
   it("drops entries that escape the app root, duplicate ids or missing fields", async () => {
     const root = await withRegistry([
-      { id: "good.one", name: "Good", description: "", path: "plugins/example-focus" },
-      { id: "bad.escape", name: "Escape", description: "", path: "../outside" },
-      { id: "good.one", name: "Duplicate", description: "", path: "plugins/example-focus" },
-      { id: "Bad Id", name: "Invalid", description: "", path: "plugins/example-focus" },
-      { id: "no.path", name: "No path", description: "" },
+      { id: "good.one", name: "Good", description: "", download: "packages/a.zip" },
+      { id: "bad.escape", name: "Escape", description: "", download: "../outside.zip" },
+      { id: "good.one", name: "Duplicate", description: "", download: "packages/b.zip" },
+      { id: "Bad Id", name: "Invalid", description: "", download: "packages/c.zip" },
+      { id: "no.download", name: "No download", description: "" },
     ]);
     const { entries, notes } = await readCatalog(root);
     expect(entries.map((entry) => entry.id)).toEqual(["good.one"]);
@@ -59,7 +57,7 @@ describe("catalog", () => {
         name: "Focus Studio",
         description: "Timer",
         category: "Productivity",
-        path: "plugins/example-focus",
+        download: "packages/example.focus-0.3.0.zip",
         nls: {
           "zh-CN": { name: "专注工作室", description: "专注计时器", category: "效率" },
           fr: { name: "Studio Focus" },
@@ -85,16 +83,15 @@ describe("catalog", () => {
         id: "trusted.demo",
         name: "Trusted",
         description: "",
-        path: "plugins/trusted",
+        download: "packages/trusted.zip",
         minAppVersion: "^0.1.0",
         apiVersion: "1.0",
         capabilities: ["fs", "not-real"],
-        checksums: { "plugin.json": "a".repeat(64), "../escape": "b".repeat(64) },
         signature: "sig",
         changelog: "First release",
       },
     ]);
-    const { entries, notes } = await readCatalog(root);
+    const { entries } = await readCatalog(root);
     expect(entries[0]).toMatchObject({
       minAppVersion: "^0.1.0",
       apiVersion: "1.0",
@@ -102,37 +99,19 @@ describe("catalog", () => {
       signature: "sig",
       changelog: "First release",
     });
-    expect(entries[0]?.checksums).toEqual({ "plugin.json": "a".repeat(64) });
-    expect(notes.some((note) => /invalid checksum/i.test(note))).toBe(true);
+    expect(entries[0]?.download).toBe("packages/trusted.zip");
   });
 
-  it("verifies declared checksums before install", async () => {
-    const root = await mkdtemp(join(tmpdir(), "wander-catalog-hash-"));
-    const dir = join(root, "plugins", "trusted");
-    await mkdir(dir, { recursive: true });
-    const content = "{}";
-    await writeFile(join(dir, "plugin.json"), content);
-    const hash = createHash("sha256").update(content).digest("hex");
-    const entry = {
-      id: "trusted.demo",
-      name: "Trusted",
-      description: "",
-      category: "Plugins",
-      path: "plugins/trusted",
-      checksums: { "plugin.json": hash },
-    };
-    await expect(verifyCatalogChecksums(dir, entry)).resolves.toBeUndefined();
-    await expect(
-      verifyCatalogChecksums(dir, { ...entry, checksums: { "plugin.json": "b".repeat(64) } }),
-    ).rejects.toThrow(/Checksum mismatch/);
-    await expect(
-      verifyCatalogChecksums(dir, {
-        ...entry,
-        checksums: { "../escape": "b".repeat(64) },
-      }),
-    ).rejects.toThrow(/escapes the plugin folder/);
-  });
-});
+  it("requires a download on every entry", async () => {
+    // The folder shape is gone: a catalog entry is a zip, full stop. A registry
+    // written for the old shape must fail loudly here rather than half-install.
+    const root = await withRegistry([
+      { id: "old.shape", name: "Old", description: "", path: "plugins/old" },
+    ]);
+    const { entries, notes } = await readCatalog(root);
+    expect(entries).toEqual([]);
+    expect(notes[0]).toMatch(/without a valid id, name and download/);
+  });});
 
 /**
  * A fetch that answers with one canned response.
@@ -231,13 +210,13 @@ describe("catalog · remote", () => {
     expect(notes[0]).toMatch(/outside the app root/);
   });
 
-  it("still refuses a path that escapes the app root", () => {
+  it("refuses a bundled zip path that escapes the app root", () => {
     const { entries, notes } = parseCatalog(
-      registry([{ id: "escape", name: "Escape", description: "", path: "../../etc" }]),
+      registry([{ id: "escape", name: "Escape", description: "", download: "../../etc.zip" }]),
       "x",
     );
     expect(entries).toEqual([]);
-    expect(notes[0]).toMatch(/safe relative path/);
+    expect(notes[0]).toMatch(/outside the app root/);
   });
 
   it("never throws when the server fails", async () => {

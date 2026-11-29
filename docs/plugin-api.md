@@ -253,7 +253,7 @@ duplicate entries are dropped and reported as notes instead of failing the page.
           "changelog": "新增专注计时器与主题。"
         }
       },
-      "path": "plugins/example-focus"
+      "download": "packages/example.focus-0.3.0.zip"
     }
   ]
 }

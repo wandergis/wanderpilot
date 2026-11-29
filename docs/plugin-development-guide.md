@@ -1,6 +1,6 @@
 # 插件开发实战：从空目录到一个可安装的插件
 
-本文用一个完整例子（比 `plugins/example-focus` 略小）走一遍插件链路：清单、主模块、UI、
+本文用一个完整例子（比 `plugins/market/example-focus` 略小）走一遍插件链路：清单、主模块、UI、
 命令、工具、设置、密钥、诊断、打包、调试和发布。接口字段以 `docs/plugin-api.md` 为准，
 这里只讲“怎么把它写出来”。
 
@@ -20,7 +20,7 @@
 ## 1. 目录结构与最小清单
 
 ```text
-plugins/example-focus/
+plugins/market/example-focus/
   plugin.json
   main.mjs
   ui/
@@ -110,7 +110,7 @@ plugins/example-focus/
 清单之外的运行时文案也走同一套顺序：主模块用 `ctx.i18n.scope({ en, "zh-CN" })`（例如
 `ctx.notify(t("focus.notify.started", { minutes }))`），UI 模块用 `api.i18n.scope(...)`；
 `ctx.i18n.locale` 和 `api.i18n.locale` 都是实时语言，UI 还要用 `api.i18n.onChange` 重绘。
-`plugins/example-focus` 同时演示了清单占位符、`plugin.nls.json`、UI/主模块词典和注册表
+`plugins/market/example-focus` 同时演示了清单占位符、`plugin.nls.json`、UI/主模块词典和注册表
 `nls` 四层本地化。
 
 ### 常用清单字段
@@ -126,7 +126,7 @@ plugins/example-focus/
 | `fileViewers` / `artifactRenderers` | 按扩展名/MIME/产物 kind 接管预览 |
 | `themes` / `skills` | 主题 JSON 和技能目录 |
 
-`plugins/example-focus` 是这些要素的完整样例：`plugin.json` 使用占位符并声明
+`plugins/market/example-focus` 是这些要素的完整样例：`plugin.json` 使用占位符并声明
 `engines.workbench`、`capabilities`、`activationEvents` 和 `configuration`（时长、标签、
 通知开关），`plugin.nls.json` 提供中英文清单文案，`main.mjs` 通过 `ctx.settings` 读取配置
 并用 `ctx.i18n` 输出通知，三个 UI 入口各自用 `api.i18n`。照它抄一遍即可覆盖第三方插件的
@@ -373,15 +373,12 @@ Customize Reload 看 Logs → 定向截图 → 补 i18n 与中英文 README → 
   "name": "Focus Studio",
   "version": "0.3.0",
   "description": "A focus timer with a theme and an agent tool.",
-  "category": "Productivity",
-  "path": "plugins/example-focus",
+  "category": "example",
+  "download": "packages/example.focus-0.3.0.zip",
+  "sha256": "<zip 的 sha256，由 build-market 回填>",
   "minAppVersion": "0.1.0",
   "apiVersion": "1.0",
   "capabilities": ["agent", "ui"],
-  "checksums": {
-    "plugin.json": "<sha256>",
-    "main.mjs": "<sha256>"
-  },
   "changelog": "Adds manifest/UI localization and a settings schema.",
   "nls": {
     "zh-CN": {

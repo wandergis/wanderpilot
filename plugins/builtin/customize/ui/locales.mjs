@@ -58,6 +58,7 @@ export const EN = {
   "customize.category.appearance": "Appearance",
   "customize.category.data": "Data",
   "customize.category.communication": "Communication",
+  "customize.category.example": "Example",
   "customize.tab.plugins": "Installed",
   "customize.tab.experimental": "DSH market",
   "customize.dsh.subtitle":
@@ -340,6 +341,7 @@ export const ZH_CN = {
   "customize.category.appearance": "外观",
   "customize.category.data": "数据",
   "customize.category.communication": "沟通",
+  "customize.category.example": "示例",
   "customize.tab.plugins": "已安装",
   "customize.tab.experimental": "DSH 市场",
   "customize.dsh.subtitle":

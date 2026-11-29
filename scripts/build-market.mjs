@@ -109,7 +109,12 @@ for (const { name, dir } of packages) {
   // and a build that stops to explain itself mid-run is a build people run by
   // hand and get wrong. `npm ci` when a lockfile exists: it installs exactly the
   // locked tree, so a package cannot drift between one machine and another.
-  if (!existsSync(join(dir, "node_modules"))) {
+  // Only when the package declares dependencies. `npm install` in a folder with
+  // no `package.json` walks up to the nearest one — for a package sitting inside
+  // this repository that is the monorepo root, and it would try to install the
+  // workbench's own tree into a plugin directory that needs nothing.
+  const pkgPath = join(dir, "package.json");
+  if (existsSync(pkgPath) && !existsSync(join(dir, "node_modules"))) {
     const lock = join(dir, "package-lock.json");
     const args = existsSync(lock) ? ["ci"] : ["install"];
     process.stdout.write(`  ${name}: ${args[0]} (no node_modules)\n`);

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { PLUGIN_CAPABILITIES, type Locale } from "@wanderpilot/plugin-api";
 
 /**
@@ -18,14 +18,6 @@ export interface CatalogSourceEntry {
   category: string;
   version?: string;
   /**
-   * Where the package's source folder lives inside the app root.
-   *
-   * Exactly one of `path` and `download` is set: a catalog entry either points at
-   * a source folder that ships with the app, or at a built zip. Both install
-   * through the same host method.
-   */
-  path?: string;
-  /**
    * The built zip — a path relative to `resources/market/` for a bundled entry,
    * or an absolute `https://` URL for a remote one.
    *
@@ -33,7 +25,7 @@ export interface CatalogSourceEntry {
    * app root to be relative to, and carrying two mutually exclusive fields means
    * every reader has to check both before deciding which one means anything.
    */
-  download?: string;
+  download: string;
   /** sha256 of that zip, verified before it is unpacked. */
   sha256?: string;
   /** Zip size in bytes, for the card. */
@@ -47,8 +39,6 @@ export interface CatalogSourceEntry {
   apiVersion?: string;
   /** Disclosure only: what the plugin can reach at runtime. */
   capabilities?: string[];
-  /** Relative file path → sha256, verified before the folder is copied. */
-  checksums?: Record<string, string>;
   /** Optional detached signature; recorded but not verified yet. */
   signature?: string;
   /** Release notes shown in the catalog detail. */
@@ -144,19 +134,10 @@ export function parseCatalog(text: string, origin: string): CatalogDiagnostics {
     const id = typeof value.id === "string" ? value.id : "";
     const name = typeof value.name === "string" ? value.name : "";
     const description = typeof value.description === "string" ? value.description : "";
-    const path = typeof value.path === "string" && value.path ? value.path : undefined;
     const download =
       typeof value.download === "string" && value.download ? value.download : undefined;
-    if (!ID_PATTERN.test(id) || !name || (!path && !download)) {
-      notes.push(
-        `Skipped catalog entry without a valid id, name and either path or download: ${String(value.id)}`,
-      );
-      continue;
-    }
-    if (path && download) {
-      // Two ways to install the same entry is a question with no answer; say so
-      // rather than picking one.
-      notes.push(`Skipped catalog entry with both path and download: ${id}`);
+    if (!ID_PATTERN.test(id) || !name || !download) {
+      notes.push(`Skipped catalog entry without a valid id, name and download: ${String(value.id)}`);
       continue;
     }
     if (seen.has(id)) {
@@ -165,7 +146,6 @@ export function parseCatalog(text: string, origin: string): CatalogDiagnostics {
     }
     // Three shapes, and they are not interchangeable.
     //
-    //   path                    a folder inside the app root
     //   download: https://…      a remote zip
     //   download: packages/…     a bundled zip, relative to resources/market
     //
@@ -181,9 +161,7 @@ export function parseCatalog(text: string, origin: string): CatalogDiagnostics {
           : isSafeRelative(download)
             ? "bundled"
             : "escaping";
-    const valid = path
-      ? isSafeRelative(path)
-      : downloadKind === "remote" || downloadKind === "bundled";
+    const valid = downloadKind === "remote" || downloadKind === "bundled";
     if (!valid) {
       const detail =
         downloadKind === "unsupported"
@@ -191,7 +169,7 @@ export function parseCatalog(text: string, origin: string): CatalogDiagnostics {
           : downloadKind === "escaping"
             ? "points outside the app root"
             : "is not a safe relative path or an https URL";
-      notes.push(`Skipped catalog entry whose ${path ? "path" : "download"} ${detail}: ${id}`);
+      notes.push(`Skipped catalog entry whose download ${detail}: ${id}`);
       continue;
     }
     seen.add(id);
@@ -201,7 +179,6 @@ export function parseCatalog(text: string, origin: string): CatalogDiagnostics {
       description,
       category: typeof value.category === "string" && value.category ? value.category : "Plugins",
       version: typeof value.version === "string" ? value.version : undefined,
-      path,
       download,
       sha256: typeof value.sha256 === "string" ? value.sha256 : undefined,
       size: typeof value.size === "number" ? value.size : undefined,
@@ -216,7 +193,6 @@ export function parseCatalog(text: string, origin: string): CatalogDiagnostics {
             typeof entry === "string" && (PLUGIN_CAPABILITIES as readonly string[]).includes(entry),
           )
         : undefined,
-      checksums: readChecksums(value.checksums, id, notes),
       signature: typeof value.signature === "string" ? value.signature : undefined,
       changelog: typeof value.changelog === "string" ? value.changelog : undefined,
       nls: readCatalogNls(value.nls, id, notes),
@@ -260,66 +236,10 @@ function readCatalogNls(
   return Object.keys(catalog).length > 0 ? catalog : undefined;
 }
 
-function readChecksums(
-  input: unknown,
-  id: string,
-  notes: string[],
-): Record<string, string> | undefined {
-  if (input === undefined) return undefined;
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    notes.push(`Ignored invalid checksums for ${id}`);
-    return undefined;
-  }
-  const checksums: Record<string, string> = {};
-  for (const [rawPath, rawHash] of Object.entries(input as Record<string, unknown>)) {
-    const relative = rawPath.replaceAll("\\", "/");
-    const hash = typeof rawHash === "string" ? rawHash.toLowerCase() : "";
-    if (
-      !relative ||
-      relative.startsWith("/") ||
-      relative.split("/").includes("..") ||
-      !/^[a-f0-9]{64}$/.test(hash)
-    ) {
-      notes.push(`Ignored invalid checksum for ${id}: ${rawPath}`);
-      continue;
-    }
-    checksums[relative] = hash;
-  }
-  return Object.keys(checksums).length > 0 ? checksums : undefined;
-}
-
-/** Verifies every declared checksum before an entry is copied into the profile. */
-export async function verifyCatalogChecksums(
-  dir: string,
-  entry: CatalogSourceEntry,
-): Promise<void> {
-  if (!entry.checksums) return;
-  const root = resolve(dir);
-  for (const [relative, expected] of Object.entries(entry.checksums)) {
-    const target = resolve(root, relative);
-    if (target !== root && !target.startsWith(`${root}${sep}`)) {
-      throw new Error(`Checksum path escapes the plugin folder: ${relative}`);
-    }
-    const actual = createHash("sha256")
-      .update(await readFile(target))
-      .digest("hex");
-    if (actual !== expected) {
-      throw new Error(`Checksum mismatch for ${entry.id}: ${relative}`);
-    }
-  }
-}
-
-/** Resolves an entry folder against the app root and reports install state. */
-export function catalogEntryPath(root: string, entry: CatalogSourceEntry): string {
-  if (!entry.path) throw new Error(`Catalog entry ${entry.id} has no path`);
-  return resolve(join(root, entry.path));
-}
-
 /**
  * Resolves an entry's built zip.
  *
- * Kept separate from `catalogEntryPath` because the two live at different roots,
- * and that root differs again between a checkout and an installed app: in the
+ * The root differs between a checkout and an installed app: in the
  * repository the zips sit in `resources/market` (which `process.resourcesPath`
  * does not point at), while a packaged build copies them to `market` beside the
  * app's own resources. `resolveBundledToolsDir` has the same fork for the same
