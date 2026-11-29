@@ -152,10 +152,13 @@ for (const { name, dir } of packages) {
   // a fully translated plugin showed up in English.
   const nlsText = (locale) => {
     const dictionary = nls[locale] ?? {};
+    // The placeholder text *is* the key, verbatim — `%plugin.name%` reads
+    // `dictionary["plugin.name"]`. No prefix stripping, no second name to try:
+    // one rule, so a plugin that follows the convention cannot be read wrongly
+    // and a plugin that does not is visibly wrong instead of quietly guessed at.
     const read = (placeholder) => {
       if (typeof placeholder !== "string") return undefined;
-      const key = placeholder.replace(/^%|%$/g, "");
-      return dictionary[key] ?? dictionary[key.replace(/^plugin\./, "")];
+      return dictionary[placeholder.replace(/^%|%$/g, "")];
     };
     const text = {
       name: read(manifest.name),

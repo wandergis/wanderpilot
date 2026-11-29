@@ -197,6 +197,13 @@ display string:
   `contributes.context[].title`, `contributes.menus[].title`,
   `contributes.fileViewers[].title`, `contributes.artifactRenderers[].title`, and
   `contributes.configuration` titles/descriptions (including each property).
+- **The placeholder text is the key, character for character.** `%plugin.name%` reads
+  `plugin.nls.json` → `<locale>` → `"plugin.name"`. There is no alias table and no prefix
+  stripping, so `%name%` and `%plugin.name%` are different keys, not two spellings of one.
+- **Convention: manifest-level fields use the `plugin.` prefix** (`plugin.name`,
+  `plugin.description`), and everything else is prefixed by what it belongs to
+  (`cmd.<id>`, `ui.<id>`, `config.<key>`, `menu.<id>`). The prefix is not enforced — any key
+  works — but following it keeps one plugin readable next to another.
 - Resolution order is active locale → `en` → bare key. A missing key never leaks `%…%`.
 - The host resolves with the same locale the renderer uses. Changing the language in Settings
   re-localizes every manifest and re-emits the plugin list; no restart is needed.

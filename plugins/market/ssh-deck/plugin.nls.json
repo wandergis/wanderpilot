@@ -1,24 +1,24 @@
 {
   "en": {
-    "name": "SSH Deck",
-    "description": "SSH hosts from ~/.ssh/config with an interactive terminal, SFTP browsing, tunnels and host key pinning.",
     "cmd.ssh.refresh": "SSH: rescan hosts",
     "cmd.ssh.refresh.desc": "Re-read ~/.ssh/config and merge manual hosts",
     "cmd.ssh.connect": "SSH: connect to host",
     "cmd.ssh.connect.desc": "Pick a host and open a session",
     "cmd.ssh.newHost": "SSH: add host",
     "cmd.ssh.newHost.desc": "Add a host that is not in ~/.ssh/config",
-    "ui.panel": "SSH Deck"
+    "ui.panel": "SSH Deck",
+    "plugin.name": "SSH Deck",
+    "plugin.description": "SSH hosts from ~/.ssh/config with an interactive terminal, SFTP browsing, tunnels and host key pinning."
   },
   "zh-CN": {
-    "name": "SSH Deck",
-    "description": "读取 ~/.ssh/config 的 SSH 主机管理：交互终端、SFTP 文件、端口转发与主机密钥固定。",
     "cmd.ssh.refresh": "SSH：重新扫描主机",
     "cmd.ssh.refresh.desc": "重新读取 ~/.ssh/config 并合并手工主机",
     "cmd.ssh.connect": "SSH：连接主机",
     "cmd.ssh.connect.desc": "挑一台主机并打开会话",
     "cmd.ssh.newHost": "SSH：新建主机",
     "cmd.ssh.newHost.desc": "添加一条不在 ~/.ssh/config 里的主机",
-    "ui.panel": "SSH Deck"
+    "ui.panel": "SSH Deck",
+    "plugin.name": "SSH Deck",
+    "plugin.description": "读取 ~/.ssh/config 的 SSH 主机管理：交互终端、SFTP 文件、端口转发与主机密钥固定。"
   }
 }

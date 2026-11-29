@@ -174,17 +174,25 @@ plugin.nls.json                 可选 —— 清单文案的多语言
   "name": "%plugin.name%",
   "description": "%plugin.description%",
   "contributes": {
-    "commands": [{ "id": "focus.start", "title": "%command.start%" }]
+    "commands": [{ "id": "focus.start", "title": "%cmd.start%" }]
   }
 }
 ```
 
 ```json
 {
-  "en": { "plugin.name": "Focus Studio", "command.start": "Start a focus block" },
-  "zh-CN": { "plugin.name": "专注工作室", "command.start": "开始专注" }
+  "en": { "plugin.name": "Focus Studio", "cmd.start": "Start a focus block" },
+  "zh-CN": { "plugin.name": "专注工作室", "cmd.start": "开始专注" }
 }
 ```
+
+**占位符文本原样就是 key**：`%plugin.name%` 查的是 `plugin.nls.json` 里的
+`"plugin.name"`。没有别名表，也不剥前缀 —— `%name%` 和 `%plugin.name%` 是两个不同的
+key，不是同一个的两种写法。
+
+约定前缀（不强制，但请照做）：清单级字段用 `plugin.`（`plugin.name`、
+`plugin.description`），其余按归属加前缀（`cmd.<id>`、`ui.<id>`、`config.<key>`、
+`menu.<id>`）。
 
 解析顺序：当前语言 → `en` → 原始 key。支持 `name`、`description`、命令标题/描述、UI/菜单/
 文件预览/产物渲染器标题、配置项标题与描述。路径、id、`when` 表达式不会被翻译。
