@@ -58,18 +58,30 @@ const ICONS = {
  * 15px of width and look heavy, so thin the root scroller only; pages that style
  * inner scrollers keep their own look.
  */
+/**
+ * The guest's own scrollbar, thinned to match the workbench.
+ *
+ * 6px with a 2px transparent border leaves a 2px thumb — the same optical
+ * weight as the panels around it. At 9px the track sat on the page's white
+ * background and read as a second border around the content.
+ *
+ * `!important` is not laziness here: a page that styles its own scrollbar (or
+ * the UA default on a page with no rule) outranks one injected sheet, and the
+ * whole point is that every tab looks the same.
+ */
 const SCROLLBAR_CSS = `
-html::-webkit-scrollbar, body::-webkit-scrollbar { width: 9px; height: 9px; }
-html::-webkit-scrollbar-track, body::-webkit-scrollbar-track { background: transparent; }
+html::-webkit-scrollbar, body::-webkit-scrollbar { width: 6px !important; height: 6px !important; }
+html::-webkit-scrollbar-track, body::-webkit-scrollbar-track { background: transparent !important; }
 html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
-  background-color: rgb(128 128 128 / 42%);
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background-clip: content-box;
+  background-color: rgb(128 128 128 / 45%) !important;
+  border: 2px solid transparent !important;
+  border-radius: 999px !important;
+  background-clip: content-box !important;
 }
 html::-webkit-scrollbar-thumb:hover, body::-webkit-scrollbar-thumb:hover {
-  background-color: rgb(128 128 128 / 70%);
+  background-color: rgb(128 128 128 / 72%) !important;
 }
+html::-webkit-scrollbar-corner, body::-webkit-scrollbar-corner { background: transparent !important; }
 `;
 
 const STYLE = `
