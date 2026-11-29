@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plugin UI ships as plain ESM, outside the workspace tsconfig
-import {
-  MIN_FIT_ZOOM,
-  annotateScale,
-  annotationPrompt,
-  contentFitFactor,
-  normalizeAddress,
-} from "./browser.mjs";
+import { annotateScale, annotationPrompt, normalizeAddress } from "./browser.mjs";
 
 describe("browser address normalization", () => {
   it("keeps absolute URLs", () => {
@@ -40,35 +34,6 @@ describe("browser address normalization", () => {
   });
 });
 
-describe("browser fit-to-width zoom", () => {
-  it("keeps responsive pages at 100% when their layout already fits", () => {
-    expect(contentFitFactor(720, 720)).toBe(1);
-    expect(contentFitFactor(720, 640)).toBe(1);
-    expect(contentFitFactor(420, 421)).toBe(1);
-  });
-
-  it("scales only the layout that overflows the panel", () => {
-    expect(contentFitFactor(720, 1440)).toBe(0.5);
-    expect(contentFitFactor(850, 1440)).toBe(0.59);
-    expect(contentFitFactor(500, 1600)).toBe(0.31);
-    expect(contentFitFactor(360, 1440)).toBe(0.25);
-  });
-
-  it("reports a page it cannot fit instead of clamping to the floor", () => {
-    // Chromium refuses to render below 25%, so a 307px panel cannot present a
-    // 1440px design at all. Clamping to 0.25 and claiming success is what left
-    // the panel blank: the guest laid out at 1228px inside 307px.
-    expect(contentFitFactor(307, 1440)).toBeNull();
-    expect(contentFitFactor(120, 2400)).toBeNull();
-    expect(contentFitFactor(40, 1000)).toBeNull();
-  });
-
-  it("falls back to 100% before layout is available", () => {
-    expect(contentFitFactor(0, 900)).toBe(1);
-    expect(contentFitFactor(300, 0)).toBe(1);
-  });
-});
-
 describe("browser annotation scale", () => {
   it("keeps the picker untouched at 100% and above", () => {
     expect(annotateScale(1)).toBe(1);
@@ -77,12 +42,12 @@ describe("browser annotation scale", () => {
 
   it("cancels the page zoom so the picker keeps its screen size", () => {
     expect(annotateScale(0.5)).toBe(2);
-    expect(annotateScale(contentFitFactor(720, 1440))).toBe(2);
+    expect(annotateScale(0.25)).toBe(4);
   });
 
-  it("caps compensation at the fit floor instead of outgrowing the page", () => {
-    // The smallest renderable factor needs the largest inverse.
-    expect(annotateScale(MIN_FIT_ZOOM)).toBe(4);
+  it("caps compensation instead of outgrowing the page", () => {
+    // Chromium will not render below 25%, so 4x is the most the picker ever needs.
+    expect(annotateScale(0.25)).toBe(4);
     expect(annotateScale(0.01)).toBe(4);
   });
 
