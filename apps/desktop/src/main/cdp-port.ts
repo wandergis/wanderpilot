@@ -1,4 +1,6 @@
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { join } from "node:path";
 
 /**
  * Picking the Chromium debug port.
@@ -63,4 +65,35 @@ export async function pickCdpPort(
     if (await isFree(candidate)) return candidate;
   }
   return preferred;
+}
+
+/** `<appDataDir>/cdp-port` — beside the app's own settings, not in userData. */
+export function cdpPortFile(appDataDir: string): string {
+  return join(appDataDir, "cdp-port");
+}
+
+/**
+ * Records the port actually in use, so a tool that connects does not have to
+ * assume 9333.
+ *
+ * This is the half that makes the fallback usable: without it a busy port moves
+ * the debugger to 9334 and every tool keeps knocking on 9333. Written to
+ * `appDataDir` rather than Electron's userData because a second instance started
+ * with `WANDERPILOT_DATA_DIR` has its own app data directory, and each instance
+ * should report its own port there.
+ *
+ * Best-effort: an unwritable directory must not stop the app from starting.
+ */
+export function recordCdpPort(appDataDir: string, port: number): void {
+  try {
+    // This runs before the app creates its data directory, so it has to exist
+    // first — otherwise the write fails with ENOENT and the tool falls back to
+    // 9333 while the app is listening on 9334.
+    mkdirSync(appDataDir, { recursive: true });
+    writeFileSync(cdpPortFile(appDataDir), `${port}\n`, "utf8");
+  } catch (error) {
+    // Best effort: an unwritable data directory must not stop the app from
+    // starting, but say why so a missing file is not a mystery next time.
+    console.warn("[cdp] could not record port:", error);
+  }
 }

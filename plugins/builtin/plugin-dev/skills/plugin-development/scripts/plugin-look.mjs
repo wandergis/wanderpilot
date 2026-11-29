@@ -23,7 +23,9 @@
  *
  * Exit codes: 0 ok, 1 the app is not reachable on that port, 2 bad usage.
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -31,7 +33,36 @@ const arg = (name, fallback) => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 
-const port = arg("port", process.env.WANDERPILOT_CDP_PORT ?? "9333");
+/**
+ * The app records the port it actually bound, because it no longer always takes
+ * 9333 — a busy port moves the debugger to the next free one, and a tool that
+ * kept knocking on 9333 would report "nothing listening" while the app sat there
+ * perfectly debuggable.
+ *
+ * Read order: `--port` for an explicit answer, then the env var (which is also
+ * what the app itself honours), then the recorded file, then the default.
+ */
+function recordedPort() {
+  const dirs = [
+    process.env.WANDERPILOT_DATA_DIR,
+    // Packaged and dev runs keep app data in different places; try both rather
+    // than making the caller know which one is running.
+    join(homedir(), "Library/Application Support/WanderPilot/workbench"),
+    join(homedir(), "Library/Application Support/wanderpilot/workbench"),
+    join(homedir(), ".config/WanderPilot/workbench"),
+  ].filter(Boolean);
+  for (const dir of dirs) {
+    try {
+      const value = Number.parseInt(readFileSync(join(dir, "cdp-port"), "utf8").trim(), 10);
+      if (Number.isFinite(value) && value > 0) return String(value);
+    } catch {
+      // Not there, or unreadable — try the next location.
+    }
+  }
+  return undefined;
+}
+
+const port = arg("port", process.env.WANDERPILOT_CDP_PORT ?? recordedPort() ?? "9333");
 const shotPath = arg("shot");
 const expression = arg("eval");
 const clickSelector = arg("click");

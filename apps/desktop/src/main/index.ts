@@ -14,7 +14,7 @@ import { Diagnostics } from "./diagnostics";
 import { describeRunning, shouldConfirmQuit } from "./quit-guard";
 import { isPreviewableGuestSrc } from "./browser";
 import { ensureDataLink } from "./data-link";
-import { DEFAULT_CDP_PORT, pickCdpPort } from "./cdp-port";
+import { DEFAULT_CDP_PORT, pickCdpPort, recordCdpPort } from "./cdp-port";
 import { registerIpc } from "./ipc";
 import { handleMediaProtocol, handlePluginProtocol, registerMediaScheme, registerPluginScheme } from "./protocol";
 import { WorkbenchCore, type WorkbenchCoreOptions } from "./workbench";
@@ -74,6 +74,12 @@ if (debugPortEnv !== "0") {
   if (port !== preferred) {
     console.log(`[cdp] ${preferred} was busy; debugging on ${port}`);
   }
+  // Written before the window opens: the tools that connect read this instead of
+  // assuming the default, which is the whole point of moving off it.
+  recordCdpPort(
+    process.env.WANDERPILOT_DATA_DIR ?? join(app.getPath("userData"), "workbench"),
+    port,
+  );
 }
 
 let core: WorkbenchCore | undefined;

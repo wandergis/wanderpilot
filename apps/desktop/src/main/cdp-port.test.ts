@@ -1,6 +1,15 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_CDP_PORT, isPortFree, pickCdpPort } from "./cdp-port";
+import {
+  cdpPortFile,
+  DEFAULT_CDP_PORT,
+  isPortFree,
+  pickCdpPort,
+  recordCdpPort,
+} from "./cdp-port";
 
 /**
  * The search is what keeps a second instance debuggable, and `isPortFree` is the
@@ -75,11 +84,32 @@ describe("isPortFree", () => {
     expect(await isPortFree(port)).toBe(true);
   });
 
-  it("does not leave its own probe socket bound", async () => {
+
+it("does not leave its own probe socket bound", async () => {
     // A probe that forgets to close makes every later probe of the same port say
     // "busy", which would make the app drift upward one port per launch.
     const port = DEFAULT_CDP_PORT + 90;
     expect(await isPortFree(port)).toBe(true);
     expect(await isPortFree(port)).toBe(true);
+  });
+});
+
+describe("recorded port", () => {
+  let dir: string | undefined;
+
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+
+  it("writes the port where the tools look for it", () => {
+    dir = mkdtempSync(join(tmpdir(), "cdp-port-"));
+    recordCdpPort(dir, 9334);
+    expect(readFileSync(cdpPortFile(dir), "utf8").trim()).toBe("9334");
+  });
+
+  it("does not throw when the directory cannot be written", () => {
+    // An unwritable data directory must not stop the app from starting.
+    expect(() => recordCdpPort("/definitely/not/writable", 9333)).not.toThrow();
   });
 });
