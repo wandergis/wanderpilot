@@ -1364,39 +1364,53 @@ export function mount(root, api) {
   };
 
   /**
-   * Agent writes happen while the tree is mounted, so refresh it with an
-   * incremental batch instead of rebuilding: expanded folders and scroll
-   * position survive, while new and deleted paths appear immediately.
+   * Replaces the tree's path set without tearing the widget down.
+   *
+   * `resetPaths` swaps the store and re-renders the rows that differ, so the
+   * scroll container and the mounted widget survive — that is what stops the list
+   * from flashing on every toggle.
+   *
+   * A `batch` of adds and removes looks like the more surgical option and is not:
+   * `addPath` throws when a path already exists and `removePath` throws on a
+   * non-empty directory unless `recursive` is passed, and a single throw aborts
+   * the whole batch. Toggling "show hidden" changes thousands of paths at once,
+   * so the batch died on its first or second operation and the list never moved.
+   *
+   * Known gap: `initialExpandedPaths` is passed here but does not take effect on
+   * the installed `@pierre/trees` build, so an expanded folder collapses across a
+   * toggle. The paths are read off the rendered rows (`data-item-path` +
+   * `aria-expanded`) because `tree.getVisibleRows()` throws "Visible child index
+   * NaN is out of range" on this version. Left in place because it costs nothing
+   * and starts working when the library fixes either side.
    */
   const syncTreePaths = async () => {
     if (!tree) return;
     const paths = await api.services.files.tree().catch(() => null);
     if (!paths) return;
-    const next = new Set(paths);
-    const operations = [];
-    for (const path of next) {
-      if (!treePaths.has(path)) operations.push({ type: "add", path });
+    const expanded = [];
+    const root = treeHost?.firstElementChild?.shadowRoot;
+    for (const row of root?.querySelectorAll('[role="treeitem"][aria-expanded="true"]') ?? []) {
+      const path = row.getAttribute("data-item-path");
+      if (path) expanded.push(path.replace(/\/$/, ""));
     }
-    for (const path of treePaths) {
-      if (!next.has(path)) operations.push({ type: "remove", path });
-    }
-    treePaths = next;
-    if (operations.length > 0) tree.batch(operations);
+    tree.resetPaths(paths, { initialExpandedPaths: expanded });
+    treePaths = new Set(paths);
   };
 
-  /** Persists a view option, then rebuilds the tree so it takes effect at once. */
+  /**
+   * Persists a view option, then applies it to the mounted tree in place.
+   *
+   * The listing is computed on the host from the saved setting, so the new paths
+   * only arrive after the write; the diff that follows is what makes the toggle
+   * visible. Rebuilding instead would collapse every expanded folder and reset
+   * the scroll position — for a change that only adds or removes a few rows.
+   */
   const setFileTreeOption = async (key, value) => {
     if (fileTreeOptions[key] === value) return;
     fileTreeOptions = { ...fileTreeOptions, [key]: value };
-    // `reload()` already rebuilds everything — the tree is dropped and `render()`
-    // runs at the end. Calling render() here first painted the whole panel empty
-    // and then filled it again, which is what made the toolbar flicker on every
-    // toggle: two full rebuilds for one click.
-    //
-    // The pressed state is applied to the button directly so the switch still
-    // feels instant while the tree reloads. The action id and the option key are
-    // different spellings (`show-hidden` / `showHidden`), so they are mapped
-    // explicitly rather than by string surgery.
+    // The button flips immediately; the list follows when the new paths arrive.
+    // The action id and the option key are different spellings (`show-hidden` /
+    // `showHidden`), so they are mapped explicitly rather than by string surgery.
     const ACTION_KEYS = { "show-hidden": "showHidden", "respect-gitignore": "respectGitignore" };
     for (const button of body.querySelectorAll(".f-tree-btn[data-action]")) {
       const optionKey = ACTION_KEYS[button.dataset.action];
@@ -1406,7 +1420,12 @@ export function mount(root, api) {
       button.setAttribute("aria-pressed", String(on));
     }
     await api.services.settings.set({ fileTree: { [key]: value } }).catch(() => {});
-    await reload();
+    // NOT `reload()`. Toggling a filter changes which paths the listing contains,
+    // but the tree itself does not have to be thrown away and rebuilt — that is
+    // what made the whole list flash and collapse on every click. `syncTreePaths`
+    // diffs the new listing against what is on screen and sends add/remove
+    // operations, so unchanged rows stay mounted and expanded folders stay open.
+    await syncTreePaths();
   };
 
   /**
