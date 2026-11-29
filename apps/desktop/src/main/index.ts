@@ -350,8 +350,14 @@ app.whenReady().then(async () => {
   // A convenience shortcut only; the app keeps using `appDataDir` everywhere.
   // Skipped for the dev data directory so a test run never repoints the link
   // at a temp folder.
+  //
+  // Points at `workbench`, not at userData: that is where the app's own data
+  // lives (sessions, memory, plugins, agent), and it is the level the doc comment
+  // in data-link.ts already describes. The parent is Chromium's profile — Cache,
+  // Code Cache, GPUCache, IndexedDB — so linking it meant opening the shortcut and
+  // landing in a folder of browser caches with the real data one level down.
   if (!process.env.WANDERPILOT_DATA_DIR) {
-    ensureDataLink(app.getPath("userData"));
+    ensureDataLink(options.appDataDir);
   }
   await prepareRuntimePaths({ projectRoot: options.projectRoot, packaged: app.isPackaged });
   core = new WorkbenchCore(options, bootDiagnostics);

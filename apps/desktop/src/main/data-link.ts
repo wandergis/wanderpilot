@@ -1,11 +1,16 @@
 /**
  * Puts a short `~/.wanderpilot` link next to the app's real data directory.
  *
- * The real path is `~/Library/Application Support/WanderPilot` — correct per
- * Apple's conventions, and painful to type when you want to look at a session
+ * The real path is `~/Library/Application Support/WanderPilot/workbench` — correct
+ * per Apple's conventions, and painful to type when you want to look at a session
  * file. A thread's transcript lives at
  * `~/Library/Application Support/WanderPilot/workbench/sessions/<ts>_<uuid>.jsonl`,
- * which is 80 characters before the part that identifies the file.
+ * which is 94 characters before the part that identifies the file.
+ *
+ * The link stops at `workbench`, not at its parent. The parent is Electron's
+ * profile — `Cache`, `Code Cache`, `GPUCache`, `IndexedDB` and the rest — so
+ * pointing there sent anyone opening the shortcut into a folder of browser caches
+ * with the actual data one level further down.
  *
  * This is a convenience link, not a relocation: the app keeps reading and
  * writing the Application Support path, so nothing else has to change and
