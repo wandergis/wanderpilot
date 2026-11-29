@@ -115,7 +115,10 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(268px,1fr)); gap:10px; padding:0 2px 4px; }
 [data-pw-ui="customize"] .cu-card { display:flex; flex-direction:column; gap:9px; padding:12px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface); transition:border-color .12s ease, background .12s ease; }
 [data-pw-ui="customize"] .cu-card:hover { border-color:var(--color-border-strong); background:var(--color-surface-hover, var(--color-surface)); }
-[data-pw-ui="customize"] .cu-card.is-installed { opacity:.72; }
+/* An installed card keeps full contrast. Dimming the whole card said "unavailable"
+   — which is the opposite of what just happened — and it made the one card you
+   had acted on the hardest to read. The state lives in the chip instead. */
+[data-pw-ui="customize"] .cu-card.is-installed { border-color:color-mix(in oklab, var(--color-success) 32%, var(--color-border)); }
 [data-pw-ui="customize"] .cu-card-head { display:flex; align-items:center; gap:10px; min-width:0; }
 [data-pw-ui="customize"] .cu-tile-lg { width:36px; height:36px; font-size:13px; flex:none; }
 [data-pw-ui="customize"] .cu-card-title { min-width:0; }
@@ -126,7 +129,7 @@ const STYLE = `${PAGE_CSS}
 /* The installed state reads as a settled fact, not a faded button: same box as
    the primary action so the card does not change height, but flat and quiet so
    nothing invites a second click. */
-[data-pw-ui="customize"] .cu-card-state { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border:1px solid var(--color-border); border-radius:6px; background:transparent; font:10.5px var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="customize"] .cu-card-state { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border:1px solid color-mix(in oklab, var(--color-success) 38%, transparent); border-radius:6px; background:color-mix(in oklab, var(--color-success) 9%, transparent); font:10.5px var(--font-ui); color:var(--color-success); }
 [data-pw-ui="customize"] .cu-btn-primary { border-color:var(--color-accent); background:var(--color-accent); color:var(--color-accent-contrast, #fff); }
 [data-pw-ui="customize"] .cu-btn-primary:hover { filter:brightness(1.08); }
 [data-pw-ui="customize"] .cu-row { display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:11px; align-items:center; padding:7px 10px; border:1px solid transparent; border-radius:8px; }
