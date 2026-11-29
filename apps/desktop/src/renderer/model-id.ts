@@ -38,7 +38,13 @@ export interface LabelledModel {
 function usable(model: LabelledModel | undefined): string | undefined {
   const name = model?.name?.trim();
   if (!name || name === model?.id) return undefined;
-  return name;
+  // A gateway often appends the upstream plan to the display name:
+  // `Qwen3.7 Plus · 百炼 codingplan`. The row already shows the plan in its own
+  // column, so keeping it here printed the same fact twice and pushed the actual
+  // model name into an ellipsis. Anything after the first `·` is that tail.
+  const cut = name.indexOf("·");
+  const bare = (cut > 0 ? name.slice(0, cut) : name).trim();
+  return bare || undefined;
 }
 
 /**

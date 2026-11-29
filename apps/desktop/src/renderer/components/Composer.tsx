@@ -34,6 +34,7 @@ import { FileTypeIcon } from "../file-icons";
 import { ProviderBrandMark } from "./ProviderBrandMark";
 import { CapabilityMark } from "./CapabilityMark";
 import { modelLabel, splitModelId } from "../model-id";
+import { formatTokenCount } from "@wanderpilot/plugin-api/format";
 import { ImageLightbox } from "./ImageLightbox";
 import { findMention, removeMention } from "../mention";
 import {
@@ -1470,7 +1471,11 @@ export function Composer({
                             // alone would replace "DeepSeek V4.1 Flash 1017" with
                             // "deepseek-v4.1-flash-1017".
                             const { source } = splitModelId(model.id);
-                            const modelName = model.name;
+                            // The same helper the composer chip uses, so a gateway
+                            // that appends its plan to the display name does not
+                            // print it twice — once in the name, once in the
+                            // provider column beside it.
+                            const modelName = modelLabel(model, snapshot.models) ?? model.id;
                             return (
                             <button
                               type="button"
@@ -1500,18 +1505,30 @@ export function Composer({
                                     </span>
                                   ) : null}
                                 </span>
-                                <span
-                                  className="mp-model-provider"
-                                  title={source ? `${providerLabel(model.provider)} · ${source}` : providerLabel(model.provider)}
-                                >
-                                  {/* The upstream plan when the id names one, the
-                                      provider itself otherwise. A gateway serving
-                                      several plans puts the plan in the id, and
-                                      that is the one fact the row cannot show
-                                      anywhere else; a provider with a single
-                                      source has nothing more specific to say, and
-                                      naming itself is still correct. */}
-                                  {source ?? providerLabel(model.provider)}
+                                <span className="mp-model-meta">
+                                  <span
+                                    className="mp-model-provider"
+                                    title={source ? `${providerLabel(model.provider)} · ${source}` : providerLabel(model.provider)}
+                                  >
+                                    {/* The upstream plan when the id names one, the
+                                        provider itself otherwise. A gateway serving
+                                        several plans puts the plan in the id, and
+                                        that is the one fact the row cannot show
+                                        anywhere else; a provider with a single
+                                        source has nothing more specific to say, and
+                                        naming itself is still correct. */}
+                                    {source ?? providerLabel(model.provider)}
+                                  </span>
+                                  {model.contextWindow ? (
+                                    <span
+                                      className="mp-model-context"
+                                      title={t("composer.contextWindow", {
+                                        count: model.contextWindow.toLocaleString(),
+                                      })}
+                                    >
+                                      {formatTokenCount(model.contextWindow)}
+                                    </span>
+                                  ) : null}
                                 </span>
                               </span>
                               <span className="mp-check-slot">
