@@ -1,5 +1,6 @@
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
 import {
+  Check,
   ChevronRight,
   Copy,
   Download,
@@ -19,6 +20,7 @@ import { isMarketSkillInstalled } from "./skill-market.mjs";
 // lucide glyphs. The hand-drawn set here mixed viewBox sizes and stroke
 // widths within a single map, so icons in one row had different weights.
 const ICONS = {
+  check: iconSvg(Check, { size: 12 }),
   warn: iconSvg(TriangleAlert, { size: 13 }),
   close: iconSvg(X, { size: 15 }),
   search: iconSvg(Search, { size: 14 }),
@@ -107,6 +109,25 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-body { flex:1; min-height:0; overflow:auto; padding:0 4px 4px 0; }
 [data-pw-ui="customize"] .cu-group { margin:6px 0 14px; font:600 10.5px var(--font-ui); letter-spacing:.14em; text-transform:uppercase; color:var(--color-text-dim); }
 [data-pw-ui="customize"] .cu-source-note { margin:2px 0 14px; font-size:11.5px; line-height:1.5; color:var(--color-text-muted); }
+/* Market cards: a grid, because every item here is something you have not got
+   yet — the job is browsing and comparing, not scanning a list you manage. */
+[data-pw-ui="customize"] .cu-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(268px,1fr)); gap:10px; padding:0 2px 4px; }
+[data-pw-ui="customize"] .cu-card { display:flex; flex-direction:column; gap:9px; padding:12px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface); transition:border-color .12s ease, background .12s ease; }
+[data-pw-ui="customize"] .cu-card:hover { border-color:var(--color-border-strong); background:var(--color-surface-hover, var(--color-surface)); }
+[data-pw-ui="customize"] .cu-card.is-installed { opacity:.72; }
+[data-pw-ui="customize"] .cu-card-head { display:flex; align-items:center; gap:10px; min-width:0; }
+[data-pw-ui="customize"] .cu-tile-lg { width:36px; height:36px; font-size:13px; flex:none; }
+[data-pw-ui="customize"] .cu-card-title { min-width:0; }
+[data-pw-ui="customize"] .cu-card-sub { margin-top:2px; font:10.5px var(--font-mono); color:var(--color-text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+[data-pw-ui="customize"] .cu-card-desc { flex:1; font:11.5px/1.55 var(--font-ui); color:var(--color-text-muted); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+[data-pw-ui="customize"] .cu-card-foot { display:flex; align-items:center; gap:6px; }
+[data-pw-ui="customize"] .cu-card-tags { flex:1; display:flex; gap:4px; flex-wrap:wrap; min-width:0; }
+/* The installed state reads as a settled fact, not a faded button: same box as
+   the primary action so the card does not change height, but flat and quiet so
+   nothing invites a second click. */
+[data-pw-ui="customize"] .cu-card-state { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; border:1px solid var(--color-border); border-radius:6px; background:transparent; font:10.5px var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="customize"] .cu-btn-primary { border-color:var(--color-accent); background:var(--color-accent); color:var(--color-accent-contrast, #fff); }
+[data-pw-ui="customize"] .cu-btn-primary:hover { filter:brightness(1.08); }
 [data-pw-ui="customize"] .cu-row { display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:11px; align-items:center; padding:7px 10px; border:1px solid transparent; border-radius:8px; }
 [data-pw-ui="customize"] .cu-row + .cu-row { margin-top:2px; }
 [data-pw-ui="customize"] .cu-row:hover { background:var(--color-selection); }
@@ -518,6 +539,8 @@ export function mount(root, api) {
   let liveTools = [];
   let native = {};
   let catalog = [];
+  /** Search text for the market tab, kept apart from the installed list's `query`. */
+  let marketQuery = "";
   let hideInternals = false;
   const pluginSettings = new Map();
   const pluginLogs = new Map();
@@ -638,6 +661,21 @@ export function mount(root, api) {
   const matches = (value) => value.toLowerCase().includes(query.trim().toLowerCase());
 
   /** Registry entries carry English metadata plus optional locale overrides. */
+  /**
+   * A category slug as the user should read it.
+   *
+   * Registry entries carry a stable lowercase slug (`developer`) and the label
+   * comes from the dictionary, so adding a language never means editing data and
+   * renaming a category never means editing every locale. An unknown slug is shown
+   * as written rather than hidden — a third-party market may add its own.
+   */
+  const categoryLabel = (slug) => {
+    if (!slug) return t("customize.marketOther");
+    const key = `customize.category.${slug}`;
+    const label = t(key);
+    return label === key ? slug : label;
+  };
+
   const registryText = (entry) => {
     const override = entry.nls?.[api.i18n.locale] ?? {};
     return {
@@ -698,15 +736,18 @@ export function mount(root, api) {
   const paintHeader = () => {
     title.textContent = sectionTitle(active, t);
     description.textContent =
-      active === "plugins" && pluginTab === "experimental"
-        ? t("customize.dsh.subtitle")
-        : active === "extensions" && hideInternals
-          ? t("customize.desc.extensionsShipped")
-          : sectionDescription(active, t);
+      active === "plugins" && pluginTab === "market"
+        ? t("customize.market.subtitle")
+        : active === "plugins" && pluginTab === "experimental"
+          ? t("customize.dsh.subtitle")
+          : active === "extensions" && hideInternals
+            ? t("customize.desc.extensionsShipped")
+            : sectionDescription(active, t);
   };
 
   const dshTabs = () => `
     <div class="cu-tabs" role="tablist">
+      <button class="cu-tab${pluginTab === "market" ? " active" : ""}" type="button" role="tab" aria-selected="${pluginTab === "market"}" data-plugin-tab="market">${escapeHtml(t("customize.tab.market"))}</button>
       <button class="cu-tab${pluginTab === "installed" ? " active" : ""}" type="button" role="tab" aria-selected="${pluginTab === "installed"}" data-plugin-tab="installed">${escapeHtml(t("customize.tab.plugins"))}</button>
       <button class="cu-tab${pluginTab === "experimental" ? " active" : ""}" type="button" role="tab" aria-selected="${pluginTab === "experimental"}" data-plugin-tab="experimental">${escapeHtml(t("customize.tab.experimental"))}</button>
     </div>`;
@@ -1259,7 +1300,102 @@ export function mount(root, api) {
     await api.services.agent.prompt(item.portPrompt);
   };
 
+  /**
+   * The market view.
+   *
+   * A grid of cards rather than the rows the installed list uses: here every item
+   * is something you have not got yet, so the job is browsing and comparing, not
+   * scanning a list of things you manage. Cards carry the picture, the pitch and
+   * one action.
+   */
+  const paintMarket = () => {
+    // `matches` reads the installed list's `query`, so the market filters on its
+    // own text rather than borrowing a helper that would silently search the
+    // wrong string.
+    const needle = marketQuery.trim().toLowerCase();
+    const entries = catalog.filter((entry) => {
+      if (!needle) return true;
+      const text = registryText(entry);
+      const haystack = [
+        entry.id,
+        entry.name,
+        text.nameAlt,
+        text.description,
+        text.category,
+        ...(entry.keywords ?? []),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+    const installedIds = new Set(plugins.map((plugin) => plugin.id));
+
+    toolbar.innerHTML = `
+      ${dshTabs()}
+      <label class="cu-search">${ICONS.search}<input data-role="market-search" placeholder="${t("customize.marketSearch")}" spellcheck="false" value="${escapeHtml(marketQuery)}" /></label>
+      <button class="cu-btn" type="button" data-action="refresh-market">${ICONS.refresh}<span>${escapeHtml(t("customize.marketRefresh"))}</span></button>
+    `;
+
+    if (entries.length === 0) {
+      body.innerHTML = `<div class="cu-empty">${escapeHtml(marketQuery ? t("customize.marketNoMatch") : t("customize.marketEmpty"))}</div>`;
+      wire();
+      return;
+    }
+
+    // Group by category so a growing market still reads as sections rather than
+    // one undifferentiated wall. Sorted so the order does not depend on the
+    // registry's own ordering.
+    const groups = new Map();
+    for (const entry of entries) {
+      const category = categoryLabel(registryText(entry).category);
+      if (!groups.has(category)) groups.set(category, []);
+      groups.get(category).push(entry);
+    }
+
+    const card = (entry) => {
+      const text = registryText(entry);
+      const installed = installedIds.has(entry.id) || entry.installed;
+      const size = typeof entry.size === "number" ? `${Math.round(entry.size / 1024)} KB` : "";
+      const capabilityTags = (entry.capabilities ?? [])
+        .map((capability) => `<span class="cu-tag">${escapeHtml(capability)}</span>`)
+        .join("");
+      return `
+        <div class="cu-card${installed ? " is-installed" : ""}" data-catalog="${escapeHtml(entry.id)}">
+          <div class="cu-card-head">
+            <div class="cu-tile cu-tile-lg">${monogram(text.nameAlt || entry.name)}</div>
+            <div class="cu-card-title">
+              <div class="cu-name-main">${escapeHtml(text.nameAlt || entry.name)}</div>
+              <div class="cu-card-sub">${escapeHtml(entry.id)}${entry.version ? ` · v${escapeHtml(entry.version)}` : ""}${size ? ` · ${size}` : ""}</div>
+            </div>
+          </div>
+          <div class="cu-card-desc">${escapeHtml(text.description)}</div>
+          <div class="cu-card-foot">
+            <div class="cu-card-tags">${capabilityTags}</div>
+            ${
+              installed
+                ? `<span class="cu-card-state">${ICONS.check}<span>${escapeHtml(t("customize.marketInstalled"))}</span></span>`
+                : `<button class="cu-btn cu-btn-primary" type="button" data-catalog-install="${escapeHtml(entry.id)}">${escapeHtml(t("customize.install"))}</button>`
+            }
+          </div>
+        </div>`;
+    };
+
+    body.innerHTML = [...groups.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(
+        ([category, group]) => `
+        <div class="cu-group">${escapeHtml(category)} · ${group.length}</div>
+        <div class="cu-grid">${group.map(card).join("")}</div>`,
+      )
+      .join("");
+    wire();
+  };
+
   const paintPlugins = () => {
+    if (pluginTab === "market") {
+      paintMarket();
+      return;
+    }
     if (pluginTab === "experimental") {
       paintDsh();
       return;
@@ -2166,6 +2302,23 @@ export function mount(root, api) {
       paintBody();
     });
     wireDshToolbar();
+    // The market's own controls. Bound here rather than in `wireDshToolbar`
+    // because that one only ever touches the tabs it knows about.
+    const marketInput = toolbar.querySelector('[data-role="market-search"]');
+    marketInput?.addEventListener("input", () => {
+      marketQuery = marketInput.value;
+      const caret = marketInput.selectionStart ?? marketQuery.length;
+      paintMarket();
+      const next = toolbar.querySelector('[data-role="market-search"]');
+      next?.focus();
+      next?.setSelectionRange(caret, caret);
+    });
+    toolbar.querySelector('[data-action="refresh-market"]')?.addEventListener("click", () => {
+      void (async () => {
+        catalog = await api.services.catalog.list();
+        paintMarket();
+      })();
+    });
     for (const button of body.querySelectorAll("[data-dsh-fetch]")) {
       button.addEventListener("click", () => void fetchDshMarket([button.dataset.dshFetch]));
     }

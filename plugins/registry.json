@@ -5,7 +5,7 @@
       "id": "example.focus",
       "name": "Focus Studio",
       "description": "A focus timer with a custom theme, slots, commands, an agent tool, a skill, configurable sessions and a model provider.",
-      "category": "Productivity",
+      "category": "productivity",
       "version": "0.3.0",
       "minAppVersion": ">=0.1.0",
       "apiVersion": "1.0",
@@ -19,7 +19,6 @@
         "zh-CN": {
           "name": "专注工作室",
           "description": "专注计时器示例：自定义主题、工作台插槽、命令、Agent 工具、技能、可配置的专注时长与模型提供商。",
-          "category": "效率",
           "changelog": "新增清单与 UI 本地化、设置 schema、显式能力声明与激活事件。"
         }
       },

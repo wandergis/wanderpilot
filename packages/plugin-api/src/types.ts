@@ -1260,6 +1260,13 @@ export interface CatalogEntry {
   apiVersion?: string;
   capabilities?: string[];
   changelog?: string;
+  /** How the entry installs: a source folder ships with the app, a zip is built. */
+  path?: string;
+  download?: string;
+  /** Built zip size in bytes, for the card. Absent for source-folder entries. */
+  size?: number;
+  keywords?: string[];
+  screenshots?: string[];
   /** Locale-specific display overrides for the bundled registry. */
   nls?: Partial<Record<Locale, CatalogEntryText>>;
 }
