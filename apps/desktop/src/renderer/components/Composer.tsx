@@ -1519,6 +1519,10 @@ export function Composer({
                                         naming itself is still correct. */}
                                     {source ?? providerLabel(model.provider)}
                                   </span>
+                                  {/* Same place the settings list puts it: the second
+                                      line names where the model is served from, and
+                                      the window sits at that line's right edge. The
+                                      two lists now read the same way. */}
                                   {model.contextWindow ? (
                                     <span
                                       className="mp-model-context"

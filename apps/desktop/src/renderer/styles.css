@@ -5632,7 +5632,7 @@ kbd {
   min-width: 0;
 }
 
-/* Second line: the plan on the left, the context window on the right. */
+/* Second line: where the model is served from, and how large its window is. */
 .mp-model-main > .mp-model-meta {
   grid-column: 2;
   grid-row: 2;
@@ -5642,8 +5642,9 @@ kbd {
   min-width: 0;
 }
 
-/* Shrink-wrapped and right-aligned so it sits at the row's edge without taking
- * space from the name; `margin-left: auto` in the flex row pushes it there. */
+/* Right edge of the second line — the same position the settings list uses for
+ * `model-ctx`, so a reader who learns one list reads the other without looking
+ * twice. `flex: none` because it is 2–4 characters; the provider gives way. */
 .mp-model-context {
   flex: none;
   margin-left: auto;
