@@ -374,8 +374,11 @@ html{background:var(--color-panel)}
 html,body{margin:0;padding:0;color:var(--color-text);
   font:14px/1.55 var(--font-ui);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 body{overflow:auto}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:var(--color-border-strong);border:3px solid transparent;
+/* 6px with a 2px transparent border leaves a 2px thumb — the same weight as the
+   panel scrollbars around the card. At 10px it read as a divider bar pinned to
+   the card's edge rather than a scrollbar inside it. */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:var(--color-border-strong);border:2px solid transparent;
   border-radius:10px;background-clip:padding-box}
 ::-webkit-scrollbar-track{background:transparent}
 #root{width:100%;box-sizing:border-box;padding:20px}
