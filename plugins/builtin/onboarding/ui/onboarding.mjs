@@ -22,7 +22,14 @@ const STYLE = `
 [data-pw-ui="onboarding"] .ob-primary:hover { filter:brightness(1.06); }
 [data-pw-ui="onboarding"] .ob-ghost { height:28px; padding:0 11px; border:1px solid var(--color-border-strong); border-radius:6px; background:transparent; color:var(--color-text-muted); font:600 11px var(--font-ui); cursor:pointer; }
 [data-pw-ui="onboarding"] .ob-ghost:hover { border-color:var(--color-accent); color:var(--color-text); }
-[data-pw-ui="onboarding"] .ob-foot { margin-left:auto; max-width:230px; font:10.5px/1.45 var(--font-mono); color:var(--color-text-dim); }
+/* The footnote is prose, not a button. It used to share a row with three actions
+   and margin-left:auto, which squeezed it to 230px and set it in mono - so it
+   wrapped into a narrow column beside the buttons and read as one more control.
+   The agent path stays reachable but stops competing with the thing the reader
+   came here to do. */
+[data-pw-ui="onboarding"] .ob-foot { margin:2px 0 0; font:10.5px/1.55 var(--font-ui); color:var(--color-text-dim); }
+[data-pw-ui="onboarding"] .ob-link { padding:0; border:none; background:none; font:inherit; color:var(--color-text-muted); text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+[data-pw-ui="onboarding"] .ob-link:hover { color:var(--color-text); }
 [data-pw-ui="onboarding"] .ob-agent[hidden] { display:none; }
 [data-pw-ui="onboarding"] .ob-agent { margin-top:14px; padding:12px 13px; border:1px solid var(--color-border-strong); border-radius:8px; background:var(--color-panel-raised); }
 [data-pw-ui="onboarding"] .ob-agent-title { font:600 12px var(--font-ui); color:var(--color-text); }
@@ -59,10 +66,12 @@ export function mount(root, api) {
       </div>
       <div class="ob-actions">
         <button class="ob-primary" type="button" data-action="add">${t("onboarding.add")}${ICON}</button>
-        <button class="ob-ghost" type="button" data-action="agent">${t("onboarding.copyPrompt")}</button>
         <button class="ob-ghost" type="button" data-action="later">${t("onboarding.later")}</button>
-        <span class="ob-foot">${t("onboarding.footnote")}</span>
       </div>
+      <p class="ob-foot">
+        ${t("onboarding.footnote")}
+        <button class="ob-link" type="button" data-action="agent">${t("onboarding.copyPrompt")}</button>
+      </p>
       <div class="ob-agent" data-role="agent" hidden>
         <div class="ob-agent-title">${t("onboarding.agentTitle")}</div>
         <div class="ob-agent-lead">${t("onboarding.agentLead")}</div>
