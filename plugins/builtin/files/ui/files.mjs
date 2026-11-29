@@ -9,7 +9,7 @@ import {
   Eye,
   File as FileIcon,
   FileText,
-  Filter,
+  GitBranch,
   FolderOpen,
   Globe,
   Image as ImageIcon,
@@ -67,7 +67,11 @@ const ICONS = {
   trash: iconSvg(Trash2, { size: 13 }),
   refresh: iconSvg(RotateCw, { size: 13 }),
   eye: iconSvg(Eye, { size: 13 }),
-  filter: iconSvg(Filter, { size: 13 }),
+  // A git glyph, not a funnel: this switch follows .gitignore, which is a git
+  // rule. A funnel reads as "filter the list by a query" — the same shape the
+  // search box above already uses — and the direction is backwards: the funnel
+  // says "show me a subset", while this says "hide what git excludes".
+  gitignore: iconSvg(GitBranch, { size: 13 }),
   copy: iconSvg(Copy, { size: 13 }),
   download: iconSvg(Download, { size: 13 }),
   // The preview toggle: the same glyph the "render" entry uses, because they are
@@ -1480,7 +1484,7 @@ export function mount(root, api) {
 
     const ignored = button(
       "respect-gitignore",
-      ICONS.filter,
+      ICONS.gitignore,
       t("files.action.respectGitignoreTip"),
       fileTreeOptions.respectGitignore,
       () => void setFileTreeOption("respectGitignore", !fileTreeOptions.respectGitignore),
