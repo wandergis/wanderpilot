@@ -232,6 +232,26 @@ async function authStrategies(host, password, passphrase) {
 const FATAL_CONNECT = /ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH|EAI_AGAIN|ENOTFOUND|getaddrinfo|Timed out while waiting|Client-timeout/i;
 
 /**
+ * Turns a transport error into something the reader can act on.
+ *
+ * ssh2 reports what its own state machine saw, which is precise and useless from
+ * the outside: "Connection lost before handshake" says nothing about whether the
+ * host is down, the port is wrong, or something in between hung up. The raw
+ * string still goes to the log — that is what a bug report needs.
+ *
+ * Falls through to the original for anything unrecognised rather than claiming a
+ * cause it cannot know.
+ */
+function describeConnectError(message) {
+  if (/ECONNREFUSED/i.test(message)) return "端口没开：对方拒绝了这个端口的连接，检查 Port 和 sshd 是否在跑";
+  if (/EHOSTUNREACH|ENETUNREACH/i.test(message)) return "网络到不了那台主机，检查地址或 VPN";
+  if (/ENOTFOUND|getaddrinfo|EAI_AGAIN/i.test(message)) return "域名解析失败：HostName 拼写错了，或本机 DNS 有问题";
+  if (/ETIMEDOUT|Timed out while waiting|Client-timeout/i.test(message)) return "连上了但一直没有回话，对方可能卡住或被防火墙静默丢弃";
+  if (/before handshake/i.test(message)) return "连接被对方中断了：端口是通的，但还没来得及协商就断开了";
+  return message;
+}
+
+/**
  * A `ProxyJump` host has no route from this machine, so the socket has to come
  * from a channel opened on the jump host. `user@host:port` is the OpenSSH form;
  * a comma list means several hops and only the last one dials the target.
@@ -345,7 +365,10 @@ async function connectHost(ctx, host, input = {}, depth = 0) {
       }
 
       if (FATAL_CONNECT.test(message)) {
-        throw Object.assign(new Error(message), { code: "connect-failed" });
+        throw Object.assign(new Error(describeConnectError(message)), {
+          code: "connect-failed",
+          raw: message,
+        });
       }
       if (/passphrase|Encrypted/i.test(message)) {
         sawPassphrase = true;
@@ -357,7 +380,10 @@ async function connectHost(ctx, host, input = {}, depth = 0) {
         continue;
       }
       // Not a credential problem and not a dial failure: the handshake broke.
-      throw Object.assign(new Error(message), { code: "connect-failed" });
+      throw Object.assign(new Error(describeConnectError(message)), {
+        code: "connect-failed",
+        raw: message,
+      });
     }
   }
 
@@ -564,11 +590,43 @@ function execCommand(client, command, timeoutMs = 60_000) {
 
 /* --------------------------------------------------------------------- sftp */
 
-function sftpOf(session) {
+/**
+ * The SFTP channel for a session, opened once.
+ *
+ * Bounded on purpose. A host can accept the SSH connection and then ignore the
+ * `sftp` subsystem request — GitHub and most git servers do exactly that —
+ * leaving ssh2's callback with nothing to answer. Without a deadline the Files
+ * tab sits on an empty list forever and looks like a bug in the panel, which is
+ * the least useful of the available outcomes.
+ */
+function sftpOf(session, timeoutMs = 10_000) {
   if (!session.sftpPromise) {
     session.sftpPromise = new Promise((resolve, reject) => {
-      session.client.sftp((error, sftp) => (error ? reject(error) : resolve(sftp)));
+      const timer = setTimeout(() => {
+        reject(
+          Object.assign(
+            new Error("这台主机没有 SFTP：它接受 SSH，但没有 sftp 子系统（git 服务器常见）"),
+            { code: "no-sftp" },
+          ),
+        );
+      }, timeoutMs);
+      session.client.sftp((error, sftp) => {
+        clearTimeout(timer);
+        if (error) {
+          reject(
+            Object.assign(
+              new Error("这台主机没有 SFTP：它接受 SSH，但没有 sftp 子系统（git 服务器常见）"),
+              { code: "no-sftp", raw: String(error?.message ?? error) },
+            ),
+          );
+          return;
+        }
+        resolve(sftp);
+      });
     });
+    // A rejected promise is cached, so the next attempt answers immediately
+    // instead of waiting out the deadline again.
+    session.sftpPromise.catch(() => {});
   }
   return session.sftpPromise;
 }
@@ -774,7 +832,9 @@ const wrap = (fn) => async (payload) => {
   try {
     return ok(await fn(payload ?? {}));
   } catch (error) {
-    hooks.log?.warn?.(`ssh: ${error?.message ?? error}`);
+    // Log the transport's own wording when there is one. `message` is what the
+    // reader sees, and it is a translation — a bug report needs the original.
+    hooks.log?.warn?.(`ssh: ${error?.raw ?? error?.message ?? error}`);
     return fail(error);
   }
 };

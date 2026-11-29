@@ -165,7 +165,9 @@ export function TerminalPane({
         } else {
           setFailure({ title: "打不开终端", hint: message });
         }
-        term.write(`\x1b[38;5;203m${message}\x1b[0m\r\n`);
+        // Nothing written to the terminal: the card below says what happened and
+        // what still works, in the reader's language. A line in here would either
+        // repeat that or be decoration — the surface is meant to go quiet.
       }
     })();
 

@@ -378,7 +378,10 @@ export function FilesPanel({
 }
 /** ssh2's raw text names no remedy; say what the user can actually do next. */
 function kindOfFailure(message: string): string {
-  if (/subsystem: sftp/i.test(message)) {
+  // Two wordings for one condition: the transport's own ("subsystem: sftp") when
+  // the server answers at all, and ours when it never answers and the deadline
+  // fires. One message for the reader, both inputs.
+  if (/subsystem: sftp|没有 SFTP|no-sftp/i.test(message)) {
     return "这台主机没有开放 SFTP 子系统（git 服务器、路由器和部分设备会关掉它），文件标签用不了，终端仍然可用。";
   }
   if (/no-session|会话已断开/i.test(message)) return "会话已断开，返回列表重连一次。";
