@@ -599,6 +599,9 @@ export function mount(root, api) {
     const npm = net.npmRegistry ?? "";
     const proxyMode = net.proxyMode ?? "system";
     const proxy = net.proxy ?? "";
+    // Top-level, not under `network`: it is not a mirror for a package manager the
+    // agent shells out to, it is where this app looks for plugin packages.
+    const marketUrl = data.marketUrl ?? "";
     // Every candidate the chips offer, plus the official index, so "test" can
     // compare all of them at once instead of only the one that is saved.
     const pythonCandidates = [
@@ -661,6 +664,17 @@ export function mount(root, api) {
       </div>
 
       <div class="set-block">
+        <div class="set-label">${t("settings.network.market")}</div>
+        <div class="set-field">
+          <span class="set-field-label">${t("settings.network.marketUrl")}</span>
+          <input class="set-input" data-role="market-url" type="url"
+            value="${escapeHtml(marketUrl)}"
+            placeholder="${escapeHtml(t("settings.network.marketPlaceholder"))}" spellcheck="false" autocomplete="off">
+        </div>
+        <p class="set-note">${t("settings.network.marketHint")}</p>
+      </div>
+
+      <div class="set-block">
         <div class="set-label">${t("settings.network.proxy")}</div>
         <div class="set-field">
           <span class="set-field-label">${t("settings.network.proxyMode")}</span>
@@ -702,7 +716,23 @@ export function mount(root, api) {
         const slot = chip.querySelector(".set-chip-mark");
         if (slot) slot.innerHTML = chosen ? ICONS.check : "";
       };
-      for (const chip of content.querySelectorAll("[data-python-choice]")) {
+      // `marketUrl` is a top-level setting, so it does not go through the `network`
+    // patch above. Bound on `change` rather than `input` for the same reason as
+    // the mirrors: a half-typed URL should not reach the settings file.
+    content.querySelector('[data-role="market-url"]')?.addEventListener("change", (event) => {
+      const value = event.currentTarget.value.trim();
+      if (value && !value.startsWith("https://")) {
+        // Rejecting here rather than on read: the catalog refuses anything but
+        // https anyway, and a field that silently does nothing is worse than one
+        // that says why.
+        api.ui.toast(t("settings.network.marketNeedsHttps"), "error");
+        return;
+      }
+      data.marketUrl = value;
+      void api.services.settings.set({ marketUrl: value });
+    });
+
+    for (const chip of content.querySelectorAll("[data-python-choice]")) {
         set(chip, chip.dataset.pythonChoice === py);
       }
       for (const chip of content.querySelectorAll("[data-npm-choice]")) {

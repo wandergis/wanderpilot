@@ -2870,6 +2870,9 @@ export class WorkbenchCore {
       // the settings picker and the terminal resolve an empty value the same way.
       terminal: this.settings.terminal ?? { fontFamily: "menlo", fontSize: 11 },
       network: this.settings.network ?? {},
+      // Top-level, not inside `network`: this is where the app looks for plugin
+      // packages, not a mirror for a package manager the agent shells out to.
+      marketUrl: this.settings.marketUrl ?? "",
       disabledSkills: this.settings.disabledSkills ?? [],
       notifications: {
         enabled: this.settings.notifications?.enabled !== false,
@@ -2917,6 +2920,16 @@ export class WorkbenchCore {
         await this.writeSettings();
         this.send({ type: "settings", settings: { uiFont: next } });
         this.scheduleState();
+      }
+    }
+    if (typeof patch.marketUrl === "string") {
+      // `""` is a value, not an absence: it means "bundled only", which is how a
+      // user turns a remote market back off.
+      const next = patch.marketUrl.trim();
+      if (next !== (this.settings.marketUrl ?? "")) {
+        this.settings.marketUrl = next;
+        await this.writeSettings();
+        this.send({ type: "settings", settings: { marketUrl: next } });
       }
     }
     if (patch.fileTree && typeof patch.fileTree === "object") {
