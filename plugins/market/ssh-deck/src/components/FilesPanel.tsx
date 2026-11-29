@@ -276,21 +276,28 @@ export function FilesPanel({
         />
       </div>
 
+      {/*
+        The same band the terminal uses, in the same place: directly under the
+        toolbar, above the content. One pane saying "this host cannot do X" is
+        the same statement as the other's, so it gets the same shape and the same
+        spot — a red rounded card in this pane and an amber band in that one was
+        two answers to one question.
+      */}
+      {error && (
+        <div className="sd-fail" role="status">
+          <strong>打不开 {path || "/"}</strong>
+          <p>{error}</p>
+          <button type="button" className="sd-btn tiny" onClick={() => void load(path || "/")}>
+            重试
+          </button>
+        </div>
+      )}
+
       {loading && !entries && (
         <div className="sd-files-list">
           <div className="sd-skeleton-row" />
           <div className="sd-skeleton-row" />
           <div className="sd-skeleton-row wide" />
-        </div>
-      )}
-
-      {error && (
-        <div className="sd-files-error">
-          <strong>打不开 {path || "/"}</strong>
-          <span>{error}</span>
-          <button type="button" className="sd-btn tiny" onClick={() => void load(path || "/")}>
-            重试
-          </button>
         </div>
       )}
 

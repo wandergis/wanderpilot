@@ -195,9 +195,12 @@ export function TerminalPane({
 
   return (
     <div className="sd-term">
-      <div className="sd-term-surface" ref={hostRef} />
+      {/* Above the surface, not below it. A band at the bottom reads like a
+          footer and gets skipped; the same band at the top is the first thing
+          you see when the terminal comes up empty, which is exactly when you
+          need to know why. */}
       {failure && (
-        <div className="sd-term-fail" role="status">
+        <div className="sd-fail" role="status">
           <strong>{failure.title}</strong>
           <p>{failure.hint}</p>
           {onOpenFiles && (
@@ -207,6 +210,7 @@ export function TerminalPane({
           )}
         </div>
       )}
+      <div className="sd-term-surface" ref={hostRef} />
       <div className="sd-term-bar">
         <span className="sd-term-status">
           <i className={phase === "ready" ? "sd-live" : "sd-idle"} />

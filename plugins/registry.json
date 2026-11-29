@@ -64,8 +64,8 @@
       ],
       "source": "plugins/market/ssh-deck",
       "download": "packages/ssh-deck-0.1.0.zip",
-      "sha256": "f9b00271c9b6247a72e9995f642a71114d32ecb07c22d668b9309bc5e0187200",
-      "size": 671140
+      "sha256": "197a3776b20c60b62ae859c40e899bbcec8350ba48d7bfa6cdc04523ecd2eb23",
+      "size": 671100
     }
   ]
 }
