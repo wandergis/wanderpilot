@@ -1388,7 +1388,23 @@ export function mount(root, api) {
   const setFileTreeOption = async (key, value) => {
     if (fileTreeOptions[key] === value) return;
     fileTreeOptions = { ...fileTreeOptions, [key]: value };
-    render();
+    // `reload()` already rebuilds everything — the tree is dropped and `render()`
+    // runs at the end. Calling render() here first painted the whole panel empty
+    // and then filled it again, which is what made the toolbar flicker on every
+    // toggle: two full rebuilds for one click.
+    //
+    // The pressed state is applied to the button directly so the switch still
+    // feels instant while the tree reloads. The action id and the option key are
+    // different spellings (`show-hidden` / `showHidden`), so they are mapped
+    // explicitly rather than by string surgery.
+    const ACTION_KEYS = { "show-hidden": "showHidden", "respect-gitignore": "respectGitignore" };
+    for (const button of body.querySelectorAll(".f-tree-btn[data-action]")) {
+      const optionKey = ACTION_KEYS[button.dataset.action];
+      if (!optionKey) continue;
+      const on = Boolean(fileTreeOptions[optionKey]);
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", String(on));
+    }
     await api.services.settings.set({ fileTree: { [key]: value } }).catch(() => {});
     await reload();
   };
@@ -1421,7 +1437,16 @@ export function mount(root, api) {
 
     const refresh = button("refresh", ICONS.refresh, t("files.action.refresh"), undefined, () => {
       refresh.classList.add("spinning");
-      void reload().finally(() => refresh.classList.remove("spinning"));
+      // `syncTreePaths` diffs the new listing against the one on screen and sends
+      // the tree an add/remove batch, so expanded folders and the scroll position
+      // survive. `reload()` throws the tree away and builds a new one, which is
+      // why refreshing used to snap back to the top of the list.
+      //
+      // The artifact list still needs a real reload, and a file edited on disk
+      // needs its contents re-read — neither is handled here; only the tree.
+      void syncTreePaths()
+        .then(() => loadArtifacts())
+        .finally(() => refresh.classList.remove("spinning"));
     });
 
     const hidden = button(
