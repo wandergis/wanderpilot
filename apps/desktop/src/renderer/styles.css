@@ -45,10 +45,22 @@
   /* Reading scale shared by chat markdown and file previews. */
   --reader-size: 14px;
   --reader-line: 1.45;
-  /* Code blocks match the file editor (14px/1.5) so a snippet looks identical
-     in chat, in the Markdown preview and in the editor. */
-  --reader-code-size: 14px;
-  --reader-code-line: 1.5;
+  /* Chat code, one step under body copy so a snippet reads as a different kind
+     of text rather than the same paragraph in a box. At 14px the two had no
+     contrast at all. */
+  --reader-code-size: 12.5px;
+  --reader-code-line: 1.55;
+  /* The file preview lives in a 353–394px panel — a third of the chat column —
+     and used to inherit the chat scale. Measured on AGENTS.md: body copy ran 25
+     characters a line (fine) but every one of the 7 code blocks scrolled
+     sideways, because 366px at 14px mono fits 43 characters against lines of 64.
+     Body drops one step; code drops further, to where 52 characters fit.
+     Line height goes *up* as the size comes down: keeping 1.45 would shrink the
+     leading in absolute pixels until the lines touched. */
+  --reader-narrow-size: 12.5px;
+  --reader-narrow-line: 1.55;
+  --reader-narrow-code-size: 11.5px;
+  --reader-narrow-code-line: 1.6;
   /* ---- panel chrome scale ----
      One ladder for everything that sits inside an inspector panel, so a plugin
      cannot invent a fourth size. Two levels of tab: the panel name (parent) and

@@ -212,11 +212,16 @@ html[data-appearance="light"] [data-pw-ui="files"] .f-code, html[data-appearance
 [data-pw-ui="files"] .f-code.wrapped .f-line > span:last-child { min-width:0; }
 [data-pw-ui="files"] .f-line.f-line-target { background:color-mix(in srgb, var(--color-accent) 16%, transparent); box-shadow:inset 2px 0 0 var(--color-accent); }
 [data-pw-ui="files"] .f-ln { color:var(--color-text-dim); min-width:24px; text-align:right; user-select:none; opacity:.65; }
-/* The preview is the chat stylesheet: same family, size and rhythm. Only the
-   code family differs — file code follows the terminal font. Code size comes
-   from the root --reader-code-size so a snippet here, in chat and in the editor
-   all match. */
-[data-pw-ui="files"] .f-md { flex:1; min-height:0; overflow:auto; margin:4px -3px 0; padding:4px 10px 24px; font-family:var(--font-ui); font-size:var(--reader-size); line-height:var(--reader-line); color:var(--color-text);
+/* The preview renders through the same Words pipeline as chat, but it is a third
+   the width — 394px against 784 — so it reads at the narrow scale instead of the
+   chat one. Redefining the variables here rather than restating font-size rules
+   keeps every child rule in the shared stylesheet working unchanged.
+   Only the code family differs from chat: file code follows the terminal font. */
+[data-pw-ui="files"] .f-md { flex:1; min-height:0; overflow:auto; margin:4px -3px 0; padding:4px 10px 24px; font-family:var(--font-ui); font-size:var(--reader-narrow-size); line-height:var(--reader-narrow-line); color:var(--color-text);
+  --reader-size: var(--reader-narrow-size);
+  --reader-line: var(--reader-narrow-line);
+  --reader-code-size: var(--reader-narrow-code-size);
+  --reader-code-line: var(--reader-narrow-code-line);
   --md-code-font: var(--font-terminal, var(--font-mono)); }
 [data-pw-ui="files"] .f-md > :first-child { margin-top:8px; }
 [data-pw-ui="files"] .f-md.wrapped pre, [data-pw-ui="files"] .f-md.wrapped pre code { white-space:pre-wrap; overflow-wrap:anywhere; }
