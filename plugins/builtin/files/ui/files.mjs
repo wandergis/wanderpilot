@@ -1376,12 +1376,14 @@ export function mount(root, api) {
    * the whole batch. Toggling "show hidden" changes thousands of paths at once,
    * so the batch died on its first or second operation and the list never moved.
    *
-   * Known gap: `initialExpandedPaths` is passed here but does not take effect on
-   * the installed `@pierre/trees` build, so an expanded folder collapses across a
-   * toggle. The paths are read off the rendered rows (`data-item-path` +
-   * `aria-expanded`) because `tree.getVisibleRows()` throws "Visible child index
-   * NaN is out of range" on this version. Left in place because it costs nothing
-   * and starts working when the library fixes either side.
+   * The expanded set is read off the rendered rows (`data-item-path` +
+   * `aria-expanded`) rather than `tree.getVisibleRows()`, which throws "Visible
+   * child index NaN is out of range" on this build — `PathStore` handles the same
+   * call fine, so the fault is in the controller's projection.
+   *
+   * A folder that the new listing no longer contains collapses, and that is
+   * correct rather than a gap: expanding `.github/workflows` and then switching
+   * hidden files off leaves nothing to keep open.
    */
   const syncTreePaths = async () => {
     if (!tree) return;
