@@ -2736,8 +2736,38 @@ export class WorkbenchCore {
     return this.options.packaged === true;
   }
 
-  private distributionInfo(): { hideInternals: boolean; author: string } {
-    return { hideInternals: this.hideInternals(), author: "wandergis" };
+  /**
+   * What this build chooses to show.
+   *
+   * `hideInternals` hides the plumbing a user did not install themselves.
+   * `experimental` is a different question: a feature that is not finished enough
+   * to be the first thing someone sees, but is still shipped and still reachable.
+   * Keeping them separate means DSH plugins can stay visible while the DSH market
+   * is still settling, and the market can be turned on for a build without also
+   * exposing builtin plugins and internals.
+   */
+  private distributionInfo(): {
+    hideInternals: boolean;
+    experimental: boolean;
+    author: string;
+  } {
+    return {
+      hideInternals: this.hideInternals(),
+      experimental: this.experimental(),
+      author: "wandergis",
+    };
+  }
+
+  /**
+   * Unfinished features are on in a development checkout and off in a shipped
+   * build, with either overridable — the point is that a release does not have to
+   * remember to flip a flag, and a curious user does not have to build from source
+   * to look.
+   */
+  private experimental(): boolean {
+    if (process.env.WANDERPILOT_EXPERIMENTAL === "1") return true;
+    if (process.env.WANDERPILOT_EXPERIMENTAL === "0") return false;
+    return this.options.packaged !== true;
   }
 
   private bundledSkillNames(): Set<string> {

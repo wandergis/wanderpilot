@@ -543,6 +543,8 @@ export function mount(root, api) {
   /** Search text for the market tab, kept apart from the installed list's `query`. */
   let marketQuery = "";
   let hideInternals = false;
+  /** Unfinished features. Off in a shipped build; the DSH market rides on this. */
+  let experimental = false;
   const pluginSettings = new Map();
   const pluginLogs = new Map();
   const logsOpen = new Set();
@@ -716,6 +718,12 @@ export function mount(root, api) {
     catalog = catalogList;
     installedMarketSkills = marketSkills;
     hideInternals = settings?.distribution?.hideInternals === true;
+    experimental = settings?.distribution?.experimental === true;
+    // A hidden tab cannot stay selected. Reaching this state means the setting
+    // was on when the tab was chosen — a dev build, or the override — and this
+    // load turned it off. Falling back to the market keeps the page on something
+    // real instead of rendering the DSH view behind no tab.
+    if (!experimental && pluginTab === "experimental") pluginTab = "market";
     pluginSettings.clear();
     await Promise.all(
       pluginList
@@ -739,7 +747,7 @@ export function mount(root, api) {
     description.textContent =
       active === "plugins" && pluginTab === "market"
         ? t("customize.market.subtitle")
-        : active === "plugins" && pluginTab === "experimental"
+        : active === "plugins" && pluginTab === "experimental" && experimental
           ? t("customize.dsh.subtitle")
           : active === "extensions" && hideInternals
             ? t("customize.desc.extensionsShipped")
@@ -750,7 +758,7 @@ export function mount(root, api) {
     <div class="cu-tabs" role="tablist">
       <button class="cu-tab${pluginTab === "market" ? " active" : ""}" type="button" role="tab" aria-selected="${pluginTab === "market"}" data-plugin-tab="market">${escapeHtml(t("customize.tab.market"))}</button>
       <button class="cu-tab${pluginTab === "installed" ? " active" : ""}" type="button" role="tab" aria-selected="${pluginTab === "installed"}" data-plugin-tab="installed">${escapeHtml(t("customize.tab.plugins"))}</button>
-      <button class="cu-tab${pluginTab === "experimental" ? " active" : ""}" type="button" role="tab" aria-selected="${pluginTab === "experimental"}" data-plugin-tab="experimental">${escapeHtml(t("customize.tab.experimental"))}</button>
+      ${experimental ? `<button class="cu-tab${pluginTab === "experimental" ? " active" : ""}" type="button" role="tab" aria-selected="${pluginTab === "experimental"}" data-plugin-tab="experimental">${escapeHtml(t("customize.tab.experimental"))}</button>` : ""}
     </div>`;
 
   const dshImportable = (items) =>
@@ -1403,7 +1411,7 @@ export function mount(root, api) {
       paintMarket();
       return;
     }
-    if (pluginTab === "experimental") {
+    if (pluginTab === "experimental" && experimental) {
       paintDsh();
       return;
     }

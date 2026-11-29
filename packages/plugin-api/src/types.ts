@@ -2529,6 +2529,12 @@ export interface WorkbenchSnapshot {
   status: "booting" | "ready" | "idle" | "running" | "error";
   error?: string;
   /** Recipient-facing flags: a shipped build hides internal runtime plumbing. */
-  distribution?: { hideInternals: boolean; author: string };
+  distribution?: {
+    /** Shipped builds hide builtin plugins and internals. */
+    hideInternals: boolean;
+    /** Whether unfinished features are offered; off in a shipped build. */
+    experimental: boolean;
+    author: string;
+  };
 }
 

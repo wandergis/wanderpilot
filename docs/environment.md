@@ -38,6 +38,7 @@
 | `WANDERPILOT_DUMP_PROMPT` | 把每次发给模型的完整 prompt 写到文件 |
 | `WANDERPILOT_CDP_PORT` | 远程调试端口，默认 `9333`；设成 `0` 关闭。只监听 `127.0.0.1` |
 | `WANDERPILOT_SHOW_INTERNALS` / `WANDERPILOT_HIDE_INTERNALS` | 显示/隐藏只在开发时关心的面板 |
+| `WANDERPILOT_EXPERIMENTAL` | `1` 显示未完成的功能（DSH 市场），`0` 隐藏。默认：打包版隐藏，开发版显示 |
 | `WANDERPILOT_MEMORY_DELAY_MS` | 记忆写入的延迟，用来观察竞态 |
 | `WANDERPILOT_PROJECT_ROOT` | 覆盖项目根（默认取仓库所在目录） |
 | `WANDERPILOT_EXPORT_DIR` | 会话导出的落点 |
