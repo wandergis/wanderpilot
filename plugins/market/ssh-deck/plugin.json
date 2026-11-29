@@ -6,7 +6,9 @@
   "description": "%description%",
   "author": "wandergis",
   "main": "main.mjs",
-  "activationEvents": ["onStartup"],
+  "activationEvents": [
+    "onStartup"
+  ],
   "contributes": {
     "commands": [
       {

@@ -1256,6 +1256,8 @@ export interface CatalogEntry {
   category: string;
   version?: string;
   installed: boolean;
+  /** The version on disk, so the card can offer Update instead of Install. */
+  installedVersion?: string;
   minAppVersion?: string;
   apiVersion?: string;
   capabilities?: string[];

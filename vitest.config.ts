@@ -10,6 +10,7 @@ export default defineConfig({
       "@wanderpilot/plugin-api/provider-brands": resolve(
         "packages/plugin-api/src/provider-brands.ts",
       ),
+      "@wanderpilot/plugin-api/version": resolve("packages/plugin-api/src/version.mjs"),
       "@wanderpilot/plugin-api/image-rules": resolve(
         "packages/plugin-api/src/image-rules.ts",
       ),

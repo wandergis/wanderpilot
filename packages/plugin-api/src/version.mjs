@@ -1,5 +1,17 @@
+/**
+ * Dotted-version comparison, in one place.
+ *
+ * Lives in `.mjs` rather than `.ts` because plugin UI is plain ES modules: a
+ * module running in the renderer cannot import the TypeScript entry point, but
+ * it does need to answer "is the catalog ahead of what I have installed". Rather
+ * than a second implementation in the plugin (which would drift the moment the
+ * rules changed), the rules live here and the TypeScript entry re-exports them.
+ *
+ * The same reason `format.mjs` exists.
+ */
+
 /** Compares dotted versions segment by segment; missing segments count as 0. */
-export function compareVersions(left: number[], right: number[]): number {
+export function compareVersions(left, right) {
   for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
     const diff = (left[index] ?? 0) - (right[index] ?? 0);
     if (diff !== 0) return diff;
@@ -8,15 +20,26 @@ export function compareVersions(left: number[], right: number[]): number {
 }
 
 /** Splits `1.2.3-beta` into `[1, 2, 3]`, ignoring any pre-release suffix. */
-function parseVersion(value: string): number[] {
+export function parseVersion(value) {
   return value
     .trim()
     .replace(/^v/, "")
-    .split("-")[0]!
+    .split("-")[0]
     .split(".")
     .map((part) => Number(part) || 0);
 }
 
+/**
+ * Whether `candidate` is a newer version than `current`.
+ *
+ * An absent version on either side is not "newer": without a version on disk
+ * there is nothing to compare against, and without one in the catalog there is
+ * nothing to offer. Neither is a reason to show an Update button.
+ */
+export function isNewerVersion(candidate, current) {
+  if (!candidate || !current) return false;
+  return compareVersions(parseVersion(candidate), parseVersion(current)) > 0;
+}
 /**
  * Whether a plugin written against `required` can run on `provided`.
  *
@@ -36,7 +59,7 @@ function parseVersion(value: string): number[] {
  * Within a major version the contract is additive only — that is the whole point
  * of declaring a floor instead of pinning an exact build.
  */
-export function isApiVersionCompatible(required: string, provided: string): boolean {
+export function isApiVersionCompatible(required, provided) {
   const want = parseVersion(required);
   const have = parseVersion(provided);
   if (want.length === 0 || have.length === 0) return false;
@@ -48,13 +71,11 @@ export function isApiVersionCompatible(required: string, provided: string): bool
  * Engine range check used by `engines.workbench` and registry entries.
  * Accepts `^`, `~`, `>=`, `<=`, `>`, `<`, `=` or a bare version.
  */
-export function satisfiesVersion(range: string, version: string): boolean {
-  const match = /^(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(
-    range.trim(),
-  );
+export function satisfiesVersion(range, version) {
+  const match = /^(\^|~|>=|<=|>|<|=)?\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(range.trim());
   if (!match) return false;
   const [, operator = "", major, minor, patch] = match;
-  const current = version.split("-")[0]!.split(".").map((part) => Number(part) || 0);
+  const current = version.split("-")[0].split(".").map((part) => Number(part) || 0);
   const wanted = [Number(major), Number(minor ?? 0), Number(patch ?? 0)];
   const compare = compareVersions(current, wanted);
   switch (operator) {

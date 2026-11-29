@@ -1,4 +1,5 @@
 import { iconSvg } from "@wanderpilot/plugin-api/icons";
+import { isNewerVersion } from "@wanderpilot/plugin-api/version";
 import {
   Check,
   ChevronRight,
@@ -1355,6 +1356,10 @@ export function mount(root, api) {
     const card = (entry) => {
       const text = registryText(entry);
       const installed = installedIds.has(entry.id) || entry.installed;
+      // An installed card offers Update only when the catalog is ahead of what is
+      // on disk. Same version means there is nothing to do, and a button that says
+      // Install on an installed plugin is how you get "directory already exists".
+      const updateable = installed && isNewerVersion(entry.version, entry.installedVersion);
       const size = typeof entry.size === "number" ? `${Math.round(entry.size / 1024)} KB` : "";
       const capabilityTags = (entry.capabilities ?? [])
         .map((capability) => `<span class="cu-tag">${escapeHtml(capability)}</span>`)
@@ -1372,9 +1377,11 @@ export function mount(root, api) {
           <div class="cu-card-foot">
             <div class="cu-card-tags">${capabilityTags}</div>
             ${
-              installed
-                ? `<span class="cu-card-state">${ICONS.check}<span>${escapeHtml(t("customize.marketInstalled"))}</span></span>`
-                : `<button class="cu-btn cu-btn-primary" type="button" data-catalog-install="${escapeHtml(entry.id)}">${escapeHtml(t("customize.install"))}</button>`
+              updateable
+                ? `<button class="cu-btn cu-btn-primary" type="button" data-catalog-install="${escapeHtml(entry.id)}">${escapeHtml(t("customize.marketUpdate"))}</button>`
+                : installed
+                  ? `<span class="cu-card-state">${ICONS.check}<span>${escapeHtml(entry.installedVersion ? `v${entry.installedVersion}` : t("customize.marketInstalled"))}</span></span>`
+                  : `<button class="cu-btn cu-btn-primary" type="button" data-catalog-install="${escapeHtml(entry.id)}">${escapeHtml(t("customize.install"))}</button>`
             }
           </div>
         </div>`;

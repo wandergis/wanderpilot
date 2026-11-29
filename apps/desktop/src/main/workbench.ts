@@ -123,6 +123,7 @@ import type {
 import {
   EMERGENCY_THEME,
   isApiVersionCompatible,
+  isNewerVersion,
   matchGlob,
   PLUGIN_API_VERSION,
   resolveLocale,
@@ -2557,8 +2558,12 @@ export class WorkbenchCore {
   /** Bundled catalog with install state, so the Customize page can list what ships with the app. */
   async listCatalog(): Promise<CatalogEntry[]> {
     const { entries } = await readCatalog(this.options.projectRoot);
-    const installed = new Set(this.host.list().map((plugin) => plugin.id));
-    return entries.map((entry) => ({ ...entry, installed: installed.has(entry.id) }));
+    const installed = new Map(this.host.list().map((plugin) => [plugin.id, plugin.version]));
+    return entries.map((entry) => ({
+      ...entry,
+      installed: installed.has(entry.id),
+      installedVersion: installed.get(entry.id),
+    }));
   }
 
   async installCatalogEntry(id: string): Promise<PluginSnapshot> {
@@ -2583,8 +2588,30 @@ export class WorkbenchCore {
     // is verified by its own sha256 rather than per-file checksums, because the
     // archive is what was published — a folder's checksums say nothing about the
     // bytes a downloader receives.
+    // Upgrading a plugin that is already installed.
+    //
+    // `installFromPath` refuses to overwrite — right for a plain install, where
+    // writing over a folder you did not create is how someone loses work, but
+    // wrong for an upgrade, which only ever replaces a copy of the same plugin.
+    // So the old copy is removed first, through the host's own uninstall so it
+    // deactivates cleanly and its state entry goes with it.
+    //
+    // Only when the catalog is genuinely ahead: reinstalling the same version
+    // would deactivate and reactivate for no reason, and a downgrade is not
+    // something a catalog is allowed to do to you silently.
+    const installedVersion = this.host
+      .list()
+      .find((plugin) => plugin.id === entry.id)?.version;
+    if (installedVersion && isNewerVersion(entry.version, installedVersion)) {
+      await this.host.uninstall(entry.id);
+    }
+
     if (entry.download) {
-      const archive = catalogDownloadPath(this.options.projectRoot, entry);
+      const archive = catalogDownloadPath(
+        this.options.projectRoot,
+        entry,
+        this.options.packaged === true,
+      );
       if (entry.sha256) {
         const actual = createHash("sha256").update(await readFile(archive)).digest("hex");
         if (actual !== entry.sha256) {

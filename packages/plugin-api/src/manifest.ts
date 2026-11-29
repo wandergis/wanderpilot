@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CONTRIBUTION_LIMITS, MANIFEST_LIMITS } from "./manifest-limits";
 import { assertWhenClause } from "./menus";
-import { isApiVersionCompatible } from "./version";
+import { isApiVersionCompatible } from "./version.mjs";
 
 export const PLUGIN_API_VERSION = "1.0";
 

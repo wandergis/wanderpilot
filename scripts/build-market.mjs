@@ -104,10 +104,19 @@ for (const { name, dir } of packages) {
   const marketPath = join(dir, "market.json");
   const marketMeta = existsSync(marketPath) ? readJson(marketPath) : {};
 
+  // `node_modules` is gitignored, so a fresh clone (and CI) has none. Installing
+  // here rather than telling the reader to do it keeps the build one command —
+  // and a build that stops to explain itself mid-run is a build people run by
+  // hand and get wrong. `npm ci` when a lockfile exists: it installs exactly the
+  // locked tree, so a package cannot drift between one machine and another.
+  if (!existsSync(join(dir, "node_modules"))) {
+    const lock = join(dir, "package-lock.json");
+    const args = existsSync(lock) ? ["ci"] : ["install"];
+    process.stdout.write(`  ${name}: ${args[0]} (no node_modules)\n`);
+    execFileSync("npm", args, { cwd: dir, stdio: "inherit" });
+  }
+
   if (needsBuild(dir, manifest)) {
-    if (!existsSync(join(dir, "node_modules"))) {
-      throw new Error(`${name}: needs a build but has no node_modules — run \`npm install\` in ${dir}`);
-    }
     process.stdout.write(`  ${name}: build\n`);
     execFileSync("npm", ["run", "build"], { cwd: dir, stdio: "inherit" });
   }
@@ -138,8 +147,11 @@ for (const { name, dir } of packages) {
   setIfAbsent("name", fallback.name ?? manifest.name);
   setIfAbsent("description", fallback.description ?? manifest.description ?? "");
   setIfAbsent("category", marketMeta.category ?? manifest.category ?? "Plugins");
-  setIfAbsent("version", manifest.version);
-  setIfAbsent("apiVersion", manifest.apiVersion);
+  // Version and apiVersion describe the artifact that was just built, so they are
+  // overwritten rather than filled in — leaving a stale `version` next to a fresh
+  // `download` names two different packages in one entry.
+  entry.version = manifest.version;
+  entry.apiVersion = manifest.apiVersion;
   setIfAbsent("minAppVersion", manifest.minAppVersion);
   setIfAbsent("capabilities", manifest.capabilities);
   if (Object.keys(nls).length > 0) entry.nls = nls;

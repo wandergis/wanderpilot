@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, isApiVersionCompatible, satisfiesVersion } from "./version";
+import { compareVersions, isApiVersionCompatible, satisfiesVersion } from "./version.mjs";
 
 describe("satisfiesVersion", () => {
   it("compares dotted versions", () => {

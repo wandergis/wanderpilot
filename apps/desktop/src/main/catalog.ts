@@ -225,13 +225,22 @@ export function catalogEntryPath(root: string, entry: CatalogEntry): string {
 }
 
 /**
- * Resolves an entry's built zip against `resources/market`.
+ * Resolves an entry's built zip.
  *
- * Kept separate from `catalogEntryPath` because the two live at different roots:
- * a source folder ships inside the app root, while the zips are produced into
- * `resources/market` at build time.
+ * Kept separate from `catalogEntryPath` because the two live at different roots,
+ * and that root differs again between a checkout and an installed app: in the
+ * repository the zips sit in `resources/market` (which `process.resourcesPath`
+ * does not point at), while a packaged build copies them to `market` beside the
+ * app's own resources. `resolveBundledToolsDir` has the same fork for the same
+ * reason.
  */
-export function catalogDownloadPath(root: string, entry: CatalogEntry): string {
+export function catalogDownloadPath(
+  root: string,
+  entry: CatalogEntry,
+  packaged: boolean,
+): string {
   if (!entry.download) throw new Error(`Catalog entry ${entry.id} has no download`);
-  return resolve(join(root, "resources", "market", entry.download));
+  return resolve(
+    packaged ? join(root, "market", entry.download) : join(root, "resources", "market", entry.download),
+  );
 }

@@ -52,7 +52,7 @@
     "fetch:tools": "node scripts/fetch-tools.mjs",
     "sync:duckdb-skills": "node scripts/sync-duckdb-skills.mjs",
     "rebuild:native": "node scripts/rebuild-native.mjs",
-    "build": "pnpm typecheck && pnpm build:dsh-runtime && pnpm build:plugins && pnpm --filter @wanderpilot/desktop build",
+    "build": "pnpm typecheck && pnpm build:dsh-runtime && pnpm build:plugins && pnpm build:market && pnpm --filter @wanderpilot/desktop build",
     "package": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/package.mjs",
     "dist": "pnpm fetch:tools && pnpm build && node scripts/stage-plugins.mjs && node scripts/obfuscate.mjs && node scripts/dist.mjs",
     "dist:fast": "WANDERPILOT_SKIP_OBFUSCATE=1 pnpm dist",
@@ -136,6 +136,10 @@
       {
         "from": "plugins/example-focus",
         "to": "plugins/example-focus"
+      },
+      {
+        "from": "resources/market",
+        "to": "market"
       },
       {
         "from": "resources/runtime",

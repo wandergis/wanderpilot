@@ -7,7 +7,10 @@ export * from "./i18n";
 export * from "./memory";
 export * from "./provider-brands";
 export * from "./menus";
-export * from "./version";
+// Plain JavaScript, so plugin UI can import the same rules from
+// `@wanderpilot/plugin-api/version` — a renderer module cannot load this
+// TypeScript entry point, and a market card needs to compare versions.
+export * from "./version.mjs";
 export * from "./glob";
 export * from "./nls";
 export * from "./dsh-client-runtime";
