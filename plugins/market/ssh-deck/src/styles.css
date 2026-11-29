@@ -237,7 +237,6 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding: 0 6px 10px;
-  scrollbar-width: thin;
 }
 
 .sd-list::-webkit-scrollbar {
@@ -910,7 +909,6 @@
 
 .sd-term-surface .xterm-viewport {
   background: transparent !important;
-  scrollbar-width: thin;
 }
 
 .sd-term-surface .xterm-viewport::-webkit-scrollbar {

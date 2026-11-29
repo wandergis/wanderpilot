@@ -90,7 +90,6 @@ const STYLE = `
 [data-pw-ui="git"] .g-group-head .g-link:hover { color:var(--color-text); background:var(--color-selection); }
 [data-pw-ui="git"] .g-group-head .g-link:disabled { opacity:.45; cursor:default; }
 [data-pw-ui="git"] .g-files { max-height:260px; overflow:auto; padding-right:2px; }
-[data-pw-ui="git"] .g-files::-webkit-scrollbar { width:6px; }
 [data-pw-ui="git"] .g-file { border-bottom:1px solid color-mix(in srgb, var(--color-border) 60%, transparent); }
 [data-pw-ui="git"] .g-file:last-child { border-bottom:0; }
 [data-pw-ui="git"] .g-row { display:flex; align-items:center; gap:7px; width:100%; padding:5px 4px; border:0; background:transparent; color:var(--color-text); cursor:pointer; text-align:left; border-radius:5px; }

@@ -35,7 +35,7 @@
         "localization"
       ],
       "source": "plugins/market/example-focus",
-      "sha256": "6c34b6d5f1829aceb75c87ec1f5662d9432a1c571bd3acddc771030636358cd7",
+      "sha256": "f5b01c6b5513365f87cae35ce0f965a4ff66a42888492f1ca8b06fcad4077c6c",
       "size": 8874
     },
     {
@@ -66,8 +66,8 @@
       ],
       "source": "plugins/market/ssh-deck",
       "download": "packages/ssh-deck-0.1.0.zip",
-      "sha256": "d5cb8e3caa88d1ac9b6e784a3e7c251b42bcb7b4dafc3e6a41481cc0d37d406f",
-      "size": 671110
+      "sha256": "d75a85b93906448a8d1d948e4c0caccfa62ece77c719a6ca15c67fb781345823",
+      "size": 671109
     }
   ]
 }

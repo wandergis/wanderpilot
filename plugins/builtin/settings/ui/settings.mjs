@@ -78,9 +78,15 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .theme-search:focus-within { border-color:var(--color-accent); }
 [data-pw-ui="settings"] .theme-search input { flex:1; border:0; outline:none; background:transparent; color:var(--color-text); font:11.5px var(--font-ui); }
 [data-pw-ui="settings"] .theme-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:10px; }
-[data-pw-ui="settings"] .theme-scroll { max-height:min(40vh,360px); overflow:auto; padding:2px 6px 2px 2px; scrollbar-width:thin; }
-[data-pw-ui="settings"] .theme-scroll::-webkit-scrollbar { width:8px; }
-[data-pw-ui="settings"] .theme-scroll::-webkit-scrollbar-thumb { border:2px solid transparent; border-radius:4px; background:var(--color-border-strong); background-clip:content-box; }
+/* No scrollbar-width: it is the standards-track property, and when a page sets
+   both it wins over ::-webkit-scrollbar in Chromium — silently, so this element
+   kept its own width while every rule below was ignored. */
+[data-pw-ui="settings"] .theme-scroll { max-height:min(40vh,360px); overflow:auto; padding:2px 6px 2px 2px; }
+/* Same size as every other scrollbar in the app; only the radius differs, because
+   this one sits inside a rounded card. An 8px rule here was the fourth value in
+   the set and the only one nobody could explain. */
+[data-pw-ui="settings"] .theme-scroll::-webkit-scrollbar { width:var(--scrollbar-size); height:var(--scrollbar-size); }
+[data-pw-ui="settings"] .theme-scroll::-webkit-scrollbar-thumb { border:var(--scrollbar-border) solid transparent; border-radius:4px; background:var(--color-border-strong); background-clip:content-box; }
 [data-pw-ui="settings"] .theme-scroll::-webkit-scrollbar-track { background:transparent; }
 [data-pw-ui="settings"] .theme-card { text-align:left; border:1px solid var(--color-border); background:var(--color-code-bg); color:var(--color-text); border-radius:10px; padding:8px; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 108px; }
 [data-pw-ui="settings"] .theme-card:hover { border-color:var(--color-border-strong); }
@@ -123,7 +129,7 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
 [data-pw-ui="settings"] .font-combo .font-input { padding-right:30px; }
 [data-pw-ui="settings"] .font-combo-toggle { position:absolute; top:50%; right:5px; display:grid; place-items:center; width:22px; height:22px; margin-top:-11px; border:0; border-radius:5px; background:transparent; color:var(--color-text-dim); cursor:pointer; }
 [data-pw-ui="settings"] .font-combo-toggle:hover { background:var(--color-selection); color:var(--color-text); }
-[data-pw-ui="settings"] .font-menu { position:absolute; z-index:40; top:calc(100% + 4px); right:0; left:0; max-height:238px; overflow:auto; padding:4px; border:1px solid var(--color-border-strong); border-radius:8px; background:var(--color-panel); box-shadow:0 16px 44px var(--color-shadow); scrollbar-width:thin; }
+[data-pw-ui="settings"] .font-menu { position:absolute; z-index:40; top:calc(100% + 4px); right:0; left:0; max-height:238px; overflow:auto; padding:4px; border:1px solid var(--color-border-strong); border-radius:8px; background:var(--color-panel); box-shadow:0 16px 44px var(--color-shadow); }
 [data-pw-ui="settings"] .font-option { display:block; width:100%; padding:5px 8px; border:0; border-radius:5px; background:transparent; color:var(--color-text); font:12px var(--font-ui); text-align:left; cursor:pointer; }
 [data-pw-ui="settings"] .font-option.active { background:var(--color-selection); color:var(--color-accent); }
 [data-pw-ui="settings"] .font-menu-empty { padding:8px; font:11.5px var(--font-ui); color:var(--color-text-dim); }
