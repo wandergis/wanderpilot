@@ -1,9 +1,17 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { isAbsolute, join, resolve, sep } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { PLUGIN_CAPABILITIES, type Locale } from "@wanderpilot/plugin-api";
 
-export interface CatalogEntry {
+/**
+ * One row of a registry, before install state is known.
+ *
+ * Distinct from the `CatalogEntry` the plugin API exposes, which adds `installed`
+ * and `installedVersion`. The main process reads the registry, then decorates it
+ * — keeping those two shapes separate means "did I remember to fill in
+ * `installed`" cannot be answered by the type checker quietly saying yes.
+ */
+export interface CatalogSourceEntry {
   id: string;
   name: string;
   description: string;
@@ -13,11 +21,18 @@ export interface CatalogEntry {
    * Where the package's source folder lives inside the app root.
    *
    * Exactly one of `path` and `download` is set: a catalog entry either points at
-   * a source folder that ships with the app, or at a built zip under
-   * `resources/market/`. Both install through the same host method.
+   * a source folder that ships with the app, or at a built zip. Both install
+   * through the same host method.
    */
   path?: string;
-  /** Built zip, relative to `resources/market/`. */
+  /**
+   * The built zip — a path relative to `resources/market/` for a bundled entry,
+   * or an absolute `https://` URL for a remote one.
+   *
+   * One field rather than a `url` beside a `download`: a remote registry has no
+   * app root to be relative to, and carrying two mutually exclusive fields means
+   * every reader has to check both before deciding which one means anything.
+   */
   download?: string;
   /** sha256 of that zip, verified before it is unpacked. */
   sha256?: string;
@@ -50,11 +65,44 @@ export interface CatalogEntryText {
 }
 
 export interface CatalogDiagnostics {
-  entries: CatalogEntry[];
+  entries: CatalogSourceEntry[];
   notes: string[];
 }
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
+
+/** A path that resolves inside whatever root it is joined to. */
+function isSafeRelative(value: string): boolean {
+  return !isAbsolute(value) && !value.split(/[\\/]/).includes("..");
+}
+
+/**
+ * Whether `download` is a URL the app may fetch.
+ *
+ * https only. A registry is data from outside the app, so a plain `http://` value
+ * would let the checksum be the only thing between a network attacker and an
+ * installed plugin — and the checksum protects the bytes, not the decision to
+ * install them.
+ */
+function isRemoteUrl(value: string): boolean {
+  if (!value.startsWith("https://")) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether an entry's zip comes from the network rather than the app bundle.
+ *
+ * Takes the shape it needs rather than the whole `CatalogSourceEntry`: the main process
+ * entry and the plugin-API entry are two types with the same fields, and binding
+ * this to either one makes callers convert between them for no reason.
+ */
+export function isRemoteEntry(entry: { download?: string }): boolean {
+  return Boolean(entry.download && isRemoteUrl(entry.download));
+}
 
 /**
  * Reads the bundled capability catalog. Entries point at folders that ship with
@@ -62,17 +110,34 @@ const ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
  */
 export async function readCatalog(root: string): Promise<CatalogDiagnostics> {
   const file = join(root, "plugins", "registry.json");
+  let text: string;
+  try {
+    text = await readFile(file, "utf8");
+  } catch {
+    return { entries: [], notes: [`No registry at ${file}`] };
+  }
+  return parseCatalog(text, file);
+}
+
+/**
+ * Validates a registry document.
+ *
+ * Shared by the bundled file and the remote fetch on purpose: the entry rules are
+ * a property of the format, not of where it was loaded from. A registry must not
+ * become valid — or invalid — by changing transport.
+ */
+export function parseCatalog(text: string, origin: string): CatalogDiagnostics {
   const notes: string[] = [];
   let raw: unknown;
   try {
-    raw = JSON.parse(await readFile(file, "utf8"));
+    raw = JSON.parse(text);
   } catch {
-    return { entries: [], notes: [`No registry at ${file}`] };
+    return { entries: [], notes: [`Could not parse the registry at ${origin}`] };
   }
   const list = Array.isArray((raw as { plugins?: unknown })?.plugins)
     ? (raw as { plugins: unknown[] }).plugins
     : [];
-  const entries: CatalogEntry[] = [];
+  const entries: CatalogSourceEntry[] = [];
   const seen = new Set<string>();
   for (const item of list) {
     const value = item as Record<string, unknown>;
@@ -98,9 +163,13 @@ export async function readCatalog(root: string): Promise<CatalogDiagnostics> {
       notes.push(`Skipped duplicate catalog entry: ${id}`);
       continue;
     }
-    const relative = path ?? download!;
-    if (isAbsolute(relative) || relative.split(/[\\/]/).includes("..")) {
-      notes.push(`Skipped catalog entry outside the app root: ${id}`);
+    // A local path must stay inside the app root; a remote download must be an
+    // https URL. Checking both the same way is how `../` escapes into a
+    // filesystem read while `https://…` gets rejected as absolute.
+    if (path ? !isSafeRelative(path) : !isRemoteUrl(download!)) {
+      notes.push(
+        `Skipped catalog entry whose ${path ? "path" : "download"} is not a safe ${path ? "relative path" : "https URL"}: ${id}`,
+      );
       continue;
     }
     seen.add(id);
@@ -200,7 +269,7 @@ function readChecksums(
 /** Verifies every declared checksum before an entry is copied into the profile. */
 export async function verifyCatalogChecksums(
   dir: string,
-  entry: CatalogEntry,
+  entry: CatalogSourceEntry,
 ): Promise<void> {
   if (!entry.checksums) return;
   const root = resolve(dir);
@@ -219,7 +288,7 @@ export async function verifyCatalogChecksums(
 }
 
 /** Resolves an entry folder against the app root and reports install state. */
-export function catalogEntryPath(root: string, entry: CatalogEntry): string {
+export function catalogEntryPath(root: string, entry: CatalogSourceEntry): string {
   if (!entry.path) throw new Error(`Catalog entry ${entry.id} has no path`);
   return resolve(join(root, entry.path));
 }
@@ -236,11 +305,122 @@ export function catalogEntryPath(root: string, entry: CatalogEntry): string {
  */
 export function catalogDownloadPath(
   root: string,
-  entry: CatalogEntry,
+  entry: CatalogSourceEntry,
   packaged: boolean,
 ): string {
   if (!entry.download) throw new Error(`Catalog entry ${entry.id} has no download`);
   return resolve(
     packaged ? join(root, "market", entry.download) : join(root, "resources", "market", entry.download),
   );
+}
+
+/**
+ * Reads a catalog from a URL.
+ *
+ * Kept separate from `readCatalog` because the failure modes are different.
+ * A bundled registry that fails to parse is a build problem and deserves a
+ * diagnostic; a remote registry that fails is a laptop on a train. So this
+ * returns the same shape but never throws, and the caller decides whether an
+ * empty list means "no plugins" or "could not ask".
+ *
+ * The response is bounded by `maxBytes` before parsing: a registry is a few
+ * kilobytes, and a server that streams a gigabyte into `JSON.parse` is either
+ * misconfigured or hostile. Reading the declared `content-length` first avoids
+ * the download entirely when the server is honest about the size.
+ */
+export async function fetchCatalog(
+  url: string,
+  options: {
+    fetch?: typeof globalThis.fetch;
+    timeoutMs?: number;
+    maxBytes?: number;
+  } = {},
+): Promise<CatalogDiagnostics> {
+  const { fetch = globalThis.fetch, timeoutMs = 8000, maxBytes = 4 * 1024 * 1024 } = options;
+  if (!isRemoteUrl(url)) {
+    return { entries: [], notes: [`Refusing to fetch a catalog over anything but https: ${url}`] };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      headers: { accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      return { entries: [], notes: [`Catalog ${url} answered ${response.status}`] };
+    }
+    const declared = Number(response.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      return { entries: [], notes: [`Catalog ${url} is ${declared} bytes, over the limit`] };
+    }
+    const text = await response.text();
+    if (text.length > maxBytes) {
+      return { entries: [], notes: [`Catalog ${url} exceeded ${maxBytes} bytes`] };
+    }
+    // The same validator as the bundled file, so a registry cannot become valid
+    // by being remote — the entry rules are a property of the format.
+    return parseCatalog(text, url);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return { entries: [], notes: [`Could not read catalog ${url}: ${reason}`] };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Downloads a remote entry's zip to a temporary file.
+ *
+ * The checksum is verified against the bytes that were written, before the caller
+ * sees a path. Splitting "download" from "verify" would leave a window where a
+ * verified name points at unverified contents.
+ *
+ * A remote entry has no `sha256` is not a smaller kind of install — it is an
+ * install with no integrity check at all, which the catalog refuses to represent.
+ */
+export async function downloadEntryZip(
+  entry: CatalogSourceEntry,
+  destination: string,
+  options: {
+    fetch?: typeof globalThis.fetch;
+    timeoutMs?: number;
+    maxBytes?: number;
+  } = {},
+): Promise<void> {
+  const { fetch = globalThis.fetch, timeoutMs = 120_000, maxBytes = 64 * 1024 * 1024 } = options;
+  if (!entry.download || !isRemoteUrl(entry.download)) {
+    throw new Error(`Catalog entry ${entry.id} has no remote download`);
+  }
+  if (!entry.sha256) {
+    throw new Error(`Catalog entry ${entry.id} is remote but carries no sha256`);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(entry.download, { redirect: "follow", signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`Download for ${entry.id} answered ${response.status}`);
+    }
+    const declared = Number(response.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      throw new Error(`Download for ${entry.id} is ${declared} bytes, over the limit`);
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.byteLength > maxBytes) {
+      throw new Error(`Download for ${entry.id} exceeded ${maxBytes} bytes`);
+    }
+    const actual = createHash("sha256").update(bytes).digest("hex");
+    if (actual !== entry.sha256) {
+      // Name both values. "Checksum mismatch" alone leaves the reader unable to
+      // tell a corrupted mirror from a stale registry entry.
+      throw new Error(
+        `Checksum mismatch for ${entry.id}: expected ${entry.sha256.slice(0, 12)}…, got ${actual.slice(0, 12)}…`,
+      );
+    }
+    await mkdir(dirname(destination), { recursive: true });
+    await writeFile(destination, bytes);
+  } finally {
+    clearTimeout(timer);
+  }
 }

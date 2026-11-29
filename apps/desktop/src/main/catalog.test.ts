@@ -1,9 +1,17 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { catalogEntryPath, readCatalog, verifyCatalogChecksums } from "./catalog";
+import {
+  catalogEntryPath,
+  downloadEntryZip,
+  fetchCatalog,
+  isRemoteEntry,
+  parseCatalog,
+  readCatalog,
+  verifyCatalogChecksums,
+} from "./catalog";
 
 const withRegistry = async (plugins: unknown) => {
   const root = await mkdtemp(join(tmpdir(), "wander-catalog-"));
@@ -123,5 +131,144 @@ describe("catalog", () => {
         checksums: { "../escape": "b".repeat(64) },
       }),
     ).rejects.toThrow(/escapes the plugin folder/);
+  });
+});
+
+/**
+ * A fetch that answers with one canned response.
+ *
+ * The catalog's remote path is all about what happens when a server says no, so
+ * the tests drive responses rather than a network — anything else would be
+ * testing the network.
+ */
+const respond = (body: string, init: { status?: number; headers?: Record<string, string> } = {}) =>
+  (async () =>
+    new Response(body, {
+      status: init.status ?? 200,
+      headers: init.headers ?? {},
+    })) as unknown as typeof globalThis.fetch;
+
+const registry = (plugins: unknown[]) => JSON.stringify({ version: 1, plugins });
+
+describe("catalog · remote", () => {
+  it("treats only https downloads as remote", () => {
+    expect(isRemoteEntry({ download: "https://example.com/a.zip" })).toBe(true);
+    // Cleartext is not a smaller kind of secure: the checksum protects bytes, not
+    // the decision to install whatever the bytes are.
+    expect(isRemoteEntry({ download: "http://example.com/a.zip" })).toBe(false);
+    expect(isRemoteEntry({ download: "packages/a.zip" })).toBe(false);
+    expect(isRemoteEntry({})).toBe(false);
+  });
+
+  it("accepts remote entries and keeps their sha256", async () => {
+    const { entries, notes } = parseCatalog(
+      registry([
+        {
+          id: "remote.demo",
+          name: "Remote Demo",
+          description: "From a URL",
+          version: "1.0.0",
+          download: "https://example.com/remote-demo-1.0.0.zip",
+          sha256: "a".repeat(64),
+          size: 1234,
+        },
+      ]),
+      "https://example.com/registry.json",
+    );
+    expect(notes).toEqual([]);
+    expect(entries[0].download).toBe("https://example.com/remote-demo-1.0.0.zip");
+    expect(entries[0].sha256).toBe("a".repeat(64));
+    expect(entries[0].size).toBe(1234);
+  });
+
+  it("rejects a cleartext download instead of installing it", () => {
+    const { entries, notes } = parseCatalog(
+      registry([
+        { id: "insecure", name: "Insecure", description: "", download: "http://example.com/a.zip" },
+      ]),
+      "x",
+    );
+    expect(entries).toEqual([]);
+    expect(notes[0]).toMatch(/https URL/);
+  });
+
+  it("still refuses a path that escapes the app root", () => {
+    const { entries, notes } = parseCatalog(
+      registry([{ id: "escape", name: "Escape", description: "", path: "../../etc" }]),
+      "x",
+    );
+    expect(entries).toEqual([]);
+    expect(notes[0]).toMatch(/safe relative path/);
+  });
+
+  it("never throws when the server fails", async () => {
+    await expect(
+      fetchCatalog("https://example.com/r.json", { fetch: respond("", { status: 500 }) }),
+    ).resolves.toMatchObject({ entries: [] });
+    await expect(
+      fetchCatalog("https://example.com/r.json", {
+        fetch: (async () => {
+          throw new Error("offline");
+        }) as unknown as typeof globalThis.fetch,
+      }),
+    ).resolves.toMatchObject({ entries: [] });
+  });
+
+  it("refuses a catalog over anything but https", async () => {
+    const result = await fetchCatalog("http://example.com/r.json");
+    expect(result.entries).toEqual([]);
+    expect(result.notes[0]).toMatch(/https/);
+  });
+
+  it("refuses a body over the byte limit", async () => {
+    const result = await fetchCatalog("https://example.com/r.json", {
+      fetch: respond(registry([]), { headers: { "content-length": String(8 * 1024 * 1024) } }),
+      maxBytes: 1024,
+    });
+    expect(result.entries).toEqual([]);
+    expect(result.notes[0]).toMatch(/over the limit/);
+  });
+
+  it("downloads a zip and verifies it before returning", async () => {
+    const body = Buffer.from("zip bytes");
+    const good = createHash("sha256").update(body).digest("hex");
+    const dir = await mkdtemp(join(tmpdir(), "wander-dl-"));
+    const target = join(dir, "pkg.zip");
+    const entry = {
+      id: "remote.demo",
+      name: "Remote",
+      description: "",
+      category: "Plugins",
+      download: "https://example.com/a.zip",
+      sha256: good,
+    };
+
+    await downloadEntryZip(entry, target, {
+      fetch: (async () => new Response(body)) as unknown as typeof globalThis.fetch,
+    });
+    await expect(readFile(target)).resolves.toEqual(body);
+
+    // A different body under the same name must not reach the caller's path.
+    await expect(
+      downloadEntryZip(entry, join(dir, "bad.zip"), {
+        fetch: (async () => new Response(Buffer.from("tampered"))) as unknown as typeof globalThis.fetch,
+      }),
+    ).rejects.toThrow(/Checksum mismatch/);
+  });
+
+  it("refuses to download a remote entry with no checksum", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "wander-dl-"));
+    await expect(
+      downloadEntryZip(
+        {
+          id: "no.sha",
+          name: "No",
+          description: "",
+          category: "Plugins",
+          download: "https://example.com/a.zip",
+        },
+        join(dir, "a.zip"),
+      ),
+    ).rejects.toThrow(/no sha256/);
   });
 });

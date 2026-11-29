@@ -138,7 +138,11 @@ import { scanProviderImports } from "./provider-import";
 import {
   catalogDownloadPath,
   catalogEntryPath,
+  downloadEntryZip,
+  fetchCatalog,
+  isRemoteEntry,
   readCatalog,
+  type CatalogSourceEntry,
   verifyCatalogChecksums,
 } from "./catalog";
 import { Diagnostics } from "./diagnostics";
@@ -225,6 +229,18 @@ interface AppSettings {
     proxyMode?: "none" | "system" | "custom";
     proxy?: string;
   };
+  /**
+   * Where to look for plugin packages beyond the ones that ship with the app.
+   *
+   * One URL, not a list: two catalogs that disagree about the same plugin id is a
+   * question the UI has no answer for, and an ordered list would make the answer
+   * "whichever is first", which is invisible to the reader. A single registry can
+   * still be republished at will.
+   *
+   * Empty means "bundled only" — the default, so an untouched profile never
+   * reaches the network.
+   */
+  marketUrl?: string;
   /** Display names for project rows; the folder on disk is never renamed. */
   projectAliases?: Record<string, string>;
   lastWorkspace?: string;
@@ -2555,9 +2571,33 @@ export class WorkbenchCore {
     return this.host.reportError(id, message, kind ?? "runtime");
   }
 
-  /** Bundled catalog with install state, so the Customize page can list what ships with the app. */
+  /**
+   * The bundled catalog, plus the remote one when a URL is configured.
+   *
+   * The bundled entries win every id collision. A remote registry cannot be
+   * trusted to know which plugins this build ships, and letting it replace one
+   * would mean a URL could silently change what an existing entry installs.
+   * Anything it adds is new, which is the only thing a remote catalog is for.
+   */
+  private async catalogEntries(): Promise<CatalogSourceEntry[]> {
+    const bundled = await readCatalog(this.options.projectRoot);
+    const url = this.settings.marketUrl?.trim();
+    if (!url) return bundled.entries;
+    const remote = await fetchCatalog(url);
+    if (remote.notes.length > 0) {
+      // Not a failure: a market that cannot be reached is the normal case offline.
+      // Recorded so the log can explain an empty market without the UI pretending
+      // the network is broken.
+      for (const note of remote.notes) console.warn(`[market] ${note}`);
+    }
+    const known = new Set(bundled.entries.map((entry) => entry.id));
+    const added = remote.entries.filter((entry) => !known.has(entry.id));
+    return [...bundled.entries, ...added];
+  }
+
+  /** Catalog entries with install state, so the Customize page can list them. */
   async listCatalog(): Promise<CatalogEntry[]> {
-    const { entries } = await readCatalog(this.options.projectRoot);
+    const entries = await this.catalogEntries();
     const installed = new Map(this.host.list().map((plugin) => [plugin.id, plugin.version]));
     return entries.map((entry) => ({
       ...entry,
@@ -2567,7 +2607,7 @@ export class WorkbenchCore {
   }
 
   async installCatalogEntry(id: string): Promise<PluginSnapshot> {
-    const { entries } = await readCatalog(this.options.projectRoot);
+    const entries = await this.catalogEntries();
     const entry = entries.find((candidate) => candidate.id === id);
     if (!entry) throw new Error(`Unknown catalog entry: ${id}`);
     if (entry.minAppVersion && !satisfiesVersion(entry.minAppVersion, app.getVersion())) {
@@ -2606,7 +2646,24 @@ export class WorkbenchCore {
       await this.host.uninstall(entry.id);
     }
 
+    // A remote entry downloads first, into a scratch directory that is removed
+    // afterwards — a half-downloaded zip left in the data directory would be a
+    // file nothing owns. The downloader verifies the checksum before it returns,
+    // so the archive handed to the host is already known good.
+    if (isRemoteEntry(entry)) {
+      const scratch = join(this.options.appDataDir, "downloads");
+      const archive = join(scratch, `${entry.id}-${entry.version ?? "latest"}.zip`);
+      try {
+        await downloadEntryZip(entry, archive);
+        return await this.host.installFromArchive(archive);
+      } finally {
+        await rm(archive, { force: true });
+      }
+    }
+
     if (entry.download) {
+      // A bundled zip. Verified here because the file ships beside the app and a
+      // corrupted install is more likely a bad build than a bad download.
       const archive = catalogDownloadPath(
         this.options.projectRoot,
         entry,
