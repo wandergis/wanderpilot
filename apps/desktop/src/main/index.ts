@@ -14,6 +14,7 @@ import { Diagnostics } from "./diagnostics";
 import { describeRunning, shouldConfirmQuit } from "./quit-guard";
 import { isPreviewableGuestSrc } from "./browser";
 import { ensureDataLink } from "./data-link";
+import { DEFAULT_CDP_PORT, pickCdpPort } from "./cdp-port";
 import { registerIpc } from "./ipc";
 import { handleMediaProtocol, handlePluginProtocol, registerMediaScheme, registerPluginScheme } from "./protocol";
 import { WorkbenchCore, type WorkbenchCoreOptions } from "./workbench";
@@ -53,10 +54,26 @@ app.setName("WanderPilot");
  * user — which is what makes the screenshots possible, and is also why it must never
  * listen on 0.0.0.0.
  */
-const DEBUG_PORT = process.env.WANDERPILOT_CDP_PORT ?? "9333";
-if (/^\d+$/.test(DEBUG_PORT) && process.env.WANDERPILOT_CDP_PORT !== "0") {
-  app.commandLine.appendSwitch("remote-debugging-port", DEBUG_PORT);
+const debugPortEnv = process.env.WANDERPILOT_CDP_PORT;
+if (debugPortEnv !== "0") {
+  const preferred = /^\d+$/.test(debugPortEnv ?? "") ? Number(debugPortEnv) : DEFAULT_CDP_PORT;
+  // A busy port is the normal case when a second instance is open, and Chromium
+  // does not treat it as an error: it logs "Cannot start http server for devtools"
+  // to its own stderr and runs with no CDP at all. The app looks fine and the tool
+  // that expected to connect does not — which is why the port is chosen here
+  // instead of being handed to Chromium to fail on.
+  //
+  // This is a top-level await, so it runs before `whenReady`. That is deliberate:
+  // `appendSwitch` must be called before the app is ready, and an async bind is
+  // the only way to ask whether a port is free without spawning a process (an
+  // earlier attempt used `execFileSync(process.execPath, …)`, which in Electron
+  // launches another copy of the app).
+  const port = await pickCdpPort(preferred);
+  app.commandLine.appendSwitch("remote-debugging-port", String(port));
   app.commandLine.appendSwitch("remote-debugging-address", "127.0.0.1");
+  if (port !== preferred) {
+    console.log(`[cdp] ${preferred} was busy; debugging on ${port}`);
+  }
 }
 
 let core: WorkbenchCore | undefined;
