@@ -1320,6 +1320,9 @@ export function mount(root, api) {
    * scanning a list of things you manage. Cards carry the picture, the pitch and
    * one action.
    */
+  /** Whether the installed copy of a catalog entry is currently enabled. */
+  const installedOn = (id) => plugins.find((plugin) => plugin.id === id)?.enabled !== false;
+
   const paintMarket = () => {
     // `matches` reads the installed list's `query`, so the market filters on its
     // own text rather than borrowing a helper that would silently search the
@@ -1391,7 +1394,12 @@ export function mount(root, api) {
               updateable
                 ? `<button class="cu-btn cu-btn-primary" type="button" data-catalog-install="${escapeHtml(entry.id)}">${escapeHtml(t("customize.marketUpdate"))}</button>`
                 : installed
-                  ? `<span class="cu-card-state">${ICONS.check}<span>${escapeHtml(entry.installedVersion ? `v${entry.installedVersion}` : t("customize.marketInstalled"))}</span></span>`
+                  ? // The same controls the installed list has, in the same order:
+                    // this card is the place you are looking at the plugin, so
+                    // sending someone to another tab to switch it off is a detour
+                    // with no purpose.
+                    `<span class="cu-card-state">${ICONS.check}<span>${escapeHtml(entry.installedVersion ? `v${entry.installedVersion}` : t("customize.marketInstalled"))}</span></span>
+                     <button class="cu-switch" type="button" role="switch" aria-checked="${installedOn(entry.id)}" data-market-toggle="${escapeHtml(entry.id)}" title="${escapeHtml(t("customize.toggle", { name: text.nameAlt || entry.name }))}" aria-label="${escapeHtml(t("customize.toggle", { name: text.nameAlt || entry.name }))}"><span></span></button>`
                   : `<button class="cu-btn cu-btn-primary" type="button" data-catalog-install="${escapeHtml(entry.id)}">${escapeHtml(t("customize.install"))}</button>`
             }
           </div>
@@ -1576,11 +1584,23 @@ export function mount(root, api) {
     }
     body.innerHTML = `
       ${formOpen ? installForm() : ""}
-      ${
-        visible.length > 0
-          ? `<div class="cu-group">${escapeHtml(t(`customize.group.${pluginScope}`, { count: visible.length + visibleAvailable.length }))}</div>${visible.map((plugin) => pluginRow(plugin)).join("")}`
-          : ""
-      }
+      ${(() => {
+        if (visible.length === 0) return "";
+        // `all` shows two kinds of plugin that behave differently: the ones that
+        // shipped with the app and cannot be removed, and the ones this person
+        // chose to add. Listing them as one run made the boundary invisible —
+        // you could not tell which rows you were allowed to delete.
+        if (pluginScope !== "all") {
+          return `<div class="cu-group">${escapeHtml(t(`customize.group.${pluginScope}`, { count: visible.length + visibleAvailable.length }))}</div>${visible.map((plugin) => pluginRow(plugin)).join("")}`;
+        }
+        const shipped = visible.filter((plugin) => plugin.source !== "installed");
+        const added = visible.filter((plugin) => plugin.source === "installed");
+        const section = (list, key) =>
+          list.length === 0
+            ? ""
+            : `<div class="cu-group">${escapeHtml(t(key, { count: list.length }))}</div>${list.map((plugin) => pluginRow(plugin)).join("")}`;
+        return section(shipped, "customize.group.builtin") + section(added, "customize.group.installed");
+      })()}
       ${
         visible.length === 0 && visibleAvailable.length === 0
           ? `<div class="cu-empty">${escapeHtml(
@@ -2322,6 +2342,24 @@ export function mount(root, api) {
     wireDshToolbar();
     // The market's own controls. Bound here rather than in `wireDshToolbar`
     // because that one only ever touches the tabs it knows about.
+    for (const toggle of body.querySelectorAll("[data-market-toggle]")) {
+      toggle.addEventListener("click", async () => {
+        if (busy) return;
+        busy = true;
+        const plugin = plugins.find((entry) => entry.id === toggle.dataset.marketToggle);
+        try {
+          if (!plugin) return;
+          if (plugin.enabled) await api.services.plugins.disable(plugin.id);
+          else await api.services.plugins.enable(plugin.id);
+          await load();
+          paint();
+        } catch (error) {
+          api.ui.toast(error instanceof Error ? error.message : String(error), "error");
+        } finally {
+          busy = false;
+        }
+      });
+    }
     const marketInput = toolbar.querySelector('[data-role="market-search"]');
     marketInput?.addEventListener("input", () => {
       marketQuery = marketInput.value;

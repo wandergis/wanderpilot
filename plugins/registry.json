@@ -17,46 +17,14 @@
       "changelog": "Adds manifest/UI localization, a settings schema, explicit capabilities and activation events.",
       "nls": {
         "en": {
-          "plugin.name": "Focus Studio",
-          "plugin.description": "A focus timer with a custom theme, slots, commands, an agent tool, a skill, configurable sessions and a model provider.",
-          "command.start.title": "Start a focus block",
-          "command.start.description": "Run a deep-work block and pin it to the workbench",
-          "command.reset.title": "Reset focus block",
-          "command.reset.description": "Clear the current focus timer",
-          "ui.hud": "Focus HUD",
-          "ui.chip": "Focus chip",
-          "ui.composer": "Focus composer action",
-          "menu.start": "Start a focus block with this file",
-          "menu.reset": "Reset focus block",
-          "config.title": "Focus Studio",
-          "config.description": "Default length, label and notification behavior for new focus blocks.",
-          "config.duration.title": "Block length",
-          "config.duration.description": "Minutes for a new focus block (1–180).",
-          "config.label.title": "Block label",
-          "config.label.description": "Label shown in the HUD while a block is running.",
-          "config.notify.title": "Start notification",
-          "config.notify.description": "Show a notification when a focus block starts."
+          "name": "Focus Studio",
+          "description": "A focus timer with a custom theme, slots, commands, an agent tool, a skill, configurable sessions and a model provider.",
+          "category": "example"
         },
         "zh-CN": {
-          "plugin.name": "专注工作室",
-          "plugin.description": "专注计时器示例：自定义主题、工作台插槽、命令、Agent 工具、技能、可配置的专注时长与模型提供商。",
-          "command.start.title": "开始专注块",
-          "command.start.description": "运行一个深度工作块并固定到工作台",
-          "command.reset.title": "重置专注块",
-          "command.reset.description": "清除当前专注计时",
-          "ui.hud": "专注 HUD",
-          "ui.chip": "专注状态胶囊",
-          "ui.composer": "输入框专注操作",
-          "menu.start": "用此文件开始专注块",
-          "menu.reset": "重置专注块",
-          "config.title": "专注工作室",
-          "config.description": "新建专注块的默认时长、标签与通知行为。",
-          "config.duration.title": "专注时长",
-          "config.duration.description": "新建专注块的分钟数（1–180）。",
-          "config.label.title": "专注标签",
-          "config.label.description": "专注进行中显示在 HUD 上的标签。",
-          "config.notify.title": "开始通知",
-          "config.notify.description": "专注块开始时发送通知。"
+          "name": "专注工作室",
+          "description": "专注计时器示例：自定义主题、工作台插槽、命令、Agent 工具、技能、可配置的专注时长与模型提供商。",
+          "category": "example"
         }
       },
       "download": "packages/example.focus-0.3.0.zip",
@@ -67,7 +35,7 @@
         "localization"
       ],
       "source": "plugins/market/example-focus",
-      "sha256": "c55cf9060d4e1cad890cdd507a802b0657ec7cb4a95d02f4c41295d48cfa727c",
+      "sha256": "2610217bf1ba3ea4e6502150f6d9b42696bf4bfff64102b09560c3109b4f08f4",
       "size": 8874
     },
     {
@@ -81,24 +49,12 @@
         "en": {
           "name": "SSH Deck",
           "description": "SSH hosts from ~/.ssh/config with an interactive terminal, SFTP browsing, tunnels and host key pinning.",
-          "cmd.ssh.refresh": "SSH: rescan hosts",
-          "cmd.ssh.refresh.desc": "Re-read ~/.ssh/config and merge manual hosts",
-          "cmd.ssh.connect": "SSH: connect to host",
-          "cmd.ssh.connect.desc": "Pick a host and open a session",
-          "cmd.ssh.newHost": "SSH: add host",
-          "cmd.ssh.newHost.desc": "Add a host that is not in ~/.ssh/config",
-          "ui.panel": "SSH Deck"
+          "category": "developer"
         },
         "zh-CN": {
           "name": "SSH Deck",
           "description": "读取 ~/.ssh/config 的 SSH 主机管理：交互终端、SFTP 文件、端口转发与主机密钥固定。",
-          "cmd.ssh.refresh": "SSH：重新扫描主机",
-          "cmd.ssh.refresh.desc": "重新读取 ~/.ssh/config 并合并手工主机",
-          "cmd.ssh.connect": "SSH：连接主机",
-          "cmd.ssh.connect.desc": "挑一台主机并打开会话",
-          "cmd.ssh.newHost": "SSH：新建主机",
-          "cmd.ssh.newHost.desc": "添加一条不在 ~/.ssh/config 里的主机",
-          "ui.panel": "SSH Deck"
+          "category": "developer"
         }
       },
       "keywords": [
@@ -110,7 +66,7 @@
       ],
       "source": "plugins/market/ssh-deck",
       "download": "packages/ssh-deck-0.1.0.zip",
-      "sha256": "86269d62b75dc985746c9f7d96de9e2568ac1c14d97e3cd814542804a923c7ab",
+      "sha256": "aee6bd039932cca03867038ff3cb77b41cdc2fef37ea94908b9644f18e942759",
       "size": 671100
     }
   ]

@@ -144,7 +144,33 @@ for (const { name, dir } of packages) {
   // script never clobbers an edit made by hand.
   const nlsPath = join(dir, "plugin.nls.json");
   const nls = existsSync(nlsPath) ? readJson(nlsPath) : {};
-  const fallback = Object.keys(nls).length > 0 ? (Object.values(nls)[0] ?? {}) : {};
+  // The manifest writes `%key%` anyway the author likes — `%name%` in one plugin,
+  // `%plugin.name%` in another — and `localizeManifest` looks that key up
+  // verbatim. The registry is a different shape: it only carries `name`,
+  // `description`, `category` and `changelog`, flat. Copying the plugin's
+  // dictionary in unchanged put its real strings under keys the catalog drops, so
+  // a fully translated plugin showed up in English.
+  const nlsText = (locale) => {
+    const dictionary = nls[locale] ?? {};
+    const read = (placeholder) => {
+      if (typeof placeholder !== "string") return undefined;
+      const key = placeholder.replace(/^%|%$/g, "");
+      return dictionary[key] ?? dictionary[key.replace(/^plugin\./, "")];
+    };
+    const text = {
+      name: read(manifest.name),
+      description: read(manifest.description),
+    };
+    const category = read(manifest.category) ?? marketMeta.category;
+    if (category) text.category = category;
+    return Object.fromEntries(Object.entries(text).filter(([, value]) => typeof value === "string"));
+  };
+  const catalogNls = Object.fromEntries(
+    Object.keys(nls)
+      .map((locale) => [locale, nlsText(locale)])
+      .filter(([, text]) => Object.keys(text).length > 0),
+  );
+  const fallback = Object.values(catalogNls)[0] ?? {};
   const setIfAbsent = (key, value) => {
     if (entry[key] === undefined && value !== undefined) entry[key] = value;
   };
@@ -159,7 +185,7 @@ for (const { name, dir } of packages) {
   entry.apiVersion = manifest.apiVersion;
   setIfAbsent("minAppVersion", manifest.minAppVersion);
   setIfAbsent("capabilities", manifest.capabilities);
-  if (Object.keys(nls).length > 0) entry.nls = nls;
+  if (Object.keys(catalogNls).length > 0) entry.nls = catalogNls;
   if (Array.isArray(marketMeta.keywords)) entry.keywords = marketMeta.keywords;
   if (Array.isArray(marketMeta.screenshots) && marketMeta.screenshots.length > 0) {
     entry.screenshots = marketMeta.screenshots;
