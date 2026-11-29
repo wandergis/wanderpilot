@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, watch, writeFileSync } from "node:fs";
 import { nextOverlayState } from "./overlay-toggle";
 import { archiveImports, readImport } from "./import-drop";
@@ -133,7 +134,12 @@ import { collectWorkspacePaths } from "./workspace-tree";
 import { buildProjects, type ProjectRow } from "./workspace";
 import { checkForUpdate, type UpdateStatus } from "./updates";
 import { scanProviderImports } from "./provider-import";
-import { catalogEntryPath, readCatalog, verifyCatalogChecksums } from "./catalog";
+import {
+  catalogDownloadPath,
+  catalogEntryPath,
+  readCatalog,
+  verifyCatalogChecksums,
+} from "./catalog";
 import { Diagnostics } from "./diagnostics";
 import { GitService } from "./git";
 import { externalTarget } from "./external";
@@ -2571,6 +2577,21 @@ export class WorkbenchCore {
       throw new Error(
         `${entry.name} requires plugin API ${entry.apiVersion}, this build provides ${PLUGIN_API_VERSION}`,
       );
+    }
+    // Two kinds of catalog entry, one install path each. A source folder ships
+    // inside the app root; a built zip is produced into resources/market. The zip
+    // is verified by its own sha256 rather than per-file checksums, because the
+    // archive is what was published — a folder's checksums say nothing about the
+    // bytes a downloader receives.
+    if (entry.download) {
+      const archive = catalogDownloadPath(this.options.projectRoot, entry);
+      if (entry.sha256) {
+        const actual = createHash("sha256").update(await readFile(archive)).digest("hex");
+        if (actual !== entry.sha256) {
+          throw new Error(`Checksum mismatch for ${entry.id}: ${entry.download}`);
+        }
+      }
+      return this.host.installFromArchive(archive);
     }
     const dir = catalogEntryPath(this.options.projectRoot, entry);
     await verifyCatalogChecksums(dir, entry);

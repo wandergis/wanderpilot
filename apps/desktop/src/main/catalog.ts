@@ -9,8 +9,24 @@ export interface CatalogEntry {
   description: string;
   category: string;
   version?: string;
-  /** Path inside the app root; the registry never points outside it. */
-  path: string;
+  /**
+   * Where the package's source folder lives inside the app root.
+   *
+   * Exactly one of `path` and `download` is set: a catalog entry either points at
+   * a source folder that ships with the app, or at a built zip under
+   * `resources/market/`. Both install through the same host method.
+   */
+  path?: string;
+  /** Built zip, relative to `resources/market/`. */
+  download?: string;
+  /** sha256 of that zip, verified before it is unpacked. */
+  sha256?: string;
+  /** Zip size in bytes, for the card. */
+  size?: number;
+  /** Where the package's source lives, for tracing a stale `download`. */
+  source?: string;
+  keywords?: string[];
+  screenshots?: string[];
   /** Minimum app version, same range syntax as `engines.workbench`. */
   minAppVersion?: string;
   apiVersion?: string;
@@ -63,16 +79,27 @@ export async function readCatalog(root: string): Promise<CatalogDiagnostics> {
     const id = typeof value.id === "string" ? value.id : "";
     const name = typeof value.name === "string" ? value.name : "";
     const description = typeof value.description === "string" ? value.description : "";
-    const path = typeof value.path === "string" ? value.path : "";
-    if (!ID_PATTERN.test(id) || !name || !path) {
-      notes.push(`Skipped catalog entry without a valid id, name or path: ${String(value.id)}`);
+    const path = typeof value.path === "string" && value.path ? value.path : undefined;
+    const download =
+      typeof value.download === "string" && value.download ? value.download : undefined;
+    if (!ID_PATTERN.test(id) || !name || (!path && !download)) {
+      notes.push(
+        `Skipped catalog entry without a valid id, name and either path or download: ${String(value.id)}`,
+      );
+      continue;
+    }
+    if (path && download) {
+      // Two ways to install the same entry is a question with no answer; say so
+      // rather than picking one.
+      notes.push(`Skipped catalog entry with both path and download: ${id}`);
       continue;
     }
     if (seen.has(id)) {
       notes.push(`Skipped duplicate catalog entry: ${id}`);
       continue;
     }
-    if (isAbsolute(path) || path.split(/[\\/]/).includes("..")) {
+    const relative = path ?? download!;
+    if (isAbsolute(relative) || relative.split(/[\\/]/).includes("..")) {
       notes.push(`Skipped catalog entry outside the app root: ${id}`);
       continue;
     }
@@ -84,6 +111,12 @@ export async function readCatalog(root: string): Promise<CatalogDiagnostics> {
       category: typeof value.category === "string" && value.category ? value.category : "Plugins",
       version: typeof value.version === "string" ? value.version : undefined,
       path,
+      download,
+      sha256: typeof value.sha256 === "string" ? value.sha256 : undefined,
+      size: typeof value.size === "number" ? value.size : undefined,
+      source: typeof value.source === "string" ? value.source : undefined,
+      keywords: readStringArray(value.keywords),
+      screenshots: readStringArray(value.screenshots),
       minAppVersion:
         typeof value.minAppVersion === "string" ? value.minAppVersion : undefined,
       apiVersion: typeof value.apiVersion === "string" ? value.apiVersion : undefined,
@@ -99,6 +132,13 @@ export async function readCatalog(root: string): Promise<CatalogDiagnostics> {
     });
   }
   return { entries, notes };
+}
+
+/** A list of short strings, or undefined when the value is not one. */
+function readStringArray(input: unknown): string[] | undefined {
+  if (!Array.isArray(input)) return undefined;
+  const kept = input.filter((item): item is string => typeof item === "string" && item.length > 0);
+  return kept.length > 0 ? kept : undefined;
 }
 
 const CATALOG_NLS_FIELDS = ["name", "description", "category", "changelog"] as const;
@@ -180,5 +220,18 @@ export async function verifyCatalogChecksums(
 
 /** Resolves an entry folder against the app root and reports install state. */
 export function catalogEntryPath(root: string, entry: CatalogEntry): string {
+  if (!entry.path) throw new Error(`Catalog entry ${entry.id} has no path`);
   return resolve(join(root, entry.path));
+}
+
+/**
+ * Resolves an entry's built zip against `resources/market`.
+ *
+ * Kept separate from `catalogEntryPath` because the two live at different roots:
+ * a source folder ships inside the app root, while the zips are produced into
+ * `resources/market` at build time.
+ */
+export function catalogDownloadPath(root: string, entry: CatalogEntry): string {
+  if (!entry.download) throw new Error(`Catalog entry ${entry.id} has no download`);
+  return resolve(join(root, "resources", "market", entry.download));
 }

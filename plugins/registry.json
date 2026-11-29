@@ -9,7 +9,11 @@
       "version": "0.3.0",
       "minAppVersion": ">=0.1.0",
       "apiVersion": "1.0",
-      "capabilities": ["fs", "agent", "ui"],
+      "capabilities": [
+        "fs",
+        "agent",
+        "ui"
+      ],
       "changelog": "Adds manifest/UI localization, a settings schema, explicit capabilities and activation events.",
       "nls": {
         "zh-CN": {
@@ -20,6 +24,49 @@
         }
       },
       "path": "plugins/example-focus"
+    },
+    {
+      "id": "ssh-deck",
+      "name": "SSH Deck",
+      "description": "SSH hosts from ~/.ssh/config with an interactive terminal, SFTP browsing, tunnels and host key pinning.",
+      "category": "developer",
+      "version": "0.1.0",
+      "apiVersion": "1.0",
+      "nls": {
+        "en": {
+          "name": "SSH Deck",
+          "description": "SSH hosts from ~/.ssh/config with an interactive terminal, SFTP browsing, tunnels and host key pinning.",
+          "cmd.ssh.refresh": "SSH: rescan hosts",
+          "cmd.ssh.refresh.desc": "Re-read ~/.ssh/config and merge manual hosts",
+          "cmd.ssh.connect": "SSH: connect to host",
+          "cmd.ssh.connect.desc": "Pick a host and open a session",
+          "cmd.ssh.newHost": "SSH: add host",
+          "cmd.ssh.newHost.desc": "Add a host that is not in ~/.ssh/config",
+          "ui.panel": "SSH Deck"
+        },
+        "zh-CN": {
+          "name": "SSH Deck",
+          "description": "读取 ~/.ssh/config 的 SSH 主机管理：交互终端、SFTP 文件、端口转发与主机密钥固定。",
+          "cmd.ssh.refresh": "SSH：重新扫描主机",
+          "cmd.ssh.refresh.desc": "重新读取 ~/.ssh/config 并合并手工主机",
+          "cmd.ssh.connect": "SSH：连接主机",
+          "cmd.ssh.connect.desc": "挑一台主机并打开会话",
+          "cmd.ssh.newHost": "SSH：新建主机",
+          "cmd.ssh.newHost.desc": "添加一条不在 ~/.ssh/config 里的主机",
+          "ui.panel": "SSH Deck"
+        }
+      },
+      "keywords": [
+        "ssh",
+        "terminal",
+        "sftp",
+        "tunnel",
+        "remote"
+      ],
+      "source": "plugins/market/ssh-deck",
+      "download": "packages/ssh-deck-0.1.0.zip",
+      "sha256": "08caa94bf80d03202bf658f06fe742c48ae455920cad86ad78991b254bf9e2d4",
+      "size": 670037
     }
   ]
 }
