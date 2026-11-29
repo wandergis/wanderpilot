@@ -189,7 +189,46 @@ describe("catalog · remote", () => {
       "x",
     );
     expect(entries).toEqual([]);
-    expect(notes[0]).toMatch(/https URL/);
+    expect(notes[0]).toMatch(/scheme other than https/);
+  });
+
+  it("accepts a bundled zip path — the other meaning of `download`", () => {
+    // Regression: a validation pass that treated `download` as "must be a
+    // remote URL" silently dropped every bundled package, because their value is
+    // `packages/x.zip`. The market then showed one entry and looked fine.
+    const { entries, notes } = parseCatalog(
+      registry([
+        {
+          id: "bundled.demo",
+          name: "Bundled",
+          description: "",
+          download: "packages/bundled-1.0.0.zip",
+          sha256: "a".repeat(64),
+        },
+      ]),
+      "x",
+    );
+    expect(notes).toEqual([]);
+    expect(entries[0].download).toBe("packages/bundled-1.0.0.zip");
+    expect(isRemoteEntry(entries[0])).toBe(false);
+  });
+
+  it("refuses a download scheme other than https", () => {
+    const { entries, notes } = parseCatalog(
+      registry([{ id: "ftp", name: "FTP", description: "", download: "ftp://x/a.zip" }]),
+      "x",
+    );
+    expect(entries).toEqual([]);
+    expect(notes[0]).toMatch(/scheme other than https/);
+  });
+
+  it("refuses a bundled path that escapes", () => {
+    const { entries, notes } = parseCatalog(
+      registry([{ id: "esc", name: "Esc", description: "", download: "../../x.zip" }]),
+      "x",
+    );
+    expect(entries).toEqual([]);
+    expect(notes[0]).toMatch(/outside the app root/);
   });
 
   it("still refuses a path that escapes the app root", () => {

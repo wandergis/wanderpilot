@@ -163,13 +163,35 @@ export function parseCatalog(text: string, origin: string): CatalogDiagnostics {
       notes.push(`Skipped duplicate catalog entry: ${id}`);
       continue;
     }
-    // A local path must stay inside the app root; a remote download must be an
-    // https URL. Checking both the same way is how `../` escapes into a
-    // filesystem read while `https://…` gets rejected as absolute.
-    if (path ? !isSafeRelative(path) : !isRemoteUrl(download!)) {
-      notes.push(
-        `Skipped catalog entry whose ${path ? "path" : "download"} is not a safe ${path ? "relative path" : "https URL"}: ${id}`,
-      );
+    // Three shapes, and they are not interchangeable.
+    //
+    //   path                    a folder inside the app root
+    //   download: https://…      a remote zip
+    //   download: packages/…     a bundled zip, relative to resources/market
+    //
+    // So "is this a URL" is the question that tells a remote download from a
+    // bundled one — not a validity check. Treating a bare relative path as an
+    // invalid URL rejects every bundled package.
+    const downloadKind = !download
+      ? "none"
+      : isRemoteUrl(download)
+        ? "remote"
+        : /^[a-z][a-z0-9+.-]*:/i.test(download)
+          ? "unsupported" // http:, ftp:, file: — a scheme we will not fetch
+          : isSafeRelative(download)
+            ? "bundled"
+            : "escaping";
+    const valid = path
+      ? isSafeRelative(path)
+      : downloadKind === "remote" || downloadKind === "bundled";
+    if (!valid) {
+      const detail =
+        downloadKind === "unsupported"
+          ? "uses a scheme other than https"
+          : downloadKind === "escaping"
+            ? "points outside the app root"
+            : "is not a safe relative path or an https URL";
+      notes.push(`Skipped catalog entry whose ${path ? "path" : "download"} ${detail}: ${id}`);
       continue;
     }
     seen.add(id);
