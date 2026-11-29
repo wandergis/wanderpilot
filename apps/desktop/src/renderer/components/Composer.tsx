@@ -1510,14 +1510,14 @@ export function Composer({
                                     className="mp-model-provider"
                                     title={source ? `${providerLabel(model.provider)} · ${source}` : providerLabel(model.provider)}
                                   >
-                                    {/* The upstream plan when the id names one, the
-                                        provider itself otherwise. A gateway serving
-                                        several plans puts the plan in the id, and
-                                        that is the one fact the row cannot show
-                                        anywhere else; a provider with a single
-                                        source has nothing more specific to say, and
-                                        naming itself is still correct. */}
-                                    {source ?? providerLabel(model.provider)}
+                                    {/* Both halves of the route: the provider the app talks to, then the
+                                        upstream plan its id names. Showing only
+                                        `qwen-token-plan` elided the `magpie` half,
+                                        so two rows from different gateways serving
+                                        the same plan looked identical; showing only
+                                        `magpie` elided the plan, which is the one
+                                        fact the row cannot carry anywhere else. */}
+                                    {source ? `${model.provider}/${source}` : providerLabel(model.provider)}
                                   </span>
                                   {/* Same place the settings list puts it: the second
                                       line names where the model is served from, and
@@ -1574,8 +1574,15 @@ export function Composer({
                     </div>
                   </div>
                   <div className="mp-foot">
+                    {/* The full route, not the display name: this strip has the room
+                        (measured 546px against 151 used) and it is the one place a
+                        reader can check exactly which endpoint a reply came from.
+                        `magpie/qwen-token-plan/…` says both halves; the picker row
+                        above already carries the readable name twice. */}
                     <span className="mp-foot-model">
-                      {activeModel?.label ?? t("composer.noModel")}
+                      {activeModel
+                        ? `${activeModel.provider}/${activeModel.id}`
+                        : t("composer.noModel")}
                     </span>
                     <span className="mp-foot-access">
                       <Unlock size={11} />
