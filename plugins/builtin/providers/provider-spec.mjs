@@ -168,6 +168,24 @@ export function inferModelCapabilities(id) {
   };
 }
 
+/**
+ * The context window the catalogue knows for this model id, if any.
+ *
+ * Separate from `inferModelCapabilities` because it answers a different question
+ * and has a different kind of answer — a number rather than two booleans — so the
+ * call sites need to decide independently whether unknown is acceptable.
+ *
+ * This is the last resort before a hardcoded default. A provider's `/models`
+ * response usually omits the window entirely; without this, a 1M model inherits
+ * 128k and the context meter reports "full" at 12%, which also makes compaction
+ * fire early on every long conversation.
+ */
+export function catalogContextWindow(id) {
+  const lower = String(id ?? "").toLowerCase();
+  const known = MODEL_CAPABILITIES[lower.split("/").pop() ?? lower];
+  return typeof known?.c === "number" ? known.c : undefined;
+}
+
 export { isProviderIcon };
 
 /** Picks a brand mark from the name / id first, then the endpoint. */
@@ -234,7 +252,9 @@ function normalizeModel(raw, defaults) {
         defaults.input.includes("image") || inferred.input.includes("image")
           ? ["text", "image"]
           : ["text"],
-      contextWindow: defaults.contextWindow,
+      // A bare id carries no metadata at all, so the catalogue is the only thing
+      // that can say how large this model's window is.
+      contextWindow: defaults.contextWindow ?? catalogContextWindow(id),
       maxTokens: defaults.maxTokens,
     };
   }
@@ -267,9 +287,14 @@ function normalizeModel(raw, defaults) {
     input: explicitInput ?? (inferred.input.includes("image") || defaults.input.includes("image")
       ? ["text", "image"]
       : ["text"]),
+    // Three sources, in order of authority: what the endpoint said, what the
+    // provider entry declares, then the bundled catalogue. The catalogue matters
+    // here because the endpoint that most needs help — Alibaba's Token Plan —
+    // answers `/models` with nothing but `{id, object, created, owned_by}`.
     contextWindow:
       parseTokenCount(pick(raw, "context_length", "context_window", "contextWindow")) ??
-      defaults.contextWindow,
+      defaults.contextWindow ??
+      catalogContextWindow(id),
     maxTokens:
       parseTokenCount(pick(raw, "max_output_tokens", "maxTokens")) ?? defaults.maxTokens,
     // Dropped here would mean pricing parsed from a probe never reaches the

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  catalogContextWindow,
   defaultProviderIcon,
   formatTokenCount,
   inferModelCapabilities,
@@ -137,9 +138,13 @@ describe("provider spec", () => {
     expect(result.provider.models[1].contextWindow).toBe(128000);
   });
 
-  it("leaves the window unset when neither level declares one", () => {
+  it("leaves the window unset when nothing declares one", () => {
+    // Uses an id the bundled catalogue does not know, because the catalogue is
+    // now the third source: with a known id this would resolve to a real value
+    // and the test would no longer be about the blank case.
     const result = normalizeProvider({
       ...valid,
+      modelIds: "some-private-finetune-xyz",
       contextWindow: undefined,
       maxTokens: undefined,
     });
@@ -640,6 +645,37 @@ describe("the bundled models.dev catalogue", () => {
     // Alibaba's Token Plan /models is `{id, object, created, owned_by}` only.
     expect(vision("qwen3.7-plus")).toBe(true);
     expect(caps("qwen3.7-plus").reasoning).toBe(true);
+  });
+
+  it("supplies a context window the endpoint omitted", () => {
+    // Without this the engine fell back to 128000, so a 1M model reported "full"
+    // at 12% and compaction fired on every long conversation.
+    expect(catalogContextWindow("deepseek-v4.1-flash-1017")).toBe(1_048_576);
+    expect(catalogContextWindow("glm-5.3")).toBe(1_000_000);
+  });
+
+  it("looks up a prefixed id by its last segment", () => {
+    // Providers prefix the same model differently; the catalogue is keyed bare.
+    expect(catalogContextWindow("qwen-token-plan/deepseek-v4.1-flash-1017")).toBe(1_048_576);
+    expect(catalogContextWindow("alibaba-token-plan/glm-5.3")).toBe(1_000_000);
+  });
+
+  it("returns undefined for a model nobody published a window for", () => {
+    // Undefined lets the caller decide; a made-up number would not.
+    expect(catalogContextWindow("definitely-not-a-real-model-xyz")).toBeUndefined();
+    expect(catalogContextWindow("")).toBeUndefined();
+  });
+
+  it("prefers what the endpoint said over the catalogue", () => {
+    // A reseller that genuinely serves a smaller window has to win, or the app
+    // would promise capacity the endpoint will refuse.
+    const provider = normalizeProvider({
+      id: "probe",
+      name: "Probe",
+      baseUrl: "https://example.test/v1",
+      models: [{ id: "deepseek-v4.1-flash-1017", contextWindow: 32_000 }],
+    });
+    expect(provider.provider?.models[0]?.contextWindow).toBe(32_000);
   });
 
   it("is right about the case name-matching gets wrong", () => {

@@ -6,8 +6,8 @@
  * work with no network: a provider's own `/models` answer often carries no
  * capabilities at all, and this is the fallback for exactly that case.
  *
- * The full catalogue is 6.9 MB. Only two booleans per model are kept, which is
- * 120 KB and answers the only questions the UI asks.
+ * The full catalogue is 6.9 MB. Two booleans and one integer per model are kept,
+ * which is ~200 KB and answers the only questions the UI asks.
  *
  *   node scripts/update-model-catalog.mjs
  */
@@ -51,27 +51,62 @@ let collisions = 0;
 for (const provider of Object.values(catalog)) {
   for (const [id, model] of Object.entries(provider?.models ?? {})) {
     const modalities = model?.modalities?.input ?? [];
+    const context = Number(model?.limit?.context);
     const entry = {
       v: Boolean(model?.attachment) || modalities.includes("image") || modalities.includes("video"),
       r: Boolean(model?.reasoning),
+      c: Number.isFinite(context) && context > 0 ? Math.round(context) : undefined,
     };
     // Keyed by the bare name: the same model appears as `qwen3.7-plus`,
     // `cline-pass/qwen3.7-plus` and with other prefixes.
     const key = String(id).split("/").pop().toLowerCase();
-    const tally = votes.get(key) ?? { v: 0, n: 0, r: 0 };
+    const tally = votes.get(key) ?? { v: 0, n: 0, r: 0, contexts: new Map() };
     tally.v += entry.v ? 1 : 0;
     tally.r += entry.r ? 1 : 0;
+    if (entry.c !== undefined) {
+      tally.contexts.set(entry.c, (tally.contexts.get(entry.c) ?? 0) + 1);
+    }
     tally.n += 1;
     if (tally.n === 2) collisions += 1;
     votes.set(key, tally);
   }
 }
 
+/**
+ * The value the most providers agree on.
+ *
+ * Booleans can be averaged; a context window cannot. The same model is listed
+ * with windows from `256000` to `1048576` depending on who is reselling it —
+ * resellers trim or round, the vendor states the real size. The vendor's own
+ * figure is also the one repeated by everyone who passes the model through
+ * unchanged, so the most common value is the honest answer, not the largest.
+ *
+ * Ties go to the smaller number: a window claimed too large makes a turn fail
+ * once at the limit, while one claimed too small compacts early and wastes
+ * capacity on every message.
+ */
+function mostCommon(contexts) {
+  let best;
+  let bestCount = 0;
+  for (const [value, count] of contexts) {
+    if (count > bestCount || (count === bestCount && value < best)) {
+      best = value;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
 const caps = {};
 for (const [key, tally] of votes) {
   // Strict majority, and a tie counts as "no": a wrong yes draws a glyph that
   // lies about what the model does, a wrong no only leaves it out.
-  caps[key] = { v: tally.v * 2 > tally.n, r: tally.r * 2 > tally.n };
+  const entry = { v: tally.v * 2 > tally.n, r: tally.r * 2 > tally.n };
+  const context = mostCommon(tally.contexts);
+  // Omitted rather than zero when nobody published a window, so a reader can
+  // tell "unknown" from a real number.
+  if (context !== undefined) entry.c = context;
+  caps[key] = entry;
 }
 
 const items = Object.keys(caps)
@@ -97,6 +132,11 @@ const body = `/**
  *
  *   v  accepts image input
  *   r  accepts a reasoning/thinking mode
+ *   c  context window in tokens, when any provider published one
+ *
+ * \`c\` exists because a provider's \`/models\` answer usually omits it too, and
+ * without it the engine falls back to a hardcoded 128k — which is wrong for every
+ * 1M model, and quietly makes compaction fire at 12% of the real window.
  *
  * @type {{readonly [model: string]: {{v: boolean, r: boolean}}}}
  */
