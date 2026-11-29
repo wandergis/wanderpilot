@@ -381,8 +381,11 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
     labelFont: 11,
     cardGap: 6,
     cardPad: [5, 6, 5, 12],
-    inputWidth: 240,
     inputFont: 13,
+    /** How many lines the field grows to before it scrolls. */
+    maxGrow: 6,
+    /** Preferred floor for the card; shrinks on a panel narrower than this. */
+    cardMinWidth: 240,
     submitSize: 26,
     submitFont: 15,
     markerSize: 18,
@@ -433,10 +436,17 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
   );
   const card = make(
     "div",
-    "position:fixed;display:none;align-items:center;background:#ffffff;box-shadow:0 10px 30px rgba(0,0,0,.24);pointer-events:auto;z-index:2147483647;",
+    "position:fixed;display:none;flex-direction:column;align-items:stretch;background:#ffffff;box-shadow:0 10px 30px rgba(0,0,0,.24);pointer-events:auto;z-index:2147483647;",
   );
-  const input = make("input", "border:0;outline:none;background:transparent;color:#111111;");
-  input.type = "text";
+  // A textarea, not an input. An annotation is a sentence or two of what the page
+  // should say instead, and a single-line field made you scroll sideways through
+  // your own comment while typing it — the thing you cannot see is the thing you
+  // are writing. Rows grow with the content, capped at maxGrow lines.
+  const input = make(
+    "textarea",
+    "border:0;outline:none;background:transparent;color:#111111;resize:none;overflow-y:auto;display:block;",
+  );
+  input.rows = 1;
   input.placeholder = ${JSON.stringify(commentPlaceholder)};
   const stage = make(
     "button",
@@ -454,7 +464,15 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
   submit.type = "button";
   submit.title = ${JSON.stringify(sendTitle)};
   submit.setAttribute("aria-label", ${JSON.stringify(sendTitle)});
-  card.append(input, stage, submit);
+  // Two rows: the text gets the full width, the buttons sit under it. Side by side
+  // they held a 26px column open for the whole height of a six-line comment --
+  // a fifth of the card spent on two controls while the words wrapped early.
+  const actions = make(
+    "div",
+    "display:flex;align-items:center;justify-content:flex-end;gap:6px;",
+  );
+  actions.append(stage, submit);
+  card.append(input, actions);
   layer.append(box, label, card);
   label.dataset.wanderLabel = "1";
   card.dataset.wanderCard = "1";
@@ -500,12 +518,28 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
     label.style.font = px(base.labelFont) + "/1.55 ui-monospace,SFMono-Regular,Menlo,monospace";
     card.style.gap = px(base.cardGap);
     card.style.padding = base.cardPad.map(px).join(" ");
-    card.style.borderRadius = px(999);
-    input.style.width = px(base.inputWidth);
+    card.style.borderRadius = px(10);
+    card.style.gap = px(7);
+    // The field yields to the card rather than setting it: on a narrow panel the
+    // card is capped and the text wraps sooner, instead of pushing the buttons out.
+    input.style.width = "100%";
+    input.style.minWidth = "0";
+    input.style.flex = "1 1 auto";
     input.style.font = px(base.inputFont) + "/1.5 system-ui,sans-serif";
-    submit.style.width = px(base.submitSize);
-    submit.style.height = px(base.submitSize);
+    // Grows with the text; the cap keeps the card from covering the element it
+    // describes when someone pastes a paragraph.
+    input.style.lineHeight = px(base.inputFont * 1.5);
+    input.style.maxHeight = px(base.inputFont * 1.5 * base.maxGrow);
+    // Both round buttons are sized here, from the same metric. The ＋ had none,
+    // so it fell back to its own text size and sat next to a 26px circle as a
+    // slightly-wider-than-tall blob — same row, two different shapes.
+    for (const button of [stage, submit]) {
+      button.style.width = px(base.submitSize);
+      button.style.height = px(base.submitSize);
+      button.style.borderRadius = px(999);
+    }
     submit.style.font = px(base.submitFont) + "/1 system-ui,sans-serif";
+    stage.style.font = px(base.submitFont - 2) + "/1 system-ui,sans-serif";
     for (const item of annotations) styleMarker(item.marker);
   };
 
@@ -658,12 +692,41 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
    * screen with no way to reach it. From the user's side that reads as "the input
    * disappeared".
    */
+  /**
+   * Fits the field to its content, up to the cap.
+   *
+   * height:auto first, then read scrollHeight: measuring without collapsing would
+   * keep the height the previous, longer text needed, and the box would only
+   * ever grow.
+   */
+  const autoGrow = () => {
+    const line = base.inputFont * 1.5 * inv;
+    const cap = line * base.maxGrow;
+    input.style.height = "auto";
+    // scrollHeight is 0 while the card is still display:none, which is the state
+    // it is measured in when a card first opens. One line is the floor either way;
+    // an empty field with no height is not a smaller field, it is an invisible one.
+    const content = Math.max(input.scrollHeight, line);
+    input.style.height = Math.min(content, cap) + "px";
+    input.style.overflowY = content > cap ? "auto" : "hidden";
+  };
+
   const placeCard = (el) => {
     const rect = el.getBoundingClientRect();
-    card.style.display = "flex";
-    const size = card.getBoundingClientRect();
-    const gap = 8;
+    const gap = 14;
     const margin = 4;
+    card.style.display = "flex";
+    // Cap the width before measuring. The card is fixed-positioned, so its width
+    // resolves against the viewport rather than the panel, and the field grows
+    // with the text - a long comment pushed the right edge, and the rounded
+    // corner with it, past the window. The floor yields when there is no room.
+    const room = window.innerWidth - margin * 2;
+    card.style.maxWidth = room + "px";
+    card.style.minWidth = Math.min(room, base.cardMinWidth) + "px";
+    card.style.boxSizing = "border-box";
+    const size = card.getBoundingClientRect();
+    // Wider than the label's own gap on purpose: the card now grows to several
+    // lines, and at 8px it read as if it belonged to the paragraph above it.
     const below = rect.bottom + gap;
     const above = rect.top - size.height - gap;
     // Prefer below, fall back to above, then clamp: whichever edge is out of
@@ -679,6 +742,7 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
     hover = el;
     scheduleHover();
     input.value = comment || "";
+    autoGrow();
     placeCard(el);
     setTimeout(() => {
       input.focus();
@@ -757,6 +821,21 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
    */
   const cardHolds = () => Boolean(editing) && (overCard || document.activeElement === input);
 
+  /**
+   * Whether an element is something a comment could be about.
+   *
+   * The document element and body are what pointer events hit when you click
+   * empty space. Outlining one draws a box around the entire page, and a comment
+   * on it describes nothing — so both the hover outline and the click share this
+   * answer instead of each deciding for itself.
+   */
+  const pickable = (el) =>
+    el instanceof Element &&
+    !layer.contains(el) &&
+    !markers.contains(el) &&
+    el !== document.documentElement &&
+    el !== document.body;
+
   const onMove = (event) => {
     if (!active) return;
     const target = event.target;
@@ -766,7 +845,7 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
       // pointing at it says nothing about which block is being described.
       return;
     }
-    if (!(target instanceof Element) || layer.contains(target) || markers.contains(target)) {
+    if (!pickable(target)) {
       hover = null;
       scheduleHover();
       return;
@@ -790,7 +869,7 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
     event.preventDefault();
     event.stopPropagation();
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!pickable(target)) return;
     openCard(target, "", undefined);
   };
 
@@ -826,6 +905,11 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
       repaintHover();
     }, 0);
   };
+  input.addEventListener("input", () => {
+    autoGrow();
+    // The card is anchored to the element, so its own height just changed.
+    if (editing) placeCard(editing.el);
+  });
   input.addEventListener("blur", syncFocusHold);
   input.addEventListener("focus", syncFocusHold);
   input.addEventListener("keydown", (event) => {
@@ -833,6 +917,10 @@ const annotateScript = (commentPlaceholder, stageTitle, sendTitle, editHint) => 
     // mid-composition in a Chinese input method commits the annotation instead of
     // inserting the word - the same guard the Escape branch below already had.
     if (event.isComposing || event.keyCode === 229) return;
+    // Enter commits. There is no way to type a newline here on purpose: the field
+    // wraps on its own as you type, which is what a long comment actually needs,
+    // and making Enter mean "new paragraph" would take away the key this box has
+    // always used to finish.
     if (event.key === "Enter") {
       event.preventDefault();
       commit();
