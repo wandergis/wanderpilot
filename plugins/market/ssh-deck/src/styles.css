@@ -1105,7 +1105,10 @@
   align-items: center;
   gap: 6px;
   height: 26px;
-  padding: 0 46px 0 4px;
+  /* Two 20px buttons, a 1px gap and 6px of lead-in is 47px; the row reserved 46,
+     so the tools sat one pixel into the text. Nothing was visible until the date
+     arrived to be covered, and then it read as a collision. */
+  padding: 0 48px 0 4px;
   border-radius: 5px;
   cursor: pointer;
   font-size: 11.5px;
@@ -1153,6 +1156,12 @@
   font-variant-numeric: tabular-nums;
   color: var(--color-text-dim);
   text-align: right;
+  /* "11/30 17:57" is eleven monospace characters, about 63px at this size — one
+     pixel more than the 62px it is given. Without nowrap it broke after the
+     date and pushed the date onto two lines, which is what read as the date
+     overlapping the buttons. The row is a fixed 26px, so a wrapped date has
+     nowhere to go but out. */
+  white-space: nowrap;
 }
 
 .sd-file-size {
@@ -1172,14 +1181,16 @@
   transition: width 140ms ease, opacity 140ms ease;
 }
 
-/* The tools are absolutely positioned in the row's right padding, and the date
-   occupies the same corner once the container is wide enough to show it. Size
-   already stepped aside on hover; the date did not, so the download and rename
-   buttons were drawn on top of it. Hiding it rather than narrowing it keeps the
-   row from re-flowing under the cursor. */
+/* Collapse, not just fade.
+   The tools are absolutely positioned over the row's right edge, so hiding the
+   date with opacity alone left it sitting underneath them — invisible, but the
+   row still had two things claiming the same pixels, and any future change to
+   either width brings the overlap back. Dropping the width hands the space over
+   and lets the name expand into it. */
 .sd-file:hover .sd-file-time,
 .sd-file:focus-within .sd-file-time {
   opacity: 0;
+  width: 0;
 }
 
 .sd-file-tools {
@@ -1203,7 +1214,9 @@
 
 @container (min-width: 400px) {
   .sd-file-time {
-    width: 62px;
+    /* 66, not 62: the widest value this ever shows is eleven characters, and at
+       62 it was one pixel short — enough to wrap. */
+    width: 66px;
     opacity: 1;
   }
 }

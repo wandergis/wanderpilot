@@ -74,6 +74,7 @@ const SCOPES = [
   "presets",
   "providers",
   "release",
+  "market",
   "lint",
   "rail",
   "ui",
