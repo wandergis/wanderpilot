@@ -843,6 +843,13 @@ kbd {
   margin: 0;
 }
 
+/* The turn shot sits above the six-up grid inside the same section, so it needs
+   its own rhythm: the grid's top margin would otherwise read as a gap in a
+   different section. */
+.turn-shot {
+  margin: 0 0 38px;
+}
+
 .gen-shot .shot img {
   display: block;
   width: 100%;
@@ -1501,6 +1508,15 @@ kbd {
           <span class="zh">长任务正是多数助手露怯的地方：你跟丢了，没法纠偏，最后只能读一段总结然后祈祷它是对的。</span>
         </p>
       </header>
+
+      <figure class="gen-shot turn-shot">
+        <div class="shot">
+          <img loading="lazy" decoding="async" src="../docs/screenshots/04-conversation.png" width="2960" height="1880" alt="A finished turn: the request at the top, four tool steps folded into one card, the edits shown as diffs, and the session's real token and cost accounting in the inspector.">
+        </div>
+        <figcaption>
+          <span><span class="en">One turn, unrolled: the steps fold into a card with their own timing, the edits show as diffs, and the inspector keeps the session's real accounting.</span><span class="zh">一轮对话展开的样子：步骤收进一张带各自耗时的卡片，改动直接显示成 diff，侧边栏记的是这一轮的真实账目。</span></span>
+        </figcaption>
+      </figure>
 
       <div class="grid6">
         <article class="g-item">

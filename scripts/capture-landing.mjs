@@ -361,6 +361,14 @@ async function prepareProfile(name, { language = "en" } = {}) {
     `${JSON.stringify(
       {
         language,
+        /*
+         * Reply language is its own setting, and it defaults to following the
+         * system. Left unset on a Chinese machine, an English capture came back
+         * with a Chinese session title and a Chinese closing summary — the
+         * interface was English, the model was not, and the figure read as a
+         * half-translated app.
+         */
+        replyLanguage: language,
         model: MODEL,
         projectAliases: { [project]: "wanderpilot" },
         recentWorkspaces: [project],
