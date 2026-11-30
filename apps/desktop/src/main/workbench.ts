@@ -106,6 +106,7 @@ import type {
   ProviderImportSource,
   ReplyLanguage,
   PickFileInput,
+  SaveBinaryFileInput,
   SaveTextFileInput,
   SearchResults,
   SessionChange,
@@ -3563,6 +3564,30 @@ export class WorkbenchCore {
       : await dialog.showSaveDialog(options);
     if (result.canceled || !result.filePath) return undefined;
     await writeFile(result.filePath, input.content, "utf8");
+    return result.filePath;
+  }
+
+  /**
+   * Base64 bytes to a file chosen in the native save dialog.
+   *
+   * Exists because a renderer-side `<a download>` does not save anything here:
+   * the click succeeds, nothing throws, and the file is never written, since
+   * there is no `will-download` handler to catch what Electron's download
+   * manager hands it. ssh-deck showed "已保存" over an empty Downloads folder.
+   */
+  async saveBinaryFile(input: SaveBinaryFileInput): Promise<string | undefined> {
+    if (!input.data) return undefined;
+    const options = {
+      title: input.title ?? "Save file",
+      defaultPath: basename(input.defaultName || "download.bin"),
+      buttonLabel: input.buttonLabel ?? "Save",
+      filters: input.filters,
+    };
+    const result = this.window
+      ? await dialog.showSaveDialog(this.window, options)
+      : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return undefined;
+    await writeFile(result.filePath, Buffer.from(input.data, "base64"));
     return result.filePath;
   }
 

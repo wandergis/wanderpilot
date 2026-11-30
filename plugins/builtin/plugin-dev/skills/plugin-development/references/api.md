@@ -461,11 +461,15 @@ export function mount(root, api) {
   `plugins`、`agent`、`changes`、`conflict`、`terminal`、`settings`、`workspace`、`status`。
   订阅时若已有快照会立即收到一次，适合首屏绘制。
 - `api.ui`：`toast`、`openPanel/closePanel`、`openTranscript`、`copyScreenshot`、
-  `saveTextFile`、`pickFile`、`openFile`、`openExternal`。
+  `saveTextFile`、`saveBinaryFile`、`pickFile`、`openFile`、`openExternal`。
   - `pickFile({ title?, filters?, multiple? })` → `string[] | undefined`，返回绝对路径，
     取消时是 `undefined`。**需要用户给一个文件时用它，不要让用户手打路径** ——
     别人发来的一个 zip、一张图、一个导出文件，都不在你能猜到的位置。
   - `saveTextFile` 与它对称：一个问"存哪"，一个问"要哪个"。
+  - `saveBinaryFile({ title?, defaultName, data, buttonLabel? })` → `string | undefined`，
+    `data` 是 base64。**下载文件必须用它，不要用 `<a download>` + Blob URL** ——
+    那个在 Electron 里点了没反应也不报错：导航被交给下载管理器，而宿主没有
+    `will-download` 处理器，文件静默丢弃，你的 toast 却已经说了"已保存"。
 - `api.menus.list`、`api.fileViewers.match/mount`、`api.artifactRenderers.match/mount`。
 - `api.i18n`：`t()`、`scope({ en, "zh-CN": zh })`、`onChange()`、`formatAge()`、
   `formatCompactAge()`；解析顺序为插件当前语言 → 插件英文 → 内置核心文案 → key 本身。

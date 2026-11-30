@@ -796,6 +796,7 @@ export class PluginRuntime {
           invoke<boolean>("ui:copy-document-screenshot", input),
         saveTextFile: (input) => invoke<string | undefined>("ui:save-text-file", input),
         pickFile: (input) => invoke<string[] | undefined>("ui:pick-file", input ?? {}),
+        saveBinaryFile: (input) => invoke<string | undefined>("ui:save-binary-file", input),
         openTranscript: (input) => {
           window.dispatchEvent(new CustomEvent("workbench:open-transcript", { detail: input }));
         },

@@ -875,6 +875,13 @@ content, buttonLabel?, filters? })` opens the native save dialog and returns the
 `undefined` when cancelled. Generative UI uses these two methods for its screenshot and standalone
 HTML export actions; the sandboxed iframe itself still has no clipboard, filesystem or IPC access.
 
+`api.ui.saveBinaryFile({ title?, defaultName, data, buttonLabel?, filters? })` writes base64 bytes
+to a path chosen in the native save dialog. **A plugin that downloads a file must use this, not a
+Blob URL on an `<a download>`.** That route looks like it works — the click fires, nothing throws
+— and no file is written, because Electron hands the navigation to a download manager with no
+`will-download` handler and drops it. ssh-deck shipped for two versions showing "已保存" over an
+empty folder.
+
 `api.ui.pickFile({ title?, buttonLabel?, defaultPath?, filters?, multiple? })` is the read side of
 the same idea: a native open dialog that returns absolute paths, or `undefined` when cancelled.
 `multiple` is off by default, so a caller that expects one file does not have to guard against a

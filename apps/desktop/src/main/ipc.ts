@@ -13,6 +13,7 @@ import type {
   PluginCompletionRequest,
   ProviderImportSource,
   PickFileInput,
+  SaveBinaryFileInput,
   SaveTextFileInput,
 } from "@wanderpilot/plugin-api";
 import type { WorkbenchCore } from "./workbench";
@@ -556,6 +557,9 @@ export function registerIpc(core: WorkbenchCore): void {
   );
   ipcMain.handle("workbench:ui:save-text-file", (_event, input: SaveTextFileInput) =>
     core.saveTextFile(input),
+  );
+  ipcMain.handle("workbench:ui:save-binary-file", (_event, input: SaveBinaryFileInput) =>
+    core.saveBinaryFile(input),
   );
   ipcMain.handle("workbench:ui:pick-file", (_event, input: unknown) =>
     core.pickFile((input ?? {}) as PickFileInput),

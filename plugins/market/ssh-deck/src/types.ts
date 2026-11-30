@@ -109,6 +109,13 @@ export interface PanelApi {
     clipboard: { writeText: (text: string) => Promise<void> };
     confirm: (options: { title: string; message?: string; confirmLabel?: string; cancelLabel?: string }) => Promise<boolean>;
     input: (options?: { title?: string; message?: string; placeholder?: string; value?: string }) => Promise<string | undefined>;
+    /** Base64 bytes to a file chosen in the native save dialog. */
+    saveBinaryFile: (input: {
+      title?: string;
+      defaultName: string;
+      data: string;
+      buttonLabel?: string;
+    }) => Promise<string | undefined>;
   };
   services: { commands: { invoke: (id: string, args?: string) => Promise<unknown> } };
   i18n: { locale: string };

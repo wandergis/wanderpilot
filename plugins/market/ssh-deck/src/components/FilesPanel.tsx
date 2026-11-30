@@ -80,18 +80,17 @@ export function FilesPanel({
           sessionId,
           path: joinPath(path, file.name),
         });
-        const binary = atob(result.data);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-        const blob = new Blob([bytes]);
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = result.name;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        // Written by the main process, not by a Blob URL on an `<a download>`.
+        // That route looks like it works — the click fires, nothing throws — and
+        // no file appears, because Electron hands the navigation to a download
+        // manager that has no will-download handler here and drops it. The toast
+        // then claims a file was saved that is not on disk.
+        const saved = await api.ui.saveBinaryFile({
+          title: `保存 ${result.name}`,
+          defaultName: result.name,
+          data: result.data,
+        });
+        if (!saved) return;
         onToast(`已保存 ${result.name}（${formatBytes(result.size)}）`, "success");
       } catch (failure) {
         onToast((failure as Error).message, "error");

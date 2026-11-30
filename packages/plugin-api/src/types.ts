@@ -2178,6 +2178,11 @@ export interface PluginUiApi {
     /** Writes text to a file chosen in the native save dialog. */
     saveTextFile: (input: SaveTextFileInput) => Promise<string | undefined>;
     /**
+     * Writes base64 bytes to a file chosen in the native save dialog.
+     * Returns the path, or undefined when cancelled.
+     */
+    saveBinaryFile: (input: SaveBinaryFileInput) => Promise<string | undefined>;
+    /**
      * Asks the user for one or more files and returns their absolute paths.
      * Undefined when the dialog was cancelled.
      */
@@ -2263,6 +2268,27 @@ export interface SaveTextFileInput {
   title?: string;
   defaultName: string;
   content: string;
+  buttonLabel?: string;
+  filters?: Array<{ name: string; extensions: string[] }>;
+}
+
+/**
+ * Saving bytes, not text.
+ *
+ * A plugin panel runs in the renderer, so the obvious way to write a downloaded
+ * file is a Blob URL on an `<a download>`. That looks like it works — the click
+ * fires, nothing throws — and the file never appears: Electron routes the
+ * navigation to its download manager, which has no `will-download` handler here
+ * and quietly drops it. ssh-deck reported "已保存" for a file that was not on
+ * disk.
+ *
+ * So the main process writes it, the same way it writes text.
+ */
+export interface SaveBinaryFileInput {
+  title?: string;
+  defaultName: string;
+  /** Base64. The data usually arrives base64-encoded from the far end anyway. */
+  data: string;
   buttonLabel?: string;
   filters?: Array<{ name: string; extensions: string[] }>;
 }

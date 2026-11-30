@@ -1172,6 +1172,16 @@
   transition: width 140ms ease, opacity 140ms ease;
 }
 
+/* The tools are absolutely positioned in the row's right padding, and the date
+   occupies the same corner once the container is wide enough to show it. Size
+   already stepped aside on hover; the date did not, so the download and rename
+   buttons were drawn on top of it. Hiding it rather than narrowing it keeps the
+   row from re-flowing under the cursor. */
+.sd-file:hover .sd-file-time,
+.sd-file:focus-within .sd-file-time {
+  opacity: 0;
+}
+
 .sd-file-tools {
   position: absolute;
   right: 3px;
