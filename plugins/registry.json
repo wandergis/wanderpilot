@@ -43,7 +43,7 @@
       "name": "SSH Deck",
       "description": "SSH hosts from ~/.ssh/config with an interactive terminal, SFTP browsing, tunnels and host key pinning.",
       "category": "developer",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "apiVersion": "1.0",
       "nls": {
         "en": {
@@ -65,8 +65,8 @@
         "remote"
       ],
       "source": "plugins/market/ssh-deck",
-      "download": "packages/ssh-deck-0.1.2.zip",
-      "sha256": "21ef344a7b078c93d934ff27fc076e9a3c85d8e009d06f4b5f3285eadee216e2",
+      "download": "packages/ssh-deck-0.1.3.zip",
+      "sha256": "dc584801c6a671a0e39e9a682d3f7c4190663a00ae765adbe47beadf72c39f27",
       "size": 672283
     }
   ]

@@ -29,7 +29,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const marketSourceDir = join(root, "plugins", "market");
@@ -130,6 +130,18 @@ for (const { name, dir } of packages) {
   // mistaken for a newer one and two versions can coexist during a rollout.
   const zipName = `${manifest.id}-${manifest.version}.zip`;
   const zipPath = join(packagesDir, zipName);
+
+  /**
+   * A same-version archive whose bytes change is a bug, not a rebuild.
+   *
+   * ssh-deck shipped 0.1.2 twice with different contents: the second one fixed a
+   * download that never wrote a file. Anyone who already had 0.1.2 was never
+   * offered the fix, because the market compares versions and the version said
+   * nothing had changed. Packing is reproducible, so an identical source gives an
+   * identical hash — a different hash here means the source moved without the
+   * version doing the same.
+   */
+  const previousHash = existsSync(zipPath) ? sha256(zipPath) : undefined;
   // Drop this package's older archives. The filename carries the version so a
   // cached download cannot be confused for a newer one, but nothing ever removed
   // the previous one — after two releases the app shipped every version it had
@@ -143,6 +155,19 @@ for (const { name, dir } of packages) {
   }
   process.stdout.write(`  ${name}: pack\n`);
   execFileSync(process.execPath, [packScript, dir, "--out", zipPath], { stdio: "inherit" });
+
+  if (previousHash && previousHash !== sha256(zipPath)) {
+    process.stderr.write(
+      `\n✗ ${manifest.id} ${manifest.version} packed differently than the archive already here.\n` +
+        `  Its contents changed without the version changing, so anyone who already\n` +
+        `  installed ${manifest.version} will never be offered the update — the market\n` +
+        `  compares versions. Bump ${join(relative(root, dir), "plugin.json")} instead.\n` +
+        `\n  If this version was never published and you are iterating locally, delete\n` +
+        `  the archive and pack again:\n` +
+        `    rm ${relative(root, zipPath)}\n\n`,
+    );
+    process.exit(1);
+  }
 
   const size = statSync(zipPath).size;
   total += size;
