@@ -48,6 +48,8 @@ export interface Tunnel {
 
 export interface Snapshot {
   hosts: Host[];
+  /** Removed hosts that can still be restored; they are hidden, not deleted. */
+  hiddenCount?: number;
   sessions: Session[];
   tunnels: Tunnel[];
   settings: { strictHostKey?: boolean; [key: string]: unknown };

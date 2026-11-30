@@ -102,6 +102,7 @@ export function App({ api }: { api: PanelApi }) {
   }, []);
 
   const sessions = snap?.sessions ?? [];
+  const hiddenCount = snap?.hiddenCount ?? 0;
   const hosts = snap?.hosts ?? [];
   const activeSession = sessions.find((session) => session.id === activeId) ?? null;
   const sessionOf = useCallback(
@@ -128,11 +129,18 @@ export function App({ api }: { api: PanelApi }) {
 
   const removeHost = useCallback(
     async (host: Host) => {
+      // A connected host cannot be removed: the session holds its id, and the
+      // next connect would look like a first one against a fresh entry.
+      const live = sessions.some((session) => session.hostId === host.id);
+      if (live) {
+        toast(`${host.alias} 还连着，先断开再移除`, "warning");
+        return;
+      }
       const confirmed = await api.ui.confirm({
         title: `移除 ${host.alias}？`,
         message:
           host.source === "config"
-            ? "这条主机来自 ~/.ssh/config，移除只会清掉 SSH Deck 里的覆盖项和已保存的密码。"
+            ? "这条在 ~/.ssh/config 里。移除只会让它从这个面板消失，配置文件不动，已保存的密码一并清掉。"
             : "同时会删除已保存的密码与口令。",
         confirmLabel: "移除",
         cancelLabel: "取消",
@@ -146,7 +154,7 @@ export function App({ api }: { api: PanelApi }) {
         toast((error as Error).message, "error");
       }
     },
-    [api, refresh, toast],
+    [api, refresh, toast, sessions],
   );
 
   if (loadError) {
@@ -299,9 +307,31 @@ export function App({ api }: { api: PanelApi }) {
                 </span>
                 <p className="sd-empty-title">还没有主机</p>
                 <p className="sd-empty-hint">
-                  SSH Deck 会读 <code>~/.ssh/config</code>。现在文件里没有可用的 Host 段，也可以手动添加一台。
+                  {hiddenCount > 0 ? (
+                    <>
+                      有 {hiddenCount} 条主机被移除了，它们还在 <code>~/.ssh/config</code> 里。
+                    </>
+                  ) : (
+                    <>
+                      SSH Deck 会读 <code>~/.ssh/config</code>。现在文件里没有可用的 Host 段，也可以手动添加一台。
+                    </>
+                  )}
                 </p>
                 <div className="sd-empty-actions">
+                  {hiddenCount > 0 && (
+                    <button
+                      type="button"
+                      className="sd-btn"
+                      onClick={() => {
+                        call(api, "hosts.restore")
+                          .then(() => refresh())
+                          .then(() => toast("已恢复移除的主机", "success"))
+                          .catch((error: Error) => toast(error.message, "error"));
+                      }}
+                    >
+                      <Icon name="refresh" size={12} /> 恢复 {hiddenCount} 条
+                    </button>
+                  )}
                   <button type="button" className="sd-btn primary" onClick={() => setDialog({ type: "host" })}>
                     <Icon name="plus" size={12} /> 新建主机
                   </button>
@@ -389,6 +419,21 @@ export function App({ api }: { api: PanelApi }) {
         <span className="sd-foot-hint">
           {snap.settings.strictHostKey === false ? "主机密钥校验已关闭" : "点击主机即可连接"}
         </span>
+        {hiddenCount > 0 && (
+          <button
+            type="button"
+            className="sd-foot-restore"
+            title={`${hiddenCount} 条主机被移除了，点此恢复`}
+            onClick={() => {
+              call(api, "hosts.restore")
+                .then(() => refresh())
+                .then(() => toast("已恢复移除的主机", "success"))
+                .catch((error: Error) => toast(error.message, "error"));
+            }}
+          >
+            恢复 {hiddenCount} 条
+          </button>
+        )}
       </footer>
 
       <Dialogs

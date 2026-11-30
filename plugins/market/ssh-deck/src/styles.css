@@ -459,6 +459,26 @@
   text-overflow: ellipsis;
 }
 
+/* Sits after the hint, which is what carries the `margin-left: auto` — so this
+   needs no margin of its own, only enough weight to read as an action without
+   competing with the connection state beside it. */
+.sd-foot-restore {
+  flex: none;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sd-foot-restore:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .sd-live,
 .sd-idle {
   width: 6px;
