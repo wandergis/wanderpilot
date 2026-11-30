@@ -30,6 +30,30 @@ const valid = {
 };
 
 describe("provider spec", () => {
+  /**
+   * A provider that has no models yet is still a provider.
+   *
+   * Its list may be waiting on an endpoint. The write path is allowed to store
+   * one, so the read path has to return it — otherwise `save` answered `ok`,
+   * nothing appeared in the list, and the record sat in the store invisible.
+   */
+  it("keeps a model-less provider on read, since saving one is allowed", () => {
+    const stored = {
+      providers: [
+        { id: "gw", name: "Gateway", api: "openai-completions", baseUrl: "http://127.0.0.1:1/v1", models: [] },
+        {
+          id: "full",
+          name: "Full",
+          api: "openai-completions",
+          baseUrl: "https://example.invalid/v1",
+          models: [{ id: "m", name: "M" }],
+        },
+      ],
+    };
+    const list = normalizeProviders(stored);
+    expect(list.map((provider: { id: string }) => provider.id)).toEqual(["gw", "full"]);
+  });
+
   it("reads token counts with k/m suffixes", () => {
     expect(parseTokenCount("128k")).toBe(128_000);
     expect(parseTokenCount("1M")).toBe(1_000_000);

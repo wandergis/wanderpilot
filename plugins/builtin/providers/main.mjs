@@ -94,7 +94,15 @@ export async function activate(ctx) {
     } catch {
       return { data: { ok: false, errors: ["Invalid provider payload."] } };
     }
-    const result = normalizeProvider(payload);
+    // A provider with no models is a valid state, not a mistake.
+    //
+    // Its list may come from the endpoint (the gateway preset ships none on
+    // purpose), and a gateway that is down when you add it has nothing to report
+    // yet. Refusing the save left the user with a form they could fill in and not
+    // submit — the only way forward was to invent a model id and then delete it.
+    // The editor already probes on open, so the list is filled whenever the
+    // endpoint answers.
+    const result = normalizeProvider(payload, { requireModels: false });
     if (!result.provider) return { data: { ok: false, errors: result.errors } };
     const current = await readProviders();
     const existing = current.find((provider) => provider.id === result.provider.id);

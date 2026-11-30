@@ -1002,6 +1002,14 @@ export function bindProviderForm(
     document.addEventListener("mousedown", onDocumentClick);
     renderChips();
     renderSuggestions();
+    // Probe on open, not only when a field changes.
+    //
+    // Choosing a preset rebuilds the form with the URL and key already filled in,
+    // so nothing ever fires an `input` event and the endpoint was never asked for
+    // its models. That was invisible while every preset shipped its own list; with
+    // a preset that deliberately ships none, opening it showed an empty form and
+    // no explanation. `scheduleProbe` still decides whether to run.
+    scheduleProbe();
   };
 
   wire();

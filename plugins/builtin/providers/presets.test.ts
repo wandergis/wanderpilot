@@ -7,12 +7,28 @@ import { PROTOCOLS, normalizeProvider } from "./provider-spec.mjs";
 describe("provider presets", () => {
   it("every preset produces a provider the spec accepts", () => {
     // The preset is only useful if it saves without the user touching a field.
+    //
+    // `modelsFromEndpoint` presets are allowed to ship none: their list is read
+    // from the endpoint, and a hardcoded one would be whichever machine the app
+    // was built on.
     for (const preset of PRESETS) {
-      const { errors, provider } = normalizeProvider(presetDraft(preset));
+      const draft = presetDraft(preset);
+      const { errors, provider } = normalizeProvider(draft, {
+        requireModels: preset.modelsFromEndpoint !== true,
+      });
       expect(errors, `${preset.id}: ${errors.join("; ")}`).toEqual([]);
       expect(provider.id).toBe(preset.id);
       expect(provider.baseUrl).toBe(preset.baseUrl);
       expect(provider.models.length).toBe(preset.models.length);
+    }
+  });
+
+  it("only lets a preset omit models when they come from the endpoint", () => {
+    // The exception exists for one reason. A hosted service's catalogue cannot be
+    // guessed from its URL, so a preset for one must carry it.
+    const empty = PRESETS.filter((preset) => preset.models.length === 0);
+    for (const preset of empty) {
+      expect(preset.modelsFromEndpoint, `${preset.id} ships no models and no reason`).toBe(true);
     }
   });
 
@@ -23,11 +39,13 @@ describe("provider presets", () => {
     }
   });
 
-  it("has unique ids and at least one model each", () => {
+  it("has unique ids and, unless the endpoint supplies them, at least one model", () => {
     const ids = PRESETS.map((preset) => preset.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const preset of PRESETS) {
-      expect(preset.models.length, `${preset.id} has no models`).toBeGreaterThan(0);
+      if (preset.modelsFromEndpoint !== true) {
+        expect(preset.models.length, `${preset.id} has no models`).toBeGreaterThan(0);
+      }
       const modelIds = preset.models.map((model) => model.id);
       expect(new Set(modelIds).size, `${preset.id} has duplicate model ids`).toBe(modelIds.length);
     }
@@ -101,22 +119,39 @@ describe("provider presets", () => {
   /**
    * A capability a preset does not declare arrives at the editor as "does not
    * have it" and is drawn switched off. This mapping used to carry `vision` and
-   * drop `reasoning`, so every magpie model looked like it could not reason.
+   * drop `reasoning`, so every model from a gateway preset looked like it could
+   * not reason.
+   *
+   * Written against a synthetic preset rather than a shipped one: the two
+   * flags are mapped here, and tying the check to whichever product happens to
+   * declare them today means the test breaks when a catalogue changes instead of
+   * when the mapping does.
    */
+  const capabilityPreset = {
+    id: "test.caps",
+    name: "Caps",
+    api: "openai-completions",
+    baseUrl: "https://example.invalid/v1",
+    models: [
+      { id: "plain", name: "Plain", contextWindow: 8000, maxTokens: 1000 },
+      { id: "thinking", name: "Thinking", contextWindow: 8000, maxTokens: 1000, reasoning: true },
+      { id: "seeing", name: "Seeing", contextWindow: 8000, maxTokens: 1000, vision: true },
+    ],
+  };
+
   it("carries reasoning from the preset into the draft", () => {
-    const preset = findPreset("magpie");
-    const draft = presetDraft(preset);
-    const withReasoning = draft.models.filter((model) => model.reasoning === true);
-    expect(withReasoning.length).toBeGreaterThan(0);
-    expect(withReasoning.length).toBe(preset.models.filter((m) => m.reasoning).length);
+    const draft = presetDraft(capabilityPreset);
+    for (const model of capabilityPreset.models) {
+      const mapped = draft.models.find((entry) => entry.id === model.id);
+      expect(mapped.reasoning, `${model.id} reasoning`).toBe(model.reasoning === true);
+    }
   });
 
   it("carries vision from the preset into the draft", () => {
-    const preset = findPreset("magpie");
-    const draft = presetDraft(preset);
-    for (const model of preset.models) {
+    const draft = presetDraft(capabilityPreset);
+    for (const model of capabilityPreset.models) {
       const mapped = draft.models.find((entry) => entry.id === model.id);
-      expect(mapped.input.includes("image")).toBe(model.vision === true);
+      expect(mapped.input.includes("image"), `${model.id} vision`).toBe(model.vision === true);
     }
   });
 });

@@ -394,6 +394,16 @@ export function normalizeProvider(raw, { requireModels = true } = {}) {
 }
 
 /** Reads a store value and returns valid providers, dropping broken entries. */
+/**
+ * Reads the stored list.
+ *
+ * `requireModels: false` on purpose. A provider whose list comes from its endpoint
+ * is saved with none until the endpoint answers, and storing one is not the same
+ * as asking for a valid one — the validation belongs on the write path, where a
+ * user typed something. With the default, every model-less provider was dropped
+ * on the way *out* of the store: saving returned `ok`, the row never appeared, and
+ * the only trace was a record nobody could see.
+ */
 export function normalizeProviders(value) {
   const rawList = Array.isArray(value)
     ? value
@@ -403,7 +413,7 @@ export function normalizeProviders(value) {
   const seen = new Set();
   const providers = [];
   for (const raw of rawList) {
-    const result = normalizeProvider(raw);
+    const result = normalizeProvider(raw, { requireModels: false });
     if (!result.provider || seen.has(result.provider.id)) continue;
     seen.add(result.provider.id);
     providers.push(result.provider);

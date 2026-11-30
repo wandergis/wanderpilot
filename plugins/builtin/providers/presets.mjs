@@ -80,20 +80,19 @@ const M = (id, name, contextWindow, maxTokens, extra = {}) => ({
 const ALIBABA_KEY_PAGE = "https://bailian.console.aliyun.com/";
 
 // ---------------------------------------------------------------------------
-// Magpie — the local gateway
+// Magpie — an OpenAI-compatible gateway
 //
-// Not a hosted service: `127.0.0.1:3425` is a gateway running on this machine,
-// and the key is a fixed placeholder because there is nothing to authenticate
-// against. It is a preset rather than a built-in registration so a packaged
-// install still starts with no provider and lets onboarding ask for a real one
-// — but someone who runs the gateway can add it in one click instead of typing
-// a URL and a fake key.
+// Same shape as the hosted presets below: a base URL, a key, and whatever models
+// the endpoint serves. The difference that matters is *where the model list comes
+// from* — a hosted service publishes a catalogue that only changes when they add
+// something, while this one's list is whatever the machine it runs on happens to
+// expose.
 //
-// The model list is the gateway's current `/models` answer. It has to be here
-// rather than left empty: a preset that cannot be saved without the user
-// touching something is not a preset (the test in this directory says so, and
-// it is right). Saving re-probes `/models` anyway, so a gateway that has gained
-// or lost a model fixes itself on the next edit.
+// Shipping five model ids in the preset made the app built with one machine's
+// gateway into everyone's default view of it: opening the preset showed models
+// that may not exist, and a gateway that had gained twenty more still looked like
+// it had five. The list is deliberately empty — choosing this preset fills in the
+// endpoint, and saving reads `/models` for the truth.
 // ---------------------------------------------------------------------------
 
 /** @type {ProviderPreset[]} */
@@ -103,38 +102,27 @@ export const PRESETS = [
     // Kept in English on purpose. The name is written into the saved provider, so
     // localizing it would mean a provider that renames itself when the interface
     // language changes — and it is a product name either way.
-    name: "Magpie (local gateway)",
+    name: "Magpie",
     icon: "magpie",
     group: "Local",
     api: "openai-completions",
     baseUrl: "http://127.0.0.1:3425/v1",
     // A gateway is a thing you run, not an account you have: two of them on
-    // different ports is a normal setup, and the port is the identity. Marking
-    // this allowed the picker to stop disabling the tile after the first add.
+    // different ports is a normal setup, and the port is the identity.
     multiInstance: true,
     defaultApiKey: "magpie",
     apiKeyHint: "magpie",
-    note: "Runs on this machine. Start the gateway first; saving re-reads its /models list.",
-    // Capabilities are written out rather than left to inference. These are
-    // gateway ids (`qwen-token-plan/glm-5.3`) and the pattern table matches none of
-    // them, so an omitted flag means the editor draws that capability as off — the
-    // model looks like it cannot do something it can.
-    models: [
-      M("codingplan/qwen3.7-plus", "Qwen3.7 Plus", 1_000_000, 64_000, {
-        vision: true,
-        reasoning: true,
-      }),
-      M("codingplan/glm-5", "GLM-5", 202_752, 131_072, { reasoning: true }),
-      M("qwen-token-plan/deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash 1017", 1_048_576, 384_000, {
-        vision: true,
-        reasoning: true,
-      }),
-      M("qwen-token-plan/qwen4-max", "Qwen4 Max", 1_000_000, 262_144, {
-        vision: true,
-        reasoning: true,
-      }),
-      M("qwen-token-plan/glm-5.3", "GLM-5.3", 1_000_000, 131_072, { reasoning: true }),
-    ],
+    note: "OpenAI-compatible gateway on this machine. Its model list is read from the endpoint.",
+    /**
+     * No `models`.
+     *
+     * A preset normally carries models because a hosted endpoint's catalogue
+     * cannot be guessed from its URL. Here it can be read, and reading it is the
+     * only correct answer — a hardcoded list is one machine's snapshot presented
+     * as a fact about everyone's.
+     */
+    models: [],
+    modelsFromEndpoint: true,
   },
   {
     id: "alibaba-coding-plan",
