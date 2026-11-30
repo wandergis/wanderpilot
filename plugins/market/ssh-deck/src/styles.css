@@ -1874,11 +1874,14 @@
 /* Where the remove button would be. Same slot, so the footer does not reflow
    between a host this panel owns and one it does not. */
 .sd-field-note {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   color: var(--color-text-dim);
   font-size: 10.5px;
   line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sd-modal-foot-fill {

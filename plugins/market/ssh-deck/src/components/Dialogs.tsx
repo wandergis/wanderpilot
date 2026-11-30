@@ -273,9 +273,9 @@ function HostForm({
           )}
           {host?.source === "config" && (
             // No remove button at all: the entry is in a file this panel only
-            // reads. A disabled button would invite the question "why", and the
-            // answer belongs here rather than in a tooltip.
-            <span className="sd-field-note">这条来自 ~/.ssh/config，要移除得改那个文件</span>
+            // reads. The header already says where it comes from; what it cannot
+            // say is that removal is impossible, so that is the only line here.
+            <span className="sd-field-note">要移除得改 ~/.ssh/config</span>
           )}
           <span className="sd-modal-foot-fill" />
           <button type="button" className="sd-btn tiny" onClick={onClose}>
