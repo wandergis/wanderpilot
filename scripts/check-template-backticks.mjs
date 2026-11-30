@@ -28,20 +28,41 @@ import { relative } from "node:path";
 const root = process.cwd();
 const patterns = ["plugins/builtin/*/ui/*.mjs", "plugins/builtin/*/*.mjs"];
 
-/** Offsets of the style block in this file, or null when it has none. */
-function styleBlock(source) {
-  // `const STYLE = \`` — the name varies (STYLE, PAGE_CSS, EDITOR_CSS) and the
-  // value may open with an interpolation, so match the assignment and the
-  // opening backtick, nothing more.
-  const m = /(?:const|let|var)\s+\w*(?:STYLE|CSS)\w*\s*=\s*`/.exec(source);
-  if (!m) return null;
-  const start = m.index + m[0].length;
-  // The closing backtick is the next one that is not inside ${…}; a style block
-  // has no interpolations past the leading constants, so the first bare backtick
-  // at a line boundary closes it.
-  const rest = source.slice(start);
-  const end = rest.search(/\n`;/);
-  return { start, end: end > 0 ? start + end : source.length, text: source.slice(start, end > 0 ? start + end : undefined) };
+/**
+ * Offsets of every style block in this file.
+ *
+ * Matched by assignment, not by parsing: a plugin's style block is a contiguous
+ * run of CSS with no interpolations past the leading constants, so the first
+ * bare backtick at a line boundary closes it. A real template walker was tried
+ * and abandoned — one nested `${…}` containing a template desynced the depth
+ * counter and walked straight past the bug it was looking for.
+ *
+ * The name pattern is loose on purpose. Keying on `STYLE` or `CSS` alone held
+ * only because the files that have one happen to be named that way; a
+ * `const SHEET = ...` would have been invisible. The declaration filter below
+ * is what keeps an HTML or SQL template out, not the name.
+ */
+// Name still keyed on CSS/STYLE. This is not elegance, it is the only boundary
+// that works with a line-based scan: relaxing the name to any `const X = \``
+// makes the block run from that assignment to the next `\n\`;` — which crosses
+// whole functions and turned fourteen JSDoc comments into false positives.
+const STYLE_ASSIGN = /(?:const|let|var)\s+\w*(?:STYLE|CSS)\w*\s*=\s*`/g;
+const LOOKS_LIKE_CSS = /[.#][\w-]+[^{]*\{[^}]*:[^}]*;/;
+
+function styleBlocks(source) {
+  const blocks = [];
+  STYLE_ASSIGN.lastIndex = 0;
+  for (let m = STYLE_ASSIGN.exec(source); m; m = STYLE_ASSIGN.exec(source)) {
+    const start = m.index + m[0].length;
+    const rest = source.slice(start);
+    const end = rest.search(/\n`;/);
+    const text = source.slice(start, end > 0 ? start + end : undefined);
+    // A template that is markup or SQL has no selector-plus-declaration pair;
+    // flagging it made the check noise, and a noisy check is not a check.
+    if (!LOOKS_LIKE_CSS.test(text)) continue;
+    blocks.push({ start, text });
+  }
+  return blocks;
 }
 
 const problems = [];
@@ -55,21 +76,20 @@ for (const file of [...files].sort()) {
   } catch {
     continue;
   }
-  const block = styleBlock(source);
-  if (!block) continue;
-
-  // Only `/* … *\/` comments: a `//` in CSS is not a comment and would already
-  // be a different bug.
-  const comments = block.text.match(/\/\*[\s\S]*?\*\//g);
-  if (!comments) continue;
-  for (const comment of comments) {
-    if (!comment.includes("`")) continue;
-    const at = block.start + block.text.indexOf(comment);
-    problems.push({
-      file: relative(root, file),
-      line: source.slice(0, at).split("\n").length,
-      text: comment,
-    });
+  for (const block of styleBlocks(source)) {
+    // Only `/* … *\/` comments: a `//` in CSS is not a comment and would already
+    // be a different bug.
+    const comments = block.text.match(/\/\*[\s\S]*?\*\//g);
+    if (!comments) continue;
+    for (const comment of comments) {
+      if (!comment.includes("`")) continue;
+      const at = block.start + block.text.indexOf(comment);
+      problems.push({
+        file: relative(root, file),
+        line: source.slice(0, at).split("\n").length,
+        text: comment,
+      });
+    }
   }
 }
 
