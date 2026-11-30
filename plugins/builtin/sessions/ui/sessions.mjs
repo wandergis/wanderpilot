@@ -56,7 +56,12 @@ const STYLE = `
 [data-pw-ui="sessions"] .s-search svg { position:absolute; left:var(--sidebar-inset, 10px); top:50%; transform:translateY(-50%); color:var(--color-text-dim); }
 [data-pw-ui="sessions"] .s-search input { width:100%; box-sizing:border-box; padding:5px 9px 5px 28px; border:1px solid var(--color-border); border-radius:7px; background:var(--color-code-bg); color:var(--color-text); font:400 var(--sidebar-text-body)/1.3 var(--font-ui); outline:none; }
 [data-pw-ui="sessions"] .s-search input:focus { border-color:var(--color-border-strong); box-shadow:0 0 0 2px var(--color-accent-soft); }
-[data-pw-ui="sessions"] .s-list { display:flex; flex-direction:column; gap:2px; overflow:auto; min-height:0; padding-right:2px; }
+/* Vertical only.
+   A bare overflow:auto opens both axes, so any child a few pixels too wide
+   bought a horizontal scrollbar at the bottom of the list — a bar that scrolls
+   nothing useful, since every row truncates with an ellipsis and the ones that
+   do not are the bug, not the content. A sidebar scrolls down. */
+[data-pw-ui="sessions"] .s-list { display:flex; flex-direction:column; gap:2px; overflow-y:auto; overflow-x:hidden; min-height:0; padding-right:2px; }
 [data-pw-ui="sessions"] .s-item { position:relative; padding:3px 8px 3px 9px; border-radius:7px; border:1px solid transparent; cursor:pointer; transition:background .14s ease, border-color .14s ease; }
 [data-pw-ui="sessions"] .s-item.active { background:color-mix(in srgb, var(--color-text) 7%, var(--color-sidebar)); }
 [data-pw-ui="sessions"] .s-item:hover { background:var(--color-selection); }
@@ -151,7 +156,11 @@ const STYLE = `
    not. It grows only while the drawer is open, and caps itself so a large archive
    can never push the toggle off the bottom. */
 [data-pw-ui="sessions"] .s-footer { flex:none; display:flex; flex-direction:column; min-height:0; margin-top:auto; }
-[data-pw-ui="sessions"] .s-footer[data-open="true"] .s-archive-drawer { overflow-y:auto; max-height:40vh; }
+/* overflow-y alone still computes overflow-x to auto — CSS promotes visible to
+   auto on the other axis when one axis scrolls. The drawer was therefore
+   showing the same pointless horizontal bar as the list above, which is the
+   second-bar half of the report. */
+[data-pw-ui="sessions"] .s-footer[data-open="true"] .s-archive-drawer { overflow-y:auto; overflow-x:hidden; max-height:40vh; }
 [data-pw-ui="sessions"] .s-owner { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; color:var(--color-text-dim); opacity:.8; }
 [data-pw-ui="sessions"] .s-project-empty { padding:9px 8px 11px; color:var(--color-text-dim); font:var(--sidebar-weight-meta) var(--sidebar-text-meta)/1.5 var(--font-ui); text-align:left; }
 `;
