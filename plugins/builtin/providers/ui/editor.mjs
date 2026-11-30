@@ -67,12 +67,16 @@ export const EDITOR_CSS = `
 .pe-marks { display:inline-flex; align-items:center; gap:4px; color:var(--color-accent); align-self:center; }
 .pe-marks .pe-mark { display:inline-flex; align-items:center; line-height:0; }
 .pe-marks .pe-mark svg { display:block; }
-.pe-form { position:relative; display:flex; flex-direction:column; min-width:0; border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); }
+/* The form fills the editor's height and scrolls *inside* itself, so the
+   buttons stay put. Before this the whole form was one tall block: opening a
+   preset with twenty-seven models put 保存 104px below the fold, and nothing on
+   screen said the panel scrolled. */
+.pe-form { position:relative; display:flex; flex-direction:column; min-width:0; max-height:100%; border:1px solid var(--color-border); border-radius:10px; background:var(--color-panel); }
 .pe-head { display:flex; align-items:flex-start; gap:10px; padding:12px 14px 0; }
 .pe-heading { flex:1; min-width:0; }
 .pe-title { font:600 13px var(--font-ui); color:var(--color-text); }
 .pe-sub { margin-top:3px; font:10.5px/1.5 var(--font-ui); color:var(--color-text-dim); }
-.pe-body { display:flex; flex-direction:column; gap:12px; padding:12px 14px 14px; }
+.pe-body { display:flex; flex-direction:column; gap:12px; padding:12px 14px 14px; min-height:0; overflow-y:auto; }
 .pe-identity { display:flex; align-items:flex-start; gap:10px; }
 .pe-icon-tile { display:grid; place-items:center; width:38px; height:38px; flex:none; padding:0; border:1px solid var(--color-border-strong); border-radius:9px; background:var(--color-code-bg); color:var(--color-text-muted); cursor:pointer; }
 .pe-icon-tile:hover { border-color:var(--color-accent); color:var(--color-accent); }
@@ -89,12 +93,16 @@ export const EDITOR_CSS = `
 /* One quiet line. The label says where the list came from; the link is the only
    thing you can do about it. No colour: three sources is not a warning state, and
    tinting one of them orange made an explanation look like an alarm. */
-.pe-source { display:flex; align-items:baseline; gap:5px; flex-wrap:wrap; margin-top:5px; font:10.5px/1.6 var(--font-ui); color:var(--color-text-dim); }
+.pe-source { display:flex; align-items:baseline; gap:6px; flex-wrap:nowrap; margin-top:5px; font:10.5px/1.6 var(--font-ui); color:var(--color-text-dim); }
+/* The label and the sentence are two parts of one line: the label ends with a
+   separator so they do not read as a single run-on phrase, and the sentence
+   truncates rather than wrapping the link onto its own row below. */
 .pe-source[hidden] { display:none; }
 /* Medium, not bold: it labels the sentence rather than competing with it. The
    two are one thought and should read at the same weight. */
 .pe-source-badge { flex:0 0 auto; font-weight:500; color:var(--color-text-dim); }
-.pe-source-text { flex:1 1 140px; min-width:0; }
+.pe-source-badge::after { content:"·"; margin-left:6px; color:var(--color-border-strong); }
+.pe-source-text { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pe-link { flex:0 0 auto; padding:0; border:0; background:none; color:var(--color-text-dim); font:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
 .pe-link:hover { color:var(--color-accent); }
 .pe-link[hidden] { display:none; }
@@ -156,7 +164,7 @@ export const EDITOR_CSS = `
 .pe-count { margin-left:4px; font:10.5px var(--font-mono); color:var(--color-text-dim); }
 .pe-error { font:10.5px/1.5 var(--font-ui); color:var(--color-danger); }
 .pe-error:empty { display:none; }
-.pe-foot { display:flex; justify-content:flex-end; gap:6px; }
+.pe-foot { display:flex; justify-content:flex-end; gap:6px; flex:0 0 auto; padding:0 14px 12px; }
 .pe-btn { padding:6px 11px; border:1px solid var(--color-border-strong); border-radius:7px; background:var(--color-panel-raised); color:var(--color-text); font:600 11.5px var(--font-ui); cursor:pointer; }
 .pe-btn:hover:not(:disabled) { border-color:var(--color-accent); }
 .pe-btn.primary { border-color:var(--color-accent); background:var(--color-accent); color:var(--color-accent-contrast); }
@@ -464,10 +472,10 @@ export function renderProviderForm({ draft, t, variant = "inline", title, error 
       <span class="pe-hint">${escapeHtml(t("providers.perModelHint"))}</span>
     </details>
     <div class="pe-error" data-pe-error>${escapeHtml(error)}</div>
-    <div class="pe-foot">
-      <button class="pe-btn" type="button" data-pe-cancel>${escapeHtml(t("providers.cancel"))}</button>
-      <button class="pe-btn primary" type="button" data-pe-save ${saving ? "disabled" : ""}>${escapeHtml(saving ? t("providers.saving") : t("providers.save"))}</button>
-    </div>
+  </div>
+  <div class="pe-foot">
+    <button class="pe-btn" type="button" data-pe-cancel>${escapeHtml(t("providers.cancel"))}</button>
+    <button class="pe-btn primary" type="button" data-pe-save ${saving ? "disabled" : ""}>${escapeHtml(saving ? t("providers.saving") : t("providers.save"))}</button>
   </div>
   <div class="pe-icon-picker" data-pe-icon-picker hidden>
     <div class="pe-icon-search">${SEARCH}<input data-pe-icon-search placeholder="${escapeHtml(t("providers.searchIcons"))}" autocomplete="off" spellcheck="false" /></div>
@@ -628,7 +636,10 @@ export function bindProviderForm(
     if (hint) hint.hidden = true;
 
     const source = draft.modelSource ?? "manual";
-    badge.textContent = t(`providers.source.${source}`, { plan: presetName });
+    // No preset name in the badge: the name is already the 名称 field two rows
+    // up, and repeating it took 129px of a 177px line, truncating the sentence
+    // that actually explains the source.
+    badge.textContent = t(`providers.source.${source}`);
     badge.className = `pe-source-badge is-${source}`;
     text.textContent = t(`providers.sourceHint.${source}`);
     // On the preset already — resetting would do nothing.

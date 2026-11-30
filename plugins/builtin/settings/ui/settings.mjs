@@ -146,8 +146,12 @@ const STYLE = `${PAGE_CSS}${EDITOR_CSS}${IMPORT_CSS}
  * box into the page content once it reaches the end. Without it, scrolling the
  * preset list to the bottom nudged the page behind it — two scrollbars fighting
  * over one gesture, which is what made the panel feel broken. */
-[data-pw-ui="settings"] .set-models-editor { position:sticky; top:0; min-width:0; max-height:calc(100vh - 190px); overflow:auto; overscroll-behavior:contain; }
-[data-pw-ui="settings"] .set-models-editor .pe-form { margin:0; }
+/* Height, not max-height: the form inside sizes itself with a percentage, and a
+   parent that only has a max has no height for that percentage to resolve
+   against — so the form stayed its natural 837px, its own scrollbar had nothing
+   to scroll, and the save button sat 33px below the fold. */
+[data-pw-ui="settings"] .set-models-editor { position:sticky; top:0; min-width:0; height:calc(100vh - 190px); overflow:hidden; overscroll-behavior:contain; display:flex; flex-direction:column; }
+[data-pw-ui="settings"] .set-models-editor .pe-form { margin:0; flex:1 1 auto; min-height:0; }
 [data-pw-ui="settings"] .set-models-head { display:flex; align-items:flex-start; gap:12px; }
 [data-pw-ui="settings"] .set-models-head-main { flex:1; min-width:0; }
 [data-pw-ui="settings"] .model-current .model-main { flex:1; min-width:0; }
