@@ -30,8 +30,12 @@ other one is a bug.
 | --- | --- |
 | [features.md](features.md) | The user-facing feature list. |
 | [plugins.md](plugins.md) | The builtin plugin inventory. |
+| [plugin-market.md](plugin-market.md) | The registry format, checksums, and how an entry becomes an install. |
+| [environment.md](environment.md) | Every `WANDERPILOT_*` switch, grouped by what it is for. |
+| [agent-setup.md](agent-setup.md) | The prompt that hands setup to another agent. |
 | [memory.md](memory.md), [skills-market.md](skills-market.md), [dsh-import.md](dsh-import.md), [providers-presets.md](providers-presets.md), [icon.md](icon.md) | One surface each. |
 | [distribution.md](distribution.md) | Packaging, signing, notarization, obfuscation. |
+| [releases/](releases/) | What shipped in each version, and the rules a release note follows. |
 
 ## Evidence
 

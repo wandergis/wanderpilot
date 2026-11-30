@@ -23,13 +23,20 @@
  * run the local magpie gateway the app ships against.
  */
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { _electron as electron } from "playwright";
 
 const root = resolve(import.meta.dirname, "..");
 const out = join(root, "docs", "screenshots");
-const scratch = join(tmpdir(), "wanderpilot-landing-shots");
+/*
+ * `/tmp`, not `os.tmpdir()`.
+ *
+ * `os.tmpdir()` honours `TMPDIR`, and on a machine where that points somewhere
+ * under the home directory the capture bakes the real user name into the
+ * address bar, the titlebar and every path in the transcript. `/tmp` is the same
+ * convention on every macOS box and carries nobody's name.
+ */
+const scratch = join("/tmp", "wanderpilot-landing-shots");
 
 /** A model the local gateway actually serves. */
 const MODEL = { provider: "magpie", id: "qwen-token-plan/deepseek-v4.1-flash-1017" };
@@ -78,7 +85,48 @@ export async function authenticate(
 }
 `;
 
+/** The page the browser shot lands on — a local doc, not a request to the web. */
+const API_DOC = `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Auth API</title>
+<style>
+  :root { color-scheme: light }
+  body { margin:0; padding:34px 40px; font:14px/1.65 -apple-system, "Segoe UI", sans-serif;
+         color:#1a1a1a; background:#fbfbfa; max-width:660px }
+  h1 { font-size:22px; letter-spacing:-.01em; margin:0 0 4px }
+  p.lede { color:#666; margin:0 0 26px }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:#888;
+       margin:26px 0 8px; font-weight:650 }
+  code { font-family:ui-monospace, monospace; font-size:12.5px; background:#eef0ee;
+         border-radius:4px; padding:1px 5px }
+  table { border-collapse:collapse; width:100%; font-size:13px }
+  td { padding:6px 0; border-bottom:1px solid #e8e8e6 }
+  td:first-child { font-family:ui-monospace, monospace; font-size:12px; width:120px;
+                   color:#0a58ca }
+  .note { margin-top:24px; padding:10px 12px; background:#fff6e5; border-radius:6px;
+          font-size:12.5px; color:#7a5b12 }
+</style>
+<h1>Auth API</h1>
+<p class="lede">Token issuing and verification for the public gateway.</p>
+
+<h2>Endpoints</h2>
+<table>
+  <tr><td>POST /login</td><td>Exchange credentials for a signed token.</td></tr>
+  <tr><td>POST /metrics</td><td>Push counters. Public — no token required.</td></tr>
+  <tr><td>GET /health</td><td>Liveness probe.</td></tr>
+  <tr><td>GET /session</td><td>Claims for the current token.</td></tr>
+</table>
+
+<h2>Rules</h2>
+<p>A token shorter than 16 characters is rejected. This is a shape check, not a
+secret: the signature is what makes a token valid, and a short one is a symptom of
+a truncated header rather than an attack.</p>
+<div class="note">Tokens are <code>Bearer</code> prefixed. Missing prefix is a 401, not a 403.</div>
+</html>`;
+
 const FIXTURES = {
+  "docs/api.html": API_DOC,
   "src/auth/middleware.ts": MIDDLEWARE,
   "src/auth/tokens.ts": `import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -150,35 +198,79 @@ export function bucketByDay(sessions: Session[], days: number): Bucket[] {
 };
 
 /**
+ * A session id shaped like the ones Pi actually writes.
+ *
+ * The sidebar prints `shortId(id)` under each title so a session can be found by
+ * the id in its file name. `seed-7` was a real id as far as the app was
+ * concerned, so the sidebar dutifully printed `seed-7 · 2 msg · 1h` down the
+ * whole list — a capture artefact that reads as a product bug to anyone looking
+ * at the README.
+ */
+const sessionId = (d) => {
+  const stamp = (Date.now() - d * 86_400_000).toString(16).padStart(12, "0");
+  const tail = (d * 0x9e3779b1 + 0x1234567).toString(16).padStart(12, "0").slice(-12);
+  return `${stamp.slice(0, 8)}-${stamp.slice(8, 12)}-${tail.slice(0, 4)}-${tail.slice(4, 8)}-${tail.slice(8, 12)}${d.toString(16).padStart(4, "0")}`;
+};
+
+/**
  * A plausible history for the sidebar and the usage page.
  *
  * Frames carry the fields Pi writes, so the usage scanner parses them through
  * its real path. Nothing here is invented at render time.
  */
-function seedSessions() {
-  const prompts = [
-    "Refactor the auth middleware to use the new token shape",
-    "Why does the diff panel scroll jump on long files?",
-    "Add a keyboard shortcut for the command palette",
-    "The file tree does not refresh after an external rename",
-    "Speed up the usage page on a large history",
-    "Write tests for the MCP rename path",
-    "Make the browser panel remember its width",
-    "Investigate the flaky session restore test",
-  ];
+function seedSessions(language = "en") {
+  /*
+   * Titles are the user's own words, so they follow the interface language.
+   *
+   * A Chinese capture showing a sidebar of English session titles reads as an
+   * untranslated app rather than as a bilingual one — the interface language
+   * says nothing about the language a person types in, but a screenshot cannot
+   * make that distinction on its own.
+   */
+  const prompts =
+    language === "zh-CN"
+      ? [
+          "把鉴权中间件改用新的 token 结构",
+          "文件很长时 diff 面板为什么会跳动",
+          "给命令面板加一个快捷键",
+          "外部重命名之后文件树不刷新",
+          "用量页在历史很多时很慢",
+          "给 MCP 改名这条路径补测试",
+          "让浏览器面板记住宽度",
+          "会话恢复的测试时好时坏",
+        ]
+      : [
+          "Refactor the auth middleware to use the new token shape",
+          "Why does the diff panel scroll jump on long files?",
+          "Add a keyboard shortcut for the command palette",
+          "The file tree does not refresh after an external rename",
+          "Speed up the usage page on a large history",
+          "Write tests for the MCP rename path",
+          "Make the browser panel remember its width",
+          "Investigate the flaky session restore test",
+        ];
   const models = [
     "qwen-token-plan/deepseek-v4.1-flash-1017",
     "codingplan/glm-5",
     "codingplan/qwen3.7-plus",
   ];
+  /**
+   * A session id shaped like the ones Pi actually writes.
+   *
+   * The sidebar prints `shortId(id)` under each title so a session can be found
+   * by the id in its file name. `seed-7` was a real id as far as the app was
+   * concerned, so the sidebar dutifully printed `seed-7 · 2 msg · 1h` down the
+   * whole list — a capture artefact that reads as a product bug to anyone
+   * looking at the README.
+   */
   const files = [];
   for (let d = 13; d >= 0; d -= 1) {
     const at = new Date(Date.now() - d * 86_400_000 - 3_600_000);
     const lines = [
-      JSON.stringify({ type: "session", version: 3, id: `seed-${d}`, timestamp: at.toISOString(), cwd: project }),
+      JSON.stringify({ type: "session", version: 3, id: sessionId(d), timestamp: at.toISOString(), cwd: project }),
       JSON.stringify({
         type: "message",
-        id: `u${d}`,
+        id: `u-${sessionId(d)}`,
         timestamp: at.toISOString(),
         message: { role: "user", content: [{ type: "text", text: prompts[d % prompts.length] }] },
       }),
@@ -191,7 +283,7 @@ function seedSessions() {
       lines.push(
         JSON.stringify({
           type: "message",
-          id: `m${d}-${i}`,
+          id: `m-${sessionId(d)}-${i}`,
           timestamp: new Date(at.getTime() + i * 900_000).toISOString(),
           message: {
             role: "assistant",
@@ -220,7 +312,7 @@ function seedSessions() {
       );
     }
     files.push({
-      name: `${at.toISOString().replace(/[:.]/g, "-")}_seed-${d}.jsonl`,
+      name: `${at.toISOString().replace(/[:.]/g, "-")}_${sessionId(d)}.jsonl`,
       body: `${lines.join("\n")}\n`,
     });
   }
@@ -236,11 +328,32 @@ async function resetWorkspace() {
   }
 }
 
+/**
+ * The gateway's own model list, in the shape a saved provider stores.
+ *
+ * Read live because a capture is a claim about what the app shows today; a list
+ * copied in here would be a claim about the day it was copied.
+ */
+async function gatewayModels() {
+  try {
+    const response = await fetch("http://127.0.0.1:3425/v1/models");
+    if (!response.ok) return [];
+    const body = await response.json();
+    return (body.data ?? []).map((model) => ({
+      id: model.id,
+      name: model.display_name ?? model.id,
+      contextWindow: model.context_length ?? model.context_window ?? 1_000_000,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 async function prepareProfile(name, { language = "en" } = {}) {
   const dataDir = join(scratch, name);
   await rm(dataDir, { recursive: true, force: true });
   await mkdir(join(dataDir, "sessions"), { recursive: true });
-  for (const file of seedSessions()) {
+  for (const file of seedSessions(language)) {
     await writeFile(join(dataDir, "sessions", file.name), file.body, "utf8");
   }
   await writeFile(
@@ -252,6 +365,47 @@ async function prepareProfile(name, { language = "en" } = {}) {
         projectAliases: { [project]: "wanderpilot" },
         recentWorkspaces: [project],
         lastWorkspace: project,
+      },
+      null,
+      2,
+    )}\n`,
+    "utf8",
+  );
+  /*
+   * The gateway provider itself.
+   *
+   * `settings.json` names `magpie/…` as the model, but a provider is owned by
+   * the `builtin.providers` plugin — a fresh profile has none, so the saved
+   * model resolved to "Unknown model" and the Overview panel showed "Model:
+   * Not selected" over a profile that had one. Writing the provider the same
+   * shape the plugin stores it makes the shots represent an installed app.
+   *
+   * The model list is read from the gateway rather than written here. A
+   * hardcoded list would be one machine's snapshot presented as a fact about
+   * everyone's — the exact mistake that made the provider preset hardcode five
+   * models. `null` when the gateway is not up: the shots that need a live turn
+   * fail loudly on their own, and the ones that do not still capture.
+   */
+  await writeFile(
+    join(dataDir, "plugin-state.json"),
+    `${JSON.stringify(
+      {
+        data: {
+          "builtin.providers": {
+            version: 1,
+            providers: [
+              {
+                id: MODEL.provider,
+                name: "Magpie",
+                api: "openai-completions",
+                baseUrl: "http://127.0.0.1:3425/v1",
+                apiKey: "magpie",
+                icon: "magpie",
+                models: await gatewayModels(),
+              },
+            ],
+          },
+        },
       },
       null,
       2,
@@ -270,8 +424,6 @@ async function launch(dataDir) {
       WANDERPILOT_DATA_DIR: dataDir,
       WANDERPILOT_CWD: project,
       WANDERPILOT_NATIVE: "off",
-      OPENAI_BASE_URL: process.env.OPENAI_BASE_URL ?? "http://127.0.0.1:3425/v1",
-      OPENAI_API_KEY: process.env.OPENAI_API_KEY ?? "magpie",
     },
   });
   const page = await app.firstWindow();
@@ -280,6 +432,21 @@ async function launch(dataDir) {
   // Boot registers providers, loads plugins and paints the restored transcript;
   // shooting earlier catches a half-drawn window.
   await page.waitForTimeout(9000);
+  /*
+   * Pin the model again once providers are actually registered.
+   *
+   * `settings.json` carries `model: MODEL`, but boot restores it before the
+   * gateway's provider exists, and an unavailable model is dropped rather than
+   * guessed at. The shot then showed "Model: Not selected" over a profile that
+   * had a model saved — a capture-order artefact that reads as a broken app.
+   */
+  await page
+    .evaluate(
+      ([provider, id]) => window.workbenchBridge.invoke("agent:setModel", provider, id),
+      [MODEL.provider, MODEL.id],
+    )
+    .catch((error) => console.log("[setModel]", error.message));
+  await page.waitForTimeout(1200);
   return { app, page };
 }
 
@@ -334,7 +501,15 @@ async function shootRealTurn(dataDir, wants = () => true) {
     }
 
     // The conversation shot: a settled turn with cards, usage footer and artifact.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    //
+    // `window.scrollTo` scrolls the document, and the transcript is not in it —
+    // it lives in its own `.conversation-scroll` container. Scrolling the window
+    // left the transcript where streaming had put it (at the bottom), so the
+    // user's first message was cut off the top of every capture.
+    await page.evaluate(() => {
+      document.querySelector(".conversation-scroll")?.scrollTo(0, 0);
+      window.scrollTo(0, 0);
+    });
     await page.waitForTimeout(800);
     if (wants("04-conversation")) {
       await page.screenshot({ path: join(out, "04-conversation.png") });
@@ -407,6 +582,18 @@ async function shootSimple(spec) {
     } else if (spec.file === "09-browser") {
       await command(page, "browser.open");
       await page.waitForTimeout(3500);
+      /*
+       * Load the local doc the workspace already contains.
+       *
+       * An empty "New tab" is a true picture of the panel and a poor one of the
+       * feature: the panel exists so the agent can read a page it is working on,
+       * and that only shows when a page is open. `file://` keeps the capture
+       * offline — a screenshot should not depend on a site staying up.
+       */
+      const address = page.locator('[data-pw-ui="browser"] .b-url input').first();
+      await address.fill(`file://${join(project, "docs", "api.html")}`);
+      await address.press("Enter");
+      await page.waitForTimeout(3000);
     } else if (spec.file === "10-plugins") {
       await command(page, "customize.plugins");
       await page.waitForTimeout(3000);
@@ -463,7 +650,7 @@ for (const spec of [
 const turnShots = ["04-conversation", "05-widget", "06-change-review", "07-hunk-revert"];
 if (turnShots.some(wants)) {
   await resetWorkspace();
-  await shootRealTurn(await prepareProfile("real-turn"), wants);
+  await shootRealTurn(await prepareProfile("real-turn", { language: "en" }), wants);
 }
 
 await rm(workspace, { recursive: true, force: true });

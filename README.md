@@ -32,6 +32,11 @@ catalogs and theme tokens live in `packages/plugin-api`, and the host imports th
 module to validate what a plugin declares. A plugin written in this workspace is
 type-checked against the definition it will be judged by.
 
+![Every surface is a plugin](docs/screenshots/10-plugins.png)
+
+Each row is a plugin you can switch off — the activity rail, the command palette, the
+browser, the diff cards. Nothing in the list is special-cased.
+
 ### Generative UI without a schema layer
 
 Most "generative UI" means the model fills in a schema. This is the plainer article: the
@@ -43,6 +48,11 @@ model writes HTML, and it appears before the model has finished writing it.
   chart draws itself instead of appearing after a pause.
 - **Patched, not re-rendered.** Each new chunk updates the frame in place, so scroll
   position, focus and chart state survive every update.
+
+![A widget the model wrote](docs/screenshots/05-widget.png)
+
+That card is the model's own HTML, sized to what it drew and exportable as a standalone
+file.
 
 ### It stands on Pi without touching your Pi
 
@@ -65,17 +75,35 @@ correct course, and you end up reading a summary and hoping.
 - **A visible plan** — the agent keeps its own checklist, collapsed inline and pinned in a
   corner dock, so you can tell how far along it is without asking.
 
+![A turn, unrolled](docs/screenshots/04-conversation.png)
+
+Steps fold into one card with their elapsed time and token cost; the edits show as
+diffs; the sidebar keeps the session's real accounting rather than an estimate.
+
 ## Features
 
-- **Generative UI** — HTML/SVG cards that render while the answer streams, sized to fit what they actually draw, exportable as standalone files
-- **Plugins** — UI slots, commands, keybindings, themes, agent tools, providers, skills; install and toggle at runtime without restarting
+**Working with the agent**
+
+- **Change review** — inline diffs, a keyboard-driven review overlay, per-hunk revert
 - **Subagents** — a fleet strip above the composer with task, elapsed time, tokens and child transcripts
 - **Plans and steering** — a collapsed plan card driven by todos, plus a floating dock you can steer mid-run
 - **Memory** — global and project scopes, captured automatically, injected at send time
-- **Change review** — inline diffs, a keyboard-driven review overlay, per-hunk revert
+
+**The tools it drives**
+
 - **Real tools** — a browser with CDP access, multiple PTYs, Git staging and commits
+- **Generative UI** — HTML/SVG cards that render while the answer streams, sized to fit what they actually draw, exportable as standalone files
+
+**The workbench itself**
+
+- **Plugins** — UI slots, commands, keybindings, themes, agent tools, providers, skills; install and toggle at runtime without restarting
 - **Usage** — tokens, cost, throughput and cache hit rate read from Pi's own session files, with no instrumentation
 - **Bilingual** — English and Simplified Chinese, switchable live; the reply language is independent of the interface language
+
+The review overlay runs on Vim keys, takes a comment on any line, and reverts one hunk
+rather than the file.
+
+![Change review](docs/screenshots/06-change-review.png)
 
 Full list in [docs/features.md](docs/features.md). Builtin plugins are documented in
 [docs/plugins.md](docs/plugins.md).
