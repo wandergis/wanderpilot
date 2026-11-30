@@ -53,7 +53,7 @@ import { actionableError, missingModelId } from "../actionable-error";
 import type { PluginRuntime } from "../plugin-runtime";
 import { SlashIcon } from "./SlashIcon";
 import { pickAnchor, recallScroll, rememberScroll } from "../scroll-memory";
-import { leavesTail, nextFollow, reachesBottom, sticksToBottom } from "../follow-scroll";
+import { canLeaveBottom, leavesTail, nextFollow, reachesBottom, sticksToBottom } from "../follow-scroll";
 import { easeScrollTo, scrollDuration } from "../smooth-scroll";
 import { streamedToolPreview } from "../tool-preview";
 import {
@@ -1641,7 +1641,12 @@ function MessageStreamView({
           if (event.deltaY >= 0) return;
           follow.current = nextFollow(follow.current, event.deltaY);
           pinUntil.current = 0;
-          setAtBottom(false);
+          // Only a viewport with something above it can leave the bottom. An
+          // empty conversation (or one too short to scroll) has nothing up
+          // there, and a stray wheel tick over the welcome screen used to raise
+          // "跳到最新" over a page that was already at its only position.
+          const node = scrollRef.current;
+          if (node && canLeaveBottom(node)) setAtBottom(false);
         }}
       >
       {items.length === 0 ? (

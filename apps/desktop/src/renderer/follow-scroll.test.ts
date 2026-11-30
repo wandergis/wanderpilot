@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canLeaveBottom,
   distanceFromBottom,
   leavesTail,
   nextFollow,
@@ -83,5 +84,25 @@ describe("reachesBottom", () => {
   it("tolerates a sub-pixel resting position", () => {
     // Browsers land on fractional offsets; 0.4 px off is still the bottom.
     expect(reachesBottom({ ...base, scrollTop: 599.6 })).toBe(true);
+  });
+});
+
+describe("canLeaveBottom", () => {
+  /**
+   * An empty conversation is 652px of pane holding 652px of content. A wheel
+   * tick upward over the welcome screen used to count as "the reader scrolled
+   * away" and raised the jump-to-latest button over a page that had nowhere to
+   * go.
+   */
+  it("says no when the content already fits", () => {
+    expect(canLeaveBottom({ scrollTop: 0, scrollHeight: 652, clientHeight: 652 })).toBe(false);
+  });
+
+  it("says no for a sub-pixel difference", () => {
+    expect(canLeaveBottom({ scrollTop: 0, scrollHeight: 652.5, clientHeight: 652 })).toBe(false);
+  });
+
+  it("says yes once there is something above", () => {
+    expect(canLeaveBottom({ scrollTop: 900, scrollHeight: 3052, clientHeight: 652 })).toBe(true);
   });
 });

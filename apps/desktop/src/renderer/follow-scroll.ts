@@ -68,3 +68,17 @@ export function reachesBottom(metrics: ScrollMetrics): boolean {
 export function leavesTail(previousTop: number, nextTop: number): boolean {
   return nextTop < previousTop - 2;
 }
+
+/**
+ * Whether this viewport has anything above it to leave.
+ *
+ * A wheel tick upward normally means "let me read", so follow stops and the
+ * jump-to-latest button appears. In a conversation that is not scrollable at all
+ * — empty, or shorter than the pane — there is nothing up there, and the same
+ * tick used to raise a button over a screen that was already at its only
+ * position. One pixel of slop absorbs the sub-pixel differences `scrollHeight`
+ * and `clientHeight` are allowed to report.
+ */
+export function canLeaveBottom(metrics: ScrollMetrics): boolean {
+  return metrics.scrollHeight > metrics.clientHeight + 1;
+}
