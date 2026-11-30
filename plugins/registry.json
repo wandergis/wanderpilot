@@ -68,6 +68,39 @@
       "download": "packages/ssh-deck-0.1.4.zip",
       "sha256": "27017093214ba3f19f04f47e8d2b767c0d647c6e205308455d30f66bce665a6d",
       "size": 672287
+    },
+    {
+      "id": "gis-studio",
+      "name": "GIS Studio",
+      "description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
+      "category": "developer",
+      "version": "0.1.0",
+      "apiVersion": "1.0",
+      "nls": {
+        "default": {
+          "name": "GIS Studio",
+          "description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
+          "category": "developer"
+        },
+        "zh-CN": {
+          "name": "GIS Studio",
+          "description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
+          "category": "developer"
+        }
+      },
+      "keywords": [
+        "gis",
+        "map",
+        "geospatial",
+        "duckdb",
+        "geoparquet",
+        "maplibre",
+        "vector-tile"
+      ],
+      "source": "plugins/market/gis-studio",
+      "download": "packages/gis-studio-0.1.0.zip",
+      "sha256": "a0ba5a80f042e67eeb12ae27d8d8ddb0734355072b73f11e19c62c18a12e5609",
+      "size": 469248
     }
   ]
 }

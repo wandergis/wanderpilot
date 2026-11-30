@@ -1,0 +1,21 @@
+{
+  "name": "@wanderpilot/gis-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "DuckDB-backed GIS workbench: import, query, tile and publish geodata, with the agent working on the same state.",
+  "scripts": {
+    "build": "vite build --config vite.config.mjs && esbuild src/context.mjs --format=esm --target=es2022 --outfile=dist/context.mjs --minify && esbuild main.mjs --bundle --format=esm --platform=node --target=node24 --outfile=dist/main.mjs --external:duckdb"
+  },
+  "dependencies": {
+    "maplibre-gl": "^5.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "vite": "^8.0.0"
+  }
+}

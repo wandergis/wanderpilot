@@ -1,0 +1,38 @@
+{
+  "default": {
+    "plugin.name": "GIS Studio",
+    "plugin.description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
+    "ui.panel": "GIS",
+    "cmd.gis.open": "打开 GIS 工作台",
+    "cmd.gis.open.desc": "在地图、数据表和 SQL 之间切换",
+    "cmd.gis.import": "导入地理数据",
+    "cmd.gis.import.desc": "从文件导入 GeoJSON、Shapefile、GeoParquet 或 CSV",
+    "ctx.gis.workspace": "GIS 工作区",
+    "config.title": "GIS Studio",
+    "config.description": "地图与查询的默认行为。",
+    "config.basemap": "底图样式地址",
+    "config.basemap.desc": "MapLibre 样式的 URL。默认用 OpenFreeMap；断网时不显示底图，只画数据。",
+    "config.alwaysXY": "经纬度按 X/Y 解读",
+    "config.alwaysXY.desc": "DuckDB v2.0 必须显式开启，否则 ST_Transform 会把经纬度当成纬度/经度。关掉只有在源数据已经是投影坐标时才对。",
+    "config.maxTiles": "瓦片缓存上限",
+    "config.maxTiles.desc": "内存里最多留多少个瓦片。超出后按最久未用淘汰。"
+  },
+  "zh-CN": {
+    "plugin.name": "GIS Studio",
+    "plugin.description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
+    "ui.panel": "GIS",
+    "cmd.gis.open": "打开 GIS 工作台",
+    "cmd.gis.open.desc": "在地图、数据表和 SQL 之间切换",
+    "cmd.gis.import": "导入地理数据",
+    "cmd.gis.import.desc": "从文件导入 GeoJSON、Shapefile、GeoParquet 或 CSV",
+    "ctx.gis.workspace": "GIS 工作区",
+    "config.title": "GIS Studio",
+    "config.description": "地图与查询的默认行为。",
+    "config.basemap": "底图样式地址",
+    "config.basemap.desc": "MapLibre 样式的 URL。默认用 OpenFreeMap；断网时不显示底图，只画数据。",
+    "config.alwaysXY": "经纬度按 X/Y 解读",
+    "config.alwaysXY.desc": "DuckDB v2.0 必须显式开启，否则 ST_Transform 会把经纬度当成纬度/经度。关掉只有在源数据已经是投影坐标时才对。",
+    "config.maxTiles": "瓦片缓存上限",
+    "config.maxTiles.desc": "内存里最多留多少个瓦片。超出后按最久未用淘汰。"
+  }
+}

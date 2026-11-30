@@ -1,0 +1,67 @@
+{
+  "id": "gis-studio",
+  "name": "%plugin.name%",
+  "version": "0.1.0",
+  "apiVersion": "1.0",
+  "description": "%plugin.description%",
+  "author": "wandergis",
+  "main": "dist/main.mjs",
+  "activationEvents": ["onStartup"],
+  "contributes": {
+    "ui": [
+      {
+        "id": "gis-studio.panel",
+        "slot": "right.panel",
+        "title": "%ui.panel%",
+        "entry": "dist/panel.mjs",
+        "order": 45
+      }
+    ],
+    "commands": [
+      {
+        "id": "gis.open",
+        "title": "%cmd.gis.open%",
+        "description": "%cmd.gis.open.desc%"
+      },
+      {
+        "id": "gis.import",
+        "title": "%cmd.gis.import%",
+        "description": "%cmd.gis.import.desc%"
+      }
+    ],
+    "context": [
+      {
+        "id": "gis.workspace",
+        "title": "%ctx.gis.workspace%",
+        "entry": "dist/context.mjs",
+        "order": 20
+      }
+    ],
+    "configuration": {
+      "title": "%config.title%",
+      "description": "%config.description%",
+      "properties": {
+        "basemap": {
+          "type": "string",
+          "title": "%config.basemap%",
+          "description": "%config.basemap.desc%",
+          "default": "https://tiles.openfreemap.org/styles/liberty"
+        },
+        "alwaysXY": {
+          "type": "boolean",
+          "title": "%config.alwaysXY%",
+          "description": "%config.alwaysXY.desc%",
+          "default": true
+        },
+        "maxTiles": {
+          "type": "number",
+          "title": "%config.maxTiles%",
+          "description": "%config.maxTiles.desc%",
+          "default": 512,
+          "minimum": 64,
+          "maximum": 4096
+        }
+      }
+    }
+  }
+}

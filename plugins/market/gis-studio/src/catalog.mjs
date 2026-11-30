@@ -1,0 +1,199 @@
+/**
+ * 图层与表的目录。
+ *
+ * 权威来源是 duckdb 自己：表在库里就在目录里，不在就不在。这一层只存**表之外**
+ * 的东西 —— 显示名、样式、顺序、几何列、是否可见。把这些和表结构混在一起存，
+ * 会让「Agent 建了一张表」和「人加了一个图层」变成两套需要同步的状态。
+ *
+ * 约定：一张表最多对应一个图层。表是数据，图层是它的呈现方式。
+ */
+import { quoteIdent } from "./tiles.mjs";
+
+/** 从 duckdb 读出所有用户表，以及每张表里的几何列。 */
+export async function readTables(db) {
+  // 排除 spatial 扩展自己建的、以及 duckdb 内部的表。
+  const tables = await db.query(`
+    SELECT table_name FROM duckdb_tables()
+    WHERE schema_name = 'main' ORDER BY table_name`);
+
+  const result = [];
+  for (const row of tables) {
+    const name = row.table_name;
+    // 一张表可能有多列几何，取第一个当默认 —— 多于一个的情况少见，真遇到时
+    // 用户在图层设置里改。
+    /*
+     * 用 duckdb_columns()，不是 information_schema.columns。
+     *
+     * `CREATE TABLE x AS SELECT * FROM read_csv_auto(…)` 建出来的表，
+     * information_schema.columns 里查不到它的列 —— 空数组，而且不报错。同一个
+     * 库用 DESCRIBE 或 duckdb_columns() 就正常。这个差异不写下来，下次还会踩。
+     *
+     * `data_type` 也不是裸的 "GEOMETRY"，而是 "GEOMETRY('EPSG:4326')"，精确比较
+     * 永远不成立，几何列会全部漏掉。
+     */
+    const columns = await db.query(`
+      SELECT column_name FROM duckdb_columns()
+      WHERE schema_name = 'main' AND table_name = '${escapeLiteral(name)}'
+      ORDER BY column_index`);
+    const geom = await db.query(`
+      SELECT column_name FROM duckdb_columns()
+      WHERE schema_name = 'main' AND table_name = '${escapeLiteral(name)}'
+        AND data_type LIKE 'GEOMETRY%' LIMIT 1`);
+    const count = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(name)}`);
+    result.push({
+      name,
+      rowCount: Number(count[0]?.n ?? 0),
+      columns: columns.map((c) => c.column_name),
+      geomColumn: geom[0]?.column_name ?? null,
+    });
+  }
+  return result;
+}
+
+/**
+ * 合并「库里有什么」和「界面上怎么显示」。
+ *
+ * 表在库里但没有目录项 → 给它一个默认项（Agent 建表后不需要人再登记一遍）。
+ * 目录项在但表没了 → 丢掉（表被 DROP 了，图层就不该还在）。
+ */
+export function mergeCatalog(tables, catalog) {
+  const byName = new Map((catalog ?? []).map((entry) => [entry.table, entry]));
+  const layers = [];
+  for (const table of tables) {
+    const saved = byName.get(table.name) ?? {};
+    layers.push({
+      id: table.name,
+      table: table.name,
+      label: saved.label ?? table.name,
+      geomColumn: saved.geomColumn ?? table.geomColumn,
+      visible: saved.visible ?? true,
+      color: saved.color ?? pickColor(layers.length),
+      opacity: saved.opacity ?? 1,
+      rowCount: table.rowCount,
+      columns: table.columns,
+      /** 内容版本：改一次 SQL 或重新导入就 +1，让瓦片缓存失效。 */
+      version: saved.version ?? 1,
+    });
+  }
+  return layers;
+}
+
+/**
+ * 稳定取色。
+ *
+ * 不随机 —— 同一个图层每次打开应该是同一个颜色，否则人会以为数据变了。
+ */
+const PALETTE = [
+  "#2f7ed8", "#e8763a", "#3fae6a", "#c0468c", "#8a6bd1",
+  "#d9a72b", "#2aa3b8", "#c9524b", "#5f7a3c", "#7c5c47",
+];
+export function pickColor(index) {
+  return PALETTE[index % PALETTE.length];
+}
+
+/**
+ * 导入一个文件成表。
+ *
+ * 格式由扩展名决定，全部走 duckdb 的读取器 —— 不为每种格式写一遍导入逻辑。
+ * 坐标系统一转 3857：MapLibre 只认这一个，转一次比每次出瓦片都转划算。
+ */
+export async function importFile(db, { path, table, label }) {
+  const ext = path.toLowerCase().split(".").pop();
+  const q = (value) => `'${String(value).replace(/'/g, "''")}'`;
+
+  let source;
+  if (ext === "geojson" || ext === "json") {
+    source = `ST_Read(${q(path)})`;
+  } else if (ext === "parquet") {
+    source = `read_parquet(${q(path)})`;
+  } else if (ext === "csv") {
+    // CSV 没有几何列，要求 lon/lat；没有就只当普通表导入。
+    source = `read_csv_auto(${q(path)})`;
+  } else {
+    // shapefile / gpkg / kml / gpx / flatgeobuf / dxf … 都归 ST_Read
+    source = `ST_Read(${q(path)})`;
+  }
+
+  await db.query(`CREATE OR REPLACE TABLE ${quoteIdent(table)} AS SELECT * FROM ${source}`);
+
+  // 找出几何列并转 3857。CSV 没有就用 lon/lat 造一个。
+  // 同 readTables：data_type 带 SRID 后缀，只能 LIKE。
+  const geomRows = await db.query(`
+    SELECT column_name, data_type FROM duckdb_columns()
+    WHERE schema_name = 'main' AND table_name = '${escapeLiteral(table)}'
+      AND data_type LIKE 'GEOMETRY%' LIMIT 1`);
+  let geomColumn = geomRows[0]?.column_name;
+
+  if (geomColumn) {
+    /*
+     * 这一版的 spatial 用的是 ST_CRS / ST_SetCRS，**没有 ST_SRID**。
+     * ST_CRS 返回 'EPSG:4326' 这样的字符串，没有 CRS 时返回 null。
+     *
+     * 顺序不能反：先补上缺失的 CRS（GeoJSON/Shapefile 常常不带），再按实际 CRS
+     * 转到 3857。直接把「没有 CRS」的几何丢给 ST_Transform 会报错。
+     */
+    const crsRow = await db.query(
+      `SELECT ST_CRS(any_value(${quoteIdent(geomColumn)})) AS crs FROM ${quoteIdent(table)}`,
+    );
+    const raw = crsRow[0]?.crs;
+    if (!raw) {
+      await db.query(
+        `UPDATE ${quoteIdent(table)} SET ${quoteIdent(geomColumn)} = ST_SetCRS(${quoteIdent(geomColumn)}, 'EPSG:4326')`,
+      );
+    }
+    const crs = raw || "EPSG:4326";
+    if (crs.toUpperCase() !== "EPSG:3857") {
+      await db.query(`ALTER TABLE ${quoteIdent(table)} ALTER COLUMN ${quoteIdent(geomColumn)} TYPE GEOMETRY USING
+        ST_Transform(${quoteIdent(geomColumn)}, '${escapeLiteral(crs)}', 'EPSG:3857')`);
+    }
+  } else {
+    // CSV 之类：有 lon/lat 就造几何。
+    const cols = await db.query(`
+      SELECT lower(column_name) AS c, column_name AS original FROM duckdb_columns()
+      WHERE schema_name = 'main' AND table_name = '${escapeLiteral(table)}'`);
+    const names = new Set(cols.map((c) => c.c));
+    const lon = ["lon", "lng", "longitude", "x"].find((c) => names.has(c));
+    const lat = ["lat", "latitude", "y"].find((c) => names.has(c));
+    if (lon && lat) {
+      // 用 original，不是小写化的 c —— 表里可能真是 "Lon"，小写名拼回去会找不到列。
+      const realLon = cols.find((c) => c.c === lon).original;
+      const realLat = cols.find((c) => c.c === lat).original;
+      await db.query(`ALTER TABLE ${quoteIdent(table)} ADD COLUMN geom GEOMETRY`);
+      await db.query(`UPDATE ${quoteIdent(table)} SET geom = ST_Transform(
+        ST_SetCRS(ST_Point(${quoteIdent(realLon)}, ${quoteIdent(realLat)}), 'EPSG:4326'),
+        'EPSG:4326', 'EPSG:3857')`);
+      geomColumn = "geom";
+    }
+  }
+
+  // 空间索引：出瓦片时的 bbox 过滤靠它。
+  if (geomColumn) {
+    await db.query(`CREATE INDEX IF NOT EXISTS idx_${table}_geom ON ${quoteIdent(table)} USING RTREE (${quoteIdent(geomColumn)})`);
+  }
+
+  const count = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(table)}`);
+  return { table, geomColumn, rowCount: Number(count[0]?.n ?? 0), label: label ?? table };
+}
+
+/** 导出成标准 GeoParquet。 */
+export async function exportGeoParquet(db, { table, geomColumn, outPath }) {
+  const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  // 转回 4326 再导出：GeoParquet 的事实标准是 WGS84，别人拿去用才不意外。
+  await db.query(`
+    COPY (
+      SELECT * EXCLUDE (${quoteIdent(geomColumn)}),
+             ST_Transform(${quoteIdent(geomColumn)}, 'EPSG:3857', 'EPSG:4326') AS ${quoteIdent(geomColumn)}
+      FROM ${quoteIdent(table)}
+    ) TO ${q(outPath)} (FORMAT PARQUET)`);
+  return { path: outPath };
+}
+
+/** 一张表的概览：给 `@gis:layer` 和属性面板用。 */
+export async function describeTable(db, table, geomColumn, limit = 5) {
+  const sample = await db.query(`SELECT * EXCLUDE (${quoteIdent(geomColumn)}) FROM ${quoteIdent(table)} LIMIT ${limit}`);
+  return { table, sample };
+}
+
+function escapeLiteral(value) {
+  return String(value).replace(/'/g, "''");
+}

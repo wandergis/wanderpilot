@@ -1,0 +1,179 @@
+/**
+ * GIS Studio 面板。
+ *
+ * 布局：地图占满，控制层浮在上面。不用实心侧栏切割画布 —— 地图是主角，其余都退让。
+ * 下面那条是「数据/图层」抽屉，可以收起，收起后地图就是整块。
+ */
+import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import "./styles.css";
+import { MapView } from "./MapView";
+import { LayerList } from "./LayerList";
+import { TablePanel } from "./TablePanel";
+import type { GisState, Layer, PanelApi, Viewport } from "./types";
+
+const DEFAULT_VIEWPORT: Viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0 };
+
+class Boundary extends Component<{ children: ReactNode }, { error: string | null }> {
+  state = { error: null as string | null };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="gis-root gis-fatal">
+          <div className="gis-fatal-body">
+            <strong>地图面板出错了</strong>
+            <p>{this.state.error}</p>
+            <button type="button" className="gis-btn" onClick={() => this.setState({ error: null })}>
+              重试
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function Panel({ api }: { api: PanelApi }) {
+  const [state, setState] = useState<GisState | null>(null);
+  const [activeTable, setActiveTable] = useState<string | null>(null);
+  const [drawer, setDrawer] = useState<"layers" | "data" | null>("layers");
+
+  useEffect(() => {
+    let alive = true;
+    api.rpc
+      .invoke("state")
+      .then((next) => {
+        if (alive) setState(next as GisState);
+      })
+      .catch(() => {});
+
+    const off = api.rpc.on("state", (payload) => {
+      if (!alive) return;
+      setState(payload as GisState);
+    });
+    // 用户自己滚地图时只推视口，不推全量 —— 够比例尺和「飞过去」用。
+    const offViewport = api.rpc.on("viewport", (payload) => {
+      if (!alive) return;
+      const next = payload as Viewport;
+      setState((current) => (current ? { ...current, viewport: next } : current));
+    });
+    return () => {
+      alive = false;
+      off?.();
+      offViewport?.();
+    };
+  }, [api]);
+
+  const layers = useMemo<Layer[]>(() => state?.layers ?? [], [state]);
+  const viewport = state?.viewport ?? DEFAULT_VIEWPORT;
+  const basemap = state?.basemap ?? "https://tiles.openfreemap.org/styles/liberty";
+
+  const importFile = useCallback(async () => {
+    if (!api.ui.pickFile) {
+      api.ui.toast("这个版本不支持选择文件", "warning");
+      return;
+    }
+    const path = await api.ui.pickFile({ title: "导入地理数据" });
+    if (!path) return;
+    const base = path.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "layer";
+    const table = base.toLowerCase().replace(/[^a-z0-9_]/g, "_").replace(/^(\d)/, "t_$1");
+    try {
+      await api.rpc.invoke("import", { path, table, label: base });
+      api.ui.toast(`已导入 ${base}`, "success");
+      setActiveTable(table);
+    } catch (error) {
+      api.ui.toast(`导入失败：${(error as Error).message}`, "error");
+    }
+  }, [api]);
+
+  if (state && !state.ready) {
+    return (
+      <div className="gis-root">
+        <div className="gis-fatal-body">
+          <strong>数据库没起来</strong>
+          <p>{state.error ?? "内置的 DuckDB 没能启动。检查应用的运行环境是否完整。"}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="gis-root">
+      <MapView api={api} basemap={basemap} layers={layers} viewport={viewport} />
+
+      <div className="gis-hud gis-hud-top">
+        <button
+          type="button"
+          className={`gis-chip${drawer === "layers" ? " is-on" : ""}`}
+          onClick={() => setDrawer(drawer === "layers" ? null : "layers")}
+        >
+          图层 <span className="gis-chip-count">{layers.length}</span>
+        </button>
+        <button
+          type="button"
+          className={`gis-chip${drawer === "data" ? " is-on" : ""}`}
+          onClick={() => setDrawer(drawer === "data" ? null : "data")}
+        >
+          数据
+        </button>
+        <button type="button" className="gis-chip" onClick={importFile}>
+          + 导入
+        </button>
+        <div className="gis-hud-fill" />
+        <span className="gis-scale">{formatZoom(viewport.zoom)}</span>
+      </div>
+
+      {drawer ? (
+        <div className="gis-drawer">
+          <div className="gis-drawer-head">
+            <span>{drawer === "layers" ? "图层" : activeTable ?? "数据"}</span>
+            <button type="button" className="gis-icon" onClick={() => setDrawer(null)}>
+              ×
+            </button>
+          </div>
+          <div className="gis-drawer-body">
+            {drawer === "layers" ? (
+              <LayerList
+                api={api}
+                layers={layers}
+                activeTable={activeTable}
+                onPreview={(table) => {
+                  setActiveTable(table);
+                  setDrawer("data");
+                }}
+              />
+            ) : (
+              <TablePanel api={api} table={activeTable} />
+            )}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function formatZoom(zoom: number): string {
+  return `z${zoom.toFixed(1)}`;
+}
+
+export function mount(root: HTMLElement, api: PanelApi) {
+  const container = document.createElement("div");
+  container.className = "gis-mount";
+  root.appendChild(container);
+  const reactRoot = createRoot(container);
+  reactRoot.render(
+    <Boundary>
+      <Panel api={api} />
+    </Boundary>,
+  );
+  return () => {
+    reactRoot.unmount();
+    container.remove();
+  };
+}
