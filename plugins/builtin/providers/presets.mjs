@@ -306,6 +306,12 @@ export function presetDraft(preset) {
     apiKey: preset.defaultApiKey ?? "",
     icon: preset.icon,
     models: models.map(presetModel),
+    // The preset this form was opened from, so the editor can say where the list
+    // came from and offer to put it back. Absent for a hand-made provider.
+    presetName: preset.name,
+    // A preset's list is the preset's, not an edit — the source row under the
+    // chips would otherwise open reading "edited by you" before anyone typed.
+    modelSource: "preset",
     supportsImages: models.some((model) => presetModel(model).input.includes("image")),
     // The same entries, kept separately from `models`. The form replaces `models`
     // with whatever the endpoint reports; this list survives that so a probe can

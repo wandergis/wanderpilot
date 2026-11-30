@@ -84,6 +84,20 @@ export const EDITOR_CSS = `
 .pe-input:focus, .pe-select:focus { border-color:var(--color-accent); }
 .pe-input[readonly] { opacity:.62; }
 .pe-hint { font:10.5px/1.5 var(--font-ui); color:var(--color-text-dim); }
+/* Where the list came from. Same size and weight as the hint above it: this is
+   an explanation, not a control the eye should land on before the models. */
+/* One quiet line. The label says where the list came from; the link is the only
+   thing you can do about it. No colour: three sources is not a warning state, and
+   tinting one of them orange made an explanation look like an alarm. */
+.pe-source { display:flex; align-items:baseline; gap:5px; flex-wrap:wrap; margin-top:5px; font:10.5px/1.6 var(--font-ui); color:var(--color-text-dim); }
+.pe-source[hidden] { display:none; }
+/* Medium, not bold: it labels the sentence rather than competing with it. The
+   two are one thought and should read at the same weight. */
+.pe-source-badge { flex:0 0 auto; font-weight:500; color:var(--color-text-dim); }
+.pe-source-text { flex:1 1 140px; min-width:0; }
+.pe-link { flex:0 0 auto; padding:0; border:0; background:none; color:var(--color-text-dim); font:inherit; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+.pe-link:hover { color:var(--color-accent); }
+.pe-link[hidden] { display:none; }
 .pe-protocols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
 .pe-protocol { display:flex; align-items:flex-start; gap:7px; min-width:0; padding:7px 8px; border:1px solid var(--color-border); border-radius:8px; background:var(--color-code-bg); color:var(--color-text-muted); text-align:left; cursor:pointer; }
 .pe-protocol:hover { border-color:var(--color-border-strong); }
@@ -223,6 +237,22 @@ export function createProviderDraft(provider, mode = "new") {
     // preset list becomes indistinguishable from a hand-written one — after
     // which a probe never replaces it and retired model ids stay forever.
     modelsFromPreset: provider?.modelsFromPreset === true,
+    /**
+     * Where this list came from, for the line under the chips.
+     *
+     * `modelsFromPreset` answers a different question — "may a probe replace
+     * this?" — and conflates it with provenance, so it cannot say whether what
+     * you are looking at is the preset, the endpoint's answer, or your own edit.
+     * Three sources and no way to tell them apart is what makes a wrong list
+     * impossible to reason about: you cannot decide whether to refresh.
+     *
+     * `preset` | `endpoint` | `manual`
+     */
+    modelSource:
+      provider?.modelSource ??
+      (provider?.modelsFromPreset === true ? "preset" : "manual"),
+    // The preset this form came from, if any — the source row needs its name.
+    presetName: provider?.presetName,
     contextWindow: provider?.contextWindow,
     maxTokens: provider?.maxTokens,
     invalidTokens: false,
@@ -401,7 +431,12 @@ export function renderProviderForm({ draft, t, variant = "inline", title, error 
         <div class="pe-suggest-head"><span data-pe-suggest-count></span><button class="pe-addall" type="button" data-pe-addall>${escapeHtml(t("providers.addAll"))}</button></div>
         <div class="pe-suggest-list" data-pe-suggest-list></div>
       </div>
-      <span class="pe-hint">${escapeHtml(t("providers.modelsAutoHint"))}</span>
+      <div class="pe-source" data-pe-source hidden>
+        <span class="pe-source-badge" data-pe-source-badge></span>
+        <span class="pe-source-text" data-pe-source-text></span>
+        <button class="pe-link" type="button" data-pe-reset>${escapeHtml(t("providers.resetToPreset"))}</button>
+      </div>
+      <span class="pe-hint" data-pe-hint>${escapeHtml(t("providers.modelsAutoHint"))}</span>
     </div>
     <div class="pe-tokens">
       <div class="pe-models-head">
@@ -563,6 +598,43 @@ export function bindProviderForm(
       : "";
   };
 
+  /**
+   * Where the current list came from, and how to get the preset's back.
+   *
+   * Three sources feed this list and the refresh button only makes sense for one
+   * of them, so saying which is showing is the whole point of the row. "Reset"
+   * exists because a cleared list used to be a dead end when the endpoint would
+   * not answer: you could delete the preset's models and had no way back to them.
+   */
+  const renderSource = () => {
+    const box = $("[data-pe-source]");
+    const badge = $("[data-pe-source-badge]");
+    const text = $("[data-pe-source-text]");
+    const reset = $("[data-pe-reset]");
+    if (!box) return;
+
+    // Only a form opened from a preset has something to explain and somewhere to
+    // go back to; a hand-made provider has neither.
+    const presetName = draft.presetName;
+    const hint = $("[data-pe-hint]");
+    if (!presetName) {
+      box.hidden = true;
+      if (hint) hint.hidden = false;
+      return;
+    }
+    box.hidden = false;
+    // The source line already says how to refresh, so the generic hint under it
+    // would be the same sentence twice with different words.
+    if (hint) hint.hidden = true;
+
+    const source = draft.modelSource ?? "manual";
+    badge.textContent = t(`providers.source.${source}`, { plan: presetName });
+    badge.className = `pe-source-badge is-${source}`;
+    text.textContent = t(`providers.sourceHint.${source}`);
+    // On the preset already — resetting would do nothing.
+    reset.hidden = source === "preset";
+  };
+
   const renderChips = () => {
     chips.innerHTML = draft.models.length
       ? draft.models
@@ -580,6 +652,7 @@ export function bindProviderForm(
           .join("")
       : `<span class="pe-empty">${escapeHtml(t("providers.modelsEmpty"))}</span>`;
     renderLimits();
+    renderSource();
     if (!saving) setStatus(modelCount());
   };
 
@@ -712,6 +785,7 @@ export function bindProviderForm(
     if (adopting) {
       draft.models = [];
       draft.modelsFromPreset = false;
+      draft.modelSource = "endpoint";
       // Only take them all when the list is short enough to read as chips; a
       // hundred chips is worse than a suggestion list.
       if (details.length <= 8) {
@@ -930,6 +1004,7 @@ export function bindProviderForm(
         // Editing by hand ends the "these are just the preset defaults" state:
         // a later probe must not wipe a choice the user made.
         draft.modelsFromPreset = false;
+        draft.modelSource = "manual";
         renderChips();
         return;
       }
@@ -957,10 +1032,30 @@ export function bindProviderForm(
       if (draft.models.length === 0) return;
       draft.models = [];
       draft.modelsFromPreset = false;
+      draft.modelSource = "manual";
       suggestions = [];
       renderChips();
       renderSuggestions();
       setStatus(modelCount());
+    });
+    /**
+     * Put back the list the preset was built with.
+     *
+     * Clear-then-probe leaves a hole when the endpoint will not answer: the list
+     * is empty, the probe fails, and the preset's own models are gone with no way
+     * to get them back. `presetModels` is carried in the draft for exactly this.
+     */
+    $("[data-pe-reset]")?.addEventListener("click", () => {
+      const original = draft.presetModels ?? [];
+      if (original.length === 0) return;
+      draft.models = original.map((model) => ({ ...model }));
+      draft.modelsFromPreset = true;
+      draft.modelSource = "preset";
+      suggestions = [];
+      renderChips();
+      renderSuggestions();
+      setStatus(modelCount());
+      api.ui.toast(t("providers.modelsResetDone"), "success");
     });
     $("[data-pe-icon-button]").addEventListener("click", () => toggleIconPicker());
     iconSearch.addEventListener("input", () => {
