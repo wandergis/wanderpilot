@@ -28,7 +28,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -130,6 +130,17 @@ for (const { name, dir } of packages) {
   // mistaken for a newer one and two versions can coexist during a rollout.
   const zipName = `${manifest.id}-${manifest.version}.zip`;
   const zipPath = join(packagesDir, zipName);
+  // Drop this package's older archives. The filename carries the version so a
+  // cached download cannot be confused for a newer one, but nothing ever removed
+  // the previous one — after two releases the app shipped every version it had
+  // ever built, and the market listed only the newest, so the rest was dead
+  // weight in the dmg. Only this id's files: other packages are not ours to
+  // delete.
+  for (const stale of readdirSync(packagesDir)) {
+    if (stale === zipName) continue;
+    if (!stale.startsWith(`${manifest.id}-`)) continue;
+    rmSync(join(packagesDir, stale), { force: true });
+  }
   process.stdout.write(`  ${name}: pack\n`);
   execFileSync(process.execPath, [packScript, dir, "--out", zipPath], { stdio: "inherit" });
 
