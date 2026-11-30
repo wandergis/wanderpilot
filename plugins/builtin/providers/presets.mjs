@@ -104,6 +104,14 @@ export const PRESETS = [
     // language changes — and it is a product name either way.
     name: "Magpie",
     icon: "magpie",
+    // `Local` is a first-class group, level with the vendors below.
+    //
+    // It looks like a different axis — the others are companies, this is a place
+    // the code runs — but the picker is not a taxonomy, it is a list of ways to
+    // get a provider. "Apply at Alibaba", "apply at Zhipu", "apply nowhere, it is
+    // already running on this machine" are three answers to the same question, so
+    // they sit at the same level. Filing it under a company would be worse than
+    // impure: it does not belong to one.
     group: "Local",
     api: "openai-completions",
     baseUrl: "http://127.0.0.1:3425/v1",

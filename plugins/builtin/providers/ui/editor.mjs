@@ -307,11 +307,25 @@ export function renderLimitRows(models, t) {
  * their context windows — four things with silent failure modes. Picking a name
  * they recognise reduces that to pasting one key.
  */
+/**
+ * A group's heading.
+ *
+ * Company names stay as they are — "Alibaba Cloud" is not a phrase to translate.
+ * `Local` is an ordinary word and does need to be, or the Chinese interface shows
+ * the one group that describes a place instead of a vendor in English.
+ */
+const GROUP_LABELS = { Local: "providers.group.local" };
+
+function groupLabel(name, t) {
+  const key = GROUP_LABELS[name];
+  return key ? t(key) : name;
+}
+
 export function renderPresetPicker({ t, taken = [] }) {
   const groups = presetGroups()
     .map(
       (group) => `<div class="pe-preset-group">
-        <div class="pe-preset-heading">${escapeHtml(group.name)}</div>
+        <div class="pe-preset-heading">${escapeHtml(groupLabel(group.name, t))}</div>
         <div class="pe-preset-grid">
           ${group.presets
             .map((preset) => {
