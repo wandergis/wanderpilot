@@ -12,8 +12,8 @@ and every surface replaceable.
 
 Most agent UIs are a transcript with a text box bolted on. WanderPilot treats the
 transcript as one surface among several: a file tree the agent navigates, a terminal it
-drives, a browser it inspects, a diff you review hunk by hunk, and pages that appear
-before the answer has finished streaming.
+drives, a browser it inspects, a diff you review hunk by hunk, and charts the model draws
+while it is still answering.
 
 ### The shell is almost empty
 
@@ -37,17 +37,16 @@ type-checked against the definition it will be judged by.
 Each row is a plugin you can switch off — the activity rail, the command palette, the
 browser, the diff cards. Nothing in the list is special-cased.
 
-### Generative UI without a schema layer
+### The model draws the interface itself
 
-Most "generative UI" means the model fills in a schema. This is the plainer article: the
-model writes HTML, and it appears before the model has finished writing it.
+Most "generative UI" means the model fills in a form someone else designed. This is the
+plainer article: the model writes HTML, and it shows up before it has finished writing it.
 
-- **No schema layer.** A fragment of HTML, CSS and optional JS — not a form the model
-  fills in.
-- **Streamed mid-argument.** The card renders while the tool call is still arriving, so a
-  chart draws itself instead of appearing after a pause.
-- **Patched, not re-rendered.** Each new chunk updates the frame in place, so scroll
-  position, focus and chart state survive every update.
+- **Nothing to fill in.** A fragment of HTML, CSS and optional JS — not a form.
+- **Drawn as it arrives.** The card renders while the tool call is still coming through,
+  so a chart draws itself instead of appearing after a pause.
+- **Updated in place.** Each new chunk patches the frame rather than rebuilding it, so
+  scroll position, focus and chart state survive every update.
 
 ![A widget the model wrote](docs/screenshots/05-widget.png)
 
@@ -288,16 +287,7 @@ edit. See [CONTRIBUTING.md](CONTRIBUTING.md) for the verification ladder and
 
 ## License
 
-[MIT](LICENSE) — decided now so the terms never have to change later.
+[MIT](LICENSE).
 
-The repository is private while the feature set is still moving. MIT is the license it
-will carry when it opens, not a claim that it is open today: nothing here is granted
-yet. Keeping the choice settled means the day it opens there is no relicensing to
-announce, no contributor to re-ask, and no plugin author wondering whether their work
-is still usable.
-
-MIT rather than Apache-2.0 because the extra clauses in Apache — the patent grant and
-its retaliation term — protect a patent portfolio, and this project has none. What
-Apache adds for that, it costs in friction: a `NOTICE` file to carry and changes to
-mark. For a project whose whole premise is that a third party can write a plugin
-without asking, the shorter license is the better fit.
+The repository is still private while the feature set is moving. That is the license it
+will carry when it opens; nothing is granted today.
