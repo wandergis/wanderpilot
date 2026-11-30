@@ -1,4 +1,4 @@
-import { MODEL_CAPABILITIES } from "./model-caps.mjs";
+import { MODEL_CAPABILITIES, MODEL_CATALOGS } from "./model-caps.mjs";
 
 /**
  * Pure provider-spec helpers shared by the plugin main process, the provider
@@ -186,6 +186,34 @@ export function catalogContextWindow(id) {
   return typeof known?.c === "number" ? known.c : undefined;
 }
 
+/** The output cap the catalogue knows for this model id, if any. */
+export function catalogMaxTokens(id) {
+  const lower = String(id ?? "").toLowerCase();
+  const known = MODEL_CAPABILITIES[lower.split("/").pop() ?? lower];
+  return typeof known?.o === "number" ? known.o : undefined;
+}
+
+/**
+ * The models a plan serves, according to the bundled catalogue.
+ *
+ * This is the answer for a plan whose endpoint will not list its own models —
+ * Alibaba's Token Plan answers 401 to `/models` even with a valid key, so without
+ * this the only way to add it was to type 27 ids by hand.
+ *
+ * Returns a fresh copy so a caller filling in a form cannot mutate the frozen
+ * snapshot for every other caller in the process.
+ */
+export function catalogModels(catalogId) {
+  const rows = MODEL_CATALOGS[String(catalogId ?? "")];
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => ({ ...row }));
+}
+
+/** Whether a preset's catalogue is bundled, i.e. it can be offered without the endpoint. */
+export function hasCatalog(catalogId) {
+  return Array.isArray(MODEL_CATALOGS[String(catalogId ?? "")]);
+}
+
 export { isProviderIcon };
 
 /** Picks a brand mark from the name / id first, then the endpoint. */
@@ -253,9 +281,11 @@ function normalizeModel(raw, defaults) {
           ? ["text", "image"]
           : ["text"],
       // A bare id carries no metadata at all, so the catalogue is the only thing
-      // that can say how large this model's window is.
+      // that can say how large this model's window is — or how long an answer it
+      // can give. Leaving the output cap to the form's default meant every
+      // hand-typed id inherited 8192, including models that answer 384k.
       contextWindow: defaults.contextWindow ?? catalogContextWindow(id),
-      maxTokens: defaults.maxTokens,
+      maxTokens: defaults.maxTokens ?? catalogMaxTokens(id),
     };
   }
   if (!raw || typeof raw !== "object") return undefined;

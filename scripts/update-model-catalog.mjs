@@ -52,19 +52,27 @@ for (const provider of Object.values(catalog)) {
   for (const [id, model] of Object.entries(provider?.models ?? {})) {
     const modalities = model?.modalities?.input ?? [];
     const context = Number(model?.limit?.context);
+    const output = Number(model?.limit?.output);
     const entry = {
       v: Boolean(model?.attachment) || modalities.includes("image") || modalities.includes("video"),
       r: Boolean(model?.reasoning),
       c: Number.isFinite(context) && context > 0 ? Math.round(context) : undefined,
+      // The output cap is the other half of "how big is this model". A form that
+      // knows the window but not the cap has to invent one, and the default it
+      // invents (8192) silently truncates a model that can answer far longer.
+      o: Number.isFinite(output) && output > 0 ? Math.round(output) : undefined,
     };
     // Keyed by the bare name: the same model appears as `qwen3.7-plus`,
     // `cline-pass/qwen3.7-plus` and with other prefixes.
     const key = String(id).split("/").pop().toLowerCase();
-    const tally = votes.get(key) ?? { v: 0, n: 0, r: 0, contexts: new Map() };
+    const tally = votes.get(key) ?? { v: 0, n: 0, r: 0, contexts: new Map(), outputs: new Map() };
     tally.v += entry.v ? 1 : 0;
     tally.r += entry.r ? 1 : 0;
     if (entry.c !== undefined) {
       tally.contexts.set(entry.c, (tally.contexts.get(entry.c) ?? 0) + 1);
+    }
+    if (entry.o !== undefined) {
+      tally.outputs.set(entry.o, (tally.outputs.get(entry.o) ?? 0) + 1);
     }
     tally.n += 1;
     if (tally.n === 2) collisions += 1;
@@ -106,12 +114,66 @@ for (const [key, tally] of votes) {
   // Omitted rather than zero when nobody published a window, so a reader can
   // tell "unknown" from a real number.
   if (context !== undefined) entry.c = context;
+  const output = mostCommon(tally.outputs);
+  if (output !== undefined) entry.o = output;
   caps[key] = entry;
 }
 
 const items = Object.keys(caps)
   .sort()
   .map((key) => `  "${key}":${JSON.stringify(caps[key])}`)
+  .join(",\n");
+
+/**
+ * Whole model lists, per upstream catalogue.
+ *
+ * `MODEL_CAPABILITIES` answers "what is this one model like"; this answers "what
+ * does this plan serve". A plan endpoint is often the one place you cannot ask:
+ * Alibaba's Token Plan answers 401 to `/models` with a perfectly good key, so
+ * before this the only way to add it was to type every id by hand and let the
+ * capability guess fill in the rest.
+ *
+ * Kept only for the plans a preset points at (`catalog:`), not all 327 upstream
+ * entries — the full dump is 720 KB and would ship models nobody here can reach.
+ */
+const PRESET_CATALOGS = [
+  // Region matters: the `-cn` variants are the mainland endpoints our presets
+  // point at, and they serve a different set of models from the .com ones.
+  "alibaba-coding-plan-cn",
+  "alibaba-token-plan-cn",
+  "alibaba-cn",
+  "zhipuai-coding-plan",
+  "zhipuai",
+  "zai",
+  "deepseek",
+];
+
+const catalogs = {};
+for (const key of PRESET_CATALOGS) {
+  const provider = catalog[key];
+  if (!provider) continue;
+  const rows = [];
+  for (const [id, model] of Object.entries(provider.models ?? {})) {
+    const modalities = model?.modalities?.input ?? [];
+    const context = Number(model?.limit?.context);
+    const output = Number(model?.limit?.output);
+    rows.push({
+      id,
+      name: model?.name || id,
+      ...(Number.isFinite(context) && context > 0 ? { contextWindow: Math.round(context) } : {}),
+      ...(Number.isFinite(output) && output > 0 ? { maxTokens: Math.round(output) } : {}),
+      ...(Boolean(model?.attachment) || modalities.includes("image") || modalities.includes("video")
+        ? { vision: true }
+        : {}),
+      ...(model?.reasoning ? { reasoning: true } : {}),
+    });
+  }
+  rows.sort((a, b) => a.id.localeCompare(b.id));
+  catalogs[key] = rows;
+}
+
+const catalogItems = Object.entries(catalogs)
+  .map(([key, rows]) => `  ${JSON.stringify(key)}: ${JSON.stringify(rows)}`)
   .join(",\n");
 
 const body = `/**
@@ -144,13 +206,29 @@ export const MODEL_CAPABILITIES = Object.freeze({
 ${items}
 });
 
+/**
+ * Model lists for the plans a preset points at.
+ *
+ * Used when the plan's own endpoint will not answer. The list is a snapshot from
+ * the same build date as the capabilities above, so it can be stale — but stale
+ * ids the user can delete are better than a form with nothing in it and no way to
+ * find out what the plan actually serves.
+ *
+ * @type {{readonly [catalogId: string]: ReadonlyArray<{id: string, name: string, contextWindow?: number, maxTokens?: number, vision?: boolean, reasoning?: boolean}>}}
+ */
+export const MODEL_CATALOGS = Object.freeze({
+${catalogItems}
+});
+
 /** Source and size, so a stale copy is visible rather than silent. */
 export const MODEL_CAPABILITIES_SOURCE = {
   catalog: "${SOURCE}",
   models: ${Object.keys(caps).length},
+  plans: ${Object.keys(catalogs).length},
 };
 `;
 
 await writeFile(TARGET, body, "utf8");
 console.log(`model catalog: ${Object.keys(caps).length} models (${collisions} prefix collisions merged)`);
+console.log(`plan catalogs: ${Object.keys(catalogs).map((k) => `${k}(${catalogs[k].length})`).join(", ")}`);
 console.log(`written: ${TARGET}`);

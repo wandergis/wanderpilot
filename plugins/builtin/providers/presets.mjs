@@ -1,4 +1,4 @@
-import { inferModelCapabilities } from "./provider-spec.mjs";
+import { catalogModels, inferModelCapabilities } from "./provider-spec.mjs";
 
 /**
  * Ready-made provider presets.
@@ -134,14 +134,7 @@ export const PRESETS = [
     apiKeyHint: "sk-sp-…",
     keyUrl: "https://bailian.console.aliyun.com/cn-beijing/subscription/coding-plan",
     note: "Subscription plan. Only these exact model versions are accepted, and the plan is licensed for interactive coding tools.",
-    models: [
-      M("qwen3.7-plus", "Qwen3.7 Plus", 1_000_000, 65_536),
-      M("qwen3.6-plus", "Qwen3.6 Plus", 1_000_000, 65_536),
-      M("qwen3.5-plus", "Qwen3.5 Plus", 1_000_000, 65_536),
-      M("kimi-k2.5", "Kimi K2.5", 262_144, 98_304),
-      M("glm-5", "GLM-5", 202_752, 16_384),
-      M("MiniMax-M2.5", "MiniMax M2.5", 196_608, 32_768),
-    ],
+    catalog: "alibaba-coding-plan-cn",
   },
   {
     id: "alibaba-token-plan",
@@ -153,20 +146,7 @@ export const PRESETS = [
     apiKeyHint: "sk-sp-…",
     keyUrl: "https://bailian.console.aliyun.com/cn-beijing/subscription/token-plan/personal",
     note: "Credit-based subscription, Beijing region only. Updates the same quota the Coding Plan does — pick one.",
-    models: [
-      M("auto", "Auto (router)", 1_000_000, 393_216),
-      M("qwen4-max", "Qwen4 Max", 1_000_000, 262_144),
-      M("qwen3.8-max", "Qwen3.8 Max", 1_000_000, 131_072),
-      M("qwen3.8-flash", "Qwen3.8 Flash", 1_000_000, 131_072),
-      M("qwen3.7-plus", "Qwen3.7 Plus", 1_000_000, 65_536),
-      M("qwen3.6-flash", "Qwen3.6 Flash", 1_000_000, 65_536),
-      // Alibaba serves GLM with a much smaller output cap than Zhipu does.
-      M("glm-5.3", "GLM-5.3", 202_752, 16_384),
-      M("glm-5.2", "GLM-5.2", 202_752, 16_384),
-      M("deepseek-v4-pro", "DeepSeek V4 Pro", 1_000_000, 65_536),
-      M("kimi-k2.5", "Kimi K2.5", 262_144, 98_304),
-      M("kimi-k2.6", "Kimi K2.6", 262_144, 98_304),
-    ],
+    catalog: "alibaba-token-plan-cn",
   },
   {
     id: "alibaba-payg",
@@ -178,14 +158,7 @@ export const PRESETS = [
     apiKeyHint: "sk-…",
     keyUrl: ALIBABA_KEY_PAGE,
     note: "Metered per token — the default. Its key does not work on the two subscription endpoints above.",
-    models: [
-      M("qwen4-max", "Qwen4 Max", 1_000_000, 262_144),
-      M("qwen3.8-max", "Qwen3.8 Max", 1_000_000, 131_072),
-      M("qwen3.8-flash", "Qwen3.8 Flash", 1_000_000, 131_072),
-      M("qwen3.7-plus", "Qwen3.7 Plus", 1_000_000, 65_536),
-      M("deepseek-v4-pro", "DeepSeek V4 Pro", 1_000_000, 65_536),
-      M("glm-5.3", "GLM-5.3", 202_752, 16_384),
-    ],
+    catalog: "alibaba-cn",
   },
 
   // -------------------------------------------------------------------------
@@ -200,13 +173,7 @@ export const PRESETS = [
     baseUrl: "https://open.bigmodel.cn/api/paas/v4",
     keyUrl: "https://bigmodel.cn/usercenter/proj-mgmt/apikeys",
     note: "Mainland endpoint. Use 智谱国际 (z.ai) for the international one — keys are not shared.",
-    models: [
-      M("glm-5.3", "GLM-5.3", 1_000_000, 128_000),
-      M("glm-5.3-flash", "GLM-5.3 Flash", 1_000_000, 128_000, { vision: true }),
-      M("glm-5.3-flashx", "GLM-5.3 FlashX", 1_000_000, 128_000),
-      M("glm-5.2", "GLM-5.2", 1_000_000, 128_000),
-      M("glm-4.7-flash", "GLM-4.7 Flash (free)", 200_000, 128_000),
-    ],
+    catalog: "zhipuai",
   },
   {
     id: "zhipu-glm-coding-plan",
@@ -217,15 +184,7 @@ export const PRESETS = [
     baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
     keyUrl: "https://bigmodel.cn/apikey/coding-plan-per",
     note: "Coding-plan keys are separate from standard keys. Only GLM-5.3 models are covered; older ids are silently routed to them.",
-    models: [
-      // The `[1m]` suffix is part of the id: without it the 1M window is off.
-      M("glm-5.3", "GLM-5.3", 1_000_000, 128_000),
-      M("glm-5.3-flash", "GLM-5.3 Flash", 1_000_000, 128_000, { vision: true }),
-      M("glm-5.3[1m]", "GLM-5.3 (1M context)", 1_000_000, 128_000),
-      M("glm-5.3-flash[1m]", "GLM-5.3 Flash (1M context)", 1_000_000, 128_000, {
-        vision: true,
-      }),
-    ],
+    catalog: "zhipuai-coding-plan",
   },
   {
     id: "zhipu-glm-intl",
@@ -236,11 +195,7 @@ export const PRESETS = [
     baseUrl: "https://api.z.ai/api/paas/v4",
     keyUrl: "https://z.ai/manage-apikey/apikey-list",
     note: "z.ai endpoint. An open.bigmodel.cn key will not authenticate here.",
-    models: [
-      M("glm-5.3", "GLM-5.3", 1_000_000, 128_000),
-      M("glm-5.3-flash", "GLM-5.3 Flash", 1_000_000, 128_000, { vision: true }),
-      M("glm-5.2", "GLM-5.2", 1_000_000, 128_000),
-    ],
+    catalog: "zhipuai",
   },
 
   // -------------------------------------------------------------------------
@@ -257,10 +212,7 @@ export const PRESETS = [
     baseUrl: "https://api.deepseek.com",
     keyUrl: "https://platform.deepseek.com/api_keys",
     note: "deepseek-chat and deepseek-reasoner were retired in 2026; the current ids are below.",
-    models: [
-      M("deepseek-flash", "DeepSeek V4.1 Flash", 1_000_000, 384_000, { vision: true }),
-      M("deepseek-v4-pro", "DeepSeek V4 Pro", 1_000_000, 384_000),
-    ],
+    catalog: "deepseek",
   },
   {
     id: "deepseek-anthropic",
@@ -273,10 +225,7 @@ export const PRESETS = [
     baseUrl: "https://api.deepseek.com/anthropic",
     keyUrl: "https://platform.deepseek.com/api_keys",
     note: "Same key and models as the OpenAI endpoint, spoken over the Messages API.",
-    models: [
-      M("deepseek-flash", "DeepSeek V4.1 Flash", 1_000_000, 384_000, { vision: true }),
-      M("deepseek-v4-pro", "DeepSeek V4 Pro", 1_000_000, 384_000),
-    ],
+    catalog: "deepseek",
   },
 ];
 
@@ -329,7 +278,25 @@ function presetModel(model) {
   };
 }
 
+/**
+ * The models a preset starts from.
+ *
+ * A preset that names a `catalog` takes its list from the bundled models.dev
+ * snapshot instead of from hand-written entries. The hand-written lists were
+ * always a subset of that snapshot and went stale the moment the plan added a
+ * model: `alibaba-token-plan` had five of the twenty-seven it serves.
+ *
+ * An explicit `models` array still wins, so a preset can trim what a plan sells
+ * (a coding plan is not the place to offer video generation).
+ */
+function presetModels(preset) {
+  if (Array.isArray(preset.models) && preset.models.length > 0) return preset.models;
+  if (preset.catalog) return catalogModels(preset.catalog);
+  return [];
+}
+
 export function presetDraft(preset) {
+  const models = presetModels(preset);
   return {
     mode: "new",
     id: preset.id,
@@ -338,13 +305,13 @@ export function presetDraft(preset) {
     baseUrl: preset.baseUrl,
     apiKey: preset.defaultApiKey ?? "",
     icon: preset.icon,
-    models: preset.models.map(presetModel),
-    supportsImages: preset.models.some((model) => presetModel(model).input.includes("image")),
+    models: models.map(presetModel),
+    supportsImages: models.some((model) => presetModel(model).input.includes("image")),
     // The same entries, kept separately from `models`. The form replaces `models`
     // with whatever the endpoint reports; this list survives that so a probe can
     // merge the capabilities written here back onto the ids it learned. Without
     // it, a gateway that reports ids alone saved every model as text-only.
-    presetModels: preset.models.map(presetModel),
+    presetModels: models.map(presetModel),
     // Marks the list above as a starting guess. The provider form probes the
     // endpoint anyway when this is set, so a local gateway reports its real
     // catalogue instead of the entries this file was built with.

@@ -19,14 +19,35 @@ describe("provider presets", () => {
       expect(errors, `${preset.id}: ${errors.join("; ")}`).toEqual([]);
       expect(provider.id).toBe(preset.id);
       expect(provider.baseUrl).toBe(preset.baseUrl);
-      expect(provider.models.length).toBe(preset.models.length);
+      expect(provider.models.length).toBe(draft.models.length);
     }
+  });
+
+  /**
+   * A plan whose endpoint will not list its own models.
+   *
+   * Alibaba's Token Plan answers 401 to `/models` even with a valid key, so the
+   * preset's model list has to come from somewhere else. It comes from the bundled
+   * models.dev snapshot, which is why `catalog` exists — before it, the preset
+   * carried five hand-written ids out of the twenty-seven the plan actually serves.
+   */
+  it("fills a plan's models from the bundled catalogue, with their limits", () => {
+    const preset = findPreset("alibaba-token-plan");
+    const draft = presetDraft(preset);
+    expect(draft.models.length).toBeGreaterThan(5);
+    const byId = Object.fromEntries(draft.models.map((model) => [model.id, model]));
+    // A model the hand-written list never had, and its real window.
+    expect(byId["qwen4-max"]).toBeTruthy();
+    expect(byId["qwen4-max"].contextWindow).toBeGreaterThan(100_000);
+    // The output cap comes from the same entry; without it every model inherits
+    // the form's 8192 default.
+    expect(byId["qwen4-max"].maxTokens).toBeGreaterThan(8_192);
   });
 
   it("only lets a preset omit models when they come from the endpoint", () => {
     // The exception exists for one reason. A hosted service's catalogue cannot be
     // guessed from its URL, so a preset for one must carry it.
-    const empty = PRESETS.filter((preset) => preset.models.length === 0);
+    const empty = PRESETS.filter((preset) => presetDraft(preset).models.length === 0);
     for (const preset of empty) {
       expect(preset.modelsFromEndpoint, `${preset.id} ships no models and no reason`).toBe(true);
     }
@@ -43,10 +64,11 @@ describe("provider presets", () => {
     const ids = PRESETS.map((preset) => preset.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const preset of PRESETS) {
+      const models = presetDraft(preset).models;
       if (preset.modelsFromEndpoint !== true) {
-        expect(preset.models.length, `${preset.id} has no models`).toBeGreaterThan(0);
+        expect(models.length, `${preset.id} has no models`).toBeGreaterThan(0);
       }
-      const modelIds = preset.models.map((model) => model.id);
+      const modelIds = models.map((model) => model.id);
       expect(new Set(modelIds).size, `${preset.id} has duplicate model ids`).toBe(modelIds.length);
     }
   });
@@ -82,7 +104,7 @@ describe("provider presets", () => {
     // deepseek-chat / deepseek-reasoner stopped working in 2026.
     const retired = new Set(["deepseek-chat", "deepseek-reasoner"]);
     for (const preset of PRESETS) {
-      for (const model of preset.models) {
+      for (const model of presetDraft(preset).models) {
         expect(retired.has(model.id), `${preset.id} ships retired ${model.id}`).toBe(false);
       }
     }
