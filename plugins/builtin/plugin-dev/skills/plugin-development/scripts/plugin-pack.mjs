@@ -173,6 +173,15 @@ const keepModules = bareImports.length > 0;
 const runtime = keepModules ? runtimePackages(bareImports) : new Set();
 if (!keepModules) EXCLUDE.add("node_modules");
 
+/**
+ * The timestamp written into every zip entry.
+ *
+ * 1980-01-01 is the earliest date the zip format can express, and it is built
+ * from *local* fields on purpose: the header stores wall-clock components, so a
+ * fixed UTC instant would still produce different bytes in different timezones.
+ */
+const FIXED_MTIME = new Date(1980, 0, 1).getTime();
+
 const files = {};
 let total = 0;
 
@@ -222,7 +231,19 @@ async function walk(current) {
     if (!entry.isFile()) continue;
     const rel = relative(dir, full).split(sep).join("/");
     const bytes = new Uint8Array(readFileSync(full));
-    files[rel] = bytes;
+    // Every entry carries the same timestamp, so packing the same sources twice
+    // produces the same bytes.
+    //
+    // Without this, fflate defaults to `Date.now()` per entry and the archive
+    // differs on every run — which breaks the one promise a version number
+    // makes: same version, same content. `build-market` records the zip's sha256
+    // in the registry, so two builds of 0.3.0 would publish two different
+    // checksums for one version.
+    //
+    // 1980-01-01 local, not a UTC instant: the zip header stores wall-clock
+    // fields, so a fixed UTC timestamp would still differ between timezones.
+    // `new Date(1980, 0, 1)` is that same wall clock everywhere.
+    files[rel] = [bytes, { mtime: FIXED_MTIME }];
     total += bytes.length;
   }
 }
