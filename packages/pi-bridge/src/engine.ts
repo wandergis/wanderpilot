@@ -79,7 +79,7 @@ import { writeFileSync } from "node:fs";
 import { withReplyLanguage } from "./reply-language";
 import { probeRuntimeFacts, runtimePrompt } from "./runtime-prompt";
 import { createFileDiff } from "./diff";
-import { isPlaceholderModel, pickStartupModel } from "./models";
+import { isPlaceholderModel, pickStartupModel, shouldCacheModels } from "./models";
 import { mcpToolsFor } from "./mcp-tools";
 import { estimateContextBreakdown } from "./context-usage";
 import {
@@ -1536,7 +1536,19 @@ export class PiEngine {
     if (this.modelsCache && Date.now() - this.modelsCache.at < 15000) {
       return this.modelsCache.models;
     }
-    const available = await runtime.getAvailable().catch(() => []);
+    // A failure here is "I cannot answer yet", not "there are no models".
+    //
+    // The old code turned both into `[]` and then cached it for fifteen seconds,
+    // so a lookup during startup — before the provider plugins have registered —
+    // pinned an empty model list on screen long after the providers were ready.
+    // That is what a person sees as "all my providers disappeared": the picker
+    // shows `unknown`, nothing is selectable, and ten seconds later it is fine
+    // again if you happen to reopen it.
+    const available = await runtime.getAvailable().catch((error: unknown) => {
+      console.warn("[workbench] could not list models yet", error);
+      return null;
+    });
+    if (!available) return [];
     // Only what a configured provider actually offers. Falling back to Pi's
     // bundled catalog here listed 40 Amazon Bedrock models on a machine with no
     // providers at all — every one of them unselectable, and the first one
@@ -1570,7 +1582,9 @@ export class PiEngine {
         maxTokens: active.maxTokens,
       });
     }
-    this.modelsCache = { at: Date.now(), models: result };
+    // Only cache a real answer. An empty list is almost always a lookup that ran
+    // too early, and caching it is what made the gap outlast its cause.
+    if (shouldCacheModels(result)) this.modelsCache = { at: Date.now(), models: result };
     return result;
   }
 

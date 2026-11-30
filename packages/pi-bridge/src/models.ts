@@ -56,3 +56,19 @@ export function pickStartupModel<T extends ModelIdentity>(
   if (real.length > 0) return undefined;
   return available.find((model) => Boolean(model.id) && model.id !== "unknown");
 }
+
+/**
+ * Whether a model list is worth remembering.
+ *
+ * An empty list is almost never an answer — it is a lookup that ran before the
+ * provider plugins had registered, and `getAvailable()` failing is
+ * indistinguishable from it returning nothing. Caching that for fifteen seconds
+ * is what made a startup race outlive its cause: the providers were ready a
+ * second later, but every caller kept reading the empty snapshot.
+ *
+ * So only a non-empty result is cached. A wrong-but-empty answer costs one more
+ * lookup; a cached one costs the person their model list until it expires.
+ */
+export function shouldCacheModels(models: readonly unknown[]): boolean {
+  return models.length > 0;
+}
