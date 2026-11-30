@@ -55,13 +55,32 @@ export async function activate(ctx) {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
 
-    // One look, now that the list is final. A provider is usable when it can
-    // serve a model; the bundled gateway id is excluded, it only resolves when a
-    // developer gateway happens to be running.
+    // Look twice, with a pause between.
+    //
+    // `ready()` answers "does an engine exist", not "have the plugins finished
+    // registering their providers". Those are separate steps — a provider plugin
+    // activates during `host.initialize()`, and the engine is built after it — so
+    // on a slow launch the first look can legitimately see zero. One look then
+    // meant a person with two configured providers got the setup guide anyway,
+    // once, and there was no way to reproduce it afterwards.
+    //
+    // A second look costs 600ms on a first launch only, and it is the difference
+    // between "this may be an empty list" and "this is an empty list".
+    const readProviders = async () => {
+      const providers = await ctx.services.agent.providers();
+      return Array.isArray(providers)
+        ? providers.filter((p) => p.id !== "workbench" && Number(p.models) > 0).length
+        : 0;
+    };
     let usable = false;
     try {
-      const providers = await ctx.services.agent.providers();
-      usable = Array.isArray(providers) && providers.some((p) => p.id !== "workbench" && p.models > 0);
+      // The bundled gateway id is excluded: it only resolves when a developer
+      // gateway happens to be running, so counting it would hide a real first run.
+      usable = (await readProviders()) > 0;
+      if (!usable) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        usable = (await readProviders()) > 0;
+      }
     } catch (error) {
       // Could not read the list at all. Showing setup to someone who may already
       // be configured is worse than staying quiet, and they can open the guide
