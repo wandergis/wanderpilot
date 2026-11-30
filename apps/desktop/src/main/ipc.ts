@@ -12,6 +12,7 @@ import type {
   MemoryUpdateInput,
   PluginCompletionRequest,
   ProviderImportSource,
+  PickFileInput,
   SaveTextFileInput,
 } from "@wanderpilot/plugin-api";
 import type { WorkbenchCore } from "./workbench";
@@ -555,6 +556,9 @@ export function registerIpc(core: WorkbenchCore): void {
   );
   ipcMain.handle("workbench:ui:save-text-file", (_event, input: SaveTextFileInput) =>
     core.saveTextFile(input),
+  );
+  ipcMain.handle("workbench:ui:pick-file", (_event, input: unknown) =>
+    core.pickFile((input ?? {}) as PickFileInput),
   );
   ipcMain.handle("workbench:ui:toast", (_event, message: string, tone: string) => {
     core.toast(message, tone);

@@ -875,6 +875,13 @@ content, buttonLabel?, filters? })` opens the native save dialog and returns the
 `undefined` when cancelled. Generative UI uses these two methods for its screenshot and standalone
 HTML export actions; the sandboxed iframe itself still has no clipboard, filesystem or IPC access.
 
+`api.ui.pickFile({ title?, buttonLabel?, defaultPath?, filters?, multiple? })` is the read side of
+the same idea: a native open dialog that returns absolute paths, or `undefined` when cancelled.
+`multiple` is off by default, so a caller that expects one file does not have to guard against a
+list it did not ask for. Use it whenever a plugin needs a file the user already has — a packaged
+`.zip` someone sent them, an image, an export from another tool. None of those live at a path the
+plugin could guess, and asking someone to type one is not an entry point.
+
 `api.services` covers the workspace, sessions, files (`list`, `tree`, `read`, `open` with an optional 1-based
 line to scroll and highlight, `write` with an optional expected mtime for conflict detection,
 `recent`, `artifacts`, `thumbnail(path)`, `revert`, `revertHunk(path, index)`, `rename`, `remove`,

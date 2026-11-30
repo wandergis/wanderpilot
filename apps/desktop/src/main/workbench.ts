@@ -105,6 +105,7 @@ import type {
   PromptImage,
   ProviderImportSource,
   ReplyLanguage,
+  PickFileInput,
   SaveTextFileInput,
   SearchResults,
   SessionChange,
@@ -3563,6 +3564,31 @@ export class WorkbenchCore {
     if (result.canceled || !result.filePath) return undefined;
     await writeFile(result.filePath, input.content, "utf8");
     return result.filePath;
+  }
+
+  /**
+   * A native open dialog. Returns absolute paths, or undefined when cancelled.
+   *
+   * `properties` is built from `multiple` rather than always allowing it: a
+   * caller that expects one file should not have to guard against an array of
+   * three, and the dialog should not invite a selection it will silently ignore.
+   */
+  async pickFile(input: PickFileInput = {}): Promise<string[] | undefined> {
+    const options = {
+      title: input.title ?? "Choose a file",
+      ...(input.defaultPath ? { defaultPath: input.defaultPath } : {}),
+      buttonLabel: input.buttonLabel ?? "Choose",
+      filters: input.filters,
+      properties: [
+        "openFile",
+        ...(input.multiple ? (["multiSelections"] as const) : []),
+      ] as Array<"openFile" | "multiSelections">,
+    };
+    const result = this.window
+      ? await dialog.showOpenDialog(this.window, options)
+      : await dialog.showOpenDialog(options);
+    if (result.canceled || result.filePaths.length === 0) return undefined;
+    return result.filePaths;
   }
 
   async openFileExternal(path: string): Promise<void> {

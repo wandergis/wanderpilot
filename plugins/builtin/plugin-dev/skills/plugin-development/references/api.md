@@ -461,7 +461,11 @@ export function mount(root, api) {
   `plugins`、`agent`、`changes`、`conflict`、`terminal`、`settings`、`workspace`、`status`。
   订阅时若已有快照会立即收到一次，适合首屏绘制。
 - `api.ui`：`toast`、`openPanel/closePanel`、`openTranscript`、`copyScreenshot`、
-  `saveTextFile`、`openFile`、`openExternal`。
+  `saveTextFile`、`pickFile`、`openFile`、`openExternal`。
+  - `pickFile({ title?, filters?, multiple? })` → `string[] | undefined`，返回绝对路径，
+    取消时是 `undefined`。**需要用户给一个文件时用它，不要让用户手打路径** ——
+    别人发来的一个 zip、一张图、一个导出文件，都不在你能猜到的位置。
+  - `saveTextFile` 与它对称：一个问"存哪"，一个问"要哪个"。
 - `api.menus.list`、`api.fileViewers.match/mount`、`api.artifactRenderers.match/mount`。
 - `api.i18n`：`t()`、`scope({ en, "zh-CN": zh })`、`onChange()`、`formatAge()`、
   `formatCompactAge()`；解析顺序为插件当前语言 → 插件英文 → 内置核心文案 → key 本身。

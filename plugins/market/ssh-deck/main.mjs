@@ -112,21 +112,12 @@ async function listHosts(ctx) {
 
   const merged = [];
   const overrides = new Map();
-  // `hidden` is how a host from `~/.ssh/config` is removed without editing a file
-  // we do not own. It stays in the store so the decision survives a restart and
-  // so `hosts.restore` has something to flip back.
-  const hidden = new Set();
   for (const host of custom) {
     const id = host.id ?? `m_${host.alias}`;
-    if (host.hidden) hidden.add(host.alias);
     overrides.set(host.alias, { ...host, id });
   }
 
   for (const host of config) {
-    if (hidden.has(host.alias)) {
-      overrides.delete(host.alias);
-      continue;
-    }
     const id = `c_${host.alias}`;
     const extra = overrides.get(host.alias);
     if (extra) overrides.delete(host.alias);
@@ -150,7 +141,6 @@ async function listHosts(ctx) {
   }
 
   for (const extra of overrides.values()) {
-    if (extra.hidden) continue;
     const id = extra.id ?? `m_${extra.alias}`;
     merged.push({
       id,
@@ -490,13 +480,8 @@ const publicSession = (s) => ({
 });
 
 async function snapshot(ctx) {
-  const store = await readStore(ctx);
-  const hidden = (Array.isArray(store.hosts) ? store.hosts : []).filter((h) => h.hidden);
   return {
     hosts: await listHosts(ctx),
-    // Counted, not listed: the point is to tell the person their removal can be
-    // undone, not to show them what they removed. One button restores all.
-    hiddenCount: hidden.length,
     sessions: [...sessions.values()].map(publicSession),
     tunnels: [...tunnels.values()].map(({ server, ...rest }) => rest),
     settings: await ctx.settings.get(),
@@ -874,26 +859,6 @@ export async function activate(ctx) {
   ctx.rpc.handle("state", wrap(async () => ({ ...(await snapshot(ctx)), intent: lastIntent })));
   ctx.rpc.handle("hosts.refresh", wrap(async () => ({ ...(await snapshot(ctx)), intent: lastIntent })));
 
-  /**
-   * Undo every removal in one step.
-   *
-   * Removal is not deletion — a `~/.ssh/config` host is only marked hidden — but
-   * from the panel a hidden row is indistinguishable from a deleted one. Without
-   * this, a mistaken removal had no way back short of editing the plugin store.
-   */
-  ctx.rpc.handle(
-    "hosts.restore",
-    wrap(async () => {
-      const store = await readStore(ctx);
-      const hosts = (Array.isArray(store.hosts) ? store.hosts : []).map((h) =>
-        h.hidden ? { ...h, hidden: false } : h,
-      );
-      await patchStore(ctx, { hosts });
-      await sendState();
-      return true;
-    }),
-  );
-
   ctx.rpc.handle(
     "hosts.save",
     wrap(async ({ host }) => {
@@ -915,10 +880,6 @@ export async function activate(ctx) {
         note: host.note ?? "",
         group: host.group ?? "",
         updatedAt: Date.now(),
-        // Editing a host you had removed from the list means you want it back.
-        // Without this the save would succeed and the row would stay invisible,
-        // which reads as "saving is broken".
-        hidden: false,
       };
       if (index >= 0) hosts[index] = { ...hosts[index], ...record };
       else hosts.push(record);
@@ -951,17 +912,20 @@ export async function activate(ctx) {
         (h) => (h.id ?? `m_${h.alias}`) === hostId || `c_${h.alias}` === hostId || h.alias === alias,
       );
 
+      // A host from ~/.ssh/config is not ours to remove.
+      //
+      // Hiding it was the first attempt and it was wrong: the entry in the file
+      // stays visible to ssh, to other tools, and to the person reading their own
+      // config — so the panel would be the only place it had vanished, with
+      // nothing on screen explaining why. Refusing is honest, and the row is
+      // already in a group that says where it came from.
       if (hostId.startsWith("c_")) {
-        // That alias lives in a file we do not own. Hide it here instead of
-        // editing someone's ssh config behind their back; the row disappears
-        // from this panel and the entry in the file is untouched.
-        const entry = index >= 0 ? hosts[index] : { id: hostId, alias };
-        const next = { ...entry, id: hostId, alias, hidden: true };
-        if (index >= 0) hosts[index] = next;
-        else hosts.push(next);
-      } else if (index >= 0) {
-        hosts.splice(index, 1);
+        throw Object.assign(
+          new Error(`${alias} 来自 ~/.ssh/config，要移除得改那个文件`),
+          { code: "host-from-config" },
+        );
       }
+      if (index >= 0) hosts.splice(index, 1);
 
       await patchStore(ctx, { hosts });
       for (const kind of ["pwd", "pass"]) {

@@ -259,7 +259,7 @@ function HostForm({
         </Field>
         {error && <div className="sd-form-error">{error}</div>}
         <footer className="sd-modal-foot">
-          {host && onRemove && (
+          {host && onRemove && host.source !== "config" && (
             <button
               type="button"
               className="sd-btn tiny danger"
@@ -270,6 +270,12 @@ function HostForm({
             >
               <Icon name="trash" size={11} /> 移除
             </button>
+          )}
+          {host?.source === "config" && (
+            // No remove button at all: the entry is in a file this panel only
+            // reads. A disabled button would invite the question "why", and the
+            // answer belongs here rather than in a tooltip.
+            <span className="sd-field-note">这条来自 ~/.ssh/config，要移除得改那个文件</span>
           )}
           <span className="sd-modal-foot-fill" />
           <button type="button" className="sd-btn tiny" onClick={onClose}>

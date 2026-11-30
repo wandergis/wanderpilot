@@ -2178,6 +2178,11 @@ export interface PluginUiApi {
     /** Writes text to a file chosen in the native save dialog. */
     saveTextFile: (input: SaveTextFileInput) => Promise<string | undefined>;
     /**
+     * Asks the user for one or more files and returns their absolute paths.
+     * Undefined when the dialog was cancelled.
+     */
+    pickFile: (input?: PickFileInput) => Promise<string[] | undefined>;
+    /**
      * Opens a read-only conversation drawer rendered with the same message and
      * tool UI as the main transcript. Used for subagent runs today; any plugin
      * holding `ChatItem[]` can reuse it.
@@ -2260,6 +2265,23 @@ export interface SaveTextFileInput {
   content: string;
   buttonLabel?: string;
   filters?: Array<{ name: string; extensions: string[] }>;
+}
+
+/**
+ * A native open dialog, for a plugin that needs a file rather than a folder.
+ *
+ * The counterpart of `saveTextFile`. Before this existed the only way to get a
+ * path out of the user was to make them type it, which is why installing a
+ * plugin from a downloaded zip had no entry point at all.
+ */
+export interface PickFileInput {
+  title?: string;
+  buttonLabel?: string;
+  /** Absolute path the dialog starts in. */
+  defaultPath?: string;
+  filters?: Array<{ name: string; extensions: string[] }>;
+  /** Allow more than one selection; the result is still an array. */
+  multiple?: boolean;
 }
 
 export interface FileTreeEntry {

@@ -1643,9 +1643,11 @@ export function mount(root, api) {
   const installForm = () => `
     <div class="cu-form">
       <div class="row">
-        <input class="cu-input" data-field="path" placeholder="${t("customize.pluginDirPlaceholder")}" spellcheck="false" />
+        <input class="cu-input" data-field="path" placeholder="${t("customize.pluginPathPlaceholder")}" spellcheck="false" />
+        <button class="cu-btn" type="button" data-action="browse">${ICONS.folder}<span>${escapeHtml(t("customize.browse"))}</span></button>
         <button class="cu-btn" type="button" data-action="install">${escapeHtml(t("customize.install"))}</button>
       </div>
+      <p class="cu-form-note">${escapeHtml(t("customize.installNote"))}</p>
     </div>
   `;
 
@@ -2507,6 +2509,24 @@ export function mount(root, api) {
         }
       });
     }
+    // A zip and a folder are both valid installs — `installFromPath` already
+    // branched on the extension — but the only way to name one was to type its
+    // path. A downloaded package has no reason to live somewhere you memorised.
+    const browse = () => {
+      void (async () => {
+        const picked = await api.ui.pickFile({
+          title: t("customize.browseTitle"),
+          filters: [
+            { name: t("customize.filterZip"), extensions: ["zip"] },
+            { name: t("customize.filterAll"), extensions: ["*"] },
+          ],
+        });
+        const path = picked?.[0];
+        if (path) await install(path);
+      })();
+    };
+    toolbar.querySelector('[data-action="browse"]')?.addEventListener("click", browse);
+    body.querySelector('[data-action="browse"]')?.addEventListener("click", browse);
     toolbar.querySelector('[data-action="install"]')?.addEventListener("click", () => void install());
     body.querySelector('[data-action="install"]')?.addEventListener("click", () => void install());
     toolbar
@@ -2870,9 +2890,16 @@ export function mount(root, api) {
     }
   };
 
-  const install = async () => {
+  /**
+   * Installs from a path, or from whatever is in the field.
+   *
+   * `picked` is what the native dialog returned. Taking it as an argument rather
+   * than writing it into the DOM first means the install runs on the value the
+   * user actually chose, even if the field is unmounted by the repaint.
+   */
+  const install = async (picked) => {
     const input = body.querySelector('[data-field="path"]');
-    const value = input?.value.trim();
+    const value = picked?.trim() || input?.value.trim();
     if (!value) {
       input?.focus();
       return;

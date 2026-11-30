@@ -102,12 +102,27 @@ export function App({ api }: { api: PanelApi }) {
   }, []);
 
   const sessions = snap?.sessions ?? [];
-  const hiddenCount = snap?.hiddenCount ?? 0;
   const hosts = snap?.hosts ?? [];
   const activeSession = sessions.find((session) => session.id === activeId) ?? null;
   const sessionOf = useCallback(
     (hostId: string) => sessions.find((session) => session.hostId === hostId),
     [sessions],
+  );
+
+  const renderRow = (host: Host) => (
+    <HostRow
+      key={host.id}
+      host={host}
+      session={sessionOf(host.id)}
+      busy={busyHostId === host.id}
+      onConnect={connect}
+      onEdit={(target) => setDialog({ type: "host", host: target })}
+      onFavorite={(target) => {
+        call(api, "hosts.favorite", { hostId: target.id, favorite: !target.favorite })
+          .then(() => refresh())
+          .catch((error: Error) => toast(error.message, "error"));
+      }}
+    />
   );
 
   const grouped = useMemo(() => {
@@ -120,9 +135,17 @@ export function App({ api }: { api: PanelApi }) {
         .toLowerCase()
         .includes(needle);
     const visible = hosts.filter(match);
+    const rest = visible.filter((host) => !host.favorite);
     return {
       favorites: visible.filter((host) => host.favorite),
-      rest: visible.filter((host) => !host.favorite),
+      rest,
+      // Split by where the row comes from, because the two kinds behave
+      // differently: one can be edited and removed here, the other lives in a
+      // file this panel does not own. Listing them as one run made that boundary
+      // invisible, and the only way to learn it was to try removing a host and
+      // watch nothing happen.
+      fromConfig: rest.filter((host) => host.source === "config"),
+      added: rest.filter((host) => host.source !== "config"),
       total: visible.length,
     };
   }, [hosts, filter]);
@@ -136,12 +159,15 @@ export function App({ api }: { api: PanelApi }) {
         toast(`${host.alias} 还连着，先断开再移除`, "warning");
         return;
       }
+      // A config host cannot be removed, so do not offer the question. Saying
+      // where it lives is more useful than an error after a confirmation.
+      if (host.source === "config") {
+        toast(`${host.alias} 来自 ~/.ssh/config，要移除得改那个文件`, "warning");
+        return;
+      }
       const confirmed = await api.ui.confirm({
         title: `移除 ${host.alias}？`,
-        message:
-          host.source === "config"
-            ? "这条在 ~/.ssh/config 里。移除只会让它从这个面板消失，配置文件不动，已保存的密码一并清掉。"
-            : "同时会删除已保存的密码与口令。",
+        message: "同时会删除已保存的密码与口令。",
         confirmLabel: "移除",
         cancelLabel: "取消",
       });
@@ -307,31 +333,9 @@ export function App({ api }: { api: PanelApi }) {
                 </span>
                 <p className="sd-empty-title">还没有主机</p>
                 <p className="sd-empty-hint">
-                  {hiddenCount > 0 ? (
-                    <>
-                      有 {hiddenCount} 条主机被移除了，它们还在 <code>~/.ssh/config</code> 里。
-                    </>
-                  ) : (
-                    <>
-                      SSH Deck 会读 <code>~/.ssh/config</code>。现在文件里没有可用的 Host 段，也可以手动添加一台。
-                    </>
-                  )}
+                  SSH Deck 会读 <code>~/.ssh/config</code>。现在文件里没有可用的 Host 段，也可以手动添加一台。
                 </p>
                 <div className="sd-empty-actions">
-                  {hiddenCount > 0 && (
-                    <button
-                      type="button"
-                      className="sd-btn"
-                      onClick={() => {
-                        call(api, "hosts.restore")
-                          .then(() => refresh())
-                          .then(() => toast("已恢复移除的主机", "success"))
-                          .catch((error: Error) => toast(error.message, "error"));
-                      }}
-                    >
-                      <Icon name="refresh" size={12} /> 恢复 {hiddenCount} 条
-                    </button>
-                  )}
                   <button type="button" className="sd-btn primary" onClick={() => setDialog({ type: "host" })}>
                     <Icon name="plus" size={12} /> 新建主机
                   </button>
@@ -386,27 +390,29 @@ export function App({ api }: { api: PanelApi }) {
           </>
         )}
 
-        {grouped.rest.length > 0 && (
+        {grouped.added.length > 0 && (
           <>
             <div className="sd-group">
-              <span>{grouped.favorites.length > 0 ? "其他主机" : "全部主机"}</span>
+              <span>{grouped.fromConfig.length > 0 || grouped.favorites.length > 0 ? "手动添加" : "全部主机"}</span>
               <i />
             </div>
-            {grouped.rest.map((host) => (
-              <HostRow
-                key={host.id}
-                host={host}
-                session={sessionOf(host.id)}
-                busy={busyHostId === host.id}
-                onConnect={connect}
-                onEdit={(target) => setDialog({ type: "host", host: target })}
-                onFavorite={(target) => {
-                  call(api, "hosts.favorite", { hostId: target.id, favorite: !target.favorite })
-                    .then(() => refresh())
-                    .catch((error: Error) => toast(error.message, "error"));
-                }}
-              />
-            ))}
+            {grouped.added.map((host) => renderRow(host))}
+          </>
+        )}
+
+        {grouped.fromConfig.length > 0 && (
+          <>
+            {/*
+              Its own group, not just a suffix on the row: these come from a file
+              this panel reads and never writes, so they cannot be edited or
+              removed here. Saying so with a heading is cheaper than letting
+              someone find out by pressing remove and watching nothing happen.
+            */}
+            <div className="sd-group" title="来自 ~/.ssh/config，只读">
+              <span>来自 ~/.ssh/config</span>
+              <i />
+            </div>
+            {grouped.fromConfig.map((host) => renderRow(host))}
           </>
         )}
       </div>
@@ -419,21 +425,6 @@ export function App({ api }: { api: PanelApi }) {
         <span className="sd-foot-hint">
           {snap.settings.strictHostKey === false ? "主机密钥校验已关闭" : "点击主机即可连接"}
         </span>
-        {hiddenCount > 0 && (
-          <button
-            type="button"
-            className="sd-foot-restore"
-            title={`${hiddenCount} 条主机被移除了，点此恢复`}
-            onClick={() => {
-              call(api, "hosts.restore")
-                .then(() => refresh())
-                .then(() => toast("已恢复移除的主机", "success"))
-                .catch((error: Error) => toast(error.message, "error"));
-            }}
-          >
-            恢复 {hiddenCount} 条
-          </button>
-        )}
       </footer>
 
       <Dialogs
