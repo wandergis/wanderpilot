@@ -2579,6 +2579,21 @@ export class PiEngine {
     }
   }
 
+  /**
+   * Brings the engine's provider table in line with what the plugins declare.
+   *
+   * Re-registers *every* declared provider, not just the new ones. `registered`
+   * is a set of ids, and a provider keeps its id when its models change — so
+   * "already registered" said nothing about whether the registration was still
+   * current. Editing a gateway's model list, or fixing a context window, wrote to
+   * the plugin store and then left the engine serving the old definitions: the
+   * settings page showed the new numbers while the composer offered the old
+   * models, and neither side had a reason to refresh.
+   *
+   * Unregistering first is what makes the replacement real. Pi merges into the
+   * provider it already knows; without the removal, models that were deleted
+   * would stay registered and keep appearing in the picker.
+   */
   private syncProvidersImmediately(): void {
     if (!this.bridgePi || !this.runtimeLease) return;
     const registered = this.runtimeLease.providers;
@@ -2588,15 +2603,11 @@ export class PiEngine {
         .providers.map(({ provider }) => [provider.id, provider] as const),
     );
     for (const id of Array.from(registered)) {
-      if (!desired.has(id)) {
-        this.bridgePi.unregisterProvider(id);
-        registered.delete(id);
-      }
+      this.bridgePi.unregisterProvider(id);
+      registered.delete(id);
     }
     for (const provider of desired.values()) {
-      if (!registered.has(provider.id)) {
-        this.registerProvider(this.bridgePi, provider);
-      }
+      this.registerProvider(this.bridgePi, provider);
     }
   }
 
