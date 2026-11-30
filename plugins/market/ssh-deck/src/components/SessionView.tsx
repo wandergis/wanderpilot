@@ -23,10 +23,14 @@ export function SessionView({
   onRefresh,
   onToast,
   onEditHost,
+  fontFamily,
+  fontSize,
 }: {
   api: PanelApi;
   session: Session;
   host?: Host;
+  fontFamily: string;
+  fontSize: number;
   tunnels: Tunnel[];
   onBack: () => void;
   onRefresh: () => Promise<unknown>;
@@ -112,6 +116,8 @@ export function SessionView({
           <TerminalPane
             api={api}
             sessionId={session.id}
+            fontFamily={fontFamily}
+            fontSize={fontSize}
             onStatus={setTermStatus}
             onOpenFiles={() => select("files")}
           />

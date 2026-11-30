@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Host, Intent, PanelApi, Session, Snapshot } from "./types";
-import { call, errorCode, errorDetail, sshCommand } from "./lib/util";
+import { call, errorCode, errorDetail, sshCommand, terminalFontStack } from "./lib/util";
 import { Icon, Spinner } from "./components/icons";
 import { SessionView } from "./components/SessionView";
 import { Dialogs, type DialogState } from "./components/Dialogs";
@@ -216,6 +216,8 @@ export function App({ api }: { api: PanelApi }) {
           api={api}
           session={activeSession}
           host={host}
+          fontFamily={terminalFontStack((snap.settings as { terminal?: { fontFamily?: unknown } })?.terminal?.fontFamily)}
+          fontSize={Math.max(9, Math.min(24, Number((snap.settings as { terminal?: { fontSize?: unknown } })?.terminal?.fontSize) || 12))}
           tunnels={snap.tunnels.filter((tunnel) => tunnel.sessionId === activeSession.id)}
           onBack={() => setActiveId(null)}
           onRefresh={refresh}

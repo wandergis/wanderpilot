@@ -31,10 +31,10 @@ function readTheme(): ITheme {
   };
 }
 
-function readOptions(): ITerminalOptions {
+function readOptions(fontFamily: string, fontSize: number): ITerminalOptions {
   return {
-    fontFamily: cssVar("--font-mono", "ui-monospace, SFMono-Regular, monospace"),
-    fontSize: 12,
+    fontFamily,
+    fontSize,
     lineHeight: 1.25,
     letterSpacing: 0,
     cursorBlink: true,
@@ -50,11 +50,16 @@ function readOptions(): ITerminalOptions {
 export function TerminalPane({
   api,
   sessionId,
+  fontFamily,
+  fontSize,
   onStatus,
   onOpenFiles,
 }: {
   api: PanelApi;
   sessionId: string;
+  /** Resolved from the workbench's own terminal setting; see `terminalFontStack`. */
+  fontFamily: string;
+  fontSize: number;
   onStatus: (text: string) => void;
   onOpenFiles?: () => void;
 }) {
@@ -78,11 +83,25 @@ export function TerminalPane({
     termRef.current?.clear();
   }, []);
 
+  /**
+   * Applies a font change without rebuilding the terminal.
+   *
+   * The block below owns the xterm instance and the live shell; re-running it on
+   * every settings change would drop the connection. Changing these two options
+   * is enough — xterm re-measures and repaints, and the session never notices.
+   */
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term) return;
+    term.options.fontFamily = fontFamily;
+    term.options.fontSize = fontSize;
+  }, [fontFamily, fontSize]);
+
   useEffect(() => {
     const container = hostRef.current;
     if (!container) return;
 
-    const term = new Terminal(readOptions());
+    const term = new Terminal(readOptions(fontFamily, fontSize));
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(container);
@@ -133,7 +152,7 @@ export function TerminalPane({
     observer.observe(container);
     const offTheme = api.events.on("theme", () => {
       term.options.theme = readTheme();
-      term.options.fontFamily = readOptions().fontFamily;
+      term.options.fontFamily = fontFamily;
     });
 
     schedule();

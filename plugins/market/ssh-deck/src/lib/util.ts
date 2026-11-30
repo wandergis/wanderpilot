@@ -97,3 +97,43 @@ export function fileName(path: string): string {
   const parts = path.split("/").filter(Boolean);
   return parts[parts.length - 1] ?? path;
 }
+/**
+ * Terminal font stack for this panel, following the workbench's own setting.
+ *
+ * The host's terminal has a font picker; this panel talks to the same shells and
+ * has to render the same glyphs. Using `--font-mono` (a UI monospace) meant a
+ * prompt with a Nerd Font powerline segment drew tofu boxes here and correctly
+ * one panel over — the same bytes, two answers.
+ *
+ * The default is the Nerd-capable stack rather than the plain one, matching what
+ * the terminal plugin falls back to when nobody has chosen: a font that cannot
+ * draw the prompt is a broken terminal, not a minimal one.
+ */
+const NERD_STACK =
+  '"JetBrainsMono Nerd Font", "JetBrainsMonoNL Nerd Font", "Hack Nerd Font", "MesloLGS NF", "Symbols Nerd Font Mono", "Symbols Nerd Font", "JetBrains Mono", Menlo, monospace';
+
+/** Presets by key, mirroring `plugins/builtin/shared/fonts.mjs` in the host. */
+const TERMINAL_FONTS: Record<string, string> = {
+  plex: '"IBM Plex Mono", "SFMono-Regular", Menlo, monospace',
+  sf: '"SFMono-Regular", Menlo, monospace',
+  menlo: "Menlo, monospace",
+  jetbrains: '"JetBrains Mono", Menlo, monospace',
+  nerd: NERD_STACK,
+};
+
+/**
+ * Turns a stored setting into a CSS stack.
+ *
+ * A preset key, a bare family name, or a full stack are all accepted, because
+ * that is what the host stores — the setting is a free-text field with presets,
+ * not an enum.
+ */
+export function terminalFontStack(value: unknown): string {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return NERD_STACK;
+  if (TERMINAL_FONTS[raw]) return TERMINAL_FONTS[raw];
+  if (raw.includes(",")) return raw;
+  // A bare family keeps the Nerd fallbacks, so powerline glyphs still resolve
+  // when the named font lacks them.
+  return `"${raw}", "Symbols Nerd Font Mono", "Symbols Nerd Font", Menlo, monospace`;
+}
