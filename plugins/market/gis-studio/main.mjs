@@ -186,8 +186,13 @@ function tileColumns(layer) {
    * 点选只能得到一个空对象、Agent 也读不到。而单色恰恰是最常见的状态。
    *
    * 取前 6 列是个折中：够让人认出「这是什么」，又不至于把宽表塞满每个瓦片。
+   *
+   * **判断条件不能是 `wanted.size === 0`。** `_gid` 上面已经加进去了，size
+   * 至少是 1，于是这段从来不会执行 —— 表现是悬停提示里只有一行
+   * `_gid 8510`，看不出这个要素是什么。要问的是「除了 `_gid` 还有别的吗」。
    */
-  if (wanted.size === 0) {
+  const hasStyleColumns = [...wanted].some((column) => column !== "_gid");
+  if (!hasStyleColumns) {
     for (const column of (layer.columns ?? []).slice(0, 6)) {
       if (column === layer.geomColumn) continue;
       wanted.add(column);

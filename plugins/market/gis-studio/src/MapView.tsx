@@ -302,7 +302,13 @@ export function MapView({
          */
         const NAME_LIKE = /^(name|title|label|名称|名字)$/i;
         const pairs = Object.entries(props)
-          .filter(([key]) => !/^(OGC_FID|geom)$/i.test(key))
+          /*
+           * 内部主键不进提示。
+           *
+           * `_gid` 是我们自己加的行主键，只用来回查具体是哪一行。人不认识它、
+           * 也不需要它 —— 提示里最显眼的位置应该留给「这是谁」。
+           */
+          .filter(([key]) => !/^(_gid|OGC_FID|geom)$/i.test(key))
           .sort(([a], [b]) => Number(NAME_LIKE.test(b)) - Number(NAME_LIKE.test(a)))
           .slice(0, 6)
           .map(([key, value]) => [key, String(value ?? "")] as [string, string]);
