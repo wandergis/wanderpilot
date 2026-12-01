@@ -28,17 +28,21 @@ function inlineCss() {
 }
 
 /**
- * 把 maplibre 的 worker 单独拷进 dist。
+ * 插件面板就是一个普通的 ES module 包 —— worker / wasm / 图片都能用 Vite
+ * 的标准写法（`?url`、`?worker`、`new URL(…, import.meta.url)`），不需要
+ * 任何自定义 API。
  *
- * maplibre 6 把 worker 拆成了独立文件，靠 `import.meta.url` 相对定位它。
- * 那个逻辑只认 `http(s)`：面板模块的 `import.meta.url` 是
- * `wander-plugin://<id>/r<n>/dist/panel.mjs`，不是 http(s)，它直接返回空串，
- * worker 永远起不来。
+ * 只有一处要调：**资源得用相对 URL**。面板地址带 revision 段
+ * （`wander-plugin://<id>/r<n>/dist/panel.mjs`），而 `base: "/"` 产出的
+ * `/assets/x.js` 会被解析成 `wander-plugin://<id>/assets/x.js`，把
+ * `r<n>/dist` 丢掉 —— 404。见下面的 `base` / `renderBuiltUrl`。
+ */
+/**
+ * 把 maplibre 的 worker 拷进 dist。
  *
- * 后果不是报错而是**静默挂住**：所有瓦片停在 `loading`，地图一片空白，
- * 而 `getStyle()` 一切正常。这个坑值得单独写一段。
- *
- * 所以：worker 作为独立资产随插件分发，运行时用 `setWorkerUrl()` 指过来。
+ * 不用 `public/`：那是 Vite 的「原样复制源目录」，源文件得跟着仓库走，而这份
+ * 556 KB 的东西就在 node_modules 里，拷一份进仓库纯属重复。用 writeBundle
+ * 在构建末尾拿过来，dist 里就只有一份。
  */
 function copyMapWorker() {
   return {
@@ -58,6 +62,18 @@ function copyMapWorker() {
 export default defineConfig({
   plugins: [react(), inlineCss(), copyMapWorker()],
   define: { "process.env.NODE_ENV": '"production"' },
+  /*
+   * 资源用**相对** URL 引用。
+   *
+   * 插件面板的地址是 `wander-plugin://<id>/r<n>/dist/panel.mjs`，路径里带
+   * revision 段。默认的 `base: "/"` 会生成 `/assets/x.js` 这种绝对路径，浏览器
+   * 解析成 `wander-plugin://<id>/assets/x.js` —— `r<n>/dist` 整段丢了，必然 404。
+   *
+   * 这两行让它产出 `new URL("assets/x.js", import.meta.url)`，也就是任何前端
+   * 项目在子路径下部署时都会用的写法。
+   */
+  base: "",
+  experimental: { renderBuiltUrl: () => ({ relative: true }) },
   build: {
     outDir: "dist",
     emptyOutDir: true,
@@ -70,5 +86,15 @@ export default defineConfig({
       formats: ["es"],
       fileName: () => "panel.mjs",
     },
+    /*
+     * 保持 Vite 默认的 4 KB 内联阈值。
+     *
+     * 小资源（图标、小 wasm）变成 `data:` URL 反而**更稳** —— 它不经过网络
+     * 加载，天然绕开插件协议下 `fetch` 不可用这个限制。大资源（worker 556 KB、
+     * 字体）超阈值会落成 `assets/xxx`，用相对 URL 引，也正常。
+     *
+     * 别设成 0：那会把能内联的都推去走网络，等于主动踩坑。
+     */
+    assetsInlineLimit: 4096,
   },
 });

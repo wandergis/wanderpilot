@@ -1115,6 +1115,38 @@ demand instead of inflating the first paint.
 gitignored; `ui/` stays the source of truth. Entries without the `build/` prefix are imported
 directly from their path, which keeps dependency-free plugins zero-build.
 
+### Workers, WASM and other assets
+
+**Write plugins like any other frontend app.** Web Workers, WASM modules, images and fonts all use
+the bundler's normal syntax — there is no plugin-specific asset API to learn.
+
+```js
+import ProbeWorker from "./workers/probe.js?worker";   // Worker, bundled separately
+import wasmUrl from "./decoder.wasm?url";              // asset URL, hashed
+const cfg = new URL("./config.json", import.meta.url); // plain relative resolution
+```
+
+UI modules are served from `wander-plugin://<id>/r<revision>/<entry>`, which means:
+
+- **Use relative URLs for assets.** A bundler default of `base: "/"` emits `/assets/x.js`, which
+  resolves to `wander-plugin://<id>/assets/x.js` — the revision and entry directories are lost, and
+  the request 404s. Set `base: ""` and emit relative URLs (Vite: `renderBuiltUrl: () => ({ relative: true })`).
+  With that, the bundler produces `new URL("assets/x.js", import.meta.url)`, which works everywhere.
+- **Bundlers must be told not to tree-shake asset imports used only for side effects.** A plain
+  `import "x.wasm?url"` whose value is unused will be dropped.
+- **`fetch()` does not work against `wander-plugin://`.** `import()`, `new Worker()`, `<img>`/`<link>`
+  and `XMLHttpRequest` all work; `fetch` is rejected before the protocol handler runs (the renderer
+  origin is `file://`, and custom schemes are not fetchable cross-origin from it). Any library that
+  loads its own runtime asset via `fetch` will silently do nothing. Two ways out: let the bundler
+  inline the asset as a `data:` URL (small files, default 4 KB threshold), or pass an explicit URL
+  into the library's configuration point (for MapLibre: `setWorkerUrl()`).
+- **Libraries that derive their asset URL from `import.meta.url` and require `http(s)`** will not
+  find their assets. MapLibre 6 is one: it returns an empty worker URL unless `import.meta.url`
+  matches `/^https?:/`. Always set the URL explicitly for these.
+
+Nothing in the above is specific to any protocol beyond `wander-plugin://`; it is the same set of
+constraints a normal web app faces when deployed under a sub-path on a non-HTTP origin.
+
 ### Page chrome
 
 Full-workspace pages (Settings, Customize, Memory, Providers, Automations) share one header and
