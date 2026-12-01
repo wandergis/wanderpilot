@@ -234,7 +234,18 @@ export function MapView({
           appliedVersion.current.delete(layerId);
         }
       }
-      for (const layer of layers) {
+      /*
+       * 3D 图层放到最后画。
+       *
+       * MapLibre 按 addLayer 的顺序叠：后加的在上。建筑的 fill-extrusion 有
+       * 体积，被点盖住就完全看不见了 —— 实测 3 万个建筑被 1.2 万个 POI 压得
+       * 一片模糊。先画点线面，再把有高度的图层提上来。
+       */
+      const ordered = [
+        ...layers.filter((layer) => layer.style?.render !== "extrude"),
+        ...layers.filter((layer) => layer.style?.render === "extrude"),
+      ];
+      for (const layer of ordered) {
         /*
          * 内容版本变了就把 source 拆了重建。
          *
@@ -376,7 +387,16 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         "source-layer": layer.table,
         filter: ["==", ["geometry-type"], "Point"],
         paint: {
-          "circle-radius": radius as number,
+          /*
+           * 半径随 zoom 放大，起点很小。
+           *
+           * 固定 4px 在 z4 看着刚好（几个城市点），但 1.2 万个 POI 在 z11 就会
+           * 糊成一片、把底图和其他图层全盖住 —— 实测就是这样。低 zoom 下点本来
+           * 就该是「分布的感觉」，放大之后才需要能点中。
+           */
+          "circle-radius": (style?.sizeBy?.field
+            ? radius
+            : ["interpolate", ["linear"], ["zoom"], 3, 1, 8, 1.8, 12, 2.6, 16, 4.5]) as number,
           "circle-color": color,
           "circle-opacity": opacity,
           /*

@@ -7,7 +7,7 @@
  * 样式改动走 `layer.update` 带 `{ style: … }`，主进程会让这个图层的瓦片缓存
  * 失效并推新状态，所以改完立刻能看到效果。
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Layer, LayerStyle, PanelApi } from "./types";
 import { StyleEditor } from "./StyleEditor";
 
@@ -24,6 +24,16 @@ export function LayerList({
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [styling, setStyling] = useState<string | null>(null);
+  /** 有没有随插件分发的示例数据 —— 没有就不显示那个按钮。 */
+  const [demoReady, setDemoReady] = useState(false);
+  const [loadingDemo, setLoadingDemo] = useState(false);
+
+  useEffect(() => {
+    void api.rpc
+      .invoke("demo.available")
+      .then((result) => setDemoReady(Boolean((result as { available?: boolean }).available)))
+      .catch(() => setDemoReady(false));
+  }, [api]);
 
   const update = (id: string, patch: Partial<Layer>) => {
     void api.rpc.invoke("layer.update", { id, patch });
@@ -38,6 +48,26 @@ export function LayerList({
       <div className="gis-empty">
         <p>还没有图层</p>
         <span>导入一个 GeoJSON、Shapefile 或 GeoParquet，或者直接跟 Agent 说「把它导进来」</span>
+        {demoReady ? (
+          <button
+            type="button"
+            className="gis-run gis-demo-btn"
+            disabled={loadingDemo}
+            onClick={async () => {
+              setLoadingDemo(true);
+              try {
+                const result = (await api.rpc.invoke("demo.load")) as { loaded: unknown[] };
+                api.ui.toast(`已加载 ${result.loaded.length} 份示例数据`, "success");
+              } catch (error) {
+                api.ui.toast(`加载失败：${(error as Error).message}`, "error");
+              } finally {
+                setLoadingDemo(false);
+              }
+            }}
+          >
+            {loadingDemo ? "加载中…" : "加载示例数据"}
+          </button>
+        ) : null}
       </div>
     );
   }

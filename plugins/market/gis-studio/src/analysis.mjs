@@ -224,19 +224,20 @@ GROUP BY 1, 2`;
        * 目标图层的几何列名不一定是 geom，从 duckdb_columns 里找 —— 但 SQL 里
        * 没法查元数据，所以按约定用 geom，找不到就报错让用户知道。
        */
+      /*
+       * 目标图层的几何列名由调用方传进来。
+       *
+       * 不能硬编码 `geom`：Overture 导出的 GeoParquet 几何列就叫 `geometry`，
+       * 我们自己的导入流程会转成 `geom` —— 两种都存在。硬写 geom 在真实数据上
+       * 报的是 `Referenced table "o" not found`，看着像别名问题，其实是列名。
+       */
+      const otherGeom = params.otherGeom || "geom";
       const relation =
         predicate === "within"
-          ? `ST_Within(s.${geom}, t.geom)`
+          ? `ST_Within(s.${geom}, o.${quoteIdent(otherGeom)})`
           : predicate === "contains"
-            ? `ST_Contains(s.${geom}, t.geom)`
-            : `ST_Intersects(s.${geom}, t.geom)`;
-
-      /*
-       * 目标图层的几何列名可能是 geom，也可能叫别的。这里假设是 geom ——
-       * SQL 里查不到元数据。找不到时 duckdb 会报「column not found」，
-       * 错误信息里带着列名，比我们编一句「找不到几何列」有用。
-       */
-      const otherGeom = "geom";
+            ? `ST_Contains(s.${geom}, o.${quoteIdent(otherGeom)})`
+            : `ST_Intersects(s.${geom}, o.${quoteIdent(otherGeom)})`;
       if (predicate === "nearest") {
         /*
          * 用 ST_Distance 排序而不是 `<->` 运算符。
@@ -262,8 +263,16 @@ LEFT JOIN LATERAL (
        * 直接 JOIN 会让「一个点落在三个面里」变成三行，结果表的行数比源表多，
        * 后面所有按行数的操作都错。属性连接不该改变要素数量。
        *
-       * 负号选择：先按「是否命中」给 1/0，命中的排前面 —— 没命中的行仍然保留
-       * （LEFT JOIN 的语义），只是连接字段为空。
+       * 不加 ORDER BY：加过一次 `ORDER BY ST_Within(s.geom, o.geom) DESC`，在
+       * 真实数据上报 `Referenced table "o" not found` —— LATERAL 里的 ORDER BY
+       * 对关联引用的容忍度不一致。LIMIT 1 本来就够，不挑哪个命中不影响正确性。
+       */
+      /*
+       * `s.*` 保留源图层的一切（含它自己的几何），`t.* EXCLUDE` 只去掉目标
+       * 图层的几何 —— 那个几何在结果里没有意义，留着还会和源几何撞名。
+       *
+       * 两边同名的属性列（都叫 name、id）不用管：duckdb 建表时会自动加 `_1`
+       * 后缀，不会报错。真正的冲突只有几何列。
        */
       return `
 CREATE OR REPLACE TABLE ${out} AS
@@ -271,8 +280,7 @@ SELECT s.*, t.* EXCLUDE (${quoteIdent(otherGeom)})
 FROM ${table} s
 LEFT JOIN LATERAL (
   SELECT * FROM ${other} o
-  WHERE ${relation.replace(/\bt\./g, "o.")}
-  ORDER BY ${relation.replace(/\bt\./g, "o.")} DESC
+  WHERE ${relation}
   LIMIT 1
 ) t ON true`;
     }

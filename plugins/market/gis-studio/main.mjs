@@ -111,6 +111,17 @@ function tileColumns(layer) {
   return [...wanted].filter(Boolean);
 }
 
+/**
+ * 给分析参数补上目标图层的几何列名。
+ *
+ * 空间连接要引用另一个图层的几何列，而那个列名不一定是 `geom` —— Overture
+ * 导出的就叫 `geometry`。SQL 里查不到元数据，所以在进 SQL 之前从目录里查出来。
+ */
+function withOtherGeom(params, outTable) {
+  const other = params?.other ? catalog.find((layer) => layer.table === params.other) : null;
+  return { ...(params ?? {}), otherGeom: other?.geomColumn ?? "geom", outTable };
+}
+
 /* ---------------------------------------------------------------- 工具 */
 
 /**
@@ -301,7 +312,7 @@ function toolResults() {
         }
         const outTable = resultTable(table, op);
         await db.query(
-          analyzeSql(op, { table, geomColumn: layer.geomColumn }, { ...(params ?? {}), outTable }),
+          analyzeSql(op, { table, geomColumn: layer.geomColumn }, withOtherGeom(params, outTable)),
         );
         const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(outTable)}`);
         const rowCount = Number(counted[0]?.n ?? 0);
@@ -767,6 +778,106 @@ export async function activate(ctx) {
     return { tables: out };
   });
 
+  /**
+   * 示例数据。
+   *
+   * 从 Overture Maps 取的北京一块（116.10–116.75E / 39.65–40.15N，
+   * release 2026-11-18.0），转成 GeoParquet 随插件分发。空工作区对新人很不友好
+   * —— 不导入点什么就没得看，而这个插件最想让人看到的是「数据进来之后长什么样」。
+   *
+   * 每份都配好一个「一眼能看懂」的样式，不是扔进去一堆同色几何。
+   */
+  ctx.rpc.handle("demo.load", async () => {
+    if (!db?.ready) throw new Error("数据库未就绪");
+    const dir = join(ctx.dir, "demo");
+    const datasets = [
+      {
+        table: "demo_places",
+        file: "places.parquet",
+        label: "北京 · 兴趣点",
+        style: (color) => ({
+          ...defaultStyle(color),
+          // 洋红和建筑的紫色太近，换成暖橙 —— 在浅色底图和紫色建筑上都跳得出来
+          color: "#e8590c",
+          render: "auto",
+          // 1.2 万个点：透明度压低，否则连片的实心圆会把路网和建筑全盖住
+          opacity: 0.42,
+        }),
+      },
+      {
+        table: "demo_roads",
+        file: "roads.parquet",
+        label: "北京 · 路网",
+        style: (color) => ({ ...defaultStyle(color), color: "#4a5568", opacity: 0.85 }),
+      },
+      {
+        table: "demo_buildings",
+        file: "buildings.parquet",
+        label: "北京 · 建筑",
+        style: (color) => ({
+          ...defaultStyle(color),
+          color: "#8a6bd1",
+          opacity: 0.85,
+          render: "extrude",
+          heightBy: "height",
+          heightScale: 1,
+        }),
+      },
+      {
+        table: "demo_districts",
+        file: "districts.parquet",
+        label: "北京 · 街区",
+        style: (color) => ({ ...defaultStyle(color), color: "#2aa3b8", opacity: 0.5 }),
+      },
+    ];
+
+    const loaded = [];
+    for (const dataset of datasets) {
+      const path = join(dir, dataset.file);
+      if (!existsSync(path)) {
+        log("warn", `示例数据缺失: ${path}`);
+        continue;
+      }
+      try {
+        const result = await importFile(db, { path, table: dataset.table, label: dataset.label });
+        const existing = catalog.find((l) => l.table === dataset.table);
+        const color = pickColor(catalog.length);
+        if (existing) {
+          Object.assign(existing, { rowCount: result.rowCount, geomColumn: result.geomColumn });
+          invalidateLayer(existing.id);
+        } else {
+          catalog.push({
+            id: dataset.table,
+            table: dataset.table,
+            label: dataset.label,
+            geomColumn: result.geomColumn,
+            visible: true,
+            color,
+            opacity: 1,
+            version: 1,
+            style: dataset.style(color),
+          });
+        }
+        loaded.push({ table: dataset.table, rowCount: result.rowCount });
+      } catch (error) {
+        log("warn", `导入 ${dataset.file} 失败: ${error.message}`);
+      }
+    }
+
+    await pushState("demo");
+    return { loaded };
+  });
+
+  /** 有没有示例数据可加载 —— 界面据此决定要不要显示按钮。 */
+  ctx.rpc.handle("demo.available", () => {
+    const dir = join(ctx.dir, "demo");
+    return {
+      available: ["places.parquet", "roads.parquet", "buildings.parquet", "districts.parquet"].every(
+        (file) => existsSync(join(dir, file)),
+      ),
+    };
+  });
+
   /** 可用的分析操作 —— UI 按这个渲染表单，Agent 按这个选操作。 */
   ctx.rpc.handle("analysis.operations", () => ({ operations: OPERATIONS }));
 
@@ -785,7 +896,7 @@ export async function activate(ctx) {
     if (!definition) throw new Error(`未知的操作: ${op}`);
 
     const outTable = resultTable(table, op);
-    const sql = analyzeSql(op, { table, geomColumn: layer.geomColumn }, { ...params, outTable });
+    const sql = analyzeSql(op, { table, geomColumn: layer.geomColumn }, withOtherGeom(params, outTable));
     await db.query(sql);
 
     const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(outTable)}`);
