@@ -12,6 +12,7 @@ import { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import type { Layer, PanelApi, Viewport } from "./types";
+import { colorExpression, sizeExpression } from "./symbology.mjs";
 
 const PROTOCOL = "gis";
 
@@ -38,6 +39,8 @@ export function MapView({
   const registered = useRef(false);
   /** 正在由我们驱动视口时不要再把事件回传给 main，否则会自己推自己。 */
   const quiet = useRef(false);
+  /** 每个图层上次画的是哪个内容版本 —— 变了就要重建 source。 */
+  const appliedVersion = useRef(new Map<string, number>());
 
   /* 初始化一次。 */
   useEffect(() => {
@@ -148,13 +151,30 @@ export function MapView({
       // 删掉已经不在状态里的
       for (const styleLayer of instance.getStyle()?.layers ?? []) {
         if (!styleLayer.id.startsWith("gis-")) continue;
-        const layerId = styleLayer.id.slice(4).replace(/-(fill|line|point|hit)$/, "");
+        const layerId = styleLayer.id.slice(4).replace(/-(fill|line|point|label|hit)$/, "");
         if (!wanted.has(layerId)) {
           if (instance.getLayer(styleLayer.id)) instance.removeLayer(styleLayer.id);
           if (instance.getSource(`gis-${layerId}`)) instance.removeSource(`gis-${layerId}`);
+          appliedVersion.current.delete(layerId);
         }
       }
       for (const layer of layers) {
+        /*
+         * 内容版本变了就把 source 拆了重建。
+         *
+         * 主进程让瓦片失效只是清掉它自己的缓存，MapLibre 这边早就把旧瓦片解码
+         * 进内存了 —— 不重建 source 的话，改完样式地图上一点变化都没有，而
+         * paint 表达式明明是新的。表现极具迷惑性：属性检查都对，就是没变。
+         */
+        const previous = appliedVersion.current.get(layer.id);
+        if (previous !== undefined && previous !== layer.version) {
+          for (const suffix of ["fill", "line", "point", "label"]) {
+            const id = `gis-${layer.id}-${suffix}`;
+            if (instance.getLayer(id)) instance.removeLayer(id);
+          }
+          if (instance.getSource(`gis-${layer.id}`)) instance.removeSource(`gis-${layer.id}`);
+        }
+        appliedVersion.current.set(layer.id, layer.version);
         upsertLayer(instance, layer);
       }
     };
@@ -185,16 +205,34 @@ export function MapView({
 function upsertLayer(instance: MlMap, layer: Layer) {
   if (!layer.geomColumn) return;
   const sourceId = `gis-${layer.id}`;
-  const url = `${PROTOCOL}://${layer.id}/{z}/{x}/{y}`;
+  /*
+   * 版本号编进 URL，而不是只放在 source 的 key 上。
+   *
+   * MapLibre 对「同一个 URL 的同一个瓦片」有自己的缓存，重建 source 之后它仍
+   * 可能拿内存里那份旧瓦片 —— 而旧瓦片里没有新加的字段，`["get", field]` 拿到
+   * null，颜色就静默退化成第一档。URL 变了它才当成另一份数据。
+   */
+  const url = `${PROTOCOL}://${layer.id}/{z}/{x}/{y}?v=${layer.version ?? 1}`;
 
   if (!instance.getSource(sourceId)) {
     instance.addSource(sourceId, { type: "vector", tiles: [url], minzoom: 0, maxzoom: 16 });
   }
-  const hidden = !layer.visible;
-  const paintVisibility = hidden ? "none" : "visible";
 
-  // 三种几何一起给：点用圆、线用描边、面用填充。MapLibre 会按 feature 的几何类型
-  // 各取所需，不匹配的那几层什么也不画。
+  const style = layer.style;
+  const opacity = style?.opacity ?? layer.opacity ?? 1;
+  // 按字段着色时 color 是表达式，不是字符串 —— 两种都要能直接塞进 paint。
+  const color = colorExpression(style as never) as unknown as string;
+  const radius = sizeExpression(style as never) ?? 4;
+  const visibility = layer.visible ? "visible" : "none";
+  const labelField = style?.labelField;
+
+  /*
+   * 画三层叠起来，再加一层标注。
+   *
+   * 三种几何用同一份样式表达式：MapLibre 会按 feature 的几何类型各取所需，
+   * 不匹配的那层什么都不画。所以一份样式能同时服务点、线、面，不需要让用户
+   * 先选「这是点图层还是面图层」。
+   */
   const specs: Array<[string, maplibregl.LayerSpecification]> = [
     [
       `${sourceId}-fill`,
@@ -204,8 +242,8 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         source: sourceId,
         "source-layer": layer.table,
         filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "fill-color": layer.color, "fill-opacity": 0.28 * layer.opacity },
-        layout: { visibility: paintVisibility },
+        paint: { "fill-color": color, "fill-opacity": 0.32 * opacity },
+        layout: { visibility },
       } as maplibregl.LayerSpecification,
     ],
     [
@@ -216,8 +254,8 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         source: sourceId,
         "source-layer": layer.table,
         filter: ["in", ["geometry-type"], ["literal", ["LineString", "Polygon"]]],
-        paint: { "line-color": layer.color, "line-width": 1.2, "line-opacity": layer.opacity },
-        layout: { visibility: paintVisibility },
+        paint: { "line-color": color, "line-width": 1.2, "line-opacity": opacity },
+        layout: { visibility },
       } as maplibregl.LayerSpecification,
     ],
     [
@@ -229,23 +267,64 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         "source-layer": layer.table,
         filter: ["==", ["geometry-type"], "Point"],
         paint: {
-          "circle-radius": 4,
-          "circle-color": layer.color,
-          "circle-opacity": layer.opacity,
-          "circle-stroke-width": 1,
-          "circle-stroke-color": "#ffffff",
-          "circle-stroke-opacity": layer.opacity,
+          "circle-radius": radius as number,
+          "circle-color": color,
+          "circle-opacity": opacity,
+          /*
+           * 描边用半透明黑而不是白。
+           *
+           * 白描边在浅色底图上和背景糊成一片，最低那档的浅色点会变成一个
+           * 看不出边界的空洞。深色描边给每个点一个轮廓，五档都能数得清。
+           */
+          "circle-stroke-width": 0.8,
+          "circle-stroke-color": "rgba(0,0,0,0.35)",
+          "circle-stroke-opacity": opacity,
         },
-        layout: { visibility: paintVisibility },
+        layout: { visibility },
       } as maplibregl.LayerSpecification,
     ],
   ];
 
+  if (labelField) {
+    specs.push([
+      `${sourceId}-label`,
+      {
+        id: `${sourceId}-label`,
+        type: "symbol",
+        source: sourceId,
+        "source-layer": layer.table,
+        // 只有点才标 —— 面要素标一次会把整个面糊满重复文字。
+        filter: ["==", ["geometry-type"], "Point"],
+        layout: {
+          visibility,
+          "text-field": ["to-string", ["get", labelField]],
+          "text-size": 10,
+          "text-font": ["Noto Sans Regular"],
+          "text-offset": [0, 1.1],
+          "text-anchor": "top",
+          // 允许重叠一部分，但优先标靠前的：全禁止会让小比例尺下一个都标不出来。
+          "text-allow-overlap": false,
+          "text-ignore-placement": false,
+          "symbol-sort-key": ["to-number", ["get", labelField]],
+        },
+        paint: {
+          "text-color": "#1a1a1a",
+          "text-halo-color": "rgba(255,255,255,0.85)",
+          "text-halo-width": 1.2,
+        },
+      } as maplibregl.LayerSpecification,
+    ]);
+  }
+
   for (const [id, spec] of specs) {
-    if (instance.getLayer(id)) {
-      instance.removeLayer(id);
-    }
+    if (instance.getLayer(id)) instance.removeLayer(id);
     instance.addLayer(spec);
+  }
+  // 删掉这次不再需要的（例如取消标注后残留的那个 label 层）
+  for (const existing of instance.getStyle()?.layers ?? []) {
+    if (!existing.id.startsWith(`${sourceId}-`)) continue;
+    if (specs.some(([id]) => id === existing.id)) continue;
+    if (instance.getLayer(existing.id)) instance.removeLayer(existing.id);
   }
 }
 

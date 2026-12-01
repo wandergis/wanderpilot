@@ -15,6 +15,21 @@ export interface PanelApi {
   };
 }
 
+/** 符号化。字段含义见 src/symbology.mjs。 */
+export interface LayerStyle {
+  mode: "single" | "graduated" | "ramp" | "categorized";
+  color: string;
+  ramp?: "sequential" | "diverging" | "categorical";
+  field: string | null;
+  classes?: number;
+  method?: "quantile" | "equal";
+  breaks?: number[] | null;
+  categories?: Array<{ value: string; count?: number; color: string }> | null;
+  sizeBy?: { field: string; breaks: number[] } | null;
+  labelField?: string | null;
+  opacity?: number;
+}
+
 export interface Layer {
   id: string;
   table: string;
@@ -26,6 +41,7 @@ export interface Layer {
   rowCount?: number;
   columns?: string[];
   version: number;
+  style: LayerStyle;
 }
 
 export interface Viewport {

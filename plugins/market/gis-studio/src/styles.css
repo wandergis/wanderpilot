@@ -415,3 +415,205 @@
 .gis-btn:hover {
   border-color: color-mix(in oklab, var(--color-accent) 50%, transparent);
 }
+/* --------------------------------------------------------------- 符号化 */
+
+.gis-layer-item {
+  border-radius: 6px;
+}
+
+.gis-layer-item.is-active {
+  background: color-mix(in oklab, var(--color-accent) 8%, transparent);
+}
+
+/* 样式按钮常驻但很轻：它是这一行唯一的入口，藏起来就找不到了。 */
+.gis-layer-style {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-dim);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 110ms ease, background 110ms ease, color 110ms ease;
+}
+
+.gis-layer:hover .gis-layer-style {
+  opacity: 1;
+}
+
+.gis-layer-style:hover,
+.gis-layer-style.is-open {
+  background: color-mix(in oklab, var(--color-text) 8%, transparent);
+  color: var(--color-accent);
+  opacity: 1;
+}
+
+.gis-style {
+  padding: 4px 6px 8px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.gis-style-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 20px;
+}
+
+.gis-style-label {
+  flex: none;
+  width: 34px;
+  color: var(--color-text-dim);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+/* 分段控件：带边框的一排按钮，选中态用 accent。 */
+.gis-seg {
+  display: flex;
+  gap: 1px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 75%, transparent);
+  border-radius: 5px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-code-bg) 60%, transparent);
+}
+
+.gis-seg-btn {
+  height: 20px;
+  padding: 0 7px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.gis-seg-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-text) 7%, transparent);
+  color: var(--color-text);
+}
+
+.gis-seg-btn.is-on {
+  background: color-mix(in oklab, var(--color-accent) 20%, transparent);
+  color: var(--color-accent);
+}
+
+.gis-seg-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gis-select {
+  flex: 1;
+  min-width: 0;
+  height: 21px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 75%, transparent);
+  border-radius: 5px;
+  background: var(--color-code-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 10.5px;
+  outline: none;
+}
+
+.gis-select:focus {
+  border-color: color-mix(in oklab, var(--color-accent) 55%, transparent);
+}
+
+.gis-swatches {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.gis-dot.is-on {
+  box-shadow: 0 0 0 2px var(--color-panel-raised), 0 0 0 3.5px var(--color-accent);
+}
+
+.gis-range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-accent);
+  height: 14px;
+}
+
+.gis-style-val {
+  flex: none;
+  width: 32px;
+  text-align: right;
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 断点：等宽数字，一列排开像刻度 */
+.gis-style-breaks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-left: 41px;
+}
+
+.gis-break {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--color-text) 6%, transparent);
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gis-break.is-busy {
+  opacity: 0.6;
+}
+
+.gis-cats {
+  margin: 0;
+  padding: 0 0 0 41px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gis-cat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+
+.gis-cat-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.gis-cat-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gis-cat-count {
+  flex: none;
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}

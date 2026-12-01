@@ -8,6 +8,7 @@
  * 约定：一张表最多对应一个图层。表是数据，图层是它的呈现方式。
  */
 import { quoteIdent } from "./tiles.mjs";
+import { RAMPS, defaultStyle } from "./symbology.mjs";
 
 /** 从 duckdb 读出所有用户表，以及每张表里的几何列。 */
 export async function readTables(db) {
@@ -61,16 +62,22 @@ export function mergeCatalog(tables, catalog) {
   const layers = [];
   for (const table of tables) {
     const saved = byName.get(table.name) ?? {};
+    const color = saved.color ?? saved.style?.color ?? pickColor(layers.length);
     layers.push({
       id: table.name,
       table: table.name,
       label: saved.label ?? table.name,
       geomColumn: saved.geomColumn ?? table.geomColumn,
       visible: saved.visible ?? true,
-      color: saved.color ?? pickColor(layers.length),
+      color,
       opacity: saved.opacity ?? 1,
       rowCount: table.rowCount,
       columns: table.columns,
+      /**
+       * 符号化。老图层（没有 style 字段）在这里补一个默认的，所以升级插件之后
+       * 已有的图层不会变成没有颜色的裸几何。
+       */
+      style: saved.style ?? defaultStyle(color),
       /** 内容版本：改一次 SQL 或重新导入就 +1，让瓦片缓存失效。 */
       version: saved.version ?? 1,
     });
@@ -82,13 +89,11 @@ export function mergeCatalog(tables, catalog) {
  * 稳定取色。
  *
  * 不随机 —— 同一个图层每次打开应该是同一个颜色，否则人会以为数据变了。
+ * 调色板本身来自 symbology.mjs，两处各定义一份迟早会分叉。
  */
-const PALETTE = [
-  "#2f7ed8", "#e8763a", "#3fae6a", "#c0468c", "#8a6bd1",
-  "#d9a72b", "#2aa3b8", "#c9524b", "#5f7a3c", "#7c5c47",
-];
 export function pickColor(index) {
-  return PALETTE[index % PALETTE.length];
+  const palette = RAMPS.categorical;
+  return palette[index % palette.length];
 }
 
 /**

@@ -10,7 +10,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DuckDbProcess, StaleTileError, resolveDuckdb, workspaceDbPath } from "./src/duckdb.mjs";
-import { tileSql, tileBinarySql, decodeTile, TileCache } from "./src/tiles.mjs";
+import { tileSql, tileBinarySql, decodeTile, TileCache, quoteIdent } from "./src/tiles.mjs";
 import {
   readTables,
   mergeCatalog,
@@ -19,6 +19,7 @@ import {
   describeTable,
   pickColor,
 } from "./src/catalog.mjs";
+import { computeBreaks, categorize, toNumberArray, defaultStyle } from "./src/symbology.mjs";
 
 /** 运行时状态。不写进 store —— 库文件才是数据的家。 */
 let db = null;
@@ -71,6 +72,24 @@ function invalidateLayer(layerId) {
   const layer = catalog.find((l) => l.id === layerId);
   if (layer) layer.version = (layer.version ?? 1) + 1;
   tiles.invalidateLayer(layerId);
+}
+
+/**
+ * 一个图层的瓦片里要带哪些属性列。
+ *
+ * 只有样式和标注用得上的列才进瓦片 —— 宽表全塞进去会让每个瓦片膨胀几倍，
+ * 而这些列在屏幕上根本不会被读到。改样式时 version 会变，瓦片缓存自然失效。
+ */
+function tileColumns(layer) {
+  const style = layer.style;
+  const wanted = new Set();
+  if (style?.field) wanted.add(style.field);
+  if (style?.sizeBy?.field) wanted.add(style.sizeBy.field);
+  if (style?.labelField) wanted.add(style.labelField);
+  // 类别着色要把值带过来比对
+  if (style?.mode === "categorized" && style.field) wanted.add(style.field);
+  // 点选要靠主键回查，没有主键时退化成「不带属性也能画」
+  return [...wanted].filter(Boolean);
 }
 
 /* ---------------------------------------------------------------- 工具 */
@@ -331,6 +350,14 @@ export async function activate(ctx) {
             x,
             y,
             layerName: layer.table,
+            /*
+             * 只有参与着色和标注的列要进瓦片。
+             *
+             * 不传的话 `["get", field]` 永远拿到 null，按字段着色会静默退化成
+             * 单一颜色 —— 看起来就是「改了样式但没反应」。全选又会把宽表塞满
+             * 每个瓦片，所以按样式声明挑。
+             */
+            columns: tileColumns(layer),
           }),
         ),
         { generation: tileGeneration },
@@ -379,11 +406,51 @@ export async function activate(ctx) {
   ctx.rpc.handle("layer.update", async ({ id, patch }) => {
     const layer = catalog.find((l) => l.id === id);
     if (layer && patch) {
+      /*
+       * 只要有 style 或可见性变化就让瓦片失效。
+       *
+       * 只比「列有没有变」不够：从单色切到分级时字段可能已经在了，但瓦片里
+       * 并没有那一列的值 —— 而 `["get", field]` 拿到 null 会静默落到第一档，
+       * 表现就是「改了样式但颜色没变」。宁可多重算一次，也不要这种静默失败。
+       */
+      const styleChanged = patch.style !== undefined;
       Object.assign(layer, patch);
-      if (patch.table || patch.sql) invalidateLayer(id);
+      if (styleChanged || patch.table || patch.sql || patch.geomColumn) {
+        invalidateLayer(id);
+      }
     }
     await pushState("layer");
     return buildState();
+  });
+
+  /**
+   * 算出某个字段的分级断点。
+   *
+   * 放在 Node 侧而不是 SQL 侧：同一个字段可能被反复试不同档数，每次都查一遍
+   * 库没必要。这里一次取样本、在内存里算完，前端点档数时直接重算。
+   */
+  ctx.rpc.handle("style.breaks", async ({ table, field, classes = 5, method = "quantile" }) => {
+    if (!db?.ready) return { breaks: [], min: null, max: null };
+    const rows = await db.query(
+      `SELECT ${quoteIdent(field)} AS v FROM ${quoteIdent(table)} WHERE ${quoteIdent(field)} IS NOT NULL LIMIT 50000`,
+    );
+    const values = toNumberArray(rows, "v");
+    const breaks = computeBreaks(values, classes, method);
+    return {
+      breaks,
+      min: values.length ? Math.min(...values) : null,
+      max: values.length ? Math.max(...values) : null,
+      count: values.length,
+    };
+  });
+
+  /** 分类字段：出现过的值 + 各自的颜色。 */
+  ctx.rpc.handle("style.categories", async ({ table, field }) => {
+    if (!db?.ready) return { categories: [] };
+    const rows = await db.query(
+      `SELECT ${quoteIdent(field)} AS v, count(*) AS n FROM ${quoteIdent(table)} GROUP BY 1 ORDER BY n DESC LIMIT 50`,
+    );
+    return { categories: categorize(rows.map((r) => ({ v: r.v })), "v") };
   });
 
   ctx.rpc.handle("import", async ({ path, table, label }) => {

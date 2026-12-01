@@ -27,17 +27,46 @@ const BUFFER = 256;
  * @param {string[]} [options.columns] 要带进瓦片的属性列，省略表示全部
  * @param {string} [options.where] 额外过滤条件（样式过滤、时间筛选）
  */
-export function tileSql({ table, geomColumn = "geom", z, x, y, layerName, columns, where }) {
+export function tileSql({ table, geomColumn = "geom", z, x, y, layerName, columns, where, simplify }) {
   const cols = columns?.length ? `${columns.map(quoteIdent).join(", ")}, ` : "";
   const filter = where ? ` AND (${where})` : "";
+  /*
+   * 按 zoom 简化几何。
+   *
+   * 一个 z4 的瓦片里有几万个点、几千条折线时，把每条折线的每个节点都塞进 MVT
+   * 会让瓦片涨到几百 KB —— 传输和解码都卡。低 zoom 下细节本来也看不见。
+   *
+   * 容差取「一个瓦片像素」的量级：MVT 的 extent 是 4096，一像素就是
+   * 地图宽度 / 4096。用 ST_Simplify 而不是 PreserveTopology —— 后者慢一个数量级，
+   * 而 MVT 的 buffer 会把接缝补上。
+   */
+  const tol = simplify ?? defaultTolerance(z);
+  const geom = tol > 0
+    ? `ST_Simplify(${quoteIdent(geomColumn)}, ${tol})`
+    : quoteIdent(geomColumn);
   return `
 WITH env AS (SELECT ST_Extent(ST_TileEnvelope(${z}, ${x}, ${y})) AS box)
 SELECT ST_AsMVT(g, '${escapeLiteral(layerName)}') AS tile
 FROM (
-  SELECT ${cols}ST_AsMVTGeom(${quoteIdent(geomColumn)}, env.box, ${EXTENT}, ${BUFFER}, true) AS geom
+  SELECT ${cols}ST_AsMVTGeom(${geom}, env.box, ${EXTENT}, ${BUFFER}, true) AS geom
   FROM ${quoteIdent(table)}, env
   WHERE ST_Intersects(${quoteIdent(geomColumn)}, ST_TileEnvelope(${z}, ${x}, ${y}))${filter}
 ) g`;
+}
+
+/**
+ * 某个 zoom 下的简化容差（Web Mercator 单位）。
+ *
+ * 3857 的整幅世界是 40075016 米宽，一个瓦片 256 像素，MVT extent 4096，
+ * 所以一个 MVT 单位 = 40075016 / 2^z / 256 / 16 米。取 2 个单位当容差 ——
+ * 肉眼看不出，但能砍掉大量冗余节点。
+ *
+ * z >= 14 不简化：那时候每个要素本来就只占几十个像素，简化反而会有明显的棱角。
+ */
+export function defaultTolerance(z) {
+  if (z >= 14) return 0;
+  const metersPerUnit = 40075016.686 / 2 ** z / 256 / 16;
+  return metersPerUnit * 2;
 }
 
 /**
