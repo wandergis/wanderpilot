@@ -10,6 +10,7 @@ import "./styles.css";
 import { MapView } from "./MapView";
 import { LayerList } from "./LayerList";
 import { TablePanel } from "./TablePanel";
+import { SourcePanel } from "./SourcePanel";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Legend } from "./Legend";
 import {
@@ -334,13 +335,20 @@ function Panel({ api }: { api: PanelApi }) {
         <div className="gis-drawer">
           <div className="gis-drawer-head">
             <span>
+              {/*
+                数据面板的标题是「数据」而不是表名。
+                它管的是「有哪些底料」，不是「某张表长什么样」；表名会在
+                每一条数据下面用等宽字体写出来，那里才对得上 SQL。
+              */}
               {drawer === "layers"
                 ? "图层"
-                : drawer === "analysis"
-                  ? "空间分析"
-                  : drawer === "sql"
-                    ? "SQL"
-                    : activeTable ?? "数据"}
+                : drawer === "data"
+                  ? "数据"
+                  : drawer === "analysis"
+                    ? "空间分析"
+                    : drawer === "sql"
+                      ? "SQL"
+                      : activeTable ?? "属性表"}
             </span>
             <button type="button" className="gis-icon" onClick={() => setDrawer(null)}>
               ×
@@ -392,6 +400,14 @@ function Panel({ api }: { api: PanelApi }) {
                    * 变成「跑一步、切一次」，链就断了。
                    */
                 }}
+              />
+            ) : drawer === "data" ? (
+              <SourcePanel
+                api={api}
+                sources={state?.sources ?? []}
+                layers={layers}
+                onOpenTable={(table) => setActiveTable(table)}
+                onUpload={importFile}
               />
             ) : (
               <TablePanel api={api} table={activeTable} />

@@ -58,14 +58,34 @@ export async function readTables(db) {
  * 目录项在但表没了 → 丢掉（表被 DROP 了，图层就不该还在）。
  */
 export function mergeCatalog(tables, catalog) {
-  const byName = new Map((catalog ?? []).map((entry) => [entry.table, entry]));
+  /*
+   * 按 `table` 索引已有的图层，但**同名只留第一个**。
+   *
+   * 一份数据可以挂多个图层（同一个表，一个按分类着色、一个热力图）。重建
+   * 目录时不能按表名把它们合并成一条 —— 那正是旧结构的问题。这里只把
+   * 「表名相同、且是主图层（id === table）」那条当模板，其余图层由调用方
+   * 自己保留。
+   */
+  const byName = new Map();
+  for (const entry of catalog ?? []) {
+    if (!byName.has(entry.table)) byName.set(entry.table, entry);
+  }
+
   const layers = [];
   for (const table of tables) {
     const saved = byName.get(table.name) ?? {};
     const color = saved.color ?? saved.style?.color ?? pickColor(layers.length);
     layers.push({
-      id: table.name,
+      /*
+       * `id` 和 `table` 分开。
+       *
+       * 以前两者是同一个值，于是一份数据只能有一个图层。现在 `id` 是图层
+       * 自己的标识（`demo_places` / `demo_places-2`…），`table` 才指向数据。
+       */
+      id: saved.id ?? table.name,
       table: table.name,
+      /** 指向数据源的 id。现在等于表名，将来拆表时才需要分开。 */
+      sourceId: saved.sourceId ?? table.name,
       label: saved.label ?? table.name,
       geomColumn: saved.geomColumn ?? table.geomColumn,
       visible: saved.visible ?? true,

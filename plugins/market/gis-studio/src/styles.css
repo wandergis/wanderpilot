@@ -2017,3 +2017,185 @@
   bottom: auto;
   max-height: min(200px, 40%);
 }
+
+/* ------------------------------------------------------------ 数据源面板 */
+
+/*
+ * 数据源列表。
+ *
+ * 跟图层面板长得像但语义不同：这里一行是**一份数据**，行数/字段数是它的
+ * 元信息，「N 图层」说明它在哪几个地方被画出来了。
+ */
+.gis-source-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+}
+
+.gis-source-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.gis-source-count {
+  flex: 1;
+  color: var(--color-text-dim);
+  font-size: 10px;
+}
+
+.gis-source-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gis-source {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 7px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--color-panel-raised) 55%, transparent);
+}
+
+.gis-source.is-busy {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.gis-source-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.gis-source-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  text-align: left;
+  cursor: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gis-source-rename {
+  height: 20px;
+  font-size: 11.5px;
+}
+
+/* 元信息：行数、字段数。等宽数字，扫一眼能比大小 */
+.gis-source-meta {
+  color: var(--color-text-dim);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gis-source-where {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.gis-source-table {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  opacity: 0.75;
+}
+
+.gis-source-layers,
+.gis-source-unused {
+  flex: none;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+/* 有图层在用：给个提示色，让人知道删它会有连带 */
+.gis-source-layers {
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
+}
+
+.gis-source-unused {
+  color: var(--color-text-dim);
+  opacity: 0.65;
+}
+
+.gis-source-actions {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.gis-source-confirm {
+  margin-top: 3px;
+  padding-top: 5px;
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 60%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gis-source-confirm p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.gis-source-confirm-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.gis-chip-mini.is-danger {
+  color: color-mix(in oklab, var(--color-destructive, #d33) 80%, var(--color-text));
+  border-color: color-mix(in oklab, var(--color-destructive, #d33) 35%, transparent);
+}
+
+.gis-chip-mini.is-danger:hover {
+  background: color-mix(in oklab, var(--color-destructive, #d33) 12%, transparent);
+}
+
+.gis-source-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 14px;
+  text-align: center;
+  color: var(--color-text-dim);
+}
+
+.gis-source-empty strong {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  font-weight: 550;
+}
+
+.gis-source-empty span {
+  font-size: 10.5px;
+  line-height: 1.5;
+}

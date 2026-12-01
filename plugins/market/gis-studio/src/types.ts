@@ -66,8 +66,14 @@ export interface LayerFilter {
 }
 
 export interface Layer {
+  /** 图层自己的标识。`demo_places` / `demo_places-2`… */
   id: string;
   table: string;
+  /**
+   * 指向数据源。同一份数据可以挂多个图层，它们 `sourceId` 相同而 `id` 不同 ——
+   * 一个按分类着色看构成、一个热力图看密度，同时显示。
+   */
+  sourceId: string;
   label: string;
   geomColumn: string | null;
   visible: boolean;
@@ -104,11 +110,26 @@ export interface GisState {
   ready: boolean;
   error?: string | null;
   layers: Layer[];
+  /**
+   * 数据源。一份数据可能对应多个图层 —— 图层是它的画法，它是底料。
+   * 数据面板管的是这一份列表（上传 / 查看 / 删除），图层面板管怎么画。
+   */
+  sources: Source[];
   viewport: Viewport;
   selection: Selection | null;
   tiles: TilesStats;
   basemap?: string;
   reason?: string;
+}
+
+export interface Source {
+  id: string;
+  table: string;
+  label: string;
+  rowCount: number;
+  columns: string[];
+  columnCount: number;
+  geomColumn: string | null;
 }
 
 export interface TablePreview {

@@ -24,10 +24,32 @@ import {
 import { computeBreaks, categorize, toNumberArray, defaultStyle } from "./src/symbology.mjs";
 import { OPERATIONS, analyzeSql, resultTable } from "./src/analysis.mjs";
 import { runScript, CODEMODE_API } from "./src/codemode.mjs";
+import { buildSources, reattachExtraLayers, layersOfSource, nextLayerId } from "./src/sources.mjs";
 
 /** 运行时状态。不写进 store —— 库文件才是数据的家。 */
 let db = null;
+/**
+ * 图层目录。
+ *
+ * 每条是「某个数据源 + 一套样式」—— 它管的是**怎么画**。
+ *
+ * 早先这里一条记录的 `id` 和 `table` 是同一个值，于是一份数据只能有一个图层，
+ * 删图层和删数据是同一件事。现在拆开了：`sourceId` 指向数据源，`id` 是图层
+ * 自己的标识，所以同一份数据可以同时挂「按分类着色」和「热力图」两个图层。
+ */
 let catalog = [];
+
+/**
+ * 数据源。一份数据一个，key 是表名。
+ *
+ * 它管的是**有哪些底料**：上传、查看、删除、元信息（行数 / 字段 / 从哪来）。
+ * 图层只是它的展现方式之一，删掉图层不该动它。
+ *
+ * 现在还没引入「一个数据源对应库里多个物理表」这种情况，所以 source 和 table
+ * 一一对应；结构上留了 `table` 字段，将来要把一份 CSV 拆成主表 + 索引表时不用
+ * 再改一遍契约。
+ */
+let sources = new Map();
 let viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0, bearing: 0 };
 let selection = null;
 let ctxRef = null;
@@ -105,6 +127,7 @@ async function buildState() {
       ready: false,
       error: db === null ? null : "数据库未就绪",
       layers: [],
+      sources: [],
       viewport,
       selection,
       tiles: tiles.stats(),
@@ -128,16 +151,22 @@ async function buildState() {
   const missing = tables.some((table) => !known.has(table.name));
   const gone = catalog.some((layer) => !tables.some((table) => table.name === layer.table));
   if (missing || gone) {
-    catalog = mergeCatalog(tables, catalog);
+    // 重建时把同源的附加图层接回去 —— 一个表可以有多个图层。
+    catalog = reattachExtraLayers(mergeCatalog(tables, catalog), catalog);
   } else {
     for (const layer of catalog) {
       const table = tables.find((candidate) => candidate.name === layer.table);
       if (table) layer.rowCount = table.rowCount;
     }
   }
+
+  // 数据源跟着库里的表走，显示名这类库里查不到的东西从上一份 state 带过来。
+  sources = buildSources(tables, sources, catalog);
+
   return {
     ready: true,
     layers: catalog,
+    sources: [...sources.values()],
     viewport,
     selection,
     tiles: tiles.stats(),
@@ -684,6 +713,7 @@ async function loadDemoData(ctx) {
         catalog.push({
           id: dataset.table,
           table: dataset.table,
+          sourceId: dataset.table,
           label: dataset.label,
           geomColumn: result.geomColumn,
           columns: result.columns ?? [],
@@ -1349,23 +1379,7 @@ export async function activate(ctx) {
     if (layer && patch) {
       /** 改之前的过滤字段，用来判断要不要重出瓦片。 */
       const beforeFilterField = layer.filter?.field ?? null;
-      /*
-       * 改名要真的 `ALTER TABLE RENAME`，不能只改目录里的字段。
-       *
-       * 之前 `Object.assign(layer, patch)` 只改了 `layer.table`，而库里的表还叫
-       * 旧名 —— 下一轮 `buildState` 跑 `readTables` 就会发现「目录里有个表不存在」，
-       * 把它当幽灵图层丢掉，然后给旧表重建一条目录。表现是「改完名刷新就变回去了」，
-       * 而且改名后所有 SQL 都会报找不到表。
-       */
-      if (patch.table !== undefined && patch.table !== layer.table) {
-        const next = String(patch.table).trim();
-        if (!/^[a-z_][a-z0-9_]*$/.test(next)) throw new Error("表名只能用小写字母、数字和下划线");
-        if (catalog.some((l) => l.table === next)) throw new Error(`已经有表叫 ${next}`);
-        await db.query(`ALTER TABLE ${quoteIdent(layer.table)} RENAME TO ${quoteIdent(next)}`);
-        // 目录里的 id 就是表名（见各处的 `id: table`），一起换，否则图层对不上。
-        layer.id = next;
-        layer.table = next;
-      }
+      /* 改名是数据源的事，走 `source.rename`。图层这边只认样式、显隐、过滤。 */
       const { table: _ignored, ...rest } = patch;
       /*
        * 只要有 style 或可见性变化就让瓦片失效。
@@ -1386,12 +1400,119 @@ export async function activate(ctx) {
       const filterFieldChanged =
         patch.filter !== undefined && (patch.filter?.field ?? null) !== (beforeFilterField ?? null);
       Object.assign(layer, rest);
-      if (styleChanged || filterFieldChanged || patch.table || patch.sql || patch.geomColumn) {
+      if (styleChanged || filterFieldChanged || patch.sql || patch.geomColumn) {
         invalidateLayer(layer.id);
       }
     }
     await pushState("layer");
     return buildState();
+  });
+
+  /* ------------------------------------------------------------ 数据源管理 */
+
+  /**
+ * 改数据源的名字。
+ *
+ * 真的 `ALTER TABLE RENAME`，不是只改显示名 —— 显示名和表名分开会让
+ * 「跟 Agent 说『看下 cities』」和「界面上它叫『中国城市』」变成两件事，
+ * 而 SQL 里只能写前者。
+ *
+ * 改名牵连所有图层：它们的 `table` / `sourceId` 都要跟着换，否则下一次
+ * `buildState` 会发现目录指着不存在的表，把整组图层当幽灵丢掉。
+ */
+  ctx.rpc.handle("source.rename", async ({ id, name }) => {
+  if (!db?.ready) throw new Error("数据库未就绪");
+  const source = sources.get(id);
+  if (!source) throw new Error(`没有这份数据: ${id}`);
+
+  const next = String(name ?? "").trim();
+  if (!/^[a-z_][a-z0-9_]*$/.test(next)) throw new Error("表名只能用小写字母、数字和下划线");
+  if (next === id) return buildState();
+  if (sources.has(next)) throw new Error(`已经有数据叫 ${next}`);
+
+  await db.query(`ALTER TABLE ${quoteIdent(id)} RENAME TO ${quoteIdent(next)}`);
+
+  // 图层跟着走。主图层的 id 也要换（约定 `id === table`），附加图层的
+  // id 保留（`demo_places-2` 那种），只改它们指向哪张表。
+  for (const layer of catalog) {
+    if (layer.table !== id) continue;
+    layer.table = next;
+    layer.sourceId = next;
+    if (layer.id === id) layer.id = next;
+    // 表名进了图层 label 的，也顺手换掉 —— 否则面板里还写着旧名
+    if (layer.label === id) layer.label = next;
+  }
+
+  const saved = sources.get(id);
+  sources.delete(id);
+  sources.set(next, { ...saved, id: next, table: next, label: saved?.label ?? next });
+
+  await pushState("source.rename");
+  return buildState();
+  });
+
+  /**
+ * 删数据源。
+ *
+ * **连带它的所有图层一起删** —— 图层指向一张不存在的表时，地图上什么都不会
+ * 出现，也不报错，人只会觉得「这里坏了」。
+ *
+ * 调用方要先确认过（界面弹对话框说清楚还有几个图层在用）。
+ */
+  ctx.rpc.handle("source.drop", async ({ id }) => {
+  if (!db?.ready) throw new Error("数据库未就绪");
+  if (!sources.has(id)) throw new Error(`没有这份数据: ${id}`);
+
+  const doomed = layersOfSource(catalog, id);
+  // 先停瓦片再删表：瓦片会按 layerId 去查表，表先没了就是一堆报错。
+  for (const layerId of doomed) tiles.invalidateLayer(layerId);
+  catalog = catalog.filter((layer) => !doomed.includes(layer.id));
+
+  await db.query(`DROP TABLE IF EXISTS ${quoteIdent(id)}`);
+  sources.delete(id);
+
+  // 选中集里可能还有这张表的要素，一并清掉。
+  if (selection?.layers?.[id]) {
+    delete selection.layers[id];
+    selection.total = Object.values(selection.layers).reduce((sum, g) => sum + (g.ids?.length ?? 0), 0);
+  }
+
+  await pushState("source.drop");
+  return buildState();
+  });
+
+  /**
+ * 给一份数据新建图层。
+ *
+ * 同一份数据可以有多个图层 —— 一个按分类着色看构成、一个热力图看密度。
+ * 新图层默认隐藏：拷贝盖住原图层是人最容易误会成「数据变了」的情形。
+ */
+  ctx.rpc.handle("source.layer.add", async ({ id, label }) => {
+  const source = sources.get(id);
+  if (!source) throw new Error(`没有这份数据: ${id}`);
+  if (!source.geomColumn) throw new Error("这份数据没有几何列，不能画在地图上");
+
+  const layerId = nextLayerId(catalog, id);
+  const color = pickColor(catalog.length);
+  const base = catalog.find((layer) => layer.id === id)?.style;
+
+  catalog.push({
+    id: layerId,
+    table: id,
+    sourceId: id,
+    label: label ?? `${source.label} · 副本`,
+    geomColumn: source.geomColumn,
+    visible: false,
+    color,
+    opacity: 1,
+    rowCount: source.rowCount,
+    columns: source.columns,
+    style: base ? { ...base, color } : defaultStyle(color),
+    version: 1,
+  });
+
+  await pushState("source.layer.add");
+  return { ...buildState(), layerId };
   });
 
   /**
