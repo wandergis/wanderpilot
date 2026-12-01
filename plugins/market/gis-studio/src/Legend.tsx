@@ -44,8 +44,40 @@ function swatches(style: LayerStyle): Array<{ color: string; label: string }> {
   });
 }
 
+const OPEN_KEY = "gis.legend.open";
+
+/**
+ * 图例。
+ *
+ * 默认展开 —— 图例是理解配色的唯一入口，藏起来等于让人猜颜色。
+ *
+ * 但展开后它在地图左上角占 156×184，317px 的面板里挡掉不少视野，所以
+ * **记住人的选择**：收起过一次，之后新开工作台也是收起的。第一次用的人
+ * 会看到它（知道有这个东西），用熟了的人不用每次再去点一下。
+ */
+function readOpen(): boolean {
+  try {
+    const saved = localStorage.getItem(OPEN_KEY);
+    return saved === null ? true : saved === "1";
+  } catch {
+    // 隐私模式或存储被禁时 localStorage 会抛 —— 退回默认展开。
+    return true;
+  }
+}
+
 export function Legend({ layers, hasDrawer = false }: { layers: Layer[]; hasDrawer?: boolean }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(readOpen);
+
+  const toggle = () => {
+    setOpen((current) => {
+      try {
+        localStorage.setItem(OPEN_KEY, current ? "0" : "1");
+      } catch {
+        /* 存不了就算了，不影响这次操作 */
+      }
+      return !current;
+    });
+  };
   // 单色图层不进图例 —— 「蓝色代表这个图层」不需要说明。
   const shown = layers.filter(
     (layer) =>
@@ -61,7 +93,7 @@ export function Legend({ layers, hasDrawer = false }: { layers: Layer[]; hasDraw
     <div
       className={`gis-legend${open ? "" : " is-collapsed"}${hasDrawer ? " has-drawer" : ""}`}
     >
-      <button type="button" className="gis-legend-head" onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="gis-legend-head" onClick={toggle}>
         <span>图例</span>
         <span className="gis-legend-caret">{open ? "−" : "+"}</span>
       </button>
