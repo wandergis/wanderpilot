@@ -139,10 +139,20 @@
 
 /* --------------------------------------------------------------- 抽屉 */
 
+/*
+ * 抽屉底边留 32px。
+ *
+ * 右下角有坐标和缩放读数（.gis-hud-readout，z-index 比抽屉低）。抽屉在
+ * 317px 的面板里几乎占满整宽，贴底的话会把读数整个盖住 —— 而那是用户
+ * 唯一能确认"我现在缩放到几级、光标在哪"的地方。
+ *
+ * 抬高而不是缩高度：抽屉高度是内容决定的，缩 max-height 对它没影响
+ * （内容少时它本来就只有 170 出头），抬底边才是真正让它让出位置。
+ */
 .gis-drawer {
   position: absolute;
   left: 8px;
-  bottom: 8px;
+  bottom: 32px;
   width: min(320px, calc(100% - 16px));
   max-height: min(58%, 380px);
   display: flex;
@@ -1748,4 +1758,88 @@
   white-space: nowrap;
   pointer-events: none;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+}
+
+/* ------------------------------------------------------- 顶栏图标按钮 */
+
+/*
+ * 图标按钮。
+ *
+ * 面板 317px 宽，顶栏要装面板开关 + 工具 + 导入。文字按钮实测溢出 12px，
+ * flex 把每个压到最小内容宽度后换行（「图层」竖成两行）。图标 13px + padding，
+ * 一个按钮 26px，比文字按钮省一半。
+ *
+ * 一定要有 title 和 aria-label —— 图标省的是宽度，不该省掉"这是干什么"。
+ */
+.gis-icon-chip {
+  flex: none;
+  width: 26px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--color-panel-raised) 88%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.gis-icon-chip:hover {
+  background: var(--color-panel-raised);
+  color: var(--color-text);
+}
+
+.gis-icon-chip.is-on {
+  background: color-mix(in oklab, var(--color-accent) 18%, var(--color-panel-raised));
+  border-color: color-mix(in oklab, var(--color-accent) 42%, transparent);
+  color: var(--color-accent);
+}
+
+/* 文字按钮收紧一点，跟图标按钮站在一起才齐 */
+.gis-chip-tight {
+  padding: 0 6px;
+  font-size: 10.5px;
+}
+
+/* 开关组和工具组之间的分隔 */
+.gis-hud-sep {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: color-mix(in oklab, var(--color-border) 90%, transparent);
+}
+
+/* ------------------------------------------------------------ 右下读数 */
+
+/*
+ * 坐标和缩放。
+ *
+ * 单独一行贴右下角，不跟按钮抢同一行 —— 坐标在鼠标划过时每帧都在变，
+ * 夹在按钮中间会让整排跟着抖。这里也符合"比例尺在右下"的常规位置。
+ */
+.gis-hud-readout {
+  right: 8px;
+  bottom: 8px;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+/*
+ * 抽屉打开时，抽屉自己给读数让出底部一条。
+ *
+ * 试过让读数上移（`bottom: calc(min(58%,380px) + 14px)`），但抽屉的实际高度
+ * 是内容决定的 —— 图层少时它只有 172px，而 max-height 算出来是 380px，
+ * 读数被顶到画面中间去了，白占一块地方。
+ *
+ * 反过来做：读数钉在右下角不动，抽屉的 max-height 减去读数那一行的厚度，
+ * 并加一点底部内边距。这样抽屉多长都不会盖住读数。
+ */
+.gis-hud-readout {
+  bottom: 8px;
 }

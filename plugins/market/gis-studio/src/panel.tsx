@@ -12,6 +12,14 @@ import { LayerList } from "./LayerList";
 import { TablePanel } from "./TablePanel";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Legend } from "./Legend";
+import {
+  LayersIcon,
+  TableIcon,
+  AnalysisIcon,
+  SqlIcon,
+  ImportIcon,
+  BoxSelectIcon,
+} from "./icons";
 import { SqlPanel } from "./SqlPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import type { GisState, Layer, PanelApi, Viewport } from "./types";
@@ -197,51 +205,71 @@ function Panel({ api }: { api: PanelApi }) {
         onMeasureDone={() => setMeasureMode(null)}
       />
 
+      {/*
+        顶栏只放「开关」和「工具」，不放读数。
+        面板 317px 宽，实测原来 7 个文字按钮 + 坐标 + 缩放溢出 12px，
+        flex 把每个按钮压到最小内容宽度后换行 —— 「图层」竖成两行、
+        「+ 导入」竖成三行。四个面板开关换成 13px 图标就省出 100px 左右，
+        这是从根因上解决，不是把字号再调小。
+      */}
       <div className="gis-hud gis-hud-top">
         <button
           type="button"
-          className={`gis-chip${drawer === "layers" ? " is-on" : ""}`}
+          className={`gis-icon-chip${drawer === "layers" ? " is-on" : ""}`}
           onClick={() => setDrawer(drawer === "layers" ? null : "layers")}
+          title={`图层 ${layers.length} 个`}
+          aria-label="图层"
         >
-          图层 <span className="gis-chip-count">{layers.length}</span>
+          <LayersIcon />
         </button>
         <button
           type="button"
-          className={`gis-chip${drawer === "data" ? " is-on" : ""}`}
+          className={`gis-icon-chip${drawer === "data" ? " is-on" : ""}`}
           onClick={() => setDrawer(drawer === "data" ? null : "data")}
+          title="数据"
+          aria-label="数据"
         >
-          数据
+          <TableIcon />
         </button>
         <button
           type="button"
-          className={`gis-chip${drawer === "analysis" ? " is-on" : ""}`}
+          className={`gis-icon-chip${drawer === "analysis" ? " is-on" : ""}`}
           onClick={() => setDrawer(drawer === "analysis" ? null : "analysis")}
+          title="分析"
+          aria-label="分析"
         >
-          分析
+          <AnalysisIcon />
         </button>
         <button
           type="button"
-          className={`gis-chip${drawer === "sql" ? " is-on" : ""}`}
+          className={`gis-icon-chip${drawer === "sql" ? " is-on" : ""}`}
           onClick={() => setDrawer(drawer === "sql" ? null : "sql")}
+          title="SQL"
+          aria-label="SQL"
         >
-          SQL
+          <SqlIcon />
         </button>
+
+        {/* 工具跟开关之间留一道，两组不是一类东西 */}
+        <span className="gis-hud-sep" />
+
         <button
           type="button"
-          className={`gis-chip${boxMode ? " is-on" : ""}`}
+          className={`gis-icon-chip${boxMode ? " is-on" : ""}`}
           onClick={() => setBoxMode((value) => !value)}
           title="框选：拖一个矩形，选中范围内的要素"
+          aria-label="框选"
         >
-          框选
+          <BoxSelectIcon />
         </button>
         {/*
           测量：一个按钮循环切换「关 → 量距 → 量面 → 关」。
-          两个独立按钮会在 317px 里挤出第六第七个，而这两个动作本来就是一类的；
+          两个独立按钮会多占一格，而这两个动作本来就是一类的；
           下拉菜单则多一次点击和一层要收起的浮层。
         */}
         <button
           type="button"
-          className={`gis-chip${measureMode ? " is-on" : ""}`}
+          className={`gis-chip gis-chip-tight${measureMode ? " is-on" : ""}`}
           onClick={() =>
             setMeasureMode((current) =>
               current === null ? "line" : current === "line" ? "area" : null,
@@ -257,11 +285,26 @@ function Panel({ api }: { api: PanelApi }) {
         >
           {measureMode === "line" ? "量距" : measureMode === "area" ? "量面" : "测量"}
         </button>
-        <button type="button" className="gis-chip" onClick={importFile}>
-          + 导入
-        </button>
+
         <div className="gis-hud-fill" />
-        {/* 光标坐标：只在鼠标在地图上时出现，像编辑器的行列号一样安静。 */}
+
+        <button
+          type="button"
+          className="gis-icon-chip"
+          onClick={importFile}
+          title="导入地理数据"
+          aria-label="导入"
+        >
+          <ImportIcon />
+        </button>
+      </div>
+
+      {/*
+        读数和测量结果挪到右下角单独一行。
+        坐标在鼠标划过时会不断变，放在按钮中间会让整排跟着抖；右下角是
+        比例尺和坐标的常规位置，眼睛也知道往那儿看。
+      */}
+      <div className="gis-hud gis-hud-readout">
         {cursor ? (
           <span className="gis-cursor">
             {cursor.lng.toFixed(5)}, {cursor.lat.toFixed(5)}
