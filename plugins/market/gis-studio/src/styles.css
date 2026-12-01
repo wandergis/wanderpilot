@@ -1497,3 +1497,35 @@
   color: var(--color-accent) !important;
   font-weight: 600;
 }
+
+/*
+ * 上下挪层的箭头。
+ *
+ * 比样式按钮更收：它只在悬停这一行时才出现 —— 常驻会让每行多两个图标，
+ * 317px 的面板里一眼看过去全是控件，图层的名字反而被淹没。
+ */
+.gis-layer-move {
+  flex: none;
+  width: 18px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 110ms ease, background 110ms ease, color 110ms ease;
+}
+
+.gis-layer:hover .gis-layer-move,
+.gis-layer-move:focus-visible {
+  opacity: 0.6;
+}
+
+.gis-layer-move:hover {
+  opacity: 1;
+  background: color-mix(in oklab, var(--color-text) 9%, transparent);
+  color: var(--color-text);
+}

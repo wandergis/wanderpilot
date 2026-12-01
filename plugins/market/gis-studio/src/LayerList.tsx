@@ -39,6 +39,24 @@ export function LayerList({
     void api.rpc.invoke("layer.update", { id, patch });
   };
 
+  /**
+   * 上下挪一层。
+   *
+   * 用「和邻居交换」而不是拖动排序：面板只有 317px 宽，行高不到 30px，
+   * 拖起来手指/鼠标稍微一偏就落到别处；而且地图本身要拖拽平移，两种拖拽
+   * 在同一个面板里容易误触。
+   *
+   * 传 before/after 而不是下标 —— 主进程按 id 找位置，界面不用维护索引。
+   */
+  const move = (id: string, direction: -1 | 1, index: number) => {
+    const neighbour = layers[index + direction];
+    if (!neighbour) return;
+    void api.rpc.invoke(
+      "layer.move",
+      direction < 0 ? { id, before: neighbour.id } : { id, after: neighbour.id },
+    );
+  };
+
   const updateStyle = (layer: Layer, patch: Partial<LayerStyle>) => {
     update(layer.id, { style: { ...layer.style, ...patch } });
   };
@@ -74,7 +92,7 @@ export function LayerList({
 
   return (
     <ul className="gis-layers">
-      {layers.map((layer) => {
+      {layers.map((layer, index) => {
         const open = styling === layer.id;
         return (
           <li
@@ -134,6 +152,44 @@ export function LayerList({
                   {styleHint(layer.style) ? ` · ${styleHint(layer.style)}` : ""}
                 </span>
               </div>
+
+              {/*
+                上下挪。只在真的能挪的时候出现 —— 首行的「上移」按不出来
+                比按了没反应更让人困惑。
+                注意方向：列表靠下的图层在地图上盖住靠上的（绘制顺序就是数组
+                顺序），所以「下移」是往上盖，「上移」是往下沉。图标按**列表**
+                方向画，不按地图方向 —— 用户看的是列表。
+              */}
+              {index > 0 ? (
+                <button
+                  type="button"
+                  className="gis-layer-move"
+                  title="往下沉一层"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    move(layer.id, -1, index);
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                    <path d="M8 3.5v9M8 12.5l-3.4-3.4M8 12.5l3.4-3.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                  </svg>
+                </button>
+              ) : null}
+              {index < layers.length - 1 ? (
+                <button
+                  type="button"
+                  className="gis-layer-move"
+                  title="往上盖一层"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    move(layer.id, 1, index);
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                    <path d="M8 12.5v-9M8 3.5L4.6 6.9M8 3.5l3.4 3.4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                  </svg>
+                </button>
+              ) : null}
 
               <button
                 type="button"

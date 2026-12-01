@@ -923,6 +923,33 @@ export async function activate(ctx) {
     return { table: name, rowCount: Number(counted[0]?.n ?? 0) };
   });
 
+  /**
+   * 调整图层顺序。
+   *
+   * `catalog` 的数组顺序就是绘制顺序（前面的先画、被后面的盖住）。所以排序
+   * 只动数组，不需要额外的字段 —— 少一个状态就少一处不一致。
+   *
+   * 用「把这一层挪到那一层前面/后面」的语义，而不是「挪到第 N 位」：
+   * 界面拿到的是两个 id，用它算下标才不会在拖动过程中错位。
+   */
+  ctx.rpc.handle("layer.move", async ({ id, before, after }) => {
+    const from = catalog.findIndex((layer) => layer.id === id);
+    if (from < 0) throw new Error(`没有图层 ${id}`);
+    const [moved] = catalog.splice(from, 1);
+    const anchor = before ?? after;
+    const at = anchor ? catalog.findIndex((layer) => layer.id === anchor) : -1;
+    if (at < 0) {
+      // 找不到锚点就放到末尾 —— 比丢掉这一层安全。
+      catalog.push(moved);
+    } else {
+      // `before` 是「排到它前面」，`after` 是「排到它后面」。splice 已经把自己
+      // 摘掉了，所以 `after` 不用再 +1。
+      catalog.splice(before ? at : at + 1, 0, moved);
+    }
+    await pushState("layer.move");
+    return buildState();
+  });
+
   ctx.rpc.handle("layer.update", async ({ id, patch }) => {
     const layer = catalog.find((l) => l.id === id);
     if (layer && patch) {
