@@ -608,12 +608,22 @@ const DEMO_DATASETS = [
     table: "demo_roads",
     file: "roads.parquet",
     label: "北京 · 路网",
+    /*
+     * 默认隐藏。
+     *
+     * 14.5 万条线在 zoom 9 铺满整个画面，把 POI 全盖住 —— 第一眼看到的是
+     * 一张深灰色的网，看不出「这里有 1.2 万个兴趣点」。路网是分析用的底料，
+     * 不是第一眼该看的东西。
+     */
+    visible: false,
     style: (color) => ({ ...defaultStyle(color), color: "#4a5568", opacity: 0.85 }),
   },
   {
     table: "demo_buildings",
     file: "buildings.parquet",
     label: "北京 · 建筑",
+    // 同上：3 万个面在低 zoom 连成一片，先藏起来。
+    visible: false,
     style: (color) => ({
       ...defaultStyle(color),
       color: "#8a6bd1",
@@ -654,6 +664,8 @@ async function loadDemoData(ctx) {
 
     const existing = catalog.find((l) => l.table === dataset.table);
     if (existing?.rowCount) {
+      /* 已经导过 —— 把预设补回去（label / 样式 / 颜色），见 applyDemoPresets。 */
+      applyDemoPresets([existing]);
       loaded.push({ table: dataset.table, rowCount: existing.rowCount, skipped: true });
       continue;
     }
@@ -675,7 +687,8 @@ async function loadDemoData(ctx) {
           label: dataset.label,
           geomColumn: result.geomColumn,
           columns: result.columns ?? [],
-          visible: true,
+          // 每份数据自己说该不该一开始就显示（路网和建筑默认收起）。
+          visible: dataset.visible !== false,
           color,
           opacity: 1,
           version: 1,
@@ -709,6 +722,197 @@ async function loadDemoData(ctx) {
 
   await pushState("demo");
   return { loaded };
+}
+
+/**
+ * 启动时把视口对准数据。
+ *
+ * 库里已经有表、但视口还是默认的 zoom 3.5 —— 那是全球视角，数据再多也只是一小撮，
+ * 看着像「什么都没加载出来」。用过一次之后重开，应该直接看到自己的数据。
+ *
+ * 只在**视口还是默认值**时动。判断方式是 `viewport.center` 还是那个初始的
+ * [116.4, 39.9] 且 zoom 还是 3.5 —— 用户挪过地图就把真实值同步回来了，
+ * 那时不该再动，否则「我上次明明在看这一片」会被强行拉走。
+ *
+ * 用 `ST_Extent` 拿所有可见图层的合并外框，再换算成 MapLibre 的
+ * center + zoom。
+ */
+async function fitViewportToData() {
+  if (!db?.ready || !viewportIsUntouched(viewport)) return;
+
+  /*
+   * 用**点图层**的范围当基准。
+   *
+   * 所有图层的并集不行：街区面会伸到 117.25E（比 POI 的 116.74 多出半个经度），
+   * 把范围撑大之后 fit 出来是 zoom 8.4 —— 那个距离上路网糊成一片深色块，
+   * 1.2 万个点也挤成一坨，什么结构都看不出。
+   *
+   * 点和线才是「数据在哪」的可靠信号，面往往有自己的行政边界延伸。
+   * 没有点图层时再退回全部。
+   */
+  const visible = catalog.filter((layer) => layer.visible && layer.geomColumn);
+  if (visible.length === 0) return;
+
+  /*
+   * 按几何类型分组，点优先、其次线、最后面。查 `ST_GeometryType` 而不是靠
+   * label 猜 —— label 是用户可改的显示名，不是数据事实。
+   */
+  const byKind = { POINT: [], LINESTRING: [], POLYGON: [] };
+  for (const layer of visible) {
+    try {
+      const rows = await db.query(
+        `SELECT DISTINCT ST_GeometryType(${quoteIdent(layer.geomColumn)}) AS kind
+         FROM ${quoteIdent(layer.table)} LIMIT 8`,
+      );
+      for (const row of rows) {
+        const kind = String(row.kind ?? "").toUpperCase();
+        const bucket = kind.startsWith("POINT") || kind.startsWith("MULTIPOINT")
+          ? "POINT"
+          : kind.startsWith("LINE") || kind.startsWith("MULTILINE")
+            ? "LINESTRING"
+            : "POLYGON";
+        byKind[bucket]?.push(layer);
+        break; // 一张表只归一类，看第一个就够了
+      }
+    } catch {
+      /* 查不到类型就跳过这张表 */
+    }
+  }
+  const targets =
+    byKind.POINT.length > 0 ? byKind.POINT : byKind.LINESTRING.length > 0 ? byKind.LINESTRING : byKind.POLYGON;
+  if (targets.length === 0) return;
+
+  let box = null;
+  for (const layer of targets) {
+    try {
+      /*
+       * 用 min/max 而不是 `ST_Extent`。
+       *
+       * 这个版本的 `ST_Extent` **不是聚合函数** —— 它对每一行返回一个 bbox，
+       * 于是 12680 行的表返回 12680 行结果，全部涌进 stdout 解析器，
+       * 直接把栈撑爆（`RangeError: Maximum call stack size exceeded`，
+       * 而且整个插件变成 error 状态）。
+       */
+      const rows = await db.query(
+        `SELECT min(ST_XMin(g)) AS x0, min(ST_YMin(g)) AS y0,
+                max(ST_XMax(g)) AS x1, max(ST_YMax(g)) AS y1
+         FROM (SELECT ST_Transform(${quoteIdent(layer.geomColumn)}, 'EPSG:3857', 'EPSG:4326') AS g
+               FROM ${quoteIdent(layer.table)})`,
+      );
+      const row = rows[0];
+      if (!row || row.x0 === null) continue;
+      box = box
+        ? [
+            Math.min(box[0], row.x0),
+            Math.min(box[1], row.y0),
+            Math.max(box[2], row.x1),
+            Math.max(box[3], row.y1),
+          ]
+        : [row.x0, row.y0, row.x1, row.y1];
+    } catch (error) {
+      log("warn", `算 ${layer.table} 外框失败: ${error.message}`);
+    }
+  }
+  if (!box) return;
+
+  /*
+   * 外框 → center + zoom。
+   *
+   * MapLibre 的 zoom 是「256px 瓦片铺满世界」的对数刻度：zoom 0 整个世界 256px。
+   * 想让宽 lonSpan 度、高 latSpan 度都装进 PANEL_W×PANEL_H，取两个方向里
+   * 更受限的那个。面板只有 ~317×834，所以横向通常才是瓶颈。
+   */
+  const [x0, y0, x1, y1] = box;
+  const center = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const lonSpan = Math.max(x1 - x0, 1e-6);
+  const latSpan = Math.max(y1 - y0, 1e-6);
+  // 面板尺寸按实际给一个保守值 —— 只是开机第一眼，不用精确到像素。
+  const PANEL_W = 300;
+  const PANEL_H = 620;
+  const zoomX = Math.log2((360 / lonSpan) * (PANEL_W / 256));
+  const zoomY =
+    Math.log2(
+      (360 / latSpan) *
+        (PANEL_H / 256) *
+        Math.cos((center[1] * Math.PI) / 180),
+    ) - 0.15;
+  /*
+   * 下限 8.6。
+   *
+   * 全 bbox fit 出来常是 8.4 左右（街区面会伸出去到 117.25E，把范围撑得很大），
+   * 那个距离上 1.2 万个点已经糊成一片，看不出任何结构。
+   * 宁可裁掉最外圈一点，也要让人第一眼看到「这些点是有分布的」。
+   */
+  const zoom = Math.max(8.6, Math.min(16, Math.min(zoomX, zoomY)));
+
+  viewport = { center, zoom, pitch: 0, bearing: 0 };
+  log("info", `视口对准数据: [${center.map((n) => n.toFixed(4)).join(", ")}] zoom ${zoom.toFixed(2)}`);
+}
+
+/**
+ * 按示例数据的预设顺序重排图层。
+ *
+ * 数组顺序就是绘制顺序（后面的盖前面的），而 `readTables` 给的是表名字母序。
+ * 于是重开之后建筑面（`demo_buildings`）排到了 POI（`demo_places`）前面 ——
+ * 整块洋红，什么都看不见。
+ *
+ * 只调整「在预设列表里、且位置就该如此」的那些；用户自己导入的表按原相对
+ * 位置保留在末尾，不被打乱。
+ */
+function sortByPreset(layers) {
+  const rank = new Map(DEMO_DATASETS.map((dataset, index) => [dataset.table, index]));
+  return [...layers].sort((a, b) => {
+    const ra = rank.get(a.table);
+    const rb = rank.get(b.table);
+    // 两个都是示例表：按预设排。只有一个：示例表在前。都不是：保持原顺序。
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
+
+/**
+ * 把示例数据的预设补回图层上。
+ *
+ * `activate` 先跑 `mergeCatalog(readTables(db), catalog)`，而那时内存里的
+ * catalog 是空的（刚启动）—— `saved.label`、`saved.style` 全拿不到，
+ * 于是 label 回落到表名、样式回落到单色、颜色回落到调色板第一个。
+ * 表现是重开之后图层面板里写着 `demo_places` 而不是「北京 · 兴趣点」，
+ * 地图上四个图层一色。
+ *
+ * 只在用户没改过的时候补。判据：
+ * - label 还是表名 → 没改过
+ * - style.mode === "single" → 没改过（预设里 POI 是 auto、建筑是 extrude）
+ */
+function applyDemoPresets(layers) {
+  for (const layer of layers) {
+    const preset = DEMO_DATASETS.find((dataset) => dataset.table === layer.table);
+    if (!preset) continue;
+    if (!layer.label || layer.label === layer.table) layer.label = preset.label;
+    /*
+     * 可见性只在「样式也没动过」时补 —— 说明这个图层从来没被调过。
+     * 用户手动开过路网（`visible: true`），下次启动不该又给关回去。
+     */
+    if (preset.visible === false && (!layer.style || layer.style.mode === "single")) {
+      layer.visible = false;
+    }
+    if (!layer.style || layer.style.mode === "single") {
+      const keepColor = Boolean(layer.color) && layer.color !== layer.style?.color;
+      const style = preset.style(keepColor ? layer.color : pickColor(0));
+      layer.style = keepColor ? { ...style, color: layer.color } : style;
+    }
+  }
+  return layers;
+}
+
+/** 视口还是开机时那个全球视角吗（用户没动过）。 */
+function viewportIsUntouched(current) {
+  return (
+    current.zoom <= 3.6 &&
+    Math.abs(current.center[0] - 116.4) < 0.5 &&
+    Math.abs(current.center[1] - 39.9) < 0.5
+  );
 }
 
 /* ---------------------------------------------------------------- 生命周期 */
@@ -761,6 +965,18 @@ export async function activate(ctx) {
         // 加载失败不该让插件起不来 —— 用户还能自己导入。
         log("warn", `自动加载示例数据失败: ${error.message}`);
       }
+    } else {
+      /*
+       * 顺序也补回来。
+       *
+       * `readTables` 按表名字母序返回，`mergeCatalog` 就照那个顺序建目录 ——
+       * 于是重开之后图层顺序变成 buildings / districts / places / roads，
+       * 建筑面压在最上面，把 POI 全盖住。
+       *
+       * 层级是有道理的：面在底、线在中、点在顶。预设里写的那个顺序就是它。
+       */
+      catalog = applyDemoPresets(sortByPreset(catalog));
+      await fitViewportToData();
     }
   }
 
