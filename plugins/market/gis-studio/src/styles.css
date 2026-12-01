@@ -1692,11 +1692,22 @@
   display: none;
 }
 
+/*
+ * size 要显式写 100%，不能靠 `inset: 0`。
+ *
+ * SVG 元素有 300×150 的**默认固有尺寸**，而 `inset: 0` 对替换元素不是"拉满"，
+ * 它只定左右上下的偏移 —— 实际尺寸仍是那个默认值。表现是测量线被裁在左上角
+ * 一小块里，看起来像画布上多了个奇怪的框。
+ */
 .gis-measure {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   z-index: 5;
   pointer-events: none;
+  /* 线的端点落在画布边缘时不要被切掉 */
   overflow: visible;
 }
 
