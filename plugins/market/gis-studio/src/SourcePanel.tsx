@@ -79,6 +79,21 @@ export function SourcePanel({
     }
   };
 
+  /**
+   * 把地图移到这份数据的范围。
+   *
+   * 走 `focus` 而不是自己算 zoom：面板知道自己的可用尺寸，主进程不知道。
+   * 这里只把 bbox 递过去，怎么摆由面板决定。
+   */
+  const zoomTo = async (source: Source) => {
+    if (!source.bbox) return;
+    try {
+      await api.rpc.invoke("focus", { bounds: source.bbox });
+    } catch (error) {
+      api.ui.toast((error as Error).message, "error");
+    }
+  };
+
   if (sources.length === 0) {
     return (
       <div className="gis-source-panel">
@@ -150,6 +165,20 @@ export function SourcePanel({
                 )}
               </div>
 
+              {/*
+                出处：从哪来、什么时候、什么坐标系。
+                这三样是数据源的身份 —— 没有它，「这份数据是什么」只能靠表名猜。
+              */}
+              {source.origin || source.crs ? (
+                <div className="gis-source-origin" title={source.origin ?? ""}>
+                  {source.origin ? <span className="gis-source-file">{shortOrigin(source.origin)}</span> : null}
+                  {source.crs ? <span className="gis-source-crs">{prettyCrs(source.crs)}</span> : null}
+                  {source.importedAt ? (
+                    <span className="gis-source-when">{relativeTime(source.importedAt)}</span>
+                  ) : null}
+                </div>
+              ) : null}
+
               <div className="gis-source-actions">
                 <button
                   type="button"
@@ -159,6 +188,20 @@ export function SourcePanel({
                 >
                   查看
                 </button>
+                {/*
+                  「缩放到这份数据」是数据管理里最常用的动作 —— 刚导入一份
+                  不知道在哪的数据，第一件事就是看它在哪。
+                */}
+                {source.bbox ? (
+                  <button
+                    type="button"
+                    className="gis-chip-mini"
+                    onClick={() => void zoomTo(source)}
+                    title="把地图移到这份数据的范围"
+                  >
+                    定位
+                  </button>
+                ) : null}
                 {source.geomColumn ? (
                   <button
                     type="button"
@@ -207,4 +250,40 @@ function formatRows(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
   if (count >= 10_000) return `${(count / 1000).toFixed(1)}k`;
   return count.toLocaleString("zh-CN");
+}
+
+/**
+ * 出处太长就截短。
+ *
+ * 「示例 · districts.parquet」这种前缀是给列表读的，真正有用的是文件名；
+ * 面板只有 300px 宽，全写出来会把 CRS 和时间挤出去。
+ */
+function shortOrigin(origin: string): string {
+  const name = origin.split("/").pop() ?? origin;
+  return name.length > 22 ? `${name.slice(0, 20)}…` : name;
+}
+
+/**
+ * 坐标系只显示数字部分。
+ *
+ * `EPSG:4326` 写全了占地方，而人在这个上下文里认的就是 4326 / 3857。
+ */
+function prettyCrs(crs: string): string {
+  const match = /(\d{4,6})/.exec(crs);
+  return match ? `EPSG:${match[1]}` : crs;
+}
+
+/** 「3 分钟前 / 2 小时前 / 昨天 / 3 天前」。比绝对时间有用。 */
+function relativeTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return "";
+  const minutes = Math.floor((Date.now() - then) / 60_000);
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return `${minutes} 分钟前`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} 小时前`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "昨天";
+  if (days < 30) return `${days} 天前`;
+  return new Date(iso).toLocaleDateString("zh-CN");
 }

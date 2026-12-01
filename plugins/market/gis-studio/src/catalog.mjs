@@ -41,11 +41,69 @@ export async function readTables(db) {
       WHERE schema_name = 'main' AND table_name = '${escapeLiteral(name)}'
         AND data_type LIKE 'GEOMETRY%' LIMIT 1`);
     const count = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(name)}`);
+    const geomColumn = geom[0]?.column_name ?? null;
+
+    /*
+     * 坐标系和空间范围。
+     *
+     * 每张表都算一次 bbox 会拖慢启动 —— 14.5 万行的路网要扫一遍。但这两样
+     * 是「这份数据在哪」的唯一答案，没有它就没法「缩放到数据」。
+     *
+     * 用 `min/max` 而不是 `ST_Extent`：这个版本的 ST_Extent 不是聚合函数，
+     * 逐行返回 bbox，大表会把 stdout 撑爆。
+     *
+     * 包在 try 里 —— 一张表算不出来不该让整个目录读失败。
+     */
+    let crs = null;
+    let bbox = null;
+    if (geomColumn) {
+      /*
+       * 两条查询，不能合并。
+       *
+       * `ST_CRS(g)` 是逐行函数不是聚合 —— 跟 `min()` / `max()` 放进同一条
+       * `SELECT` 会报 `column "g" must appear in the GROUP BY clause`。
+       * （这个版本里 spatial 的很多函数都不是聚合，`ST_Extent` 也一样。）
+       */
+      try {
+        /*
+         * 转回 4326 再算。
+         *
+         * 库里存的是 3857（米），直接算出来的 bbox 是米制坐标 —— 界面拿它去
+         * 「定位」会飞到一个莫名其妙的地方（或者直接报纬度超范围）。
+         * 跟所有别的坐标出口一样，出去之前一律转经纬度。
+         */
+        const meta = await db.query(`
+          SELECT min(ST_XMin(t.g)) AS x0, min(ST_YMin(t.g)) AS y0,
+                 max(ST_XMax(t.g)) AS x1, max(ST_YMax(t.g)) AS y1
+          FROM (
+            SELECT ST_Transform(${quoteIdent(geomColumn)}, 'EPSG:3857', 'EPSG:4326') AS g
+            FROM ${quoteIdent(name)} WHERE ${quoteIdent(geomColumn)} IS NOT NULL
+          ) t`);
+        const row = meta[0];
+        if (row && row.x0 !== null && row.x0 !== undefined) {
+          bbox = [Number(row.x0), Number(row.y0), Number(row.x1), Number(row.y1)];
+        }
+      } catch {
+        /* 算不出来就算了，元信息不该拦住目录 */
+      }
+      try {
+        const one = await db.query(
+          `SELECT ST_CRS(${quoteIdent(geomColumn)}) AS crs FROM ${quoteIdent(name)}
+           WHERE ${quoteIdent(geomColumn)} IS NOT NULL LIMIT 1`,
+        );
+        crs = one[0]?.crs ?? null;
+      } catch {
+        /* 同上 */
+      }
+    }
+
     result.push({
       name,
       rowCount: Number(count[0]?.n ?? 0),
       columns: columns.map((c) => c.column_name),
-      geomColumn: geom[0]?.column_name ?? null,
+      geomColumn,
+      crs,
+      bbox,
     });
   }
   return result;

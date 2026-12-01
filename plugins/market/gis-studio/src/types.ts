@@ -130,6 +130,16 @@ export interface Source {
   columns: string[];
   columnCount: number;
   geomColumn: string | null;
+
+  /* ---- 出处：数据源的身份 ---- */
+  /** 原始文件名，例如 `districts.parquet`。示例数据是「示例 · xxx.parquet」。 */
+  origin: string | null;
+  /** 导入时间，ISO 字符串。 */
+  importedAt: string | null;
+  /** 数据声明的坐标系，例如 `EPSG:4326`。 */
+  crs: string | null;
+  /** 空间范围 `[west, south, east, north]`，没有几何就 null。 */
+  bbox: [number, number, number, number] | null;
 }
 
 export interface TablePreview {

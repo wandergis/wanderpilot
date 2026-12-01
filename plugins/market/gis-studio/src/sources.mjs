@@ -12,8 +12,17 @@
  * 排序都在图层那边。
  */
 
-/** 一份数据源在界面上需要的东西。 */
-function describeSource(table) {
+/**
+ * 一份数据源在界面上需要的东西。
+ *
+ * 除了「现在长什么样」（行数、字段），还带**出处**：从哪个文件来的、
+ * 什么时候进来的、什么坐标系。这三样是专业平台里数据源的基本身份 ——
+ * 没有它，「这份数据是什么」只能靠表名猜。
+ *
+ * 出处不存库：它在导入那一刻就定了，之后不会变，所以放 `ctx.store` 里。
+ * 坐标系反过来要现查 —— CRS 可能被 `ST_SetCRS` 改过，存下来就过期了。
+ */
+function describeSource(table, meta) {
   return {
     /** 数据源 id。现在等于库里的表名，将来拆表时再换。 */
     id: table.name,
@@ -25,15 +34,26 @@ function describeSource(table) {
     geomColumn: table.geomColumn ?? null,
     /** 字段数单独给一下，列表里要显示「12 个字段」。 */
     columnCount: (table.columns ?? []).length,
+
+    /* ---- 出处 ---- */
+    /** 原始文件名。示例数据没有文件名，给 null。 */
+    origin: meta?.origin ?? null,
+    /** 导入时间（ISO 字符串）。老数据没有这个字段，就是 null。 */
+    importedAt: meta?.importedAt ?? null,
+    /** 数据自己声明的坐标系，例如 `EPSG:4326`。 */
+    crs: table.crs ?? null,
+    /** 空间范围 `[west, south, east, north]`。没有几何就是 null。 */
+    bbox: table.bbox ?? null,
   };
 }
 
 /**
  * 从库里的表 + 已有的元信息组装数据源列表。
  *
- * `known` 是上一次的 Map，用来保住「人改过的显示名 / 备注」这类库里查不到的东西。
+ * `known` 是上一次的 Map，用来保住「人改过的显示名」这类库里查不到的东西。
+ * `meta` 是出处（原始文件 / 导入时间），key 是表名 —— 见 `main.mjs` 的 `sourceMeta`。
  */
-export function buildSources(tables, known, catalog) {
+export function buildSources(tables, known, catalog, meta) {
   /*
    * 显示名从哪儿来。
    *
@@ -45,15 +65,21 @@ export function buildSources(tables, known, catalog) {
     (catalog ?? []).filter((layer) => layer.id === layer.table).map((layer) => [layer.table, layer.label]),
   );
 
+  /*
+   * 出处（原始文件、导入时间）存在 `meta` 里，key 是表名。
+   *
+   * 它跟 `known`（上一份 state 的 Map）分开：`known` 是每次重算的，
+   * 而出处是导入那一刻写下的、之后不再变的事实。
+   */
   const next = new Map();
   for (const table of tables) {
     const saved = known?.get(table.name);
     next.set(
       table.name,
-      describeSource({
-        ...table,
-        label: labelOf.get(table.name) ?? saved?.label ?? table.name,
-      }),
+      describeSource(
+        { ...table, label: labelOf.get(table.name) ?? saved?.label ?? table.name },
+        meta?.get(table.name),
+      ),
     );
   }
   return next;

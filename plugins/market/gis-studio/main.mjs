@@ -50,6 +50,38 @@ let catalog = [];
  * 再改一遍契约。
  */
 let sources = new Map();
+
+/**
+ * 数据源的出处：原始文件名、导入时间。key 是表名。
+ *
+ * 存插件自己的 store（`ctx.store`），不存库 —— 库是数据本身的家，出处是
+ * 「这份数据怎么来的」，它不该占一张表。重启之后读回来，数据源列表上就能
+ * 显示「demo_places.parquet · 3 天前导入」。
+ *
+ * **`ctx.store.set` 是整体替换不是合并**，所以每次写都要整份写回去。
+ */
+let sourceMeta = new Map();
+
+/** 把 sourceMeta 写回 store。store 是整体替换，所以永远整份写。 */
+async function persistSourceMeta() {
+  try {
+    await ctxRef?.store?.set?.({ sources: [...sourceMeta.entries()] });
+  } catch (error) {
+    log("warn", `保存数据源出处失败: ${error.message}`);
+  }
+}
+
+/** 启动时把出处读回来。 */
+async function loadSourceMeta() {
+  try {
+    const saved = (await ctxRef?.store?.get?.()) ?? {};
+    const entries = Array.isArray(saved.sources) ? saved.sources : [];
+    sourceMeta = new Map(entries.filter((entry) => Array.isArray(entry) && entry.length === 2));
+  } catch (error) {
+    log("warn", `读取数据源出处失败: ${error.message}`);
+    sourceMeta = new Map();
+  }
+}
 let viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0, bearing: 0 };
 let selection = null;
 let ctxRef = null;
@@ -161,7 +193,7 @@ async function buildState() {
   }
 
   // 数据源跟着库里的表走，显示名这类库里查不到的东西从上一份 state 带过来。
-  sources = buildSources(tables, sources, catalog);
+  sources = buildSources(tables, sources, catalog, sourceMeta);
 
   return {
     ready: true,
@@ -725,11 +757,23 @@ async function loadDemoData(ctx) {
           style: dataset.style(color),
         });
       }
+      /*
+       * 示例数据的出处写清楚。
+       *
+       * 它是随插件分发的一份固定数据，不是用户导入的 —— 列表里写
+       * 「示例 · Overture 2026-11-18.0」比写个文件名有用。
+       */
+      sourceMeta.set(dataset.table, {
+        origin: `示例 · ${dataset.file}`,
+        importedAt: new Date().toISOString(),
+      });
       loaded.push({ table: dataset.table, rowCount: result.rowCount });
     } catch (error) {
       log("warn", `导入 ${dataset.file} 失败: ${error.message}`);
     }
   }
+
+  if (loaded.some((item) => !item.skipped)) await persistSourceMeta();
 
   /*
    * 把人送到数据跟前。
@@ -955,6 +999,9 @@ export async function activate(ctx) {
   const basemap = settings.basemap || "https://tiles.openfreemap.org/styles/liberty";
   const maxTiles = Number(settings.maxTiles ?? 512);
   tiles.max = Number.isFinite(maxTiles) && maxTiles > 0 ? maxTiles : 512;
+
+  // 出处（原始文件、导入时间）先从 store 读回来，下面组装数据源时要用。
+  await loadSourceMeta();
 
   const dbPath = workspaceDbPath(ctx.cwd ?? process.cwd());
   db = new DuckDbProcess({ dbPath, log: (level, message) => log(level, message) });
@@ -1245,17 +1292,40 @@ export async function activate(ctx) {
   });
 
   /**
-   * 把镜头带到某一点。
+   * 把视口移到某个位置，或者某块范围。
    *
-   * 和 `viewport` 的区别：那个是「视口变成这样」（谁改都行），这个是「去这里看看」
-   * —— 界面点表格一行时用。推一次全量状态，让所有视图跟上。
+   * 跟 `viewport` 的区别：那个是「视口变成这样」（谁改都行），这个是
+   * 「去这里看看」—— 界面点表格一行、点数据的「定位」时用。
+   *
+   * 两种调用方式：
+   *   `{ lng, lat, zoom }`        移到一点
+   *   `{ bounds: [w, s, e, n] }`  装下一块范围
+   *
+   * bounds 这条是给「缩放到这份数据」用的 —— 刚导入的数据不知道在哪，
+   * 第一件事就是看它在哪。换算放在这里而不是界面：主进程手里有 viewport，
+   * 而面板的可用尺寸它不知道，所以按一个保守的面板尺寸算，宁可稍微远一点。
    */
-  ctx.rpc.handle("focus", async ({ lng, lat, zoom }) => {
-    viewport = {
-      ...viewport,
-      center: [Number(lng), Number(lat)],
-      zoom: Number(zoom) > 0 ? Number(zoom) : Math.max(viewport.zoom, 14),
-    };
+  ctx.rpc.handle("focus", async ({ lng, lat, zoom, bounds }) => {
+    if (Array.isArray(bounds) && bounds.length === 4) {
+      const [west, south, east, north] = bounds.map(Number);
+      const center = [(west + east) / 2, (south + north) / 2];
+      const lonSpan = Math.max(east - west, 1e-6);
+      const latSpan = Math.max(north - south, 1e-6);
+      // 面板约 317×834，留一些边距。
+      const zoomX = Math.log2((360 / lonSpan) * (300 / 256));
+      const zoomY = Math.log2((360 / latSpan) * (700 / 256) * Math.cos((center[1] * Math.PI) / 180));
+      viewport = {
+        ...viewport,
+        center,
+        zoom: Math.max(1.4, Math.min(18, Math.min(zoomX, zoomY) - 0.1)),
+      };
+    } else {
+      viewport = {
+        ...viewport,
+        center: [Number(lng), Number(lat)],
+        zoom: Number(zoom) > 0 ? Number(zoom) : Math.max(viewport.zoom, 14),
+      };
+    }
     await pushState("focus");
     return viewport;
   });
@@ -1447,6 +1517,13 @@ export async function activate(ctx) {
   sources.delete(id);
   sources.set(next, { ...saved, id: next, table: next, label: saved?.label ?? next });
 
+  // 出处跟着表名走，否则重启之后新名字上没有「从哪来」。
+  if (sourceMeta.has(id)) {
+    sourceMeta.set(next, sourceMeta.get(id));
+    sourceMeta.delete(id);
+    await persistSourceMeta();
+  }
+
   await pushState("source.rename");
   return buildState();
   });
@@ -1470,6 +1547,7 @@ export async function activate(ctx) {
 
   await db.query(`DROP TABLE IF EXISTS ${quoteIdent(id)}`);
   sources.delete(id);
+  if (sourceMeta.delete(id)) await persistSourceMeta();
 
   // 选中集里可能还有这张表的要素，一并清掉。
   if (selection?.layers?.[id]) {
@@ -1557,6 +1635,7 @@ export async function activate(ctx) {
       catalog.push({
         id: table,
         table,
+        sourceId: table,
         label: result.label ?? label ?? table,
         geomColumn: result.geomColumn,
         columns: result.columns ?? [],
@@ -1567,6 +1646,21 @@ export async function activate(ctx) {
         style: defaultStyle(color),
       });
     }
+
+    /*
+     * 记下出处。
+     *
+     * 原始文件名和时间是数据源身份的一部分 —— 没有它，「这份数据是什么」
+     * 只能靠表名猜。覆盖导入时也更新：那是最近一次的事实。
+     */
+    if (path) {
+      sourceMeta.set(table, {
+        origin: path.split("/").pop() ?? path,
+        importedAt: new Date().toISOString(),
+      });
+      await persistSourceMeta();
+    }
+
     await pushState("import");
     return buildState();
   });

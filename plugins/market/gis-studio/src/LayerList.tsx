@@ -173,10 +173,20 @@ export function LayerList({
                     {layer.label}
                   </span>
                 )}
+                {/*
+                  这一行说「怎么画」，不说「多少行」。
+                  行数是数据的事，在数据面板里；同一份数据挂两个图层时，
+                  区别恰恰在这一行（一个分类着色、一个热力图）。
+                  数据来源用 `table` 表示，只有非主图层才写出来 —— 主图层的
+                  名字通常就是数据名，重复一遍是噪音。
+                */}
                 <span className="gis-layer-meta">
-                  {formatCount(layer.rowCount)}
-                  {layer.geomColumn ? "" : " · 无几何"}
-                  {styleHint(layer.style) ? ` · ${styleHint(layer.style)}` : ""}
+                  {styleHint(layer.style) || "单色"}
+                  {layer.id !== layer.table ? (
+                    <span className="gis-layer-source" title={`基于 ${layer.table}`}>
+                      {layer.table}
+                    </span>
+                  ) : null}
                 </span>
               </div>
 
@@ -288,9 +298,21 @@ function formatCount(count: number | undefined): string {
 }
 
 /** 列表行上的一行提示，说明这层现在按什么上色。 */
+/**
+ * 图层的「画法」一句话。
+ *
+ * 数据源和图层拆开之后，行数属于数据，图层该说的是**怎么画**：
+ * 单色 / 分级 / 分类 / 热力图 / 3D。这是图层面板存在的理由 ——
+ * 同一份数据挂两个图层，区别就在这一行。
+ */
 function styleHint(style: LayerStyle | undefined): string {
-  if (!style || style.mode === "single" || !style.field) return "";
-  const mode =
-    style.mode === "graduated" ? "分级" : style.mode === "ramp" ? "渐变" : "分类";
+  if (!style) return "";
+
+  // 渲染方式优先：热力图和 3D 一眼就能认出来，比「单色」信息量大。
+  if (style.render === "heatmap") return "热力图";
+  if (style.render === "extrude") return style.heightBy ? `3D · ${style.heightBy}` : "3D";
+
+  if (style.mode === "single" || !style.field) return "";
+  const mode = style.mode === "graduated" ? "分级" : style.mode === "ramp" ? "渐变" : "分类";
   return `${mode} · ${style.field}`;
 }

@@ -68,7 +68,8 @@
     "check:plugin": "node plugins/builtin/plugin-dev/skills/plugin-development/scripts/plugin-check.mjs",
     "check:api-surface": "node scripts/gen-plugin-api-surface.mjs --check",
     "build:market": "node scripts/build-market.mjs",
-    "sync:plugins": "node scripts/sync-dev-plugins.mjs"
+    "sync:plugins": "node scripts/sync-dev-plugins.mjs",
+    "rebuild:plugin": "npm run build --prefix plugins/market/gis-studio && node scripts/build-market.mjs gis-studio"
   },
   "devDependencies": {
     "@lobehub/icons": "^6.16.0",

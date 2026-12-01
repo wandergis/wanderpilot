@@ -2199,3 +2199,54 @@
   font-size: 10.5px;
   line-height: 1.5;
 }
+
+/* 出处：文件名 / 坐标系 / 导入时间。一行读完，不抢主信息的注意力 */
+.gis-source-origin {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--color-text-dim);
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+.gis-source-file {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+
+/* 坐标系是固定的几个字母数字，给个浅底让它跟文件名分开 */
+.gis-source-crs {
+  flex: none;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--color-text) 7%, transparent);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+}
+
+.gis-source-when {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 图层行上的数据来源。
+ *
+ * 只在非主图层上出现（`demo_places-2` 这种基于别人数据的副本），
+ * 主图层名通常就等于数据名，再写一遍是噪音。
+ */
+.gis-layer-source {
+  margin-left: 5px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--color-text) 7%, transparent);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  opacity: 0.85;
+}
