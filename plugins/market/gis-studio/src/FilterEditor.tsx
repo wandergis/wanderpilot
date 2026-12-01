@@ -133,17 +133,11 @@ export function FilterEditor({
             className="gis-input gis-filter-value"
             value={value}
             placeholder={op === "in" ? "用逗号分隔多个值" : "值"}
-            list="gis-filter-samples"
             onChange={(event) => setValue(event.currentTarget.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") apply();
             }}
           />
-          <datalist id="gis-filter-samples">
-            {samples.map((sample) => (
-              <option key={sample} value={sample} />
-            ))}
-          </datalist>
           <button type="button" className="gis-chip-mini" onClick={apply}>
             应用
           </button>
@@ -158,9 +152,30 @@ export function FilterEditor({
           范围 {formatNum(stats.min)} – {formatNum(stats.max)}
         </p>
       ) : null}
+      {/*
+        候选值做成可点的胶囊，不是一行「候选：a、b、c、d…」。
+        原来那条提示里都是 `chinese_restaurant` 这种长值，四个拼起来 60 多个
+        字符，在 255px 里必然折两行 —— 而折行之后它读起来像另一段说明文字，
+        很难看出这些是"能点的东西"。胶囊点一下就填进输入框，也省掉手打。
+      */}
       {samples.length > 0 && op !== "in" ? (
-        <p className="gis-filter-range">候选：{samples.slice(0, 4).join("、")}
-          {samples.length > 4 ? " …" : ""}</p>
+        <div className="gis-filter-samples">
+          {samples.slice(0, 6).map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              className={`gis-sample${value === sample ? " is-on" : ""}`}
+              title={sample}
+              onClick={() => {
+                setValue(sample);
+                onChange({ field, op, value: sample });
+              }}
+            >
+              {sample}
+            </button>
+          ))}
+          {samples.length > 6 ? <span className="gis-filter-range">+{samples.length - 6}</span> : null}
+        </div>
       ) : null}
     </div>
   );
