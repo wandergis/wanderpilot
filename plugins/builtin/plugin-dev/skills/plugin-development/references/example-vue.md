@@ -218,6 +218,9 @@ function inlineCssInJs() {
 
 export default defineConfig({
   plugins: [vue(), inlineCssInJs()],
+  // 面板地址带 revision 段，绝对路径 /assets/… 会丢掉 r<revision>/dist，404。
+  base: "",
+  experimental: { renderBuiltUrl: () => ({ relative: true }) },
   build: {
     lib: { entry: "ui/panel.js", formats: ["es"], fileName: () => "panel.mjs" },
     outDir: "build",

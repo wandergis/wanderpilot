@@ -271,6 +271,12 @@ function inlineCss() {
 
 export default defineConfig({
   plugins: [react(), inlineCss()],
+  // 面板地址带 revision 段（wander-plugin://<id>/r<revision>/dist/panel.mjs），
+  // 绝对路径 /assets/x.js 会把 r<revision>/dist 丢掉，404。
+  // 这两行让它产出 new URL("assets/x.js", import.meta.url)。
+  // 现在用不上 worker 也加上 —— 哪天加一张图就省得回头查。
+  base: "",
+  experimental: { renderBuiltUrl: () => ({ relative: true }) },
   build: {
     lib: { entry: "src/panel.tsx", formats: ["es"], fileName: () => "panel.mjs" },
     outDir: "dist",

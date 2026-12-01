@@ -271,6 +271,44 @@ if (missing.length > 0) {
 }
 
 /*
+ * UI 入口里不能出现 `/assets/…` 这种绝对路径。
+ *
+ * 面板加载自 `wander-plugin://<id>/r<revision>/dist/panel.mjs`，绝对路径会被
+ * 解析成 `wander-plugin://<id>/assets/…` —— revision 和 dist 两段全丢，运行时
+ * 404。而 404 的表现只是「图不出来」「worker 不工作」，跟路径毫无关系。
+ *
+ * 构建器要配 `base: ""` + 相对 URL（Vite：`renderBuiltUrl`），产出的是
+ * `new URL("assets/…", import.meta.url)`。这条检查就是看它有没有配。
+ */
+const absoluteAsset = [];
+for (const entry of referenced) {
+  const rel = entry.split("\\").join("/");
+  const bundled = files[rel];
+  if (!bundled) continue;
+  /*
+   * `files` 存的是 `Uint8Array`，不是 Buffer —— `Uint8Array#toString` 会给出
+   * "101,120,112,…" 这种数字串，正则在上面永远不匹配，检查就变成永远绿的。
+   * 必须显式用 Buffer 解码。这条是我第一版写错、反向验证才发现的。
+   */
+  const text = Buffer.from(bundled[0]).toString("utf8");
+  // `new Worker("/assets/x.js")` / `"/assets/x.js"` / `'/assets/x.js'` 都要抓；
+  // 相对形式 `"assets/x.js"` 和 `new URL(…, import.meta.url)` 不会命中。
+  const hit = /["'`]\/(assets|chunks|static)\//.test(text);
+  if (hit) absoluteAsset.push(rel);
+}
+if (absoluteAsset.length > 0) {
+  console.error(`✗ these UI entries reference build assets by absolute path:`);
+  for (const m of absoluteAsset) console.error(`    ${m}`);
+  console.error("  The panel is served from wander-plugin://<id>/r<revision>/<entry>, so");
+  console.error('  "/assets/x.js" resolves to wander-plugin://<id>/assets/x.js — the revision');
+  console.error("  and entry directories are dropped, and the asset 404s at runtime.");
+  console.error("  Emit relative URLs instead:");
+  console.error('    base: "",');
+  console.error("    experimental: { renderBuiltUrl: () => ({ relative: true }) },");
+  process.exit(1);
+}
+
+/*
  * A missing README is a note, not a failure.
  *
  * It matters — once shipped, the zip is the only thing the recipient has, and a

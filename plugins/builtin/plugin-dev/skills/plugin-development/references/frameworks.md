@@ -128,7 +128,7 @@ styled-components 同理 —— 它们最终都变成 CSS，而 CSS 只要进了
 其它框架没测。**没测不等于不行** —— 只要产物导出了 `mount` 并返回清理函数，
 宿主不关心里面是什么。
 
-## 三个通用坑
+## 四个通用坑
 
 **① 产物必须是单个 ES 模块，样式要进去。** Vite 库模式默认把 CSS 抽成旁边的 `.css`，
 而插件只加载 `entry` 一个模块 —— 那个 `.css` 永远不会被加载。`cssCodeSplit: false`
@@ -161,6 +161,52 @@ define: { "process.env.NODE_ENV": '"production"' }
 ```
 
 **③ 构建完 `ls dist/`。** 只应该有一个 `panel.mjs`。看到 `.css` 就是第 ① 条没做对。
+
+**④ 要 worker / wasm / 图片，就得改成相对 URL。**
+
+这条跟框架无关，是**部署路径**带来的，但几乎每个用得上 worker 或 wasm 的插件都会踩。
+
+面板的地址是 `wander-plugin://<id>/r<revision>/dist/panel.mjs`。Vite 默认
+`base: "/"`，产出的是 `/assets/x.js` 这种**绝对路径**，浏览器解析成
+
+```
+wander-plugin://<id>/assets/x.js     ← r<revision>/dist 两段全丢了
+```
+
+必然 404，而且报错很含糊。两行配置解决：
+
+```js
+export default defineConfig({
+  base: "",                                              // 不要生成 /assets/…
+  experimental: { renderBuiltUrl: () => ({ relative: true }) },
+  // …
+});
+```
+
+配上之后产物是 `new URL("assets/x.js", import.meta.url)` —— 就是任何前端项目在
+子路径下部署时的标准写法。
+
+然后**照普通前端写就行**，不需要学任何插件专用 API：
+
+```js
+import ProbeWorker from "./workers/probe.js?worker";  // 自己写的 worker
+import wasmUrl from "./decoder.wasm?url";             // 拿个 hashed URL
+const cfg = new URL("./config.json", import.meta.url); // 普通相对解析
+```
+
+`?worker` 实测在插件里正常工作（worker 能回传消息），产物就是上面那个 `new URL`。
+
+**两个要留意的地方：**
+
+- **`fetch()` 打不到 `wander-plugin://`。** `import()`、`new Worker()`、`XHR`、
+  `<img>` 都行，`fetch` 在 Chromium 网络层之前就被拦（页面 origin 是 `file://`），
+  协议处理器根本不会被调用。所以**自己别 `fetch` 本地资源**，用 `import` 或让
+  Vite 内联（小块默认 4 KB 会变 `data:` URL，天然不经过网络）。
+- **有些库自己从 `import.meta.url` 推资源地址、且只认 `http(s)`。** MapLibre 6
+  就是：它不看非 http(s) 的 `import.meta.url`，直接返回空 worker URL，然后**静默
+  挂住**——地图全白、瓦片永远 `loading`、一个错都不报。这类库要找到它的配置点
+  显式传地址（MapLibre 是 `setWorkerUrl()`）。**这不是插件协议的问题**，它在
+  `app://`、`chrome-extension://` 下一样挂。
 
 ## 真的缺示例吗
 
