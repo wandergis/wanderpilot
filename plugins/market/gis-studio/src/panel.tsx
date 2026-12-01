@@ -12,6 +12,7 @@ import { LayerList } from "./LayerList";
 import { TablePanel } from "./TablePanel";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Legend } from "./Legend";
+import { SqlPanel } from "./SqlPanel";
 import type { GisState, Layer, PanelApi, Viewport } from "./types";
 
 const DEFAULT_VIEWPORT: Viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0 };
@@ -44,7 +45,7 @@ class Boundary extends Component<{ children: ReactNode }, { error: string | null
 function Panel({ api }: { api: PanelApi }) {
   const [state, setState] = useState<GisState | null>(null);
   const [activeTable, setActiveTable] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState<"layers" | "data" | "analysis" | null>("layers");
+  const [drawer, setDrawer] = useState<"layers" | "data" | "analysis" | "sql" | null>("layers");
 
   useEffect(() => {
     let alive = true;
@@ -131,6 +132,13 @@ function Panel({ api }: { api: PanelApi }) {
         >
           分析
         </button>
+        <button
+          type="button"
+          className={`gis-chip${drawer === "sql" ? " is-on" : ""}`}
+          onClick={() => setDrawer(drawer === "sql" ? null : "sql")}
+        >
+          SQL
+        </button>
         <button type="button" className="gis-chip" onClick={importFile}>
           + 导入
         </button>
@@ -145,7 +153,13 @@ function Panel({ api }: { api: PanelApi }) {
         <div className="gis-drawer">
           <div className="gis-drawer-head">
             <span>
-              {drawer === "layers" ? "图层" : drawer === "analysis" ? "空间分析" : activeTable ?? "数据"}
+              {drawer === "layers"
+                ? "图层"
+                : drawer === "analysis"
+                  ? "空间分析"
+                  : drawer === "sql"
+                    ? "SQL"
+                    : activeTable ?? "数据"}
             </span>
             <button type="button" className="gis-icon" onClick={() => setDrawer(null)}>
               ×
@@ -160,6 +174,14 @@ function Panel({ api }: { api: PanelApi }) {
                 onPreview={(table) => {
                   setActiveTable(table);
                   setDrawer("data");
+                }}
+              />
+            ) : drawer === "sql" ? (
+              <SqlPanel
+                api={api}
+                onLayer={(table) => {
+                  setActiveTable(table);
+                  setDrawer("layers");
                 }}
               />
             ) : drawer === "analysis" ? (

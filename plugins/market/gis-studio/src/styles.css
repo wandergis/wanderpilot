@@ -1169,3 +1169,136 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* ----------------------------------------------------------------- SQL */
+
+.gis-sql {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.gis-sql-editor {
+  position: relative;
+  flex: none;
+  padding: 6px 6px 0;
+}
+
+.gis-sql-area {
+  width: 100%;
+  height: 96px;
+  resize: vertical;
+  padding: 7px 8px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 75%, transparent);
+  border-radius: 6px;
+  background: var(--color-code-bg);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.55;
+  outline: none;
+  tab-size: 2;
+}
+
+.gis-sql-area:focus {
+  border-color: color-mix(in oklab, var(--color-accent) 55%, transparent);
+}
+
+.gis-sql-area::placeholder {
+  color: var(--color-text-dim);
+}
+
+/* 补全浮层：贴着编辑器左下，不遮挡输入 */
+.gis-suggest {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  transform: translateY(100%);
+  z-index: 4;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  min-width: 120px;
+  max-height: 160px;
+  overflow-y: auto;
+  border: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--color-panel-raised) 96%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px -10px rgb(0 0 0 / 30%);
+}
+
+.gis-suggest button {
+  width: 100%;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gis-suggest button:hover {
+  background: color-mix(in oklab, var(--color-accent) 16%, transparent);
+  color: var(--color-accent);
+}
+
+.gis-sql-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+}
+
+.gis-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-dim);
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.gis-check input {
+  accent-color: var(--color-accent);
+  width: 12px;
+  height: 12px;
+}
+
+.gis-sql-name {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  font-family: var(--font-mono);
+}
+
+.gis-sql-run {
+  flex: none;
+  margin-top: 0;
+  height: 22px;
+  padding: 0 9px;
+  font-size: 10px;
+}
+
+.gis-sql-note {
+  margin: 0 6px 4px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+  font-size: 10px;
+}
+
+.gis-sql-result {
+  flex: 1;
+  min-height: 0;
+  margin: 0 6px 6px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 45%, transparent);
+  border-radius: 6px;
+}

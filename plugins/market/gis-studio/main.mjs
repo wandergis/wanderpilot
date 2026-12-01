@@ -685,6 +685,88 @@ export async function activate(ctx) {
     return describeTable(db, table, layer?.geomColumn ?? "geom", 5);
   });
 
+  /**
+   * 在界面上跑 SQL。
+   *
+   * 和 `gis_sql` 工具的区别：这里可以把结果**直接变成图层**，不用再手动导入。
+   * Foursquare Studio 的 SQL workbook 就是这个形态 —— 查询结果内联成地图，
+   * 少一步「先查、再导出、再导入」。
+   *
+   * 为了让结果能当图层用，`AS TABLE` 时会在原语句外套一层 CTAS：
+   * `CREATE OR REPLACE TABLE x AS <你的查询>`。
+   */
+  ctx.rpc.handle("sql.run", async ({ sql, asTable, tableName, label }) => {
+    if (!db?.ready) throw new Error("数据库未就绪");
+    const text = String(sql ?? "").trim();
+    if (!text) throw new Error("SQL 是空的");
+
+    if (asTable) {
+      const name = String(tableName ?? "").trim();
+      if (!/^[a-z_][a-z0-9_]*$/.test(name)) {
+        throw new Error("表名只能用小写字母、数字和下划线，且不能以数字开头");
+      }
+      await db.query(`CREATE OR REPLACE TABLE ${quoteIdent(name)} AS ${text}`);
+
+      // 有几何列就自动成图层，没有就只当表存在。
+      const geom = await db.query(`
+        SELECT column_name FROM duckdb_columns()
+        WHERE schema_name = 'main' AND table_name = '${name}' AND data_type LIKE 'GEOMETRY%' LIMIT 1`);
+      const geomColumn = geom[0]?.column_name ?? null;
+      const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(name)}`);
+      const rowCount = Number(counted[0]?.n ?? 0);
+
+      if (geomColumn) {
+        const existing = catalog.find((l) => l.table === name);
+        if (existing) {
+          existing.geomColumn = geomColumn;
+          existing.rowCount = rowCount;
+          if (label) existing.label = label;
+          invalidateLayer(existing.id);
+        } else {
+          const color = pickColor(catalog.length);
+          catalog.push({
+            id: name,
+            table: name,
+            label: label || name,
+            geomColumn,
+            visible: true,
+            color,
+            opacity: 1,
+            version: 1,
+            style: defaultStyle(color),
+          });
+        }
+      }
+      await pushState("sql");
+      return { rows: [{ table: name, rowCount, geomColumn }], becameLayer: Boolean(geomColumn) };
+    }
+
+    const rows = await db.query(text);
+    return { rows: rows.slice(0, 500), truncated: rows.length > 500 };
+  });
+
+  /** 补全用：所有表和它们的字段。 */
+  ctx.rpc.handle("sql.schema", async () => {
+    if (!db?.ready) return { tables: [] };
+    const tables = await db.query(`SELECT table_name FROM duckdb_tables() WHERE schema_name = 'main' ORDER BY 1`);
+    const out = [];
+    for (const row of tables) {
+      const columns = await db.query(`
+        SELECT column_name, data_type FROM duckdb_columns()
+        WHERE schema_name = 'main' AND table_name = '${String(row.table_name).replace(/'/g, "''")}'
+        ORDER BY column_index`);
+      out.push({
+        name: row.table_name,
+        columns: columns.map((c) => ({
+          name: c.column_name,
+          type: c.data_type,
+          geometry: String(c.data_type ?? "").startsWith("GEOMETRY"),
+        })),
+      });
+    }
+    return { tables: out };
+  });
+
   /** 可用的分析操作 —— UI 按这个渲染表单，Agent 按这个选操作。 */
   ctx.rpc.handle("analysis.operations", () => ({ operations: OPERATIONS }));
 
