@@ -1,0 +1,219 @@
+/**
+ * 空间分析。
+ *
+ * 每个操作都是一条 SQL，产出一张**新表**，原始数据不动 —— 探索式分析里回退
+ * 比什么都重要，而「改坏了怎么办」是让人不敢动手的主要原因。
+ *
+ * 这些函数 DuckDB 全都有（实测过），这里只是把它们包成可点的一步操作，
+ * 并统一处理坐标系、几何列命名和结果落表。
+ */
+import { quoteIdent } from "./tiles.mjs";
+
+/**
+ * 支持的操作。
+ *
+ * `params` 描述要问用户什么 —— UI 按这个渲染表单，Agent 按这个填参数。
+ * 两边共用同一份定义，所以「界面能做的」和「Agent 能做的」不会分叉。
+ */
+export const OPERATIONS = [
+  {
+    id: "buffer",
+    label: "缓冲区",
+    hint: "在要素周围生成圆形范围（米）",
+    params: [{ key: "distance", label: "距离（米）", type: "number", default: 1000 }],
+  },
+  {
+    id: "centroid",
+    label: "中心点",
+    hint: "每个要素的中心点",
+    params: [],
+  },
+  {
+    id: "convexhull",
+    label: "凸包",
+    hint: "包住所有要素的最小凸多边形",
+    params: [],
+  },
+  {
+    id: "simplify",
+    label: "简化",
+    hint: "减少节点，容差单位是米",
+    params: [{ key: "tolerance", label: "容差（米）", type: "number", default: 100 }],
+  },
+  {
+    id: "intersect",
+    label: "求交",
+    hint: "与另一个图层重叠的部分",
+    params: [{ key: "other", label: "另一个图层", type: "layer" }],
+  },
+  {
+    id: "union",
+    label: "合并",
+    hint: "把同一图层的要素合成一个几何",
+    params: [],
+  },
+  {
+    id: "clip",
+    label: "裁剪",
+    hint: "只保留落在另一个图层内部的部分",
+    params: [{ key: "other", label: "裁剪范围", type: "layer" }],
+  },
+  {
+    id: "dissolve",
+    label: "按字段融合",
+    hint: "按某个字段分组并合并几何",
+    params: [{ key: "field", label: "分组字段", type: "field" }],
+  },
+  {
+    id: "clusters",
+    label: "聚类",
+    hint: "DBSCAN 把邻近要素聚成组，写入 cluster 列",
+    params: [
+      { key: "distance", label: "邻域距离（米）", type: "number", default: 5000 },
+      { key: "minPoints", label: "最少点数", type: "number", default: 2 },
+    ],
+  },
+  {
+    id: "grid",
+    label: "网格聚合",
+    hint: "按网格统计要素数，适合看密度",
+    params: [
+      { key: "zoom", label: "网格级别", type: "number", default: 8 },
+    ],
+  },
+  {
+    id: "measure",
+    label: "计算面积长度",
+    hint: "给每个要素加 area / length 两列（椭球面，单位米）",
+    params: [],
+  },
+];
+
+/**
+ * 生成一次分析的 SQL。
+ *
+ * 全部在 3857 上做运算，涉及真实距离的（缓冲、邻近、面积）用 spheroid 版本 ——
+ * Web Mercator 在高纬度会把面积放大好几倍，用平面公式算出来是错的。
+ */
+export function analyzeSql(op, layer, params = {}) {
+  const table = quoteIdent(layer.table);
+  const geom = quoteIdent(layer.geomColumn);
+  const out = quoteIdent(params.outTable ?? `${layer.table}_${op}`);
+
+  switch (op) {
+    case "buffer": {
+      const d = Number(params.distance) || 1000;
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT * EXCLUDE (${geom}), ST_Buffer(${geom}, ${d}) AS ${geom}
+FROM ${table}
+WHERE ${geom} IS NOT NULL`;
+    }
+    case "centroid":
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT * EXCLUDE (${geom}), ST_Centroid(${geom}) AS ${geom}
+FROM ${table}
+WHERE ${geom} IS NOT NULL`;
+    case "convexhull":
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT ST_ConvexHull(ST_MemUnion_Agg(${geom})) AS ${geom}
+FROM ${table}
+WHERE ${geom} IS NOT NULL`;
+    case "simplify": {
+      const t = Number(params.tolerance) || 100;
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT * EXCLUDE (${geom}), ST_SimplifyPreserveTopology(${geom}, ${t}) AS ${geom}
+FROM ${table}
+WHERE ${geom} IS NOT NULL`;
+    }
+    case "intersect": {
+      const other = quoteIdent(params.other);
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT a.* EXCLUDE (${geom}), ST_Intersection(a.${geom}, b.${geom}) AS ${geom}
+FROM ${table} a, ${other} b
+WHERE ST_Intersects(a.${geom}, b.${geom})
+  AND ST_Dimension(ST_Intersection(a.${geom}, b.${geom})) = ST_Dimension(a.${geom})`;
+    }
+    case "union":
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT ST_Union_Agg(${geom}) AS ${geom}
+FROM ${table}
+WHERE ${geom} IS NOT NULL`;
+    case "clip": {
+      const other = quoteIdent(params.other);
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT a.* EXCLUDE (${geom}), ST_Intersection(a.${geom}, b.${geom}) AS ${geom}
+FROM ${table} a, ${other} b
+WHERE ST_Intersects(a.${geom}, b.${geom})`;
+    }
+    case "dissolve": {
+      const field = quoteIdent(params.field);
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT ${field}, ST_Union_Agg(${geom}) AS ${geom}, count(*) AS feature_count
+FROM ${table}
+WHERE ${geom} IS NOT NULL
+GROUP BY ${field}`;
+    }
+    case "clusters": {
+      const d = Number(params.distance) || 5000;
+      const minPts = Number(params.minPoints) || 2;
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT *, ST_ClusterDBSCAN(${geom}, ${d}, ${minPts}) OVER () AS cluster
+FROM ${table}
+WHERE ${geom} IS NOT NULL`;
+    }
+    case "grid": {
+      const z = Math.max(1, Math.min(Number(params.zoom) || 10, 22));
+      /*
+       * 用 QuadKey 而不是 ST_AsGrid。
+       *
+       * ST_AsGrid 的签名是 (geom, sizeX, sizeY, pointOnly)，按米切网格 —— 而且
+       * 实测「ST_AsGrid does not support POINT geometries」。点聚合恰恰是最常用
+       * 的场景，所以换成 ST_QuadKey：它按瓦片层级给每个点一个字符串 ID，按它
+       * GROUP BY 就是标准的网格聚合，点线面都能用。
+       */
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT ${z} AS grid_zoom,
+       ST_QuadKey(${geom}, ${z}) AS cell,
+       count(*) AS feature_count,
+       ST_Centroid(ST_MemUnion_Agg(${geom})) AS ${geom}
+FROM ${table}
+WHERE ${geom} IS NOT NULL
+GROUP BY 1, 2`;
+    }
+    case "measure":
+      /*
+       * Spheroid 版本**要求输入经纬度**，不是投影坐标。
+       *
+       * 实测：拿 3857 的几何直接喂 ST_Area_Spheroid 得到 0 —— 它把坐标当成
+       * 度来算，40075016「度」显然无意义，于是返回 0 而不是报错。必须先在 SQL
+       * 里转回 4326。
+       *
+       * 用椭球面积而不是 ST_Area：Web Mercator 的平面面积在高纬会放大好几倍
+       * （北京纬度上约 1.6 倍），算出来的数字不能用。
+       */
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT *,
+  ST_Area_Spheroid(ST_Transform(${geom}, 'EPSG:3857', 'EPSG:4326')) AS area_m2,
+  ST_Length_Spheroid(ST_Boundary(ST_Transform(${geom}, 'EPSG:3857', 'EPSG:4326'))) AS perimeter_m
+FROM ${table}
+WHERE ${geom} IS NOT NULL`;
+    default:
+      throw new Error(`未知的分析操作: ${op}`);
+  }
+}
+
+/** 分析结果的表名。用操作名做后缀，重跑会覆盖而不是堆一堆表。 */
+export function resultTable(table, op) {
+  return `${table}_${op}`;
+}

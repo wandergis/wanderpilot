@@ -20,6 +20,7 @@ import {
   pickColor,
 } from "./src/catalog.mjs";
 import { computeBreaks, categorize, toNumberArray, defaultStyle } from "./src/symbology.mjs";
+import { OPERATIONS, analyzeSql, resultTable } from "./src/analysis.mjs";
 
 /** 运行时状态。不写进 store —— 库文件才是数据的家。 */
 let db = null;
@@ -248,6 +249,70 @@ function toolResults() {
         return {
           text: `已导出 ${rows[0]?.n ?? 0} 行到 ${outPath}（GeoParquet，WGS84）`,
           details: { path: outPath, table },
+        };
+      }),
+    },
+  {
+      name: "gis_analyze",
+      label: "Spatial analysis",
+      description: [
+        "对图层做空间分析，结果会变成一张新表和一个新图层，原始数据不动。",
+        `可用操作：${OPERATIONS.map((op) => `${op.id}(${op.hint})`).join("；")}。`,
+        "intersect 和 clip 需要 other 参数（另一个图层的表名）；dissolve 需要 field；",
+        "buffer 和 clusters 需要 distance（米）；grid 需要 zoom。",
+      ].join(""),
+      parameters: {
+        type: "object",
+        properties: {
+          table: { type: "string", description: "源图层的表名" },
+          op: { type: "string", description: OPERATIONS.map((o) => o.id).join(" | ") },
+          params: {
+            type: "object",
+            description: "操作参数，例如 { distance: 1000 } 或 { other: 'zones' }",
+          },
+        },
+        required: ["table", "op"],
+      },
+      execute: withPush(async ({ table, op, params }) => {
+        if (!db?.ready) return { text: "数据库未就绪" };
+        const layer = catalog.find((l) => l.table === table);
+        if (!layer?.geomColumn) return { text: `${table} 没有几何列，做不了空间分析` };
+        const definition = OPERATIONS.find((candidate) => candidate.id === op);
+        if (!definition) {
+          return { text: `未知操作 ${op}。可用：${OPERATIONS.map((o) => o.id).join(", ")}` };
+        }
+        const outTable = resultTable(table, op);
+        await db.query(
+          analyzeSql(op, { table, geomColumn: layer.geomColumn }, { ...(params ?? {}), outTable }),
+        );
+        const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(outTable)}`);
+        const rowCount = Number(counted[0]?.n ?? 0);
+        if (rowCount === 0) {
+          await db.query(`DROP TABLE IF EXISTS ${quoteIdent(outTable)}`);
+          return { text: "分析结果为空 —— 检查参数或图层范围" };
+        }
+        const label = `${layer.label} · ${definition.label}`;
+        const existing = catalog.find((l) => l.table === outTable);
+        if (existing) {
+          existing.rowCount = rowCount;
+          existing.label = label;
+          invalidateLayer(existing.id);
+        } else {
+          catalog.push({
+            id: outTable,
+            table: outTable,
+            label,
+            geomColumn: layer.geomColumn,
+            visible: true,
+            color: pickColor(catalog.length),
+            opacity: 1,
+            version: 1,
+            style: defaultStyle(pickColor(catalog.length)),
+          });
+        }
+        return {
+          text: `${definition.label}完成，生成 ${rowCount} 行，表名 ${outTable}，已加到图层列表`,
+          details: { table: outTable, rowCount, op },
         };
       }),
     },
@@ -598,6 +663,58 @@ export async function activate(ctx) {
   ctx.rpc.handle("table.describe", async ({ table }) => {
     const layer = catalog.find((l) => l.table === table);
     return describeTable(db, table, layer?.geomColumn ?? "geom", 5);
+  });
+
+  /** 可用的分析操作 —— UI 按这个渲染表单，Agent 按这个选操作。 */
+  ctx.rpc.handle("analysis.operations", () => ({ operations: OPERATIONS }));
+
+  /**
+   * 跑一次空间分析。
+   *
+   * 结果落成一张新表并自动加为图层，原始数据不动 —— 探索时回退比什么都重要。
+   * 同名操作重跑会覆盖上一次的结果，不堆一堆 `cities_buffer_2`。
+   */
+  ctx.rpc.handle("analysis.run", async ({ table, op, params }) => {
+    if (!db?.ready) throw new Error("数据库未就绪");
+    const layer = catalog.find((l) => l.table === table);
+    if (!layer?.geomColumn) throw new Error("这个图层没有几何列");
+
+    const definition = OPERATIONS.find((candidate) => candidate.id === op);
+    if (!definition) throw new Error(`未知的操作: ${op}`);
+
+    const outTable = resultTable(table, op);
+    const sql = analyzeSql(op, { table, geomColumn: layer.geomColumn }, { ...params, outTable });
+    await db.query(sql);
+
+    const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(outTable)}`);
+    const rowCount = Number(counted[0]?.n ?? 0);
+    if (rowCount === 0) {
+      // 空结果也要报出来，但不要留一张空表让人以为成功了。
+      await db.query(`DROP TABLE IF EXISTS ${quoteIdent(outTable)}`);
+      throw new Error("分析结果是空的 —— 检查一下参数或者图层范围");
+    }
+
+    const label = `${layer.label} · ${definition.label}`;
+    const existing = catalog.find((l) => l.table === outTable);
+    if (existing) {
+      existing.rowCount = rowCount;
+      existing.label = label;
+      invalidateLayer(existing.id);
+    } else {
+      catalog.push({
+        id: outTable,
+        table: outTable,
+        label,
+        geomColumn: layer.geomColumn,
+        visible: true,
+        color: pickColor(catalog.length),
+        opacity: 1,
+        version: 1,
+        style: defaultStyle(pickColor(catalog.length)),
+      });
+    }
+    await pushState("analysis");
+    return { table: outTable, rowCount, label };
   });
 
   ctx.rpc.handle("publish", async ({ table, outPath }) => {

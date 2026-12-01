@@ -10,6 +10,7 @@ import "./styles.css";
 import { MapView } from "./MapView";
 import { LayerList } from "./LayerList";
 import { TablePanel } from "./TablePanel";
+import { AnalysisPanel } from "./AnalysisPanel";
 import type { GisState, Layer, PanelApi, Viewport } from "./types";
 
 const DEFAULT_VIEWPORT: Viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0 };
@@ -42,7 +43,7 @@ class Boundary extends Component<{ children: ReactNode }, { error: string | null
 function Panel({ api }: { api: PanelApi }) {
   const [state, setState] = useState<GisState | null>(null);
   const [activeTable, setActiveTable] = useState<string | null>(null);
-  const [drawer, setDrawer] = useState<"layers" | "data" | null>("layers");
+  const [drawer, setDrawer] = useState<"layers" | "data" | "analysis" | null>("layers");
 
   useEffect(() => {
     let alive = true;
@@ -122,6 +123,13 @@ function Panel({ api }: { api: PanelApi }) {
         >
           数据
         </button>
+        <button
+          type="button"
+          className={`gis-chip${drawer === "analysis" ? " is-on" : ""}`}
+          onClick={() => setDrawer(drawer === "analysis" ? null : "analysis")}
+        >
+          分析
+        </button>
         <button type="button" className="gis-chip" onClick={importFile}>
           + 导入
         </button>
@@ -132,7 +140,9 @@ function Panel({ api }: { api: PanelApi }) {
       {drawer ? (
         <div className="gis-drawer">
           <div className="gis-drawer-head">
-            <span>{drawer === "layers" ? "图层" : activeTable ?? "数据"}</span>
+            <span>
+              {drawer === "layers" ? "图层" : drawer === "analysis" ? "空间分析" : activeTable ?? "数据"}
+            </span>
             <button type="button" className="gis-icon" onClick={() => setDrawer(null)}>
               ×
             </button>
@@ -146,6 +156,16 @@ function Panel({ api }: { api: PanelApi }) {
                 onPreview={(table) => {
                   setActiveTable(table);
                   setDrawer("data");
+                }}
+              />
+            ) : drawer === "analysis" ? (
+              <AnalysisPanel
+                api={api}
+                layers={layers}
+                activeTable={activeTable}
+                onDone={(table) => {
+                  setActiveTable(table);
+                  setDrawer("layers");
                 }}
               />
             ) : (
