@@ -11,6 +11,15 @@
   position: relative;
   background: var(--color-bg);
   color: var(--color-text);
+  /*
+   * 容器查询的锚点。
+   *
+   * 面板宽度由应用侧栏决定，插件没法预知。顶栏的按钮量是固定的，所以用
+   * `@container` 在窄的时候降级（文字按钮 → 图标），比死等溢出好。
+   * 实测 240px 刚好放得下，220px 会溢 12px。
+   */
+  container-type: inline-size;
+  container-name: gis;
   font-size: 11.5px;
 }
 
@@ -74,6 +83,12 @@
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
+  /*
+   * 中文没有词边界 —— 面板一窄，flex 就把「测量」压成上下两个字。
+   * 这类按钮的文字量是固定的（两个字），宁可把旁边的空隙吃掉也不要变形。
+   */
+  white-space: nowrap;
+  flex: none;
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
@@ -1773,7 +1788,7 @@
  */
 .gis-icon-chip {
   flex: none;
-  width: 26px;
+  width: 24px;
   height: 24px;
   display: grid;
   place-items: center;
@@ -1802,6 +1817,15 @@
 .gis-chip-tight {
   padding: 0 6px;
   font-size: 10.5px;
+  /*
+   * 不能换行。
+   *
+   * 「测量」在 240px 宽的面板里会被压成上下两个字 —— flex 允许收缩，而中文
+   * 没有词边界，浏览器就从两个汉字之间断。加 nowrap 之后宁可把旁边的空隙
+   * 吃掉，也不要字形变形。
+   */
+  white-space: nowrap;
+  flex: none;
 }
 
 /* 开关组和工具组之间的分隔 */
@@ -1888,4 +1912,36 @@
   background: color-mix(in oklab, var(--color-accent) 16%, transparent);
   border-color: color-mix(in oklab, var(--color-accent) 45%, transparent);
   color: var(--color-accent);
+}
+
+/* -------------------------------------------------- 极窄面板下的降级 */
+
+/*
+ * 240px 以内，「测量」的文字换成图标。
+ *
+ * 实测 240px 刚好 0 溢出、220px 溢 12px。应用侧栏正常不会窄到这个程度，
+ * 但窗口可以被拖到很窄 —— 与其让它挤出画布，不如在 240px 以下把最后一个
+ * 文字按钮也换成图标（MeasureIcon，选中时高亮同一个按钮）。
+ */
+@container gis (max-width: 240px) {
+  .gis-chip-tight .gis-chip-text {
+    display: none;
+  }
+  .gis-chip-tight {
+    width: 24px;
+    padding: 0;
+    justify-content: center;
+  }
+  .gis-chip-tight .gis-chip-icon {
+    display: block;
+  }
+  /* 窄到这份上，开关组和工具组之间的分隔也可以省了 */
+  .gis-hud-sep {
+    display: none;
+  }
+}
+
+/* 默认不显示图标版本 —— 有文字就不需要它 */
+.gis-chip-icon {
+  display: none;
 }

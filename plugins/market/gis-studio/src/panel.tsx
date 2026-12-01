@@ -19,6 +19,7 @@ import {
   SqlIcon,
   ImportIcon,
   BoxSelectIcon,
+  MeasureIcon,
 } from "./icons";
 import { SqlPanel } from "./SqlPanel";
 import { SelectionPanel } from "./SelectionPanel";
@@ -283,7 +284,13 @@ function Panel({ api }: { api: PanelApi }) {
                 : "测量：点一下切到量距离，再点一下量面积"
           }
         >
-          {measureMode === "line" ? "量距" : measureMode === "area" ? "量面" : "测量"}
+          {/* 窄到 240px 以下时文字让位给图标，见 styles.css 的容器查询 */}
+          <span className="gis-chip-icon">
+            <MeasureIcon />
+          </span>
+          <span className="gis-chip-text">
+            {measureMode === "line" ? "量距" : measureMode === "area" ? "量面" : "测量"}
+          </span>
         </button>
 
         <div className="gis-hud-fill" />
