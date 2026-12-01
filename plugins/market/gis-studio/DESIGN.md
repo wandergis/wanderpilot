@@ -273,6 +273,17 @@ viewport 变化 → generation++
 | 11 | 打包后插件起不来 | `src/` 不进 zip。main 要先 bundle 成 `dist/main.mjs` |
 | 12 | 地图不动，但 Agent 说视口改了 | `viewport` RPC 没推状态，界面不知道。要区分 `from: "ui"`（不回推）和工具调用（回推） |
 | 13 | 面板上的 zoom 一直停在打开时的值 | 用户滚地图时 main 只存不推。补一个轻量 `viewport` 事件 |
+| 14 | `-json` 输出被按行切碎，目录永远空 | 输出是多行美化数组，必须按括号深度切完整 JSON |
+| 15 | MapLibre 重建 source 后仍用旧瓦片 | 它有自己的内存缓存，版本号要编进 URL（`?v=N`） |
+| 16 | 改了样式但颜色没变 | 瓦片里没带那个字段，`["get",field]` 拿到 null 落第一档 |
+| 17 | ColorBrewer Greens 起点在浅底图上看不见 | `#f7fcf0` 近乎白色，换蓝系并抬高起点 |
+| 18 | `ST_Area_Spheroid` 返回 0 | 它要求经纬度输入，喂 3857 会静默返回 0 |
+| 19 | `ST_AsGrid` 报「不支持点」 | 点聚合改用 `ST_QuadKey` |
+| 20 | `<->` KNN 运算符不存在 | 这版 spatial 没有，nearest 连接用 `ST_Distance` 排序 |
+| 21 | duckdb httpfs 读 HTTP 路径不支持 `*` glob | `allow_asterisks_in_http_paths` 也救不了，仍 404；要用 S3 list API 拿清单 |
+| 22 | 密集数据下点糊住整张图 | 半径固定 4px 不行，要随 zoom 插值 |
+| 23 | 3D 建筑被点压住 | MapLibre 按 addLayer 顺序叠，extrude 要最后加 |
+| 24 | 空间连接报 `Referenced table "o" not found` | 硬编码了 `o.geom`，而 Overture 的列叫 `geometry`。要查真实列名 |
 
 ## 8. 还没定的事
 
