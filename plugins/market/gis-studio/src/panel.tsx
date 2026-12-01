@@ -323,7 +323,12 @@ function Panel({ api }: { api: PanelApi }) {
       {/* 图例贴左上、按钮组下面：右上角是按钮，左下角是抽屉，那里会打架。 */}
       <Legend layers={layers} hasDrawer={drawer !== null} />
 
-      <SelectionPanel api={api} selection={state?.selection ?? null} layerLabel={layerLabel} />
+      <SelectionPanel
+        api={api}
+        selection={state?.selection ?? null}
+        layerLabel={layerLabel}
+        hasDrawer={drawer !== null}
+      />
 
       {drawer ? (
         <div className="gis-drawer">

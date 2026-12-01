@@ -32,9 +32,35 @@ interface SchemaTable {
  *
  * 有真实表就用第一张，没有就退回一个不指名的写法。
  */
-function sqlPlaceholder(schema: SchemaTable[]): string {
+export function sqlPlaceholder(schema: SchemaTable[]): string {
   const table = schema[0]?.name;
   return table ? `SELECT * FROM ${table} LIMIT 100` : "SELECT * FROM <表名> LIMIT 100";
+}
+
+/**
+ * 把跨进程的报错搓成一句人话。
+ *
+ * 原始 message 长这样：
+ *
+ *   Error invoking remote method 'workbench:pluginRpc:invoke':
+ *   Error: Error: Catalog Error: Table with name nonexistent_table does not exist
+ *
+ * Electron 的 RPC 包装、我们自己的 rethrow、DuckDB 的异常类名，三层前缀
+ * 都在同一行里，真正有用的那半句被挤到屏幕外面 —— 而 SQL 编辑器只有 317px 宽，
+ * 报错一开始就折行，最关键的表名反而看不见。
+ *
+ * 只留 DuckDB 自己的描述。
+ */
+function cleanDbError(message: string): string {
+  return (
+    String(message ?? "")
+      // Electron RPC 包装
+      .replace(/Error invoking remote method '[^']*':\s*/g, "")
+      // 我们的 rethrow 和 DuckDB 的异常类名（可能叠好几层）
+      .replace(/^(Error:\s*)+/g, "")
+      .replace(/^(Catalog|Parser|Binder|Conversion|Invalid Input|IO|Out of Range) Error:\s*/g, "")
+      .trim() || "查询失败"
+  );
 }
 
 export function SqlPanel({
@@ -87,7 +113,7 @@ export function SqlPanel({
         onLayer(tableName);
       }
     } catch (err) {
-      setError((err as Error).message);
+      setError(cleanDbError((err as Error).message));
       setRows(null);
     } finally {
       setBusy(false);

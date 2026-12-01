@@ -11,10 +11,13 @@ export function SelectionPanel({
   api,
   selection,
   layerLabel,
+  hasDrawer = false,
 }: {
   api: PanelApi;
   selection: Selection | null;
   layerLabel: (id: string) => string;
+  /** 抽屉打开时选中条要上移 —— 两者在 317px 宽里必然重叠。 */
+  hasDrawer?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -38,7 +41,9 @@ export function SelectionPanel({
   };
 
   return (
-    <div className={`gis-selection${collapsed ? " is-collapsed" : ""}`}>
+    <div
+      className={`gis-selection${collapsed ? " is-collapsed" : ""}${hasDrawer ? " has-drawer" : ""}`}
+    >
       <div className="gis-selection-head">
         <span className="gis-selection-count">
           选中 <b>{selection.total}</b> 个
