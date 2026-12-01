@@ -64,7 +64,7 @@ export interface TilesStats {
 /** 选中的要素。按图层分组，属性快照最多 200 条。 */
 export interface Selection {
   total: number;
-  layers: Record<string, { count: number; features: Array<Record<string, unknown>> }>;
+  layers: Record<string, { count: number; ids: number[]; features: Array<Record<string, unknown>> }>;
 }
 
 export interface GisState {

@@ -9,7 +9,13 @@
  * abort 不够** —— abort 只是丢掉响应，duckdb 还在算，新 zoom 排在后面越拖越慢。
  */
 import { useEffect, useRef, useState } from "react";
-import maplibregl from "maplibre-gl";
+/*
+ * maplibre 6 没有默认导出了（6.0 的破坏性变更）。
+ *
+ * 命名空间导入同时给出类型（`maplibregl.StyleSpecification`）和运行时值
+ * （`maplibregl.Map`），所以下面所有引用都不用改。
+ */
+import * as maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import type { Layer, PanelApi, Viewport } from "./types";
 import { colorExpression, sizeExpression } from "./symbology.mjs";
@@ -28,11 +34,16 @@ export function MapView({
   basemap,
   layers,
   viewport,
+  boxMode,
+  onBoxDone,
 }: {
   api: PanelApi;
   basemap: string;
   layers: Layer[];
   viewport: Viewport;
+  /** 框选模式：地图拖拽让位给画框。 */
+  boxMode?: boolean;
+  onBoxDone?: () => void;
 }) {
   const holder = useRef<HTMLDivElement | null>(null);
   const map = useRef<MlMap | null>(null);
@@ -76,6 +87,26 @@ export function MapView({
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
 
+  /**
+   * 框选的实时矩形（屏幕坐标）。
+   *
+   * 用一块覆盖在画布上的 div 画，而不是往地图里加一个图层 —— 加图层要走
+   * source/paint 更新，拖动时每帧都改会很卡，而这块只是「正在画的东西」，
+   * 不该进地图的数据模型。
+   */
+  const [dragBox, setDragBox] = useState<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
+  const boxModeRef = useRef(boxMode);
+  boxModeRef.current = boxMode;
+  const onBoxDoneRef = useRef(onBoxDone);
+  onBoxDoneRef.current = onBoxDone;
+  /** 上一次框选结束的时间戳 —— 用来压掉 MapLibre 随后补发的那次 click。 */
+  const lastBoxAt = useRef(0);
+
 
   /* 初始化一次。 */
   useEffect(() => {
@@ -83,6 +114,22 @@ export function MapView({
 
     if (!registered.current) {
       registered.current = true;
+      /*
+       * worker 必须显式指路。
+       *
+       * maplibre 6 拿 `import.meta.url` 去拼 `./maplibre-gl-worker.mjs`，但它
+       * 只接受 `http(s)` 开头的 URL。面板是以 `file://` 加载的，于是它返回空串，
+       * worker 静默起不来 —— 所有瓦片永远停在 `loading`，地图全白，而
+       * `getStyle()`、`querySourceFeatures`、图层列表全都正常，极具误导性。
+       *
+       * 这个文件由 vite.config.mjs 的 `copyMapWorker` 拷进 dist，跟 panel.mjs
+       * 同目录，所以按 `import.meta.url` 相对定位就行。
+       */
+      try {
+        maplibregl.setWorkerUrl(new URL("./maplibre-gl-worker.mjs", import.meta.url).href);
+      } catch {
+        // 拿不到就算了，底图会退回离线灰底，至少不崩。
+      }
       maplibregl.addProtocol(PROTOCOL, async (params) => {
         /*
          * `gis://cities/6/52/24`。
@@ -95,6 +142,15 @@ export function MapView({
         const url = new URL(params.url);
         const layerId = url.hostname;
         const [z, x, y] = url.pathname.split("/").filter(Boolean).map(Number);
+        /*
+         * 调试用：记录瓦片请求。
+         *
+         * 「地图一片空白但什么都正常」是这个插件最难查的一类问题 —— 瓦片请求
+         * 到底发没发，只能从这里看。只留最近 200 条，不占内存。
+         */
+        const w = window as unknown as { __gisTiles?: string[] };
+        (w.__gisTiles ??= []).push(`${layerId}/${z}/${x}/${y}`);
+        if (w.__gisTiles.length > 200) w.__gisTiles.shift();
         try {
           const b64 = (await api.rpc.invoke("tile", { layerId, z, x, y })) as string | null;
           if (!b64) return { data: new ArrayBuffer(0) };
@@ -112,8 +168,14 @@ export function MapView({
       zoom: viewport.zoom,
       pitch: viewport.pitch,
       attributionControl: { compact: true },
-      // 底图拿不到就退回本地灰底，不显示「样式加载失败」的红色提示块。
-      failIfMajorPerformanceCaveat: false,
+      /*
+       * WebGL 上下文参数从 5.x 起挪进了 `canvasContextAttributes`。
+       * 原来直接写在 MapOptions 上，类型里早就没有了 —— 报错是 TS2353。
+       */
+      canvasContextAttributes: {
+        // 底图拿不到就退回本地灰底，不显示「样式加载失败」的红色提示块。
+        failIfMajorPerformanceCaveat: false,
+      },
     });
     map.current = instance;
     /*
@@ -125,7 +187,11 @@ export function MapView({
     (window as unknown as { __gisMap?: MlMap }).__gisMap = instance;
 
     instance.on("error", (event) => {
-      const message = String((event as { error?: Error }).error?.message ?? "");
+      /*
+       * 6.0 起事件是真正的类，`error` 的类型变成 `ErrorLike`（只保证有 message），
+       * 不是 `Error`。之前直接断言成 Error 现在过不了类型检查。
+       */
+      const message = String((event as { error?: { message?: string } }).error?.message ?? "");
       if (message.includes("style") || message.includes("Failed to fetch")) {
         instance.setStyle(OFFLINE_STYLE);
       }
@@ -210,6 +276,16 @@ export function MapView({
      * `promoteId` 让 MapLibre 用某个属性当 id —— 见 addSource 的配置。
      */
     instance.on("click", (event: maplibregl.MapMouseEvent) => {
+      /*
+       * 框选模式下不处理点击。
+       *
+       * 拖完一个框之后 MapLibre 仍会补发一次 `click`（按下和松开在同一个
+       * 画布里就算一次点击）。不挡住的话，框选刚写好的选中集会被这个 click
+       * 立刻清空 —— 表现是「框出来了，但一个都没选上」，而且看不出任何报错。
+       */
+      if (boxModeRef.current) return;
+      // 框完那一刻 `boxMode` 已经被置回 false，所以还要看「刚刚框过」。
+      if (Date.now() - lastBoxAt.current < 400) return;
       const interactiveLayers = (instance.getStyle()?.layers ?? [])
         .map((styleLayer) => styleLayer.id)
         .filter((id) => id.startsWith("gis-") && /-(point|line|fill)$/.test(id));
@@ -227,6 +303,9 @@ export function MapView({
         .replace(/^gis-/, "")
         .replace(/-(point|line|fill)$/, "");
       const props = { ...(feature.properties ?? {}) };
+      // `_gid` 先取出来再删：它是回查主键，属性快照里不显示，但上报时必须带。
+      const pickedGid = props._gid;
+      delete props._gid;
       // 几何列不进快照 —— 回查时用不上，还占地方。
       for (const key of Object.keys(props)) {
         if (/^(geom|geometry|OGC_FID)$/i.test(key)) delete props[key];
@@ -256,14 +335,14 @@ export function MapView({
       applyHighlight(instance, next);
 
       /*
-       * 上报给 main 的只有属性快照。
+       * 上报给 main：`_gid` 决定选了哪几行，属性快照只给人看。
        *
-       * 加选时要把该图层**已有**的选中一起发上去（`replace: false` 的语义是
-       * 「这个图层现在是这些」），否则 main 那边会被最后一次点击覆盖，前面
-       * 选的全丢。
+       * 点选一次只命中一个要素，所以 `ids` 只有它自己。加选时 `replace: false`，
+       * main 侧按图层合并；不加选就整体替换。
        */
       void api.rpc.invoke("selection.set", {
         layerId: sourceId,
+        ids: pickedGid === undefined ? [] : [pickedGid],
         features: [...bucket].map((text) => JSON.parse(text)),
         replace: !additive,
       });
@@ -276,6 +355,156 @@ export function MapView({
     // 只初始化一次；basemap 变化走下面的 effect。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /*
+   * 框选。
+   *
+   * 开着框选模式时禁掉 dragPan，否则拖拽会被地图拿走变成平移。用
+   * `canvas.style.cursor` 而不是覆盖 div 拦截事件 —— 拦事件会让地图收不到
+   * 点击，框完还得手动补一次。
+   */
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
+    if (boxMode) {
+      instance.dragPan.disable();
+      instance.getCanvas().style.cursor = "crosshair";
+    } else {
+      instance.dragPan.enable();
+      instance.getCanvas().style.cursor = "";
+      setDragBox(null);
+    }
+  }, [boxMode]);
+
+  useEffect(() => {
+    const instance = map.current;
+    const container = holder.current;
+    if (!instance || !container) return;
+
+    let start: { x: number; y: number } | null = null;
+
+    const local = (event: MouseEvent) => {
+      const rect = container.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+
+    const onDown = (event: MouseEvent) => {
+      if (!boxModeRef.current) return;
+      // 只认左键，右键留给上下文菜单。
+      if (event.button !== 0) return;
+      start = local(event);
+      setDragBox({ x1: start.x, y1: start.y, x2: start.x, y2: start.y });
+    };
+
+    const onDrag = (event: MouseEvent) => {
+      if (!start) return;
+      const point = local(event);
+      setDragBox({ x1: start.x, y1: start.y, x2: point.x, y2: point.y });
+    };
+
+    const onUp = (event: MouseEvent) => {
+      if (!start) return;
+      const end = local(event);
+      const left = Math.min(start.x, end.x);
+      const right = Math.max(start.x, end.x);
+      const top = Math.min(start.y, end.y);
+      const bottom = Math.max(start.y, end.y);
+      start = null;
+      lastBoxAt.current = Date.now();
+      setDragBox(null);
+
+      // 小于 4px 当成误点，不做框选。
+      if (right - left < 4 || bottom - top < 4) {
+        onBoxDoneRef.current?.();
+        return;
+      }
+
+      const interactiveLayers = (instance.getStyle()?.layers ?? [])
+        .map((styleLayer) => styleLayer.id)
+        .filter((id) => id.startsWith("gis-") && /-(point|line|fill)$/.test(id));
+
+      /*
+       * 用 `queryRenderedFeatures` 的 bbox 形式，而不是遍历全部要素算坐标。
+       *
+       * 它只返回当前视口里真正画出来的东西 —— 正好是框选该有的语义
+       * （屏幕上框住的），而且走的是渲染器已有的索引，比我们自己在 JS 里
+       * 逐个投影快几个数量级。
+       */
+      const hits = instance.queryRenderedFeatures(
+        [
+          [left, top],
+          [right, bottom],
+        ],
+        { layers: interactiveLayers },
+      );
+
+      const next = event.shiftKey || event.metaKey
+        ? new Map(selectedRef.current)
+        : new Map<string, Set<string>>();
+      const perLayer = new Map<string, Array<Record<string, unknown>>>();
+      /** 每个图层命中的 `_gid` —— 跟属性快照分开收集，判断「选了哪几行」靠它。 */
+      const gids = new Map<string, Array<number | string>>();
+      const mapping = selectionIds(instance);
+
+      for (const feature of hits) {
+        const sourceId = String(feature.layer?.id ?? "")
+          .replace(/^gis-/, "")
+          .replace(/-(point|line|fill)$/, "");
+        const props: Record<string, unknown> = { ...(feature.properties ?? {}) };
+        /*
+         * `_gid` 先取出来再删。
+         *
+         * 它不进属性快照（它是内部主键，显示出来只是噪音），但上报时必须带着 ——
+         * 主进程靠它回查具体是哪一行。之前在删除之后又去读，于是 ids 永远是空数组，
+         * 表现是「框出一堆要素，导出 0 行」，而且完全不报错。
+         */
+        const gid = props._gid;
+        delete props._gid;
+        for (const key of Object.keys(props)) {
+          if (/^(geom|geometry|OGC_FID)$/i.test(key)) delete props[key];
+        }
+        const signature = JSON.stringify(props);
+        if (feature.id !== undefined) {
+          mapping.set(`${sourceId}|${signature}`, feature.id);
+        }
+        const bucket = next.get(sourceId) ?? new Set<string>();
+        bucket.add(signature);
+        next.set(sourceId, bucket);
+        if (gid !== undefined) {
+          const idList = gids.get(sourceId) ?? [];
+          idList.push(gid as number | string);
+          gids.set(sourceId, idList);
+        }
+        const propList = perLayer.get(sourceId) ?? [];
+        propList.push(props);
+        perLayer.set(sourceId, propList);
+      }
+
+      setSelected(next);
+      applyHighlight(instance, next);
+
+      // 每个图层一次上报，避免几十次 RPC。
+      for (const [sourceId] of perLayer) {
+        const signatures = [...(next.get(sourceId) ?? [])];
+        void api.rpc.invoke("selection.set", {
+          layerId: sourceId,
+          ids: gids.get(sourceId) ?? [],
+          features: signatures.map((text) => JSON.parse(text)),
+          replace: !event.shiftKey && !event.metaKey,
+        });
+      }
+      onBoxDoneRef.current?.();
+    };
+
+    container.addEventListener("mousedown", onDown);
+    window.addEventListener("mousemove", onDrag);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      container.removeEventListener("mousedown", onDown);
+      window.removeEventListener("mousemove", onDrag);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [api]);
 
   /* main 侧改了视口（例如 Agent 调了 gis_view）就飞过去。 */
   useEffect(() => {
@@ -349,8 +578,33 @@ export function MapView({
       }
     };
 
-    if (instance.isStyleLoaded()) apply();
-    else instance.once("load", apply);
+    /*
+     * 判「style 结构在不在」，不判「底图瓦片拉完没有」。
+     *
+     * `isStyleLoaded()` 要等**所有** source 的瓦片都到齐 —— 包括 OpenFreeMap
+     * 的底图。断网、代理没通、或者只是底图慢的时候它一直是 false，于是
+     * `addSource`/`addLayer` 一次都没跑过。表现极具误导性：库里有表、目录里
+     * 有图层、`getStyle()` 也拿得到对象，就是地图上一个要素都没有。
+     *
+     * 我们的图层用的是自己的协议，跟底图能不能下来毫无关系，不该被它连坐。
+     * `getStyle()` 只要有 `layers` 数组就说明样式已经解析完了，够 addLayer 用。
+     *
+     * 顺带修另一个 bug：原来写的是 `once("load", apply)` —— 一次性，且捕获的是
+     * **这一次**的闭包。底图慢时真实顺序是「数据先到 → 挂 once → load 触发时跑
+     * 旧闭包」，之后再加图层就全丢了。改成听 `styledata` 并每次取最新闭包。
+     */
+    const styleReady = () => (instance.getStyle()?.layers?.length ?? 0) > 0;
+    if (styleReady()) {
+      apply();
+      return;
+    }
+    const onStyle = () => {
+      if (styleReady()) apply();
+    };
+    instance.on("styledata", onStyle);
+    return () => {
+      instance.off("styledata", onStyle);
+    };
   }, [layers]);
 
   useEffect(() => {
@@ -370,7 +624,19 @@ export function MapView({
   }, [basemap]);
 
   return (
-    <div className="gis-map" ref={holder}>
+    <div className={`gis-map${boxMode ? " is-boxing" : ""}`} ref={holder}>
+      {dragBox ? (
+        <div
+          className="gis-dragbox"
+          style={{
+            left: Math.min(dragBox.x1, dragBox.x2),
+            top: Math.min(dragBox.y1, dragBox.y2),
+            width: Math.abs(dragBox.x2 - dragBox.x1),
+            height: Math.abs(dragBox.y2 - dragBox.y1),
+          }}
+        />
+      ) : null}
+
       {hover ? (
         <div
           className="gis-tooltip"

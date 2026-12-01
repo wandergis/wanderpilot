@@ -1422,3 +1422,21 @@
   color: var(--color-text-dim);
   font-style: normal;
 }
+
+/* ------------------------------------------------------------- 框选 */
+
+/*
+ * 框选时把提示关掉 —— 拉框的过程中光标一直在移，tooltip 跟着闪很吵。
+ */
+.gis-map.is-boxing .gis-tooltip {
+  display: none;
+}
+
+.gis-dragbox {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  border: 1px solid var(--color-accent);
+  background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+  border-radius: 2px;
+}
