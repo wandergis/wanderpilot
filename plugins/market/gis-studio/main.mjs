@@ -475,10 +475,124 @@ export async function activate(ctx) {
     return buildState();
   });
 
-  ctx.rpc.handle("table.preview", async ({ table, limit = 50 }) => {
-    if (!db?.ready) return { rows: [] };
-    const rows = await db.query(`SELECT * EXCLUDE (geom) FROM "${table}" LIMIT ${Number(limit) || 50}`);
-    return { rows };
+  /**
+   * 属性表数据。
+   *
+   * 支持排序、按列筛选和分页 —— 专业工作台的属性表就是靠这三样才有用：
+   * 「按人口从大到小」「只看广东省」「翻到第 12 页」。
+   *
+   * `where` 是用户输入的表达式，直接拼进 SQL。这里是本地单用户工作区，
+   * 和 Agent 用 `gis_sql` 跑任意语句是同一个信任级别 —— 不为它另造一套
+   * 表达式解析器，那只会让「界面能筛的」和「SQL 能查的」变成两套语义。
+   */
+  ctx.rpc.handle("table.preview", async ({ table, limit = 100, offset = 0, orderBy, where, search }) => {
+    if (!db?.ready) return { rows: [], total: 0 };
+    const layer = catalog.find((l) => l.table === table);
+    const geom = layer?.geomColumn;
+    const take = Math.min(Math.max(Number(limit) || 100, 1), 1000);
+    const skip = Math.max(Number(offset) || 0, 0);
+
+    // 几何列不进表格：WKB 在表格里没有可读性，点开属性面板看才对。
+    const projection = geom ? `* EXCLUDE (${quoteIdent(geom)})` : "*";
+    const conditions = [];
+    if (where && String(where).trim()) conditions.push(`(${where})`);
+    if (search && String(search).trim()) {
+      // 全列模糊匹配：不知道在哪一列时才用，所以拼一个 OR 链。
+      const columns = (layer?.columns ?? []).filter((c) => c !== geom);
+      if (columns.length) {
+        const needle = String(search).replace(/'/g, "''");
+        conditions.push(`(${columns.map((c) => `CAST(${quoteIdent(c)} AS VARCHAR) ILIKE '%${needle}%'`).join(" OR ")})`);
+      }
+    }
+    const filter = conditions.length ? ` WHERE ${conditions.join(" AND ")}` : "";
+
+    let order = "";
+    if (orderBy?.column) {
+      const dir = String(orderBy.dir).toUpperCase() === "DESC" ? "DESC" : "ASC";
+      order = ` ORDER BY ${quoteIdent(orderBy.column)} ${dir} NULLS LAST`;
+    }
+
+    const rows = await db.query(
+      `SELECT ${projection} FROM ${quoteIdent(table)}${filter}${order} LIMIT ${take} OFFSET ${skip}`,
+    );
+    const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(table)}${filter}`);
+
+    // 列的排序/筛选状态也记下来，切回来时还是原样。
+    const key = layer?.id ?? table;
+    if (layer) {
+      layer.view = {
+        orderBy: orderBy?.column ? { column: orderBy.column, dir: orderBy.dir === "DESC" ? "DESC" : "ASC" } : null,
+        where: where ?? null,
+        search: search ?? null,
+        offset: skip,
+      };
+    }
+    return { rows, total: Number(counted[0]?.n ?? 0), offset: skip, key };
+  });
+
+  /** 表结构：字段名、类型、是否几何。 */
+  ctx.rpc.handle("table.schema", async ({ table }) => {
+    if (!db?.ready) return { columns: [] };
+    const rows = await db.query(`
+      SELECT column_name, data_type, column_index FROM duckdb_columns()
+      WHERE schema_name = 'main' AND table_name = '${String(table).replace(/'/g, "''")}'
+      ORDER BY column_index`);
+    return {
+      columns: rows.map((row) => ({
+        name: row.column_name,
+        type: row.data_type,
+        geometry: String(row.data_type ?? "").startsWith("GEOMETRY"),
+      })),
+    };
+  });
+
+  /**
+   * 数值列统计 —— 属性表里那些「列头显示均值」的地方靠它。
+   *
+   * 一次算完所有数值列，而不是按列来回查：表格就那么多列，一次扫表比 N 次
+   * 单列查询快得多。
+   */
+  ctx.rpc.handle("table.stats", async ({ table }) => {
+    if (!db?.ready) return { stats: {} };
+    const schema = await db.query(`
+      SELECT column_name, data_type FROM duckdb_columns()
+      WHERE schema_name = 'main' AND table_name = '${String(table).replace(/'/g, "''")}'`);
+    const numeric = schema.filter((row) => /^(BIGINT|INTEGER|DOUBLE|DECIMAL|FLOAT|REAL|SMALLINT|HUGEINT|NUMERIC|UBIGINT|UINTEGER)/i.test(String(row.data_type)));
+    if (numeric.length === 0) return { stats: {} };
+
+    const exprs = numeric
+      .map((row) => {
+        const c = quoteIdent(row.column_name);
+        return `min(${c}) AS "${row.column_name}__min", max(${c}) AS "${row.column_name}__max", avg(${c}) AS "${row.column_name}__avg", median(${c}) AS "${row.column_name}__med", stddev_pop(${c}) AS "${row.column_name}__sd", count(${c}) AS "${row.column_name}__n"`;
+      })
+      .join(", ");
+    const rows = await db.query(`SELECT ${exprs} FROM ${quoteIdent(table)}`);
+    const flat = rows[0] ?? {};
+    const stats = {};
+    for (const row of numeric) {
+      const key = row.column_name;
+      stats[key] = {
+        min: flat[`${key}__min`],
+        max: flat[`${key}__max`],
+        avg: flat[`${key}__avg`],
+        median: flat[`${key}__med`],
+        stddev: flat[`${key}__sd`],
+        count: flat[`${key}__n`],
+      };
+    }
+    return { stats };
+  });
+
+  /** 按几何列取一行要素，属性面板用。 */
+  ctx.rpc.handle("feature.get", async ({ table, rowid }) => {
+    if (!db?.ready) return null;
+    const layer = catalog.find((l) => l.table === table);
+    if (!layer) return null;
+    const geom = layer.geomColumn;
+    const rows = await db.query(
+      `SELECT ${geom ? `ST_AsGeoJSON(${quoteIdent(geom)}) AS __geojson, ` : ""}* EXCLUDE (${geom ? quoteIdent(geom) : "__none__"}) FROM ${quoteIdent(table)} LIMIT 1 OFFSET ${Number(rowid) || 0}`,
+    );
+    return rows[0] ?? null;
   });
 
   ctx.rpc.handle("table.describe", async ({ table }) => {

@@ -75,6 +75,7 @@ const SCOPES = [
   "providers",
   "release",
   "market",
+  "gis",
   "lint",
   "rail",
   "ui",

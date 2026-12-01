@@ -322,8 +322,11 @@
   color: var(--color-text-dim);
   font-weight: 600;
   font-size: 9.5px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  /*
+   * 不做 uppercase：这是数据表的列名，`name` / `pop` 原样才对得上库里那张表。
+   * 全大写看起来像标题栏，而且中文列名混在里面会显得更乱。
+   */
 }
 
 .gis-table td {
@@ -616,4 +619,231 @@
   font-family: var(--font-mono);
   font-size: 9px;
   font-variant-numeric: tabular-nums;
+}
+
+/* ----------------------------------------------------------- 数据管理 */
+
+.gis-table-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.gis-table-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px 4px;
+}
+
+.gis-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 75%, transparent);
+  border-radius: 5px;
+  background: var(--color-code-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 10.5px;
+  outline: none;
+}
+
+.gis-input:focus {
+  border-color: color-mix(in oklab, var(--color-accent) 55%, transparent);
+}
+
+.gis-input::placeholder {
+  color: var(--color-text-dim);
+}
+
+.gis-chip-mini {
+  flex: none;
+  height: 22px;
+  min-width: 22px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 75%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.gis-chip-mini:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-text) 7%, transparent);
+  color: var(--color-text);
+}
+
+.gis-chip-mini.is-on {
+  border-color: color-mix(in oklab, var(--color-accent) 50%, transparent);
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
+}
+
+.gis-chip-mini.is-primary {
+  border-color: color-mix(in oklab, var(--color-accent) 55%, transparent);
+  color: var(--color-accent);
+}
+
+.gis-chip-mini:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* 筛选条件：默认收起，展开后占满一行 */
+.gis-filter {
+  flex: none;
+  padding: 0 6px 4px;
+}
+
+.gis-filter-toggle {
+  width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-size: 10px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gis-filter-toggle:hover {
+  background: color-mix(in oklab, var(--color-text) 6%, transparent);
+  color: var(--color-text);
+}
+
+.gis-filter.is-open .gis-filter-toggle {
+  color: var(--color-accent);
+}
+
+.gis-filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 3px;
+}
+
+.gis-filter-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.gis-filter-cols {
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+/* 属性表本体 */
+.gis-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.gis-table-panel .gis-table {
+  font-size: 10px;
+}
+
+.gis-table-panel .gis-table th {
+  cursor: pointer;
+  user-select: none;
+}
+
+.gis-table-panel .gis-table th:hover {
+  color: var(--color-text);
+}
+
+.gis-th-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.gis-sort {
+  color: var(--color-accent);
+  font-size: 9px;
+}
+
+.gis-table-panel .gis-table th.is-sorted {
+  color: var(--color-accent);
+}
+
+/* 行号列：暗一点、窄一点，不参与排序 */
+.gis-rownum {
+  width: 1%;
+  padding-right: 4px !important;
+  color: var(--color-text-dim) !important;
+  font-size: 9px !important;
+  text-align: right !important;
+  user-select: none;
+}
+
+/* 统计行：贴着表头下面，用一层浅底和正文分开 */
+.gis-stats-row th {
+  position: static !important;
+  background: color-mix(in oklab, var(--color-accent) 8%, transparent) !important;
+  color: var(--color-text-muted) !important;
+  font-family: var(--font-mono);
+  font-size: 9px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  white-space: nowrap;
+  cursor: default !important;
+}
+
+.gis-table-loading {
+  padding: 18px !important;
+  text-align: center;
+  color: var(--color-text-dim) !important;
+  font-family: inherit !important;
+}
+
+/* 表尾：总数 + 翻页 */
+.gis-table-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px 5px;
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 45%, transparent);
+}
+
+.gis-foot-count {
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gis-pager {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.gis-page-num {
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  min-width: 42px;
+  text-align: center;
 }
