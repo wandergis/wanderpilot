@@ -333,6 +333,14 @@ viewport 变化 → generation++
 | 37 | 「改名」之后刷新就变回去了 | 原来只 `Object.assign(layer, {table})`，库里表还是旧名，`readTables` 发现目录项不存在就当幽灵扔掉。要 `ALTER TABLE … RENAME TO …` |
 | 38 | 有依赖的表改名报 `Cannot alter entry … because there are entries that depend on it` | 这不是 bug，是 DuckDB 的真实依赖图在保护 —— 比「SQL 里提没提过」那种启发式强得多。不用自己实现「被引用就不能改名」 |
 | 39 | 脚本里 `ST_Centroid` 的坐标喂给 `map.jumpTo` 报 latitude 越界 | 数据是 3857（米）。要 `ST_Transform(…, 'EPSG:3857', 'EPSG:4326')` 再传给地图 |
+| 40 | 表格里点第 3 行，拿到的却是全表第 3 行 | `feature.get` 原来用 `LIMIT 1 OFFSET n`，而表格是筛过/排过序的。改成按 `_gid` 查 |
+| 41 | `feature.get` 报 `Referenced column "geometry" not found` | 中心点那条 SQL 拼进了 `* EXCLUDE (geom)` 的外层查询，外层已经没这列了。要单独查 |
+| 42 | 一条慢查询超时之后，整个工作台像死了 | 超时只 `reject`，查询还在 duckdb 里跑、`busy` 还是 true，后面全排队。要强杀进程 + 下次查询自动拉起 |
+| 43 | 强杀之后所有查询回「数据库未就绪」 | `ready` 表示「工作区可用」而不是「此刻有进程」。置 false 会让 17 处守卫全挡掉。进程在不在看 `this.child` |
+| 44 | 强杀之后整张表消失（WAL 变 `wal.broken-*`） | SIGKILL 让 WAL 里未合并的改动变成回放失败（WAL 可能带 `ST_Transform`，而回放早于 spatial LOAD），整个库打不开。**写操作落地就 CHECKPOINT**（100 万行 4ms），按语句类型在 `#drain` 里自动做 |
+| 45 | 分析跑一步就把面板关掉，多步分析做不下去 | `onDone` 里 `setDrawer("layers")` 等于每步都关面板。改成留在分析面板，`setActiveTable` 让结果直接成为下一步输入 |
+| 46 | 打开分析面板看到「先选一个图层」，而图层名在另一个面板里 | `activeTable` 从 null 起步。改成默认用第一个可见图层 |
+| 47 | 图层面板列表首项其实是最底层（被后面所有图层盖住） | 数组顺序就是绘制顺序。用户按 QGIS/PS 的习惯读会反。挪层用「把它挪到某一层前/后面」的语义，别用下标 |
 
 ## 8. 还没定的事
 
