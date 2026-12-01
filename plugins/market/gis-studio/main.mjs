@@ -102,6 +102,13 @@ function invalidateLayer(layerId) {
 function tileColumns(layer) {
   const style = layer.style;
   const wanted = new Set();
+  /*
+   * `_gid` 永远进瓦片。
+   *
+   * 点选和框选都靠它回查具体是哪一行 —— 用属性组合会撞车（实测 106 个选中
+   * 导出成 514 行）。它只有 4-8 字节，带上是值得的。
+   */
+  wanted.add("_gid");
   if (style?.field) wanted.add(style.field);
   if (style?.sizeBy?.field) wanted.add(style.sizeBy.field);
   if (style?.labelField) wanted.add(style.labelField);
@@ -539,21 +546,27 @@ export async function activate(ctx) {
   /**
    * 选中集。
    *
-   * 结构：`{ layers: { [layerId]: { count, features } }, total }`。
-   * `features` 是属性快照（最多留 200 条）—— 够属性面板和 Agent 引用，
-   * 又不至于把几万条选中塞进状态里。
+   * 结构：`{ layers: { [layerId]: { count, ids, features } }, total }`。
    *
-   * 不按「MVT 要素 id」存：那个 id 是瓦片内的序列号，换个 zoom 就变。属性快照
-   * 才是能跨缩放、跨会话认回来的东西。
+   * `ids` 是 `_gid` 数组 —— 判定「选的是哪几行」的唯一依据。
+   * `features` 是属性快照（最多 200 条）—— 只给人看和 Agent 读，不用来回查。
+   *
+   * 为什么不用属性组合当键：实测框选 106 个 POI，导出成 514 行。快餐店那类
+   * 属性完全相同的行很多，一条 WHERE 会全命中。`_gid` 才是唯一的。
    */
-  ctx.rpc.handle("selection.set", async ({ layerId, features, replace }) => {
+  ctx.rpc.handle("selection.set", async ({ layerId, ids, features, replace }) => {
     const next = { layers: { ...(selection?.layers ?? {}) }, total: 0 };
-    const list = Array.isArray(features) ? features : [];
+    const idList = Array.isArray(ids) ? ids : [];
+    const featureList = Array.isArray(features) ? features : [];
     if (replace) next.layers = {};
-    if (list.length === 0) {
+    if (idList.length === 0) {
       delete next.layers[layerId];
     } else {
-      next.layers[layerId] = { count: list.length, features: list.slice(0, 200) };
+      next.layers[layerId] = {
+        count: idList.length,
+        ids: idList,
+        features: featureList.slice(0, 200),
+      };
     }
     next.total = Object.values(next.layers).reduce((sum, entry) => sum + entry.count, 0);
     selection = next.total > 0 ? next : null;
@@ -574,30 +587,17 @@ export async function activate(ctx) {
     if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error("表名只能用小写字母、数字和下划线");
 
     /*
-     * 按属性快照回查。
-     *
-     * 选中集里存的是属性，不是主键 —— 所以要用「所有属性都相等」来定位行。
-     * 这对点数据足够（属性组合几乎不会重复），对线面也只在属性完全相同时才
-     * 会多选（比漏选安全）。
+     * 按 `_gid` 回查 —— 一行一个，不会多也不会少。
      */
     const clauses = [];
     for (const [layerId, entry] of Object.entries(selection.layers ?? {})) {
       const layer = catalog.find((candidate) => candidate.id === layerId);
       if (!layer?.geomColumn) continue;
-      for (const feature of entry.features) {
-        const conditions = Object.entries(feature)
-          .filter(([key]) => key !== layer.geomColumn)
-          .map(([key, value]) => {
-            if (value === null || value === undefined) return `${quoteIdent(key)} IS NULL`;
-            if (typeof value === "number") return `${quoteIdent(key)} = ${value}`;
-            return `${quoteIdent(key)} = '${String(value).replace(/'/g, "''")}'`;
-          });
-        if (conditions.length) {
-          clauses.push(`SELECT * FROM ${quoteIdent(layer.table)} WHERE ${conditions.join(" AND ")}`);
-        }
-      }
+      const ids = (entry.ids ?? []).filter((id) => Number.isFinite(Number(id)));
+      if (ids.length === 0) continue;
+      clauses.push(`SELECT * FROM ${quoteIdent(layer.table)} WHERE _gid IN (${ids.join(",")})`);
     }
-    if (clauses.length === 0) throw new Error("选中的要素没有可用的属性");
+    if (clauses.length === 0) throw new Error("选中的要素没有可用的主键");
 
     await db.query(`CREATE OR REPLACE TABLE ${quoteIdent(name)} AS ${clauses.join(" UNION ALL ")}`);
     const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(name)}`);
@@ -1034,7 +1034,14 @@ export async function activate(ctx) {
         table: outTable,
         label,
         geomColumn: layer.geomColumn,
-        visible: true,
+        /*
+         * 默认不显示。
+         *
+         * 分析结果是副产品，不该抢主视角 —— 空间连接出来的通常是源图层的一份
+         * 拷贝（同样的点、同样的位置），一显示就把源图层整个盖住了，看起来像
+         * 「原来的数据变了」。在图层列表里亮着但不勾选，要用的时候一点就开。
+         */
+        visible: false,
         color: pickColor(catalog.length),
         opacity: 1,
         version: 1,

@@ -153,7 +153,8 @@ WHERE ${geom} IS NOT NULL`;
       const other = quoteIdent(params.other);
       return `
 CREATE OR REPLACE TABLE ${out} AS
-SELECT a.* EXCLUDE (${geom}), ST_Intersection(a.${geom}, b.${geom}) AS ${geom}
+SELECT row_number() OVER () AS _gid, a.* EXCLUDE (_gid, ${geom}),
+       ST_Intersection(a.${geom}, b.${geom}) AS ${geom}
 FROM ${table} a, ${other} b
 WHERE ST_Intersects(a.${geom}, b.${geom})
   AND ST_Dimension(ST_Intersection(a.${geom}, b.${geom})) = ST_Dimension(a.${geom})`;
@@ -168,7 +169,8 @@ WHERE ${geom} IS NOT NULL`;
       const other = quoteIdent(params.other);
       return `
 CREATE OR REPLACE TABLE ${out} AS
-SELECT a.* EXCLUDE (${geom}), ST_Intersection(a.${geom}, b.${geom}) AS ${geom}
+SELECT row_number() OVER () AS _gid, a.* EXCLUDE (_gid, ${geom}),
+       ST_Intersection(a.${geom}, b.${geom}) AS ${geom}
 FROM ${table} a, ${other} b
 WHERE ST_Intersects(a.${geom}, b.${geom})`;
     }
@@ -248,7 +250,8 @@ GROUP BY 1, 2`;
          */
         return `
 CREATE OR REPLACE TABLE ${out} AS
-SELECT s.*, t.* EXCLUDE (${quoteIdent(otherGeom)})
+SELECT s.* EXCLUDE (_gid), row_number() OVER () AS _gid,
+       t.* EXCLUDE (${quoteIdent(otherGeom)}, _gid)
 FROM ${table} s
 LEFT JOIN LATERAL (
   SELECT * FROM ${other} o
@@ -268,15 +271,20 @@ LEFT JOIN LATERAL (
        * 对关联引用的容忍度不一致。LIMIT 1 本来就够，不挑哪个命中不影响正确性。
        */
       /*
-       * `s.*` 保留源图层的一切（含它自己的几何），`t.* EXCLUDE` 只去掉目标
-       * 图层的几何 —— 那个几何在结果里没有意义，留着还会和源几何撞名。
+       * `s.*` 保留源图层的一切（含它自己的几何），`t.* EXCLUDE` 去掉目标图层的
+       * 几何（那个几何在结果里没意义，留着还会和源几何撞名）和它的 `_gid`。
        *
-       * 两边同名的属性列（都叫 name、id）不用管：duckdb 建表时会自动加 `_1`
-       * 后缀，不会报错。真正的冲突只有几何列。
+       * `_gid` 必须单独处理：两张表各有一份，直接 `s.*, t.*` 会撞成 `_gid` 和
+       * `_gid_1`，结果表里出现两个主键列，下游的选中/导出全不知道该用哪个。
+       * 结果表自己重新生成一份。
+       *
+       * 两边同名的普通属性列（都叫 name、id）不用管：duckdb 建表时自动加 `_1`
+       * 后缀，不会报错。
        */
       return `
 CREATE OR REPLACE TABLE ${out} AS
-SELECT s.*, t.* EXCLUDE (${quoteIdent(otherGeom)})
+SELECT s.* EXCLUDE (_gid), row_number() OVER () AS _gid,
+       t.* EXCLUDE (${quoteIdent(otherGeom)}, _gid)
 FROM ${table} s
 LEFT JOIN LATERAL (
   SELECT * FROM ${other} o

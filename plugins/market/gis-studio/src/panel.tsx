@@ -47,6 +47,13 @@ function Panel({ api }: { api: PanelApi }) {
   const [state, setState] = useState<GisState | null>(null);
   const [activeTable, setActiveTable] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<"layers" | "data" | "analysis" | "sql" | null>("layers");
+  /**
+   * 框选模式。
+   *
+   * 不常驻：开着的时候地图拖不动（要拿来画框），所以只在按下去之后生效，
+   * 框完自动退出。
+   */
+  const [boxMode, setBoxMode] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -110,7 +117,14 @@ function Panel({ api }: { api: PanelApi }) {
 
   return (
     <div className="gis-root">
-      <MapView api={api} basemap={basemap} layers={layers} viewport={viewport} />
+      <MapView
+        api={api}
+        basemap={basemap}
+        layers={layers}
+        viewport={viewport}
+        boxMode={boxMode}
+        onBoxDone={() => setBoxMode(false)}
+      />
 
       <div className="gis-hud gis-hud-top">
         <button
@@ -140,6 +154,14 @@ function Panel({ api }: { api: PanelApi }) {
           onClick={() => setDrawer(drawer === "sql" ? null : "sql")}
         >
           SQL
+        </button>
+        <button
+          type="button"
+          className={`gis-chip${boxMode ? " is-on" : ""}`}
+          onClick={() => setBoxMode((value) => !value)}
+          title="框选：拖一个矩形，选中范围内的要素"
+        >
+          框选
         </button>
         <button type="button" className="gis-chip" onClick={importFile}>
           + 导入
@@ -195,6 +217,11 @@ function Panel({ api }: { api: PanelApi }) {
                 activeTable={activeTable}
                 onDone={(table) => {
                   setActiveTable(table);
+                  /*
+                   * 分析结果是默认不显示的（避免一份源图层的拷贝把它盖住），
+                   * 但人刚跑完分析就是想看结果，所以这里替他把这一层打开。
+                   */
+                  void api.rpc.invoke("layer.update", { id: table, patch: { visible: true } });
                   setDrawer("layers");
                 }}
               />

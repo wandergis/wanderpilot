@@ -284,6 +284,15 @@ viewport 变化 → generation++
 | 22 | 密集数据下点糊住整张图 | 半径固定 4px 不行，要随 zoom 插值 |
 | 23 | 3D 建筑被点压住 | MapLibre 按 addLayer 顺序叠，extrude 要最后加 |
 | 24 | 空间连接报 `Referenced table "o" not found` | 硬编码了 `o.geom`，而 Overture 的列叫 `geometry`。要查真实列名 |
+| 25 | 升级到 maplibre 6 后 `import maplibregl from "maplibre-gl"` 直接构建失败 | 6.0 取消了默认导出，改 `import * as maplibregl` |
+| 26 | 地图全白，但 `getStyle()` 正常、图层都在、`queryRenderedFeatures` 返回 0 | **maplibre 6 的 worker 起不来**。它用 `import.meta.url` 拼 `./maplibre-gl-worker.mjs`，且只认 `http(s)`；面板是 `file://` 加载的，直接返回空串。必须 `setWorkerUrl()` 指过去，worker 文件要随包分发（见 `vite.config.mjs` 的 `copyMapWorker`） |
+| 27 | 同上，排查时以为瓦片是空的 | worker 挂了的表现是**瓦片永远停在 `loading`**，`queryRenderedFeatures` 和 `querySourceFeatures` 都返回 0，且**不报错**。判断依据是 `style.tileManagers[id]._inViewTiles._tiles` 里的 `state` |
+| 28 | `ALTER COLUMN … TYPE GEOMETRY USING ST_Transform(…)` 之后瓦片全空 | **它会把 CRS 抹掉**，`ST_CRS()` 变 null，`ST_Intersects` 抛 "Source geometry must have a coordinate reference system"。要再 `ALTER COLUMN … TYPE GEOMETRY('EPSG:3857')` 补回来 |
+| 29 | 用 `UPDATE … SET geom = ST_SetCRS(geom, …)` 补 CRS 无效 | 值上的 CRS 会被**裸 `GEOMETRY` 类型声明**吞掉。只有改列类型才管用 |
+| 30 | 框选 106 个要素导出成 514 行 | 按「属性组合」回查会撞车（同类快餐店属性完全相同）。每张表加 `_gid`（`row_number()`），选中集存 id 不存属性 |
+| 31 | 框选框出来了但一个都没选上 | MapLibre 拖完框会**补发一次 `click`**，把刚写好的选中集清空。框选模式下要挡住 click |
+| 32 | `_gid` 取不到，`ids` 永远是空数组 | 先把它从属性里 `delete` 了，后面又去读。要先存局部变量再删 |
+| 33 | 底图拉不下来时数据图层也画不出来 | 判 `isStyleLoaded()` 等于把数据图层绑在底图网络上。改判 `getStyle()?.layers?.length > 0`，并听 `styledata` 而不是一次性的 `once("load")` |
 
 ## 8. 还没定的事
 
