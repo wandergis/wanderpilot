@@ -285,7 +285,7 @@ viewport 变化 → generation++
 | 23 | 3D 建筑被点压住 | MapLibre 按 addLayer 顺序叠，extrude 要最后加 |
 | 24 | 空间连接报 `Referenced table "o" not found` | 硬编码了 `o.geom`，而 Overture 的列叫 `geometry`。要查真实列名 |
 | 25 | 升级到 maplibre 6 后 `import maplibregl from "maplibre-gl"` 直接构建失败 | 6.0 取消了默认导出，改 `import * as maplibregl` |
-| 26 | 地图全白，但 `getStyle()` 正常、图层都在、`queryRenderedFeatures` 返回 0 | **maplibre 6 的 worker 起不来**。它用 `import.meta.url` 拼 `./maplibre-gl-worker.mjs`，且只认 `http(s)`；面板是 `file://` 加载的，直接返回空串。必须 `setWorkerUrl()` 指过去，worker 文件要随包分发（见 `vite.config.mjs` 的 `copyMapWorker`） |
+| 26 | 地图全白，但 `getStyle()` 正常、图层都在、`queryRenderedFeatures` 返回 0 | **maplibre 6 的 worker 起不来**。它用 `import.meta.url` 拼 `./maplibre-gl-worker.mjs`，且只认 `http(s)`；面板模块的 `import.meta.url` 是 `wander-plugin://<id>/r<n>/dist/panel.mjs`，直接返回空串。必须 `setWorkerUrl()` 指过去，worker 文件要随包分发（见 `vite.config.mjs` 的 `copyMapWorker`）。**协议本身没问题** —— `wander-plugin://` 下 `new Worker(url, {type:"module"})` 实测能加载，缺的只是「自己算地址」 |
 | 27 | 同上，排查时以为瓦片是空的 | worker 挂了的表现是**瓦片永远停在 `loading`**，`queryRenderedFeatures` 和 `querySourceFeatures` 都返回 0，且**不报错**。判断依据是 `style.tileManagers[id]._inViewTiles._tiles` 里的 `state` |
 | 28 | `ALTER COLUMN … TYPE GEOMETRY USING ST_Transform(…)` 之后瓦片全空 | **它会把 CRS 抹掉**，`ST_CRS()` 变 null，`ST_Intersects` 抛 "Source geometry must have a coordinate reference system"。要再 `ALTER COLUMN … TYPE GEOMETRY('EPSG:3857')` 补回来 |
 | 29 | 用 `UPDATE … SET geom = ST_SetCRS(geom, …)` 补 CRS 无效 | 值上的 CRS 会被**裸 `GEOMETRY` 类型声明**吞掉。只有改列类型才管用 |

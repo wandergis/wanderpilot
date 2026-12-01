@@ -31,8 +31,9 @@ function inlineCss() {
  * 把 maplibre 的 worker 单独拷进 dist。
  *
  * maplibre 6 把 worker 拆成了独立文件，靠 `import.meta.url` 相对定位它。
- * 那个逻辑只认 `http(s)`：插件面板是以 `file://` 加载的，`import.meta.url`
- * 是 file 协议，它直接返回空串，worker 永远起不来。
+ * 那个逻辑只认 `http(s)`：面板模块的 `import.meta.url` 是
+ * `wander-plugin://<id>/r<n>/dist/panel.mjs`，不是 http(s)，它直接返回空串，
+ * worker 永远起不来。
  *
  * 后果不是报错而是**静默挂住**：所有瓦片停在 `loading`，地图一片空白，
  * 而 `getStyle()` 一切正常。这个坑值得单独写一段。

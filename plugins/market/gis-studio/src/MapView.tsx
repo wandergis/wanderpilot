@@ -117,12 +117,26 @@ export function MapView({
       /*
        * worker 必须显式指路。
        *
-       * maplibre 6 拿 `import.meta.url` 去拼 `./maplibre-gl-worker.mjs`，但它
-       * 只接受 `http(s)` 开头的 URL。面板是以 `file://` 加载的，于是它返回空串，
-       * worker 静默起不来 —— 所有瓦片永远停在 `loading`，地图全白，而
-       * `getStyle()`、`querySourceFeatures`、图层列表全都正常，极具误导性。
+       * maplibre 6 自己推导 worker 地址的逻辑是：
        *
-       * 这个文件由 vite.config.mjs 的 `copyMapWorker` 拷进 dist，跟 panel.mjs
+       *     let e = import.meta.url;
+       *     if (!/^https?:/.test(e)) return ``;        // 只认 http(s)
+       *     new URL("./maplibre-gl-worker.mjs", e);
+       *
+       * 而面板模块的 `import.meta.url` 是
+       * `wander-plugin://gis-studio/r3/dist/panel.mjs?v=…` —— 不是 http(s)，
+       * 于是它返回空串。`new Worker("")` 不抛异常，只是永远不发消息回来。
+       *
+       * 表现极具误导性：`getStyle()` 正常、图层列表正常、一个错误都不报，
+       * 但所有瓦片永远停在 `state: "loading"`，地图全白。
+       *
+       * 对照实验（很值得记）：去掉这一行，瓦片请求 0 次、渲染 0 个要素；
+       * 加上，88 次请求、1525 个要素。
+       *
+       * 协议本身没问题 —— 在 `wander-plugin://` 下 `new Worker(url, {type:"module"})`
+       * 能正常加载（实测过）。缺的只是「自己算这个地址」这一步。
+       *
+       * worker 文件由 vite.config.mjs 的 `copyMapWorker` 拷进 dist，跟 panel.mjs
        * 同目录，所以按 `import.meta.url` 相对定位就行。
        */
       try {
