@@ -127,87 +127,138 @@ styled-components 同理 —— 它们最终都变成 CSS，而 CSS 只要进了
 
 其它框架没测。**没测不等于不行** —— 只要产物导出了 `mount` 并返回清理函数，
 宿主不关心里面是什么。
+## 构建配置长这样
 
-## 四个通用坑
-
-**① 产物必须是单个 ES 模块，样式要进去。** Vite 库模式默认把 CSS 抽成旁边的 `.css`，
-而插件只加载 `entry` 一个模块 —— 那个 `.css` 永远不会被加载。`cssCodeSplit: false`
-**不够**，要自己内联：
+把这份抄走，改 `entry` 和框架插件就行：
 
 ```js
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react(), inlineCss()],
+
+  // 面板挂在 wander-plugin://<id>/r<revision>/dist/panel.mjs，
+  // 路径里带 revision 段，所以资源必须用相对 URL。
+  // 这两行让产物写成 new URL("assets/x.js", import.meta.url)。
+  base: "",
+  experimental: { renderBuiltUrl: () => ({ relative: true }) },
+
+  // React / Vue 的运行时读它，浏览器里没有 process。
+  define: { "process.env.NODE_ENV": '"production"' },
+
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    target: "es2022",
+    lib: {
+      entry: "src/panel.tsx",
+      formats: ["es"],
+      fileName: () => "panel.mjs",
+    },
+  },
+});
+
+/**
+ * 样式要内联进 panel.mjs。
+ *
+ * 库模式默认把 CSS 抽成旁边的 .css，而插件只加载 entry 一个模块 —— 那个文件
+ * 永远不会被请求。`cssCodeSplit: false` 不够，得自己塞进去。
+ * （Svelte / Lit 的样式本来就在组件里，不需要这一步。）
+ */
 function inlineCss() {
   return {
-    name: "inline-css", apply: "build", enforce: "post",
-    generateBundle(_o, bundle) {
-      const css = Object.entries(bundle).filter(([n]) => n.endsWith(".css"));
-      if (!css.length) return;
-      const text = css.map(([, c]) => String(c.source)).join("\n");
-      const entry = Object.values(bundle).find((c) => c.type === "chunk" && c.isEntry);
+    name: "inline-css",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      const css = Object.entries(bundle).filter(([, item]) => item.type === "asset" && item.fileName.endsWith(".css"));
+      if (css.length === 0) return;
+      const text = css.map(([, item]) => String(item.source)).join("\n");
+      for (const [name] of css) delete bundle[name];
+      const entry = Object.values(bundle).find((item) => item.type === "chunk" && item.isEntry);
       if (!entry) return;
-      entry.code += `\nconst s=document.createElement("style");s.textContent=${JSON.stringify(text)};document.head.appendChild(s);\n`;
-      for (const [n] of css) delete bundle[n];
+      entry.code = `\n(function(){var s=document.createElement("style");s.textContent=${JSON.stringify(text)};document.head.appendChild(s);})();\n${entry.code}`;
     },
   };
 }
 ```
 
-（Svelte 和 Lit 的样式本来就在组件里，不需要这一步；React、Vue、Tailwind 需要 ——
-Tailwind 编译出来的就是一份独立 CSS，走的是同一个问题。）
+构建完 `ls dist/`，应该只有一个 `panel.mjs`（外加你自己 import 的资源）。看到 `.css`
+就是 `inlineCss` 没跑。
 
-**② `process.env.NODE_ENV`。** React 和 Vue 的运行时都读它，浏览器里没有 `process`。
+## 引用资源
 
-```js
-define: { "process.env.NODE_ENV": '"production"' }
-```
-
-**③ 构建完 `ls dist/`。** 只应该有一个 `panel.mjs`。看到 `.css` 就是第 ① 条没做对。
-
-**④ 要 worker / wasm / 图片，就得改成相对 URL。**
-
-这条跟框架无关，是**部署路径**带来的，但几乎每个用得上 worker 或 wasm 的插件都会踩。
-
-面板的地址是 `wander-plugin://<id>/r<revision>/dist/panel.mjs`。Vite 默认
-`base: "/"`，产出的是 `/assets/x.js` 这种**绝对路径**，浏览器解析成
-
-```
-wander-plugin://<id>/assets/x.js     ← r<revision>/dist 两段全丢了
-```
-
-必然 404，而且报错很含糊。两行配置解决：
+**照普通前端写，没有插件专用 API。** 相对路径的 import 和 `new URL(…, import.meta.url)`
+都由构建器处理，产出的就是标准的 `new URL("assets/x", import.meta.url)`。
 
 ```js
-export default defineConfig({
-  base: "",                                              // 不要生成 /assets/…
-  experimental: { renderBuiltUrl: () => ({ relative: true }) },
-  // …
-});
+// 自己的 worker
+import ProbeWorker from "./workers/probe.js?worker";
+const worker = new ProbeWorker();
+worker.onmessage = (event) => console.log(event.data);
+worker.postMessage({ hello: 1 });
+
+// wasm —— 小文件（默认 4 KB 内）会被内联成 data: URL，可以直接用
+import wasmUrl from "./decoder.wasm?url";
+const { instance } = await WebAssembly.instantiateStreaming(fetch(wasmUrl));
+
+// 数据文件 —— 走 import 而不是 fetch
+import config from "./config.json";
+const other = new URL("./table.csv", import.meta.url);
 ```
 
-配上之后产物是 `new URL("assets/x.js", import.meta.url)` —— 就是任何前端项目在
-子路径下部署时的标准写法。
+用 TypeScript 的话，`src/vite-env.d.ts` 里要有这一行，否则 `?worker` / `?url` 找不到类型：
 
-然后**照普通前端写就行**，不需要学任何插件专用 API：
+```ts
+/// <reference types="vite/client" />
+```
+
+## 读文件
+
+`fetch()` **不能**用来读插件目录里的文件。`import()`、`new Worker()`、`XMLHttpRequest`、
+`<img>` 都行，只有 `fetch` 会被拦。
+
+按需要选一个：
 
 ```js
-import ProbeWorker from "./workers/probe.js?worker";  // 自己写的 worker
-import wasmUrl from "./decoder.wasm?url";             // 拿个 hashed URL
-const cfg = new URL("./config.json", import.meta.url); // 普通相对解析
+// 1. 构建期就该知道的 —— 直接进 bundle
+import config from "./config.json";
+
+// 2. 要原始字节，文件不大 —— 内联成 data: URL，不经过网络
+import smallUrl from "./small.bin?url";
+const bytes = await (await fetch(smallUrl)).arrayBuffer();
+
+// 3. 要原始字节，文件大 —— XHR 能读插件协议
+function loadBytes(path) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("GET", new URL(path, import.meta.url).href);
+    request.responseType = "arraybuffer";
+    request.onload = () => resolve(request.response);
+    request.onerror = () => reject(new Error(`读不到 ${path}`));
+    request.send();
+  });
+}
+const wasmBytes = await loadBytes("./decoder.wasm");
 ```
 
-`?worker` 实测在插件里正常工作（worker 能回传消息），产物就是上面那个 `new URL`。
+用户自己的数据文件不用绕 —— 用 `api.services.files`，那是宿主的接口。
 
-**两个要留意的地方：**
+## 用一个自带 worker 的库
 
-- **`fetch()` 打不到 `wander-plugin://`。** `import()`、`new Worker()`、`XHR`、
-  `<img>` 都行，`fetch` 在 Chromium 网络层之前就被拦（页面 origin 是 `file://`），
-  协议处理器根本不会被调用。所以**自己别 `fetch` 本地资源**，用 `import` 或让
-  Vite 内联（小块默认 4 KB 会变 `data:` URL，天然不经过网络）。
-- **有些库自己从 `import.meta.url` 推资源地址、且只认 `http(s)`。** MapLibre 6
-  就是：它不看非 http(s) 的 `import.meta.url`，直接返回空 worker URL，然后**静默
-  挂住**——地图全白、瓦片永远 `loading`、一个错都不报。这类库要找到它的配置点
-  显式传地址（MapLibre 是 `setWorkerUrl()`）。**这不是插件协议的问题**，它在
-  `app://`、`chrome-extension://` 下一样挂。
+有些库从 `import.meta.url` 推自己的资源地址，并且只认 `http(s)`（MapLibre 6 就是）。
+这类库要找到它的配置点显式传地址：
 
+```js
+import * as maplibregl from "maplibre-gl";
+
+// worker 文件要能随包分发：从 node_modules 拷进 dist，或用 ?url 拿地址
+maplibregl.setWorkerUrl(new URL("./maplibre-gl-worker.mjs", import.meta.url).href);
+```
+
+判断方法：如果这个库跑起来「什么都不发生也不报错」，去看它有没有类似
+`setWorkerUrl` / `workerUrl` / `locateFile` 的配置点。
 ## 真的缺示例吗
 
 如果你发现自己在为某个框架反复查资料、反复失败，那说明缺的不是一份示例，是这条：

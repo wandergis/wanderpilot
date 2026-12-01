@@ -271,10 +271,9 @@ function inlineCss() {
 
 export default defineConfig({
   plugins: [react(), inlineCss()],
-  // 面板地址带 revision 段（wander-plugin://<id>/r<revision>/dist/panel.mjs），
-  // 绝对路径 /assets/x.js 会把 r<revision>/dist 丢掉，404。
-  // 这两行让它产出 new URL("assets/x.js", import.meta.url)。
-  // 现在用不上 worker 也加上 —— 哪天加一张图就省得回头查。
+  // 资源用相对 URL（产出 new URL("assets/x", import.meta.url)）。
+  // 插件 UI 挂在 wander-plugin://<id>/r<revision>/<entry>，绝对路径会把
+  // revision 段丢掉。现在没用上 worker 也先配上，加资源时不用回头改。
   base: "",
   experimental: { renderBuiltUrl: () => ({ relative: true }) },
   build: {

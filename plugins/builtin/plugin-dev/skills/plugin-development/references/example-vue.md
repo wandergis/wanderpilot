@@ -218,7 +218,7 @@ function inlineCssInJs() {
 
 export default defineConfig({
   plugins: [vue(), inlineCssInJs()],
-  // 面板地址带 revision 段，绝对路径 /assets/… 会丢掉 r<revision>/dist，404。
+  // 资源用相对 URL —— 插件 UI 的地址带 revision 段，绝对路径会把它丢掉。
   base: "",
   experimental: { renderBuiltUrl: () => ({ relative: true }) },
   build: {

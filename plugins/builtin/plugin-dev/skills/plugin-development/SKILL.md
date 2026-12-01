@@ -161,26 +161,32 @@ localStorage、在 UI 里做长连接会被页面刷新打断。
 
 所以渲染引擎、图表引擎、代码编辑器，这些都有现成的，自己实现一遍不划算。
 
-**体积不是你的约束条件。** 真正的约束只有下面两条。
+**体积不是你的约束条件。**
 
-### 两个真约束
+### 打包：两个必配项
 
-**1. 产物必须是一个 ES 模块**，所以依赖得打进产物里。Vite 的库模式默认就这么做 ——
-别去 `external` 掉它们，插件加载时没有 import map，裸依赖解析不了。
+**1. 依赖要打进产物。** 产物是一个 ES 模块，加载时没有 import map，裸依赖解析不了。
+Vite 库模式默认就这么做 —— 别 `external` 掉它们。
 
-**2. 资源要用相对 URL，不要用绝对路径。**
-
-插件面板挂在 `wander-plugin://<id>/r<revision>/dist/panel.mjs`，路径里有
-`r<revision>/dist` 两段。默认配置产出的 `/assets/x.js` 会把这俩丢掉，直接 404。
-两行配置解决，之后 worker / wasm / 图片都照普通前端写：
+**2. 资源用相对 URL。** 插件 UI 挂在 `wander-plugin://<id>/r<revision>/<entry>`，
+路径里带 revision 段，绝对路径 `/assets/x.js` 会把它丢掉。两行配置：
 
 ```js
 base: "",
 experimental: { renderBuiltUrl: () => ({ relative: true }) },
 ```
 
-细节（以及为什么 `fetch` 打不到插件资源、哪些库要手动传资源地址）在
-`references/frameworks.md` 的「四个通用坑」第 ④ 条。
+配完这些，**worker / wasm / 图片 / JSON 都照普通前端写** —— `?worker`、`?url`、
+`import`、`new URL(…, import.meta.url)` 全部可用，没有插件专用 API：
+
+```js
+import ProbeWorker from "./workers/probe.js?worker";
+import wasmUrl from "./decoder.wasm?url";
+```
+
+唯一的例外是 `fetch` 不能读插件目录里的文件（`import` / `XHR` / `new Worker` 都能）。
+完整配置和读文件的三种写法在 `references/frameworks.md` 的「构建配置长这样」和
+「读文件」两节。
 
 ## 宿主额外提供的（可选）
 
