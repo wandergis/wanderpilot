@@ -570,6 +570,147 @@ function formatCell(value) {
   return text.length > 80 ? `${text.slice(0, 77)}…` : text;
 }
 
+/* ---------------------------------------------------------------- 示例数据 */
+
+/**
+ * 随包分发的示例数据。
+ *
+ * 从 Overture Maps 取的北京一块（116.10–116.75E / 39.65–40.15N，
+ * release 2026-11-18.0），转成 GeoParquet。
+ *
+ * **第一次打开这个面板看到的应该是一张有内容的地图。** 「数据进来之后长什么样」
+ * 是这个插件最想让人看见的东西，而把它藏在「导入一个 GeoJSON」之后，等于把最强
+ * 的第一印象收起来了。空状态里写再多引导，也不如直接摆一份能点的数据。
+ *
+ * 每份都配好一个「一眼能看懂」的样式，不是扔进去一堆同色几何。
+ */
+const DEMO_DATASETS = [
+  {
+    table: "demo_places",
+    file: "places.parquet",
+    label: "北京 · 兴趣点",
+    style: (color) => ({
+      ...defaultStyle(color),
+      // 洋红和建筑的紫色太近，换成暖橙 —— 在浅色底图和紫色建筑上都跳得出来
+      color: "#e8590c",
+      render: "auto",
+      /*
+       * 1.2 万个点：透明度要压得够低。
+       *
+       * 0.42 在城区还是叠成实心 —— 一个像素上落十几个点，叠几层就满了，
+       * 于是整片橙色，看不出哪里密哪里疏。0.3 加上 zoom 12.4，能看出
+       * 「这儿一片、那儿空着」的分布形状。
+       */
+      opacity: 0.3,
+    }),
+  },
+  {
+    table: "demo_roads",
+    file: "roads.parquet",
+    label: "北京 · 路网",
+    style: (color) => ({ ...defaultStyle(color), color: "#4a5568", opacity: 0.85 }),
+  },
+  {
+    table: "demo_buildings",
+    file: "buildings.parquet",
+    label: "北京 · 建筑",
+    style: (color) => ({
+      ...defaultStyle(color),
+      color: "#8a6bd1",
+      opacity: 0.85,
+      render: "extrude",
+      heightBy: "height",
+      heightScale: 1,
+    }),
+  },
+  {
+    table: "demo_districts",
+    file: "districts.parquet",
+    label: "北京 · 街区",
+    style: (color) => ({ ...defaultStyle(color), color: "#2aa3b8", opacity: 0.5 }),
+  },
+];
+
+/**
+ * 把示例数据导进库并接成图层。
+ *
+ * 幂等：目录里已经有这张表且行数已知就跳过。启动时自动走这条路径，而人可能
+ * 已经在这张表上跑过分析、改过样式、甚至改过名 —— 重新导入会把表覆盖掉，
+ * 目录还指着旧 id，图层就静默变空了。
+ *
+ * `ctx` 参数化是为了能在 activate 之外复用（`demo.load` 这个 RPC 也走它）。
+ */
+async function loadDemoData(ctx) {
+  if (!db?.ready) throw new Error("数据库未就绪");
+  const dir = join(ctx.dir, "demo");
+  const loaded = [];
+
+  for (const dataset of DEMO_DATASETS) {
+    const path = join(dir, dataset.file);
+    if (!existsSync(path)) {
+      log("warn", `示例数据缺失: ${path}`);
+      continue;
+    }
+
+    const existing = catalog.find((l) => l.table === dataset.table);
+    if (existing?.rowCount) {
+      loaded.push({ table: dataset.table, rowCount: existing.rowCount, skipped: true });
+      continue;
+    }
+
+    try {
+      const result = await importFile(db, { path, table: dataset.table, label: dataset.label });
+      const color = pickColor(catalog.length);
+      if (existing) {
+        Object.assign(existing, {
+          rowCount: result.rowCount,
+          geomColumn: result.geomColumn,
+          columns: result.columns ?? existing.columns,
+        });
+        invalidateLayer(existing.id);
+      } else {
+        catalog.push({
+          id: dataset.table,
+          table: dataset.table,
+          label: dataset.label,
+          geomColumn: result.geomColumn,
+          columns: result.columns ?? [],
+          visible: true,
+          color,
+          opacity: 1,
+          version: 1,
+          style: dataset.style(color),
+        });
+      }
+      loaded.push({ table: dataset.table, rowCount: result.rowCount });
+    } catch (error) {
+      log("warn", `导入 ${dataset.file} 失败: ${error.message}`);
+    }
+  }
+
+  /*
+   * 把人送到数据跟前。
+   *
+   * 示例数据是北京一块，而默认视口是 zoom 3.5 的全球视角 —— 加载完还停在
+   * 那里，看到的是「中国地图上一小撮点」，等于数据白铺了。
+   *
+   * 只在**真的新导入了一份**时才动视口：用户主动点「加载示例数据」时他在看
+   * 什么不一定，强行挪走视野不太好；但启动时自动铺数据这种情况，他还没看过
+   * 任何东西，直接落在北京是最合理的起点。
+   */
+  const imported = loaded.filter((item) => !item.skipped);
+  if (imported.length > 0) {
+    /*
+     * zoom 11.2 是「整个北京都在画面里」，1.2 万个点铺进去就是一片橙雾。
+     * 12.4 稍微近一点，能看出路网和几个商圈的形状，又不至于只剩几个点。
+     */
+    viewport = { center: [116.4, 39.92], zoom: 12.4, pitch: 0, bearing: 0 };
+  }
+
+  await pushState("demo");
+  return { loaded };
+}
+
 /* ---------------------------------------------------------------- 生命周期 */
 
 export async function activate(ctx) {
@@ -590,12 +731,36 @@ export async function activate(ctx) {
     db = null;
   }
 
-  // 首次进入：把库里已有的表接成图层，不用用户重新登记。
+  /*
+   * 首次进入：把库里已有的表接成图层，不用用户重新登记。
+   * 库里一张表都没有时，直接把示例数据导进去 —— 见下面。
+   */
   if (db?.ready) {
+    let existingTables = [];
     try {
-      catalog = mergeCatalog(await readTables(db), catalog);
+      existingTables = await readTables(db);
+      catalog = mergeCatalog(existingTables, catalog);
     } catch (error) {
       log("warn", `初次读目录失败: ${error.message}`);
+    }
+
+    /*
+     * 空工作区自动铺示例数据。
+     *
+     * 判据是「库里没有任何表」，不是 `catalog.length === 0` —— catalog 是
+     * 内存里的图层目录，别处清空过也会是 0，那时不该再往里灌数据。
+     * `readTables` 查的才是库里的真实表。
+     */
+    if (existingTables.length === 0) {
+      try {
+        const result = await loadDemoData(ctx);
+        if (result.loaded.length > 0) {
+          log("info", `已自动加载示例数据: ${result.loaded.map((d) => d.table).join(", ")}`);
+        }
+      } catch (error) {
+        // 加载失败不该让插件起不来 —— 用户还能自己导入。
+        log("warn", `自动加载示例数据失败: ${error.message}`);
+      }
     }
   }
 
@@ -1310,100 +1475,7 @@ export async function activate(ctx) {
     return { tables: out };
   });
 
-  /**
-   * 示例数据。
-   *
-   * 从 Overture Maps 取的北京一块（116.10–116.75E / 39.65–40.15N，
-   * release 2026-11-18.0），转成 GeoParquet 随插件分发。空工作区对新人很不友好
-   * —— 不导入点什么就没得看，而这个插件最想让人看到的是「数据进来之后长什么样」。
-   *
-   * 每份都配好一个「一眼能看懂」的样式，不是扔进去一堆同色几何。
-   */
-  ctx.rpc.handle("demo.load", async () => {
-    if (!db?.ready) throw new Error("数据库未就绪");
-    const dir = join(ctx.dir, "demo");
-    const datasets = [
-      {
-        table: "demo_places",
-        file: "places.parquet",
-        label: "北京 · 兴趣点",
-        style: (color) => ({
-          ...defaultStyle(color),
-          // 洋红和建筑的紫色太近，换成暖橙 —— 在浅色底图和紫色建筑上都跳得出来
-          color: "#e8590c",
-          render: "auto",
-          // 1.2 万个点：透明度压低，否则连片的实心圆会把路网和建筑全盖住
-          opacity: 0.42,
-        }),
-      },
-      {
-        table: "demo_roads",
-        file: "roads.parquet",
-        label: "北京 · 路网",
-        style: (color) => ({ ...defaultStyle(color), color: "#4a5568", opacity: 0.85 }),
-      },
-      {
-        table: "demo_buildings",
-        file: "buildings.parquet",
-        label: "北京 · 建筑",
-        style: (color) => ({
-          ...defaultStyle(color),
-          color: "#8a6bd1",
-          opacity: 0.85,
-          render: "extrude",
-          heightBy: "height",
-          heightScale: 1,
-        }),
-      },
-      {
-        table: "demo_districts",
-        file: "districts.parquet",
-        label: "北京 · 街区",
-        style: (color) => ({ ...defaultStyle(color), color: "#2aa3b8", opacity: 0.5 }),
-      },
-    ];
-
-    const loaded = [];
-    for (const dataset of datasets) {
-      const path = join(dir, dataset.file);
-      if (!existsSync(path)) {
-        log("warn", `示例数据缺失: ${path}`);
-        continue;
-      }
-      try {
-        const result = await importFile(db, { path, table: dataset.table, label: dataset.label });
-        const existing = catalog.find((l) => l.table === dataset.table);
-        const color = pickColor(catalog.length);
-        if (existing) {
-          Object.assign(existing, {
-            rowCount: result.rowCount,
-            geomColumn: result.geomColumn,
-            columns: result.columns ?? existing.columns,
-          });
-          invalidateLayer(existing.id);
-        } else {
-          catalog.push({
-            id: dataset.table,
-            table: dataset.table,
-            label: dataset.label,
-            geomColumn: result.geomColumn,
-            columns: result.columns ?? [],
-            visible: true,
-            color,
-            opacity: 1,
-            version: 1,
-            style: dataset.style(color),
-          });
-        }
-        loaded.push({ table: dataset.table, rowCount: result.rowCount });
-      } catch (error) {
-        log("warn", `导入 ${dataset.file} 失败: ${error.message}`);
-      }
-    }
-
-    await pushState("demo");
-    return { loaded };
-  });
+  ctx.rpc.handle("demo.load", async () => loadDemoData(ctx));
 
   /** 有没有示例数据可加载 —— 界面据此决定要不要显示按钮。 */
   ctx.rpc.handle("demo.available", () => {
