@@ -88,10 +88,10 @@ export function FilterEditor({
   const numeric = stats && stats.min !== null;
 
   return (
-    <div className="gis-filter">
-      <div className="gis-filter-row">
+    <div className="gis-attr-filter">
+      <div className="gis-attr-row">
         <select
-          className="gis-input gis-filter-field"
+          className="gis-input gis-attr-field"
           value={field}
           onChange={(event) => {
             setField(event.currentTarget.value);
@@ -109,7 +109,7 @@ export function FilterEditor({
 
         {field ? (
           <select
-            className="gis-input gis-filter-op"
+            className="gis-input gis-attr-op"
             value={op}
             onChange={(event) => setOp(event.currentTarget.value as LayerFilter["op"])}
           >
@@ -128,9 +128,9 @@ export function FilterEditor({
       </div>
 
       {field ? (
-        <div className="gis-filter-row">
+        <div className="gis-attr-row">
           <input
-            className="gis-input gis-filter-value"
+            className="gis-input gis-attr-value"
             value={value}
             placeholder={op === "in" ? "用逗号分隔多个值" : "值"}
             onChange={(event) => setValue(event.currentTarget.value)}
@@ -148,7 +148,7 @@ export function FilterEditor({
       ) : null}
 
       {field && numeric && stats ? (
-        <p className="gis-filter-range">
+        <p className="gis-attr-hint">
           范围 {formatNum(stats.min)} – {formatNum(stats.max)}
         </p>
       ) : null}
@@ -159,7 +159,7 @@ export function FilterEditor({
         很难看出这些是"能点的东西"。胶囊点一下就填进输入框，也省掉手打。
       */}
       {samples.length > 0 && op !== "in" ? (
-        <div className="gis-filter-samples">
+        <div className="gis-attr-samples">
           {samples.slice(0, 6).map((sample) => (
             <button
               key={sample}
@@ -174,7 +174,7 @@ export function FilterEditor({
               {sample}
             </button>
           ))}
-          {samples.length > 6 ? <span className="gis-filter-range">+{samples.length - 6}</span> : null}
+          {samples.length > 6 ? <span className="gis-attr-hint">+{samples.length - 6}</span> : null}
         </div>
       ) : null}
     </div>

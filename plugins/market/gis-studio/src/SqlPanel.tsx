@@ -22,6 +22,21 @@ interface SchemaTable {
   columns: TableColumn[];
 }
 
+/**
+ * 编辑器的灰色提示。
+ *
+ * 原来写死 `SELECT * FROM cities LIMIT 100` —— 但 `cities` 在库里不一定存在
+ * （demo 数据是 `demo_places` / `demo_roads`…）。人照着提示抄一遍点运行，
+ * 拿到的是一句 "Table with name cities does not exist"，而提示本该帮上忙
+ * 而不是挖坑。
+ *
+ * 有真实表就用第一张，没有就退回一个不指名的写法。
+ */
+function sqlPlaceholder(schema: SchemaTable[]): string {
+  const table = schema[0]?.name;
+  return table ? `SELECT * FROM ${table} LIMIT 100` : "SELECT * FROM <表名> LIMIT 100";
+}
+
 export function SqlPanel({
   api,
   onLayer,
@@ -125,7 +140,7 @@ export function SqlPanel({
           ref={area}
           className="gis-sql-area"
           spellCheck={false}
-          placeholder={"SELECT * FROM cities LIMIT 100"}
+          placeholder={sqlPlaceholder(schema)}
           value={sql}
           onChange={(event) => onChange(event.currentTarget.value, event.currentTarget.selectionStart)}
           onKeyDown={(event) => {

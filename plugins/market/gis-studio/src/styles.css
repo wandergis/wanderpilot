@@ -193,7 +193,13 @@
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  /*
+   * 不做 uppercase。
+   *
+   * 标题在数据面板里是**表名**（`demo_places`），而表名是 SQL 里的标识符 ——
+   * 显示成 `DEMO_PLACES` 之后，人照着标题去写 SQL 会发现对不上。
+   * 层级靠字重 650 和小字号已经够了，不需要再靠大小写区分。
+   */
 }
 
 .gis-drawer-body {
@@ -744,7 +750,7 @@
   cursor: default;
 }
 
-/* 筛选条件：默认收起，展开后占满一行 */
+/* 表格的筛选条：默认收起，展开后占满一行 */
 .gis-filter {
   flex: none;
   padding: 0 6px 4px;
@@ -1594,34 +1600,43 @@
   color: var(--color-accent);
 }
 
-.gis-filter {
+/*
+ * 图层属性筛选。
+ *
+ * **跟表格的 `.gis-filter` 是两个东西，类名故意分开。**
+ * 表格那个是「一行 SQL 表达式，只影响表格显示」，这个是「字段/关系/值的
+ * 结构化条件，影响地图渲染」。之前两边都用 `.gis-filter`，后定义的样式
+ * 覆盖前面的 —— 表格筛选条拿到了这里的 `padding-left: 30px`（本来是给
+ * 「缩进在图层行下面」设计的），左边无缘无故多出一块。
+ */
+.gis-attr-filter {
   padding: 6px 8px 8px 30px;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-.gis-filter-row {
+.gis-attr-row {
   display: flex;
   gap: 4px;
   align-items: center;
 }
 
-.gis-filter-field {
+.gis-attr-field {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.gis-filter-op {
+.gis-attr-op {
   flex: 0 0 84px;
 }
 
-.gis-filter-value {
+.gis-attr-value {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.gis-filter-range {
+.gis-attr-hint {
   margin: 0;
   color: var(--color-text-dim);
   font-size: 9.5px;
@@ -1879,7 +1894,7 @@
  *
  * `max-width` 卡住单个胶囊：一个超长的值不该把整行撑出面板。
  */
-.gis-filter-samples {
+.gis-attr-samples {
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
