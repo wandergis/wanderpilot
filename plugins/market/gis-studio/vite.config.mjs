@@ -27,8 +27,35 @@ function inlineCss() {
   };
 }
 
+/**
+ * 把 maplibre 的 worker 单独拷进 dist。
+ *
+ * maplibre 6 把 worker 拆成了独立文件，靠 `import.meta.url` 相对定位它。
+ * 那个逻辑只认 `http(s)`：插件面板是以 `file://` 加载的，`import.meta.url`
+ * 是 file 协议，它直接返回空串，worker 永远起不来。
+ *
+ * 后果不是报错而是**静默挂住**：所有瓦片停在 `loading`，地图一片空白，
+ * 而 `getStyle()` 一切正常。这个坑值得单独写一段。
+ *
+ * 所以：worker 作为独立资产随插件分发，运行时用 `setWorkerUrl()` 指过来。
+ */
+function copyMapWorker() {
+  return {
+    name: "gis-studio-map-worker",
+    enforce: "post",
+    async writeBundle() {
+      const { copyFileSync, mkdirSync } = await import("node:fs");
+      const { createRequire } = await import("node:module");
+      const require = createRequire(import.meta.url);
+      const from = require.resolve("maplibre-gl/dist/maplibre-gl-worker.mjs");
+      mkdirSync("dist", { recursive: true });
+      copyFileSync(from, "dist/maplibre-gl-worker.mjs");
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), inlineCss()],
+  plugins: [react(), inlineCss(), copyMapWorker()],
   define: { "process.env.NODE_ENV": '"production"' },
   build: {
     outDir: "dist",
