@@ -374,9 +374,16 @@ export function MapView({
       if (boxModeRef.current) return;
       // 框完那一刻 `boxMode` 已经被置回 false，所以还要看「刚刚框过」。
       if (Date.now() - lastBoxAt.current < 400) return;
+      /*
+       * 只让**看得见的**图层参与命中。
+       *
+       * 隐藏的图层还在样式里，`queryRenderedFeatures` 照样能命中它们 ——
+       * 表现是「点了一个地方，选中的是另一张看不见的表里的要素」。
+       */
       const interactiveLayers = (instance.getStyle()?.layers ?? [])
-        .map((styleLayer) => styleLayer.id)
-        .filter((id) => id.startsWith("gis-") && /-(point|line|fill)$/.test(id));
+        .filter((styleLayer) => styleLayer.id.startsWith("gis-") && /-(point|line|fill)$/.test(styleLayer.id))
+        .filter((styleLayer) => (styleLayer.layout as { visibility?: string } | undefined)?.visibility !== "none")
+        .map((styleLayer) => styleLayer.id);
       const hits = instance.queryRenderedFeatures(event.point, { layers: interactiveLayers });
       if (hits.length === 0) {
         if (!event.originalEvent.shiftKey && !event.originalEvent.metaKey) {
@@ -386,7 +393,20 @@ export function MapView({
         return;
       }
 
-      const feature = hits[0];
+      /*
+       * 点优先于线、线优先于面。
+       *
+       * `queryRenderedFeatures` 按绘制顺序返回，最上面那个先 —— 而一个 POI
+       * 图标下面往往压着建筑轮廓、街区边界好几层，于是「点这家银行」选中的
+       * 是它脚下的建筑面（实测 926 个命中、第一个是 `demo_buildings-line`）。
+       *
+       * 点要素是标注性质的东西，最符合「我点的就是这个」的直觉；面是底衬。
+       * 同类里仍然保持绘制顺序，所以叠在一起的多个 POI 还是取最上面那个。
+       */
+      const rank = (layerId: string) =>
+        layerId.endsWith("-point") ? 0 : layerId.endsWith("-line") ? 1 : 2;
+      const ordered = [...hits].sort((a, b) => rank(a.layer?.id ?? "") - rank(b.layer?.id ?? ""));
+      const feature = ordered[0];
       const sourceId = String(feature.layer?.id ?? "")
         .replace(/^gis-/, "")
         .replace(/-(point|line|fill)$/, "");
