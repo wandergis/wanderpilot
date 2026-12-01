@@ -119,7 +119,18 @@ export async function importFile(db, { path, table, label }) {
     source = `ST_Read(${q(path)})`;
   }
 
-  await db.query(`CREATE OR REPLACE TABLE ${quoteIdent(table)} AS SELECT * FROM ${source}`);
+  /*
+   * 加一列 `_gid` 当稳定主键。
+   *
+   * 不能靠 `rowid`：它是物理行号，`CREATE OR REPLACE` 之后会变，而且压缩/整理
+   * 也会重排。也不能靠「属性组合」—— 实测框选 106 个 POI 导出成 514 行，
+   * 因为同类的快餐店有很多行属性完全相同，一条 WHERE 全命中了。
+   *
+   * `row_number()` 在建表这一刻定下来，之后跟着数据走，是最省事又不会错的键。
+   */
+  await db.query(`
+    CREATE OR REPLACE TABLE ${quoteIdent(table)} AS
+    SELECT row_number() OVER () AS _gid, * FROM ${source}`);
 
   // 找出几何列并转 3857。CSV 没有就用 lon/lat 造一个。
   // 同 readTables：data_type 带 SRID 后缀，只能 LIKE。
@@ -150,6 +161,21 @@ export async function importFile(db, { path, table, label }) {
     if (crs.toUpperCase() !== "EPSG:3857") {
       await db.query(`ALTER TABLE ${quoteIdent(table)} ALTER COLUMN ${quoteIdent(geomColumn)} TYPE GEOMETRY USING
         ST_Transform(${quoteIdent(geomColumn)}, '${escapeLiteral(crs)}', 'EPSG:3857')`);
+      /*
+       * `ALTER COLUMN … TYPE GEOMETRY USING ST_Transform(…)` **会把 CRS 抹掉**。
+       *
+       * 转换前是 `GEOMETRY('OGC:CRS84')`，转换后列类型退化成裸 `GEOMETRY`，
+       * `ST_CRS()` 返回 null。后果链很长，而且每一环都不报错：
+       *   瓦片 SQL 里 `ST_Intersects(geom, ST_TileEnvelope(…))` 直接抛
+       *   "Source geometry must have a coordinate reference system"
+       *   → 出瓦片失败 → 返回空瓦片 → 地图上什么都没有，
+       *   但库里表在、行数对、目录正常。
+       *
+       * 补法只有这一种管用：把**列类型**声明成带 CRS 的。`UPDATE … SET
+       * geom = ST_SetCRS(geom, …)` 是无效的 —— 值上的 CRS 会被裸 `GEOMETRY`
+       * 这个类型声明吞掉，实测改完 `ST_CRS()` 仍然是 null。
+       */
+      await db.query(`ALTER TABLE ${quoteIdent(table)} ALTER COLUMN ${quoteIdent(geomColumn)} TYPE GEOMETRY('EPSG:3857')`);
     }
   } else {
     // CSV 之类：有 lon/lat 就造几何。
@@ -163,7 +189,13 @@ export async function importFile(db, { path, table, label }) {
       // 用 original，不是小写化的 c —— 表里可能真是 "Lon"，小写名拼回去会找不到列。
       const realLon = cols.find((c) => c.c === lon).original;
       const realLat = cols.find((c) => c.c === lat).original;
-      await db.query(`ALTER TABLE ${quoteIdent(table)} ADD COLUMN geom GEOMETRY`);
+      /*
+       * 列一建出来就带 CRS。
+       *
+       * 不能先建裸 `GEOMETRY` 再用 `UPDATE … ST_SetCRS(…)` 补 —— 那个 CRS 会被
+       * 裸类型声明吞掉，`ST_CRS()` 仍是 null，瓦片照样是空的。
+       */
+      await db.query(`ALTER TABLE ${quoteIdent(table)} ADD COLUMN geom GEOMETRY('EPSG:3857')`);
       await db.query(`UPDATE ${quoteIdent(table)} SET geom = ST_Transform(
         ST_SetCRS(ST_Point(${quoteIdent(realLon)}, ${quoteIdent(realLat)}), 'EPSG:4326'),
         'EPSG:4326', 'EPSG:3857')`);
@@ -202,10 +234,18 @@ export async function importFile(db, { path, table, label }) {
 export async function exportGeoParquet(db, { table, geomColumn, outPath }) {
   const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
   // 转回 4326 再导出：GeoParquet 的事实标准是 WGS84，别人拿去用才不意外。
+  /*
+   * 转完要 `CAST` 回带 CRS 的类型。
+   *
+   * `ST_Transform` 的返回值本身不带 CRS 声明，直接 COPY 出去的话 GeoParquet 的
+   * `geo` 元数据里就没有 CRS 字段 —— 读的人得靠猜。CAST 成
+   * `GEOMETRY('OGC:CRS84')` 才会写进去。
+   */
   await db.query(`
     COPY (
       SELECT * EXCLUDE (${quoteIdent(geomColumn)}),
-             ST_Transform(${quoteIdent(geomColumn)}, 'EPSG:3857', 'EPSG:4326') AS ${quoteIdent(geomColumn)}
+             CAST(ST_Transform(${quoteIdent(geomColumn)}, 'EPSG:3857', 'EPSG:4326') AS GEOMETRY('OGC:CRS84'))
+               AS ${quoteIdent(geomColumn)}
       FROM ${quoteIdent(table)}
     ) TO ${q(outPath)} (FORMAT PARQUET)`);
   return { path: outPath };
