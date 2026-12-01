@@ -133,6 +133,21 @@ function Panel({ api }: { api: PanelApi }) {
   }, [api]);
 
   const layers = useMemo<Layer[]>(() => state?.layers ?? [], [state]);
+
+  /*
+   * 没有选中的图层时，默认用第一个。
+   *
+   * 分析面板和属性表都以「当前图层」为输入，但那个状态是 null 起步的 ——
+   * 用户点开「分析」看到的是「先选一个图层」，而那个图层名在上一个面板里，
+   * 得先切过去点一下再回来。第一次用的人会以为功能坏了。
+   *
+   * 默认第一个图层，然后用户想换再换 —— 多一步点选比多一次困惑好。
+   */
+  useEffect(() => {
+    if (activeTable) return;
+    const first = layers.find((layer) => layer.visible) ?? layers[0];
+    if (first) setActiveTable(first.table);
+  }, [layers, activeTable]);
   const viewport = state?.viewport ?? DEFAULT_VIEWPORT;
   const basemap = state?.basemap ?? "https://tiles.openfreemap.org/styles/liberty";
   const layerLabel = (id: string) => layers.find((layer) => layer.id === id)?.label ?? id;
@@ -274,13 +289,26 @@ function Panel({ api }: { api: PanelApi }) {
                 layers={layers}
                 activeTable={activeTable}
                 onDone={(table) => {
+                  /*
+                   * 分析链：结果直接成为下一次分析的输入。
+                   *
+                   * `activeTable` 就是分析面板的输入源，所以设成结果表之后，
+                   * 人可以直接选另一个操作接着跑 —— 不用先去图层列表切一遍。
+                   * 这是「缓冲区 → 求交 → 算面积」这类多步分析能顺手做下去的前提。
+                   */
                   setActiveTable(table);
                   /*
                    * 分析结果是默认不显示的（避免一份源图层的拷贝把它盖住），
                    * 但人刚跑完分析就是想看结果，所以这里替他把这一层打开。
                    */
                   void api.rpc.invoke("layer.update", { id: table, patch: { visible: true } });
-                  setDrawer("layers");
+                  /*
+                   * 不回图层抽屉。
+                   *
+                   * 原来这里 `setDrawer("layers")`，等于每跑一步分析就把面板关掉，
+                   * 想接着跑下一步得重新点开「分析」再选操作 —— 多步分析因此
+                   * 变成「跑一步、切一次」，链就断了。
+                   */
                 }}
               />
             ) : (
