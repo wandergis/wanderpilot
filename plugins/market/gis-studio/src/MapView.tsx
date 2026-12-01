@@ -133,13 +133,19 @@ export function MapView({
        * 对照实验（很值得记）：去掉这一行，瓦片请求 0 次、渲染 0 个要素；
        * 加上，88 次请求、1525 个要素。
        *
-       * 协议本身没问题 —— 在 `wander-plugin://` 下 `new Worker(url, {type:"module"})`
-       * 能正常加载（实测过）。缺的只是「自己算这个地址」这一步。
+       * 这**不是协议的问题**。`wander-plugin://` 下 `new Worker(url, {type:"module"})`
+       * 实测能正常加载，`?worker` 这种标准 Vite 写法也完全可用（试过，worker 正常
+       * 回传）。缺的是 **maplibre 自己那套 `/^https?:/` 判断** —— 换到 `app://`、
+       * `chrome-extension://` 一样挂，跟我们的协议无关。
+       *
+       * 所以这里是「配合一个第三方库的配置点」，不是「学一套插件专用 API」。
+       * 别的资源（wasm、图片、自己写的 worker）都照常写就行。
        *
        * worker 文件由 vite.config.mjs 的 `copyMapWorker` 拷进 dist，跟 panel.mjs
        * 同目录，所以按 `import.meta.url` 相对定位就行。
        */
       try {
+        // `./` 不能省 —— 省了读起来像个包名，而它其实是同目录的文件。
         maplibregl.setWorkerUrl(new URL("./maplibre-gl-worker.mjs", import.meta.url).href);
       } catch {
         // 拿不到就算了，底图会退回离线灰底，至少不崩。
