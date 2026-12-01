@@ -17,7 +17,7 @@ interface ColumnInfo {
   geometry: boolean;
 }
 
-interface ColumnStat {
+export interface ColumnStat {
   min: number | null;
   max: number | null;
   avg: number | null;

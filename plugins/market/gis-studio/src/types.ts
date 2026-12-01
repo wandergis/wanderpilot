@@ -13,6 +13,20 @@ export interface PanelApi {
     pickFile?: (options?: { title?: string; extensions?: string[] }) => Promise<string | undefined>;
     saveFile?: (options?: { title?: string; defaultName?: string }) => Promise<string | undefined>;
   };
+  services: {
+    files: {
+      /** 在 Finder / 资源管理器里定位这个文件。 */
+      reveal: (path: string) => Promise<void>;
+      /**
+       * 弹保存对话框，把这个文件**复制**到用户选的位置。
+       *
+       * 用它而不是让插件 main 自己写：main 拿不到保存对话框（`api.ui` 只在
+       * 渲染进程）。导出先落到工作区，再用这个搬到用户要的地方，两边各做
+       * 自己会做的事。
+       */
+      saveCopy: (path: string) => Promise<string | undefined>;
+    };
+  };
 }
 
 /** 符号化。字段含义见 src/symbology.mjs。 */

@@ -51,12 +51,16 @@ export function ExportMenu({ api, table }: { api: PanelApi; table: string | null
     setBusy(format.ext);
     setDone(null);
     try {
+      // 先让 main 写在工作的 exports/ 下 —— 它拿不到保存对话框。
       const result = (await api.rpc.invoke("publish", { table, format: format.ext })) as {
         path?: string;
         renamed?: string[];
       };
-      if (result?.path) {
-        setDone({ path: result.path, label: format.label, renamed: result.renamed });
+      if (!result?.path) return;
+      // 再搬到用户选的位置。取消时什么都不做，临时文件留在 exports/ 里无所谓。
+      const saved = await api.services.files.saveCopy(result.path);
+      if (saved) {
+        setDone({ path: saved, label: format.label, renamed: result.renamed });
         api.ui.toast(`已导出 ${format.label}`, "success");
       }
     } catch (error) {

@@ -1003,8 +1003,15 @@ function upsertLayer(instance: MlMap, layer: Layer) {
    * 覆盖了的话点图层会把面也画出来（点线面共用一份样式表达式，靠 filter 分流）。
    */
   const attrFilter = layerFilter(layer.filter);
-  const withAttr = (base: unknown[]): unknown[] =>
-    attrFilter ? (["all", base as never, attrFilter as never] as unknown[]) : base;
+  /*
+   * 用 MapLibre 自己的 `FilterSpecification` 而不是 `unknown[]` ——
+   * 后者的赋值给 `filter` 时类型对不上（`unknown[]` 不兼容那个巨大的联合类型），
+   * 而这句话的意思就是"一个合法的 filter 表达式"，用它的类型最诚实。
+   */
+  const withAttr = (base: maplibregl.FilterSpecification): maplibregl.FilterSpecification =>
+    attrFilter
+      ? (["all", base, attrFilter] as unknown as maplibregl.FilterSpecification)
+      : base;
 
   /*
    * 画三层叠起来，再加一层标注。
