@@ -37,6 +37,20 @@ const SENTINEL = "__gis_done__";
 const SENTINEL_SQL = `SELECT '${SENTINEL}' AS gis_sentinel`;
 const QUERY_TIMEOUT_MS = 120_000;
 
+/**
+ * 会改数据的语句。
+ *
+ * 灌完一批数据之后马上 CHECKPOINT，把 WAL 合进主文件。不只是「省磁盘」：
+ * 超时保护要 SIGKILL，而 SIGKILL 会让 WAL 里所有未合并的改动变成一次
+ * 「回放失败」—— 那条 WAL 里可能带着 `ST_Transform`，而回放发生在 spatial
+ * 被 LOAD 之前，于是整个库打不开，得把 WAL 挪走当备份，数据也就丢了。
+ * 实测一次超时让整张表消失。
+ *
+ * CHECKPOINT 本身很便宜：100 万行的表 4ms。所以每写一次都做，不留长 WAL。
+ */
+const WRITES_DATA =
+  /^\s*(?:CREATE|INSERT|UPDATE|DELETE|ALTER|DROP|COPY|TRUNCATE|CALL)\b/i;
+
 /** 瓦片因为 zoom 变了而被丢弃。不是错误，调用方静默忽略。 */
 export class StaleTileError extends Error {
   constructor() {
@@ -57,7 +71,11 @@ export class DuckDbProcess {
     this.pending = null;
     this.queue = [];
     this.busy = false;
-    /** 每次视口变化 +1，用来丢弃旧 zoom 的瓦片任务。 */
+    /** 正在重启时存着那个 Promise，多个并发查询共用同一次启动。 */
+    this.restarting = null;
+    /** 正在主动杀进程（超时）。exit 回调据此区分「自杀」和「崩了」。 */
+    this.aborting = false;
+    /** 每次视口变化 +1，用来丢掉旧 zoom 的瓦片任务。 */
     this.generation = 0;
   }
 
@@ -85,7 +103,14 @@ export class DuckDbProcess {
     child.on("exit", (code, signal) => {
       this.log("warn", `duckdb 退出 code=${code} signal=${signal}`);
       this.child = null;
-      this.ready = false;
+      /*
+       * 是我们自己杀的（超时）就别动 `ready`。
+       *
+       * 它表示「工作区可用」，而超时重启之后工作区照样可用 —— 下次 `query()`
+       * 会把进程拉起来。置 false 的话 `main.mjs` 那 17 处守卫会立刻回
+       * 「数据库未就绪」，看起来像坏了。
+       */
+      if (!this.aborting) this.ready = false;
       if (this.pending) {
         const pending = this.pending;
         this.pending = null;
@@ -157,10 +182,46 @@ export class DuckDbProcess {
    * 直接丢弃。这样快速缩放时旧 zoom 的瓦片根本不进入计算，而不是算完再丢。
    */
   query(sql, { generation, timeoutMs = QUERY_TIMEOUT_MS } = {}) {
-    return new Promise((resolve, reject) => {
-      this.queue.push({ sql, generation, resolve, reject, timeoutMs });
-      void this.#drain();
-    });
+    /*
+     * 进程被杀过（超时）就先把新的拉起来。
+     *
+     * `#abortForTimeout` 只负责杀，不负责重启 —— 重启要读一次库、可能要处理
+     * 残留的 WAL，是个慢操作，不该让那条超时的查询再等一次。放在下一次查询
+     * 的入口做，用户看到的就只是「这一条慢了点」，而不是「工作台坏了」。
+     */
+    const ready = this.restarting ?? (this.child ? Promise.resolve() : this.#restart());
+    return ready.then(
+      () =>
+        new Promise((resolve, reject) => {
+          this.queue.push({
+            sql,
+            generation,
+            timeoutMs,
+            // 写操作跑完要 CHECKPOINT，见 #drain 里的说明。
+            checkpoint: WRITES_DATA.test(sql),
+            resolve,
+            reject,
+          });
+          void this.#drain();
+        }),
+    );
+  }
+
+  /** 杀掉之后重新拉起。并发调用共用同一次启动。 */
+  #restart() {
+    if (this.restarting) return this.restarting;
+    this.restarting = this.start()
+      .then(() => {
+        this.aborting = false;
+      })
+      .catch((error) => {
+        this.log("error", `duckdb 重启失败: ${error.message}`);
+        throw error;
+      })
+      .finally(() => {
+        this.restarting = null;
+      });
+    return this.restarting;
   }
 
   /** 视口变化时调用：作废排队中的旧任务，并让新任务拿到新的 generation。 */
@@ -189,7 +250,24 @@ export class DuckDbProcess {
           continue;
         }
         try {
-          job.resolve(await this.#exec(job.sql, job.timeoutMs));
+          const rows = await this.#exec(job.sql, job.timeoutMs);
+          /*
+           * 写操作落地就 CHECKPOINT。
+           *
+           * 放在这里而不是各个调用点：main / catalog 里有几十处 `db.query`，
+           * 指望每处都记得调一次是不现实的，漏一处就留一段长 WAL —— 而长 WAL
+           * 正是「超时 → SIGKILL → 回放失败 → 数据丢了」的成因。
+           *
+           * 失败不影响本次结果：数据已经在库里，只是没合并。下次还会再试。
+           */
+          if (job.checkpoint && !this.aborting) {
+            try {
+              await this.#exec("CHECKPOINT", 10_000);
+            } catch (error) {
+              this.log("warn", `CHECKPOINT 失败: ${error.message}`);
+            }
+          }
+          job.resolve(rows);
         } catch (error) {
           job.reject(error);
         }
@@ -207,10 +285,22 @@ export class DuckDbProcess {
         return;
       }
 
+      /*
+       * 超时不能只 `reject`。
+       *
+       * 那条 SQL 在 duckdb 里还在跑，`busy` 也还是 true —— 后面每一条查询都会
+       * 排到它身后。实测：一条慢查询超时之后，紧接着一条 27ms 的查询也跟着报
+       * 「查询超时」，再过一会儿整个工作台像死了。
+       *
+       * 所以超时等于**放弃这个进程**：杀掉，下一次查询前重新拉起来。
+       * 优雅的 `stop()` 在这里不管用 —— 它先发 CHECKPOINT，而那会排在出事的
+       * 查询后面继续等。
+       */
       const timer = setTimeout(() => {
         if (this.pending?.sql !== sql) return;
         this.pending = null;
         reject(new Error(`查询超时（${timeoutMs} ms）: ${sql.slice(0, 120)}`));
+        this.#abortForTimeout();
       }, timeoutMs);
 
       this.pending = {
@@ -322,6 +412,54 @@ export class DuckDbProcess {
       return;
     }
     pending.rows.push(...rows);
+  }
+
+  /**
+   * 超时后强杀进程。
+   *
+   * 不走 `stop()`：那个先 CHECKPOINT，而 CHECKPOINT 会排在卡住的那条查询后面，
+   * 于是「杀进程」这件事本身也要等 —— 正是我们想逃开的那个等待。
+   *
+   * 直接 SIGKILL。代价是可能留一个 WAL，所以下一次 `start()` 要能处理残留
+   * （`resolveWorkspace` 里已经有探测和挪走的逻辑）。
+   */
+  #abortForTimeout() {
+    const child = this.child;
+    this.child = null;
+    /*
+     * `ready` 故意保持 true。
+     *
+     * 它表达的是「这个工作区可用」，不是「此刻有进程在跑」。撑住这个区别很要紧：
+     * `main.mjs` 里有 17 处 `if (!db?.ready)` 的守卫，一旦置 false，超时之后
+     * 每条查询都会回「数据库未就绪」，用户看到的是工作台死了 —— 而实际上它
+     * 只是在等重启。进程在不在由 `query()` 自己判断（`this.child`）。
+     */
+    this.pending = null;
+    /*
+     * 排队中的一并拒掉 —— 它们等的那个进程已经没了。
+     *
+     * 用 `splice(0)` 取走再拒，不要先循环再清空：那样同一批 job 会被拒两次，
+     * 第二次是对一个已经 settled 的 Promise 调用 reject（无害但会掩盖真问题）。
+     */
+    for (const job of this.queue.splice(0)) {
+      job.reject?.(new Error("上游查询超时，这一条没有执行"));
+    }
+    /*
+     * 不碰 `busy`。它归 `#drain` 的 finally 管 —— 在这里置 false 会让下一轮
+     * `#drain` 和当前这一轮并发跑，两条查询同时往同一个 stdin 写。
+     * 进程被杀之后当前 `#exec` 会立刻失败返回，drain 自然退出并复位。
+     */
+    this.aborting = true;
+    if (!child) {
+      this.aborting = false;
+      return;
+    }
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      /* 已经退出了 */
+    }
+    this.log("warn", "查询超时，已强制重启 duckdb（下一次查询会自动拉起）");
   }
 
   async stop() {
