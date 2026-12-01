@@ -17,10 +17,15 @@ release 2026-11-18.0）：
 | 兴趣点 | 12,680 | 带类别，可以直接按类别着色 |
 | 路网 | 145,712 | 已去掉人行道、简化过 |
 | 建筑 | 30,000 | 带 height，默认就是 3D 拉伸 |
-| 街区 | 1,570 | 街道和社区边界 |
+| 街区 | 337 | 真正的多边形边界（区/街道级），可以拿来做空间连接 |
 
-四份合计 6.9 MB，加载约 0.4 秒。有了它们就能试着色、筛选、分析、空间连接，
+四份合计 7.1 MB，加载约 0.4 秒。有了它们就能试着色、筛选、分析、空间连接，
 不用先去找数据。
+
+试一下：选「兴趣点」做空间连接、关系选「落在内部」、连接图层选「街区」，
+再查 `SELECT name_1, count(*) FROM demo_places_spatialjoin
+WHERE category='coffee_shop' GROUP BY 1 ORDER BY 2 DESC` ——
+朝阳区 157 家、首都功能核心区 74 家、东城区 37 家。
 
 **导入。** 点「+ 导入」选文件，或者直接把路径告诉 Agent。支持 GeoJSON、Shapefile、
 GeoPackage、KML、GPX、FlatGeobuf、GeoParquet，以及带 `lon`/`lat` 列的 CSV。坐标会自动
