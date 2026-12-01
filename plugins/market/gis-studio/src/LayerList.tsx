@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import type { Layer, LayerStyle, PanelApi } from "./types";
 import { StyleEditor } from "./StyleEditor";
+import { FilterEditor } from "./FilterEditor";
 
 export function LayerList({
   api,
@@ -24,6 +25,8 @@ export function LayerList({
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [styling, setStyling] = useState<string | null>(null);
+  /** 哪一个图层展开了筛选面板。跟样式面板互斥 —— 两个都展开会把行挤爆。 */
+  const [filtering, setFiltering] = useState<string | null>(null);
   /** 有没有随插件分发的示例数据 —— 没有就不显示那个按钮。 */
   const [demoReady, setDemoReady] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
@@ -191,6 +194,27 @@ export function LayerList({
                 </button>
               ) : null}
 
+              {/*
+                筛选按钮。有生效中的条件时点亮 —— 否则「为什么这个图层少了东西」
+                没有任何线索。
+              */}
+              <button
+                type="button"
+                className={`gis-layer-filter${filtering === layer.id ? " is-open" : ""}${
+                  layer.filter?.field ? " is-on" : ""
+                }`}
+                title={layer.filter?.field ? `筛选：${layer.filter.field}` : "筛选"}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setFiltering(filtering === layer.id ? null : layer.id);
+                  setStyling(null);
+                }}
+              >
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <path d="M2.5 4h11M4.8 8h6.4M6.8 12h2.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+              </button>
+
               <button
                 type="button"
                 className={`gis-layer-style${open ? " is-open" : ""}`}
@@ -198,6 +222,7 @@ export function LayerList({
                 onClick={(event) => {
                   event.stopPropagation();
                   setStyling(open ? null : layer.id);
+                  setFiltering(null);
                 }}
               >
                 {/* 三个叠起来的小方块，比一个调色盘更能读成「样式」 */}
@@ -214,6 +239,14 @@ export function LayerList({
                 api={api}
                 layer={layer}
                 onChange={(patch) => updateStyle(layer, patch)}
+              />
+            ) : null}
+
+            {filtering === layer.id ? (
+              <FilterEditor
+                api={api}
+                layer={layer}
+                onChange={(next) => update(layer.id, { filter: next } as Partial<Layer>)}
               />
             ) : null}
           </li>

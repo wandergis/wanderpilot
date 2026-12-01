@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PanelApi, TablePreview } from "./types";
+import { ExportMenu } from "./ExportMenu";
 
 interface ColumnInfo {
   name: string;
@@ -213,6 +214,7 @@ export function TablePanel({ api, table }: { api: PanelApi; table: string | null
         >
           统计
         </button>
+        <ExportMenu api={api} table={table} />
       </div>
 
       <FilterBar

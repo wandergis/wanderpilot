@@ -56,6 +56,8 @@ function Panel({ api }: { api: PanelApi }) {
   const [boxMode, setBoxMode] = useState(false);
   /** 光标所在的经纬度，移出地图就是 null。 */
   const [cursor, setCursor] = useState<{ lng: number; lat: number } | null>(null);
+  /** 测量模式：量距离 / 量面积 / 不测。跟框选一样是一次性的。 */
+  const [measureMode, setMeasureMode] = useState<"line" | "area" | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -191,6 +193,8 @@ function Panel({ api }: { api: PanelApi }) {
         boxMode={boxMode}
         onBoxDone={() => setBoxMode(false)}
         onCursor={setCursor}
+        measureMode={measureMode}
+        onMeasureDone={() => setMeasureMode(null)}
       />
 
       <div className="gis-hud gis-hud-top">
@@ -229,6 +233,29 @@ function Panel({ api }: { api: PanelApi }) {
           title="框选：拖一个矩形，选中范围内的要素"
         >
           框选
+        </button>
+        {/*
+          测量：一个按钮循环切换「关 → 量距 → 量面 → 关」。
+          两个独立按钮会在 317px 里挤出第六第七个，而这两个动作本来就是一类的；
+          下拉菜单则多一次点击和一层要收起的浮层。
+        */}
+        <button
+          type="button"
+          className={`gis-chip${measureMode ? " is-on" : ""}`}
+          onClick={() =>
+            setMeasureMode((current) =>
+              current === null ? "line" : current === "line" ? "area" : null,
+            )
+          }
+          title={
+            measureMode === "line"
+              ? "量距离中：点几个点，双击或 Esc 结束"
+              : measureMode === "area"
+                ? "量面积中：点几个点，双击或 Esc 结束"
+                : "测量：点一下切到量距离，再点一下量面积"
+          }
+        >
+          {measureMode === "line" ? "量距" : measureMode === "area" ? "量面" : "测量"}
         </button>
         <button type="button" className="gis-chip" onClick={importFile}>
           + 导入

@@ -251,6 +251,103 @@ export async function exportGeoParquet(db, { table, geomColumn, outPath }) {
   return { path: outPath };
 }
 
+/**
+ * 导出成别的格式。
+ *
+ * 工作台里算得再准，交付不出去就没有价值。测绘交 Shapefile、规划交 GeoPackage、
+ * 网页用 GeoJSON —— 这三样占了大半。
+ *
+ * 统一走 GDAL（`FORMAT GDAL`），所以以后要加 KML / GML / FlatGeobuf 只要加一行
+ * 驱动名，不用改结构。
+ */
+const VECTOR_DRIVERS = {
+  gpkg: { driver: "GPKG", label: "GeoPackage" },
+  geojson: { driver: "GeoJSON", label: "GeoJSON" },
+  shp: { driver: "ESRI Shapefile", label: "Shapefile" },
+  kml: { driver: "KML", label: "KML" },
+  fgb: { driver: "FlatGeobuf", label: "FlatGeobuf" },
+};
+
+export const EXPORT_FORMATS = Object.entries(VECTOR_DRIVERS).map(([ext, info]) => ({
+  ext,
+  label: info.label,
+}));
+
+/**
+ * Shapefile 的字段名上限是 10 个字符。
+ *
+ * 超了 GDAL 会**静默截断**，于是导出后列名对不上，人在 QGIS 里打开才发现。
+ * 自己截，并把冲突的加序号 —— 比让 GDAL 撞名后覆盖掉一列好。
+ */
+function shapefileSafeColumns(columns) {
+  const used = new Set();
+  const map = new Map();
+  for (const name of columns) {
+    let safe = String(name).slice(0, 10);
+    let n = 1;
+    while (used.has(safe.toLowerCase())) {
+      const suffix = String(n++);
+      safe = `${String(name).slice(0, 10 - suffix.length)}${suffix}`;
+    }
+    used.add(safe.toLowerCase());
+    map.set(name, safe);
+  }
+  return map;
+}
+
+export async function exportVector(db, { table, geomColumn, outPath, ext }) {
+  const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  const format = VECTOR_DRIVERS[String(ext).toLowerCase()];
+  if (!format) throw new Error(`不支持的导出格式：${ext}`);
+
+  /*
+   * 统一转回 4326 再写。
+   *
+   * 3857 是米，别人拿去用会当成经纬度 —— 数据看着"有值"但位置全错，这种错
+   * 很难在对方那边发现。
+   */
+  const columns = await db.query(`
+    SELECT column_name FROM duckdb_columns()
+    WHERE schema_name = 'main' AND table_name = '${escapeLiteral(table)}' ORDER BY column_index`);
+  const attrColumns = columns.map((c) => c.column_name).filter((c) => c !== geomColumn);
+
+  const isShapefile = format.driver === "ESRI Shapefile";
+  const rename = isShapefile ? shapefileSafeColumns(attrColumns) : null;
+  const projection = attrColumns
+    .map((column) => {
+      const target = rename ? rename.get(column) : column;
+      if (target === column) return quoteIdent(column);
+      return `${quoteIdent(column)} AS ${quoteIdent(target)}`;
+    })
+    .join(", ");
+
+  /*
+   * `ST_SetCRS` 包一层，不能只 `ST_Transform`。
+   *
+   * `ST_Transform` 的返回值不带 CRS 声明。对 GeoJSON 无所谓（格式本身就规定
+   * 是 WGS84），但 **Shapefile 要靠这个写 `.prj` 文件** —— 少了它导出的 shp
+   * 没有坐标系定义，别人在 QGIS 里打开会不知道这是经纬度还是别的什么。
+   *
+   * 实测：不加这一层，导出目录里根本没有 `.prj`。
+   */
+  const geometry = `ST_SetCRS(ST_Transform(${quoteIdent(geomColumn)}, 'EPSG:3857', 'EPSG:4326'), 'EPSG:4326') AS ${quoteIdent(geomColumn)}`;
+
+  await db.query(`
+    COPY (
+      SELECT ${projection ? `${projection}, ` : ""}${geometry}
+      FROM ${quoteIdent(table)}
+    ) TO ${q(outPath)} WITH (FORMAT GDAL, DRIVER ${q(format.driver)})`);
+
+  return {
+    path: outPath,
+    format: format.label,
+    // Shapefile 名被截断过就告诉调用方，别让人自己发现。
+    renamed: rename
+      ? [...rename.entries()].filter(([from, to]) => from !== to).map(([from, to]) => `${from} → ${to}`)
+      : [],
+  };
+}
+
 /** 一张表的概览：给 `@gis:layer` 和属性面板用。 */
 export async function describeTable(db, table, geomColumn, limit = 5) {
   const sample = await db.query(`SELECT * EXCLUDE (${quoteIdent(geomColumn)}) FROM ${quoteIdent(table)} LIMIT ${limit}`);

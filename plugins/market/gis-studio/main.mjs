@@ -16,6 +16,8 @@ import {
   mergeCatalog,
   importFile,
   exportGeoParquet,
+  exportVector,
+  EXPORT_FORMATS,
   describeTable,
   pickColor,
 } from "./src/catalog.mjs";
@@ -170,6 +172,12 @@ function tileColumns(layer) {
   if (style?.labelField) wanted.add(style.labelField);
   // 类别着色要把值带过来比对
   if (style?.mode === "categorized" && style.field) wanted.add(style.field);
+  /*
+   * 过滤字段也必须在瓦片里 —— `["get", field]` 拿到 null 的要素会被 filter
+   * 判为不匹配，于是整层什么都不显示，而 `getStyle()` 看起来一切正常。
+   * 这种「条件对、数据没带」的静默失败这个项目踩过好几次了。
+   */
+  if (layer.filter?.field) wanted.add(layer.filter.field);
 
   /*
    * 没有任何样式字段时，仍然带前几列。
@@ -953,6 +961,8 @@ export async function activate(ctx) {
   ctx.rpc.handle("layer.update", async ({ id, patch }) => {
     const layer = catalog.find((l) => l.id === id);
     if (layer && patch) {
+      /** 改之前的过滤字段，用来判断要不要重出瓦片。 */
+      const beforeFilterField = layer.filter?.field ?? null;
       /*
        * 改名要真的 `ALTER TABLE RENAME`，不能只改目录里的字段。
        *
@@ -979,8 +989,18 @@ export async function activate(ctx) {
        * 表现是「改了样式但颜色没变」。宁可多重算一次，也不要这种静默失败。
        */
       const styleChanged = patch.style !== undefined;
+      /*
+       * 过滤**字段**变了才要重出瓦片。
+       *
+       * 新字段可能不在旧瓦片里（`tileColumns` 是按当前的 filter 算的），
+       * 那样 `["get", field]` 拿到 null，整层静默变空。
+       * 但只是**改值或改关系**不用重出 —— filter 作用在渲染上，瓦片里那些列
+       * 本来就在。人的操作多半是反复试值，每次都重出瓦片会让人放弃用它。
+       */
+      const filterFieldChanged =
+        patch.filter !== undefined && (patch.filter?.field ?? null) !== (beforeFilterField ?? null);
       Object.assign(layer, rest);
-      if (styleChanged || patch.table || patch.sql || patch.geomColumn) {
+      if (styleChanged || filterFieldChanged || patch.table || patch.sql || patch.geomColumn) {
         invalidateLayer(layer.id);
       }
     }
@@ -1449,11 +1469,47 @@ export async function activate(ctx) {
     return { table: outTable, rowCount, label };
   });
 
-  ctx.rpc.handle("publish", async ({ table, outPath }) => {
+  /**
+   * 导出成别的格式。
+   *
+   * `format` 是扩展名（gpkg / geojson / shp / kml / fgb / parquet）。
+   * `outPath` 给了就写到那里，不给就落到工作区的 `exports/` 下。
+   */
+  ctx.rpc.handle("publish", async ({ table, format, outPath }) => {
     const layer = catalog.find((l) => l.table === table);
     if (!layer?.geomColumn) throw new Error("这张表没有几何列");
-    return exportGeoParquet(db, { table, geomColumn: layer.geomColumn, outPath });
+
+    /*
+     * 路径怎么定。
+     *
+     * 插件 main 拿不到「保存到哪」的对话框（那是渲染进程的 `api.ui`），
+     * 而 `saveTextFile` 在内容为空时**连对话框都不弹**就返回 undefined ——
+     * 没法借它只选路径。
+     *
+     * 所以默认写到工作区的 `exports/` 下，文件名带上表名和时间戳，导出完
+     * 由界面调 `files.reveal` 直接在 Finder 里定位。少一个对话框，但路径可预期、
+     * 也方便再导出时覆盖。
+     */
+    let target = outPath;
+    if (!target) {
+      const ext = String(format ?? "gpkg").toLowerCase();
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      target = join(ctx.cwd, "exports", `${table}-${stamp}.${ext}`);
+    }
+    const ext = String(target).split(".").pop()?.toLowerCase() ?? "";
+    const mkdir = (await import("node:fs")).mkdirSync;
+    mkdir(join(ctx.cwd, "exports"), { recursive: true });
+
+    if (ext === "parquet") {
+      const result = await exportGeoParquet(db, { table, geomColumn: layer.geomColumn, outPath: target });
+      return { ...result, path: target };
+    }
+    const result = await exportVector(db, { table, geomColumn: layer.geomColumn, outPath: target, ext });
+    return { ...result, path: target };
   });
+
+  /** 能导出的格式 —— 界面据此渲染「导出」菜单。 */
+  ctx.rpc.handle("publish.formats", () => ({ formats: EXPORT_FORMATS }));
 
   ctx.rpc.handle("duckdb.path", () => ({ path: resolveDuckdb(), dbPath, exists: existsSync(dbPath) }));
 

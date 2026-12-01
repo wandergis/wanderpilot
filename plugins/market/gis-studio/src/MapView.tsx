@@ -19,6 +19,8 @@ import * as maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import type { Layer, PanelApi, Viewport } from "./types";
 import { colorExpression, sizeExpression } from "./symbology.mjs";
+import { layerFilter } from "./filter.mjs";
+import { pathMeters, polygonArea, formatDistance, formatArea } from "./measure.mjs";
 
 const PROTOCOL = "gis";
 
@@ -37,6 +39,8 @@ export function MapView({
   boxMode,
   onBoxDone,
   onCursor,
+  measureMode,
+  onMeasureDone,
 }: {
   api: PanelApi;
   basemap: string;
@@ -51,6 +55,15 @@ export function MapView({
    * 外面不用再算一遍投影。
    */
   onCursor?: (position: { lng: number; lat: number } | null) => void;
+  /**
+   * 测量模式：`line` 量距离，`area` 量面积，`null` 不测。
+   *
+   * 跟框选一样是「一次性工具」—— 点了开始、量完自己退出。常驻会让人忘了
+   * 自己在测量模式，点地图时以为程序坏了。
+   */
+  measureMode?: "line" | "area" | null;
+  /** 量完（按 Esc / 双击结束）回调，把结果交给 HUD 显示。 */
+  onMeasureDone?: () => void;
   onBoxDone?: () => void;
 }) {
   const holder = useRef<HTMLDivElement | null>(null);
@@ -108,6 +121,17 @@ export function MapView({
     x2: number;
     y2: number;
   } | null>(null);
+  /**
+   * 测量点（经纬度）。点一下加一个点，双击/Esc 结束。
+   *
+   * 存经纬度而不是屏幕坐标：地图缩放、平移之后屏坐标全废了，而这条测量线
+   * 应该跟着地面走。
+   */
+  const [measurePoints, setMeasurePoints] = useState<Array<[number, number]>>([]);
+  const measureModeRef = useRef(measureMode);
+  measureModeRef.current = measureMode;
+  const onMeasureDoneRef = useRef(onMeasureDone);
+  onMeasureDoneRef.current = onMeasureDone;
   const boxModeRef = useRef(boxMode);
   boxModeRef.current = boxMode;
   const onBoxDoneRef = useRef(onBoxDone);
@@ -301,6 +325,18 @@ export function MapView({
     });
 
     /*
+     * 双击结束测量。
+     *
+     * 双击在地图上本来是放大 —— 测量模式下要挡住，否则量完一段顺手双击
+     * 就突然缩放了，而人是想"量到这儿为止"。
+     */
+    instance.on("dblclick", (event: maplibregl.MapMouseEvent) => {
+      if (!measureModeRef.current) return;
+      event.preventDefault();
+      onMeasureDoneRef.current?.();
+    });
+
+    /*
      * 点选。
      *
      * 三件事：
@@ -312,6 +348,16 @@ export function MapView({
      * `promoteId` 让 MapLibre 用某个属性当 id —— 见 addSource 的配置。
      */
     instance.on("click", (event: maplibregl.MapMouseEvent) => {
+      /*
+       * 测量模式：点一下落一个点，不选中任何要素。
+       *
+       * 放在最前面 —— 测量时点到要素上也不该触发选中，那两个动作抢同一份
+       * 注意力，会让人不知道自己在量还是在选。
+       */
+      if (measureModeRef.current) {
+        setMeasurePoints((current) => [...current, [event.lngLat.lng, event.lngLat.lat]]);
+        return;
+      }
       /*
        * 框选模式下不处理点击。
        *
@@ -411,6 +457,37 @@ export function MapView({
       setDragBox(null);
     }
   }, [boxMode]);
+
+  /*
+   * 测量模式的进入 / 退出。
+   *
+   * 进入时清空上一次的点 —— 量完一段再量另一段，不该接着上一段的尾巴。
+   * 退出时也清，否则结果会一直挂在地图上，而人已经去做别的事了。
+   */
+  useEffect(() => {
+    const instance = map.current;
+    setMeasurePoints([]);
+    if (!measureMode) return;
+    if (instance) {
+      instance.dragPan.disable();
+      instance.getCanvas().style.cursor = "crosshair";
+      // 双击结束测量，所以要挡住它原本的放大。
+      instance.doubleClickZoom.disable();
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      onMeasureDoneRef.current?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (instance) {
+        instance.dragPan.enable();
+        instance.doubleClickZoom.enable();
+        instance.getCanvas().style.cursor = "";
+      }
+    };
+  }, [measureMode]);
 
   useEffect(() => {
     const instance = map.current;
@@ -782,8 +859,61 @@ export function MapView({
     };
   }, [api]);
 
+  /*
+   * 测量线的屏幕坐标。每次渲染现算 —— 地图一动就变，没有稳定的中间状态
+   * 可以缓存。
+   *
+   * `project` 在图表还没 ready 时会抛，这里吞掉：宁可这一帧不画，也不要
+   * 整个面板崩掉。
+   */
+  const measureScreen: Array<[number, number]> = [];
+  if (measurePoints.length > 0 && map.current) {
+    for (const point of measurePoints) {
+      try {
+        const projected = map.current.project(point);
+        measureScreen.push([projected.x, projected.y]);
+      } catch {
+        /* 地图还没准备好 */
+      }
+    }
+  }
+  const measureLength = measurePoints.length >= 2 ? pathMeters(measurePoints) : 0;
+  const measureArea = measureMode === "area" && measurePoints.length >= 3 ? polygonArea(measurePoints) : 0;
+  const lastPoint = measureScreen[measureScreen.length - 1];
+
   return (
-    <div className={`gis-map${boxMode ? " is-boxing" : ""}`} ref={holder}>
+    <div
+      className={`gis-map${boxMode ? " is-boxing" : ""}${measureMode ? " is-measuring" : ""}`}
+      ref={holder}
+    >
+      {measureScreen.length > 0 ? (
+        <svg className="gis-measure" aria-hidden="true">
+          {measureMode === "area" && measureScreen.length >= 3 ? (
+            <polygon
+              points={measureScreen.map(([x, y]) => `${x},${y}`).join(" ")}
+              className="gis-measure-area"
+            />
+          ) : null}
+          {measureScreen.length >= 2 ? (
+            <polyline
+              points={measureScreen.map(([x, y]) => `${x},${y}`).join(" ")}
+              className="gis-measure-line"
+            />
+          ) : null}
+          {measureScreen.map(([x, y], index) => (
+            <circle key={index} cx={x} cy={y} r={index === 0 ? 4 : 3} className="gis-measure-node" />
+          ))}
+        </svg>
+      ) : null}
+
+      {measureMode && lastPoint ? (
+        <div className="gis-measure-label" style={{ left: lastPoint[0], top: lastPoint[1] }}>
+          {measureMode === "area" && measureArea > 0
+            ? `${formatArea(measureArea)} · 周长 ${formatDistance(measureLength)}`
+            : formatDistance(measureLength)}
+        </div>
+      ) : null}
+
       {dragBox ? (
         <div
           className="gis-dragbox"
@@ -866,6 +996,15 @@ function upsertLayer(instance: MlMap, layer: Layer) {
   const radius = sizeExpression(style as never) ?? 4;
   const visibility = layer.visible ? "visible" : "none";
   const labelField = style?.labelField;
+  /*
+   * 属性过滤 → MapLibre filter。
+   *
+   * 每一层本来就有「只看某种几何」的 filter，属性条件要跟它**合并**，不能覆盖 ——
+   * 覆盖了的话点图层会把面也画出来（点线面共用一份样式表达式，靠 filter 分流）。
+   */
+  const attrFilter = layerFilter(layer.filter);
+  const withAttr = (base: unknown[]): unknown[] =>
+    attrFilter ? (["all", base as never, attrFilter as never] as unknown[]) : base;
 
   /*
    * 画三层叠起来，再加一层标注。
@@ -882,7 +1021,7 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         type: "fill",
         source: sourceId,
         "source-layer": layer.table,
-        filter: ["==", ["geometry-type"], "Polygon"],
+        filter: withAttr(["==", ["geometry-type"], "Polygon"]),
         paint: { "fill-color": color, "fill-opacity": 0.32 * opacity },
         layout: { visibility },
       } as maplibregl.LayerSpecification,
@@ -894,7 +1033,7 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         type: "line",
         source: sourceId,
         "source-layer": layer.table,
-        filter: ["in", ["geometry-type"], ["literal", ["LineString", "Polygon"]]],
+        filter: withAttr(["in", ["geometry-type"], ["literal", ["LineString", "Polygon"]]]),
         paint: { "line-color": color, "line-width": 1.2, "line-opacity": opacity },
         layout: { visibility },
       } as maplibregl.LayerSpecification,
@@ -906,7 +1045,7 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         type: "circle",
         source: sourceId,
         "source-layer": layer.table,
-        filter: ["==", ["geometry-type"], "Point"],
+        filter: withAttr(["==", ["geometry-type"], "Point"]),
         paint: {
           /*
            * 半径随 zoom 放大，起点很小。
@@ -1006,7 +1145,7 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         type: "fill-extrusion",
         source: sourceId,
         "source-layer": layer.table,
-        filter: ["==", ["geometry-type"], "Polygon"],
+        filter: withAttr(["==", ["geometry-type"], "Polygon"]),
         paint: {
           "fill-extrusion-color": color,
           "fill-extrusion-height": height as number,
@@ -1034,7 +1173,7 @@ function upsertLayer(instance: MlMap, layer: Layer) {
       type: "circle",
       source: sourceId,
       "source-layer": layer.table,
-      filter: ["==", ["geometry-type"], "Point"],
+      filter: withAttr(["==", ["geometry-type"], "Point"]),
       paint: {
         "circle-radius": ["+", 6, ["*", 2, ["to-number", ["coalesce", ["feature-state", "selected"], 0]]]],
         "circle-color": "rgba(0,0,0,0)",
@@ -1054,7 +1193,7 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         source: sourceId,
         "source-layer": layer.table,
         // 只有点才标 —— 面要素标一次会把整个面糊满重复文字。
-        filter: ["==", ["geometry-type"], "Point"],
+        filter: withAttr(["==", ["geometry-type"], "Point"]),
         layout: {
           visibility,
           "text-field": ["to-string", ["get", labelField]],
