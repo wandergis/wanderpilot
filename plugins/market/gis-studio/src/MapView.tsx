@@ -214,7 +214,18 @@ export function MapView({
          */
         const url = new URL(params.url);
         const layerId = url.hostname;
-        const [z, x, y] = url.pathname.split("/").filter(Boolean).map(Number);
+        /*
+         * 取整。
+         *
+         * MapLibre 自己填 `{z}` 时给的是整数，但 URL 模板被谁用过一次
+         * （手动调试、将来别的地方拼这个地址），小数就会一路传到后端 ——
+         * 而 `ST_TileEnvelope` 只接整数，抛错就是整块瓦片没了。
+         * 在这里取整，等于把错误挡在最外面。
+         */
+        const [z, x, y] = url.pathname
+          .split("/")
+          .filter(Boolean)
+          .map((part) => Math.floor(Number(part)));
 
         /*
          * 调试用：记录瓦片请求。

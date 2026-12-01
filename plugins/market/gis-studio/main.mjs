@@ -1359,6 +1359,29 @@ export async function activate(ctx) {
     const layer = catalog.find((l) => l.id === layerId);
     if (!layer?.geomColumn) return null;
 
+    /*
+     * z / x / y 必须是整数。
+     *
+     * `ST_TileEnvelope` 只接整数 —— 给它一个 `12.4` 会抛
+     * `Binder Error: No function matches … ST_TileEnvelope(DECIMAL(3,1), …)`，
+     * 而那一条失败就是整块瓦片没了。前端正常情况下传的是整数（URL 里
+     * `{z}` 由 MapLibre 填），但一次手动调用或将来某个新调用方传了小数，
+     * 表现就是「这一级整片空白」，而且错误只在插件日志里。
+     *
+     * 取整而不是拒绝：`floor` 跟 MapLibre 自己的语义一致（它按整数级取瓦片，
+     * 小数部分靠放大显示）。宁可给一张粗一点的瓦片，也不要给空。
+     */
+    const tz = Math.floor(Number(z));
+    const tx = Math.floor(Number(x));
+    const ty = Math.floor(Number(y));
+    if (!Number.isFinite(tz) || !Number.isFinite(tx) || !Number.isFinite(ty)) {
+      log("warn", `瓦片坐标非法: ${layerId}/${z}/${x}/${y}`);
+      return null;
+    }
+    z = tz;
+    x = tx;
+    y = ty;
+
     const key = tiles.key(layer.id, layer.version ?? 1, z, x, y);
     const cached = tiles.get(key);
     if (cached) return cached.toString("base64");
