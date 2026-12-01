@@ -103,7 +103,24 @@ export interface TilesStats {
 /** 选中的要素。按图层分组，属性快照最多 200 条。 */
 export interface Selection {
   total: number;
-  layers: Record<string, { count: number; ids: number[]; features: Array<Record<string, unknown>> }>;
+  layers: Record<
+    string,
+    {
+      count: number;
+      ids: number[];
+      features: Array<Record<string, unknown>>;
+      /**
+       * 这些要素来自哪份**数据**。
+       *
+       * 选中是按图层分组的（一个图层一套样式），但人想知道的是「这是哪份
+       * 数据」—— 数据和图层拆开之后，`demo_places-2` 这种图层名不指向任何
+       * 数据，光看它等于没答案。
+       */
+      sourceId: string | null;
+      sourceLabel: string | null;
+      sourceTable: string | null;
+    }
+  >;
 }
 
 export interface GisState {

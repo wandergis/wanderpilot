@@ -24,7 +24,32 @@ export function SelectionPanel({
 
   if (!selection?.total) return null;
 
-  const entries = Object.entries(selection.layers);
+  /*
+   * 按**数据源**聚合，不按图层。
+   *
+   * 选中集在 main 里是按图层分的（一个图层一套样式，瓦片也按图层出）。
+   * 但同一份数据挂两个图层时，人点了一堆要素看到的是两组「北京 · 兴趣点」——
+   * 同一个标题出现两遍，还各自截断。他要的是「这些是我从这份数据里选的」，
+   * 不是「这两个图层各选了几个」。
+   *
+   * 按 `sourceId` 合并；属性快照拼起来（各自最多 4 条，合起来还是 4 条）。
+   */
+  const bySource = new Map<
+    string,
+    { label: string; count: number; features: Array<Record<string, unknown>> }
+  >();
+  for (const [layerId, entry] of Object.entries(selection.layers)) {
+    const key = entry.sourceId ?? layerId;
+    const bucket = bySource.get(key) ?? {
+      label: entry.sourceLabel ?? layerLabel(layerId),
+      count: 0,
+      features: [],
+    };
+    bucket.count += entry.count;
+    bucket.features.push(...(entry.features ?? []));
+    bySource.set(key, bucket);
+  }
+  const entries = [...bySource.entries()];
 
   const exportSelection = async () => {
     setBusy(true);
@@ -77,10 +102,14 @@ export function SelectionPanel({
 
       {collapsed ? null : (
         <div className="gis-selection-body">
-          {entries.map(([layerId, entry]) => (
-            <div key={layerId} className="gis-selection-group">
+          {entries.map(([sourceKey, entry]) => (
+            <div key={sourceKey} className="gis-selection-group">
+              {/*
+                一行一份数据。同一份数据挂了几个图层时，它们在上面已经合并
+                成一组了 —— 重复的标题既占地方又让人以为选了两次。
+              */}
               <div className="gis-selection-layer">
-                {layerLabel(layerId)}
+                <span className="gis-selection-source">{entry.label}</span>
                 <span className="gis-selection-n">{entry.count}</span>
               </div>
               <ul className="gis-selection-list">

@@ -2250,3 +2250,33 @@
   font-size: 8.5px;
   opacity: 0.85;
 }
+
+/*
+ * 选中面板里的数据源标题。
+ *
+ * 主标题是数据源名（「北京 · 兴趣点」），图层名只在非主图层时跟一个小标签 ——
+ * 人想知道的是「这些是哪份数据的」，不是「哪个图层选的」。
+ */
+.gis-selection-source {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+
+.gis-selection-via {
+  flex: none;
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--color-text) 7%, transparent);
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 400;
+}

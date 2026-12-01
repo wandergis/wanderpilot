@@ -1374,10 +1374,22 @@ export async function activate(ctx) {
     if (idList.length === 0) {
       delete next.layers[layerId];
     } else {
+      /*
+       * 除了「选了几个」，还要回答「它们是哪份数据里的」。
+       *
+       * 数据和图层拆开之后，一个图层名（`demo_places-2`）不指向任何数据，
+       * 而人点完要素想知道的恰恰是「这是哪份数据」。这里把数据源的名字和
+       * 表名一起带上，选中面板就不用再猜。
+       */
+      const layer = catalog.find((candidate) => candidate.id === layerId);
+      const source = layer ? sources.get(layer.sourceId ?? layer.table) : null;
       next.layers[layerId] = {
         count: idList.length,
         ids: idList,
         features: featureList.slice(0, 200),
+        sourceId: source?.id ?? layer?.sourceId ?? null,
+        sourceLabel: source?.label ?? null,
+        sourceTable: source?.table ?? layer?.table ?? null,
       };
     }
     next.total = Object.values(next.layers).reduce((sum, entry) => sum + entry.count, 0);
@@ -1400,14 +1412,29 @@ export async function activate(ctx) {
 
     /*
      * 按 `_gid` 回查 —— 一行一个，不会多也不会少。
+     *
+     * 按**表**聚合，不是按图层。
+     *
+     * 同一份数据可以挂多个图层；两个图层各选了同一行的话，直接拼两条
+     * `UNION ALL` 会出重复行。先按表名把 `_gid` 并成一个集合，再一条
+     * `WHERE _gid IN (...)` —— 一行最多出现一次。
      */
-    const clauses = [];
+    const byTable = new Map();
     for (const [layerId, entry] of Object.entries(selection.layers ?? {})) {
       const layer = catalog.find((candidate) => candidate.id === layerId);
       if (!layer?.geomColumn) continue;
-      const ids = (entry.ids ?? []).filter((id) => Number.isFinite(Number(id)));
-      if (ids.length === 0) continue;
-      clauses.push(`SELECT * FROM ${quoteIdent(layer.table)} WHERE _gid IN (${ids.join(",")})`);
+      const bucket = byTable.get(layer.table) ?? new Set();
+      for (const id of entry.ids ?? []) {
+        const n = Number(id);
+        if (Number.isFinite(n)) bucket.add(n);
+      }
+      if (bucket.size > 0) byTable.set(layer.table, bucket);
+    }
+
+    const clauses = [];
+    for (const [table, ids] of byTable) {
+      if (ids.size === 0) continue;
+      clauses.push(`SELECT * FROM ${quoteIdent(table)} WHERE _gid IN (${[...ids].join(",")})`);
     }
     if (clauses.length === 0) throw new Error("选中的要素没有可用的主键");
 

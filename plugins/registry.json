@@ -99,8 +99,8 @@
       ],
       "source": "plugins/market/gis-studio",
       "download": "packages/gis-studio-0.1.0.zip",
-      "sha256": "ab58fa79d823063f60d6442ad35f29a4d1284cb8e510e492edbfed104ff70af9",
-      "size": 7027581
+      "sha256": "cd93c1f541a309f60f453b48eef79a8ae633ba4e1ff67301d8a4e1a80e7e688a",
+      "size": 7028323
     }
   ]
 }
