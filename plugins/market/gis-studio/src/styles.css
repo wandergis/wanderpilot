@@ -114,6 +114,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * 光标经纬度。
+ *
+ * 跟 `.gis-scale` 同一套视觉 —— 它们是同一行的两个读数，不该长得像两家人。
+ * `tabular-nums` 是必须的：不用等宽数字的话，小数点后面每一位变化时整串都会
+ * 左右抖，鼠标划一下就像在抽搐。
+ */
+.gis-cursor {
+  height: 24px;
+  padding: 0 8px;
+  margin-right: 4px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--color-panel-raised) 88%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* --------------------------------------------------------------- 抽屉 */
 
 .gis-drawer {
@@ -1439,4 +1462,38 @@
   border: 1px solid var(--color-accent);
   background: color-mix(in oklab, var(--color-accent) 12%, transparent);
   border-radius: 2px;
+}
+
+/* ------------------------------------------------- 表格 ↔ 地图反向联动 */
+
+/*
+ * 点一行就定位到地图上。
+ *
+ * 整行可点，所以要有 hover 提示；不能点的行（没有 `_gid` 的老表）不给手型，
+ * 否则点了没反应更让人困惑。
+ */
+.gis-table-row {
+  cursor: pointer;
+}
+
+.gis-table-row:hover td {
+  background: color-mix(in oklab, var(--color-accent) 7%, transparent);
+}
+
+.gis-table-row.is-static {
+  cursor: default;
+}
+
+.gis-table-row.is-static:hover td {
+  background: transparent;
+}
+
+/* 已定位的那一行：跟地图上高亮的是同一个要素 */
+.gis-table-row.is-located td {
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+}
+
+.gis-table-row.is-located .gis-rownum {
+  color: var(--color-accent) !important;
+  font-weight: 600;
 }

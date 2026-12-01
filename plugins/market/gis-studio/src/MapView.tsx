@@ -36,6 +36,7 @@ export function MapView({
   viewport,
   boxMode,
   onBoxDone,
+  onCursor,
 }: {
   api: PanelApi;
   basemap: string;
@@ -43,6 +44,13 @@ export function MapView({
   viewport: Viewport;
   /** 框选模式：地图拖拽让位给画框。 */
   boxMode?: boolean;
+  /**
+   * 鼠标位置（经纬度），移出地图时传 null。
+   *
+   * 坐标只有 MapLibre 知道，所以从这里抛出去让 HUD 显示 —— 解密的活交给地图，
+   * 外面不用再算一遍投影。
+   */
+  onCursor?: (position: { lng: number; lat: number } | null) => void;
   onBoxDone?: () => void;
 }) {
   const holder = useRef<HTMLDivElement | null>(null);
@@ -104,6 +112,9 @@ export function MapView({
   boxModeRef.current = boxMode;
   const onBoxDoneRef = useRef(onBoxDone);
   onBoxDoneRef.current = onBoxDone;
+  /** 同上：地图事件里读，避免拿到旧的闭包。 */
+  const onCursorRef = useRef(onCursor);
+  onCursorRef.current = onCursor;
   /** 上一次框选结束的时间戳 —— 用来压掉 MapLibre 随后补发的那次 click。 */
   const lastBoxAt = useRef(0);
 
@@ -242,6 +253,8 @@ export function MapView({
      */
     let frame = 0;
     const onMove = (event: maplibregl.MapMouseEvent) => {
+      // 坐标跟光标走，不受 tooltip 那层节流影响 —— 慢半拍会显得黏。
+      onCursorRef.current?.({ lng: event.lngLat.lng, lat: event.lngLat.lat });
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -282,7 +295,10 @@ export function MapView({
       });
     };
     instance.on("mousemove", onMove);
-    instance.on("mouseout", () => setHover(null));
+    instance.on("mouseout", () => {
+      setHover(null);
+      onCursorRef.current?.(null);
+    });
 
     /*
      * 点选。

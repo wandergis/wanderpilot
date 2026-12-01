@@ -39,6 +39,15 @@ export function TablePanel({ api, table }: { api: PanelApi; table: string | null
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  /**
+   * 当前定位到的行（`_gid`）。
+   *
+   * 点一行 → 地图飞过去并高亮。这是**反向联动**：以前只有「在地图上点要素，
+   * 表格里看属性」，缺了「在表格里指一行，地图上找到它」。
+   *
+   * 用 `_gid` 而不是行号：翻页、排序、筛选之后行号指向的是另一个要素。
+   */
+  const [located, setLocated] = useState<number | string | null>(null);
   /** 搜索输入防抖，不然每敲一个字查一次库。 */
   const debounce = useRef<number | undefined>(undefined);
 
@@ -107,6 +116,43 @@ export function TablePanel({ api, table }: { api: PanelApi; table: string | null
     if (showStats) void loadStats();
   }, [showStats, loadStats]);
 
+  /**
+   * 点表格一行 → 地图飞过去并高亮这一个要素。
+   *
+   * 三件事按顺序做：查这行的中心点、把选中集设成这一个、把地图挪过去。
+   * 用 `feature.get` 是因为它会在主进程把 3857 转成经纬度 —— 界面这边
+   * 不需要懂坐标系。
+   */
+  const locate = useCallback(
+    async (row: Record<string, unknown>) => {
+      if (!table) return;
+      const gid = row._gid;
+      if (gid === undefined || gid === null) return;
+      setLocated(gid as number | string);
+      try {
+        const feature = (await api.rpc.invoke("feature.get", { table, gid })) as {
+          __center?: { lng: number; lat: number };
+        } | null;
+        const center = feature?.__center;
+        if (!center) {
+          api.ui.toast("这一行没有几何", "warning");
+          return;
+        }
+        // 先设选中集，让地图上的高亮跟过去；再挪镜头。
+        await api.rpc.invoke("selection.set", {
+          layerId: table,
+          ids: [gid],
+          features: [row],
+          replace: true,
+        });
+        await api.rpc.invoke("focus", { lng: center.lng, lat: center.lat });
+      } catch (error) {
+        api.ui.toast((error as Error).message, "warning");
+      }
+    },
+    [api, table],
+  );
+
   const onSearch = (value: string) => {
     setSearch(value);
     setOffset(0);
@@ -124,8 +170,17 @@ export function TablePanel({ api, table }: { api: PanelApi; table: string | null
   };
 
   const columns = useMemo(() => schema.filter((c) => !c.geometry), [schema]);
+  /**
+   * 表格显示的列。
+   *
+   * 排除 `_gid`：它是内部主键，给人看没有意义，但它**必须留在 row 里** ——
+   * 点行定位靠它。所以这里只过滤显示，不删数据。
+   */
   const shown = useMemo(
-    () => (columns.length ? columns.map((c) => c.name) : Object.keys(rows[0] ?? {})),
+    () =>
+      (columns.length ? columns.map((c) => c.name) : Object.keys(rows[0] ?? {})).filter(
+        (name) => name !== "_gid",
+      ),
     [columns, rows],
   );
 
@@ -219,16 +274,27 @@ export function TablePanel({ api, table }: { api: PanelApi; table: string | null
                 </td>
               </tr>
             ) : (
-              rows.map((row, index) => (
-                <tr key={index}>
-                  <td className="gis-rownum">{offset + index + 1}</td>
-                  {shown.map((column) => (
-                    <td key={column} className={isNumeric(stats, column) ? "is-num" : undefined}>
-                      {formatValue(row[column])}
-                    </td>
-                  ))}
-                </tr>
-              ))
+              rows.map((row, index) => {
+                const gid = row._gid as number | string | undefined;
+                const isHere = gid !== undefined && located !== null && String(gid) === String(located);
+                return (
+                  <tr
+                    key={index}
+                    className={`gis-table-row${isHere ? " is-located" : ""}${gid === undefined ? " is-static" : ""}`}
+                    onClick={() => {
+                      if (gid !== undefined) void locate(row);
+                    }}
+                    title={gid === undefined ? "这一行没有主键，无法定位" : "点一下在地图上定位"}
+                  >
+                    <td className="gis-rownum">{offset + index + 1}</td>
+                    {shown.map((column) => (
+                      <td key={column} className={isNumeric(stats, column) ? "is-num" : undefined}>
+                        {formatValue(row[column])}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

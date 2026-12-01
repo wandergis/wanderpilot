@@ -54,6 +54,8 @@ function Panel({ api }: { api: PanelApi }) {
    * 框完自动退出。
    */
   const [boxMode, setBoxMode] = useState(false);
+  /** 光标所在的经纬度，移出地图就是 null。 */
+  const [cursor, setCursor] = useState<{ lng: number; lat: number } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -173,6 +175,7 @@ function Panel({ api }: { api: PanelApi }) {
         viewport={viewport}
         boxMode={boxMode}
         onBoxDone={() => setBoxMode(false)}
+        onCursor={setCursor}
       />
 
       <div className="gis-hud gis-hud-top">
@@ -216,6 +219,12 @@ function Panel({ api }: { api: PanelApi }) {
           + 导入
         </button>
         <div className="gis-hud-fill" />
+        {/* 光标坐标：只在鼠标在地图上时出现，像编辑器的行列号一样安静。 */}
+        {cursor ? (
+          <span className="gis-cursor">
+            {cursor.lng.toFixed(5)}, {cursor.lat.toFixed(5)}
+          </span>
+        ) : null}
         <span className="gis-scale">{formatZoom(viewport.zoom)}</span>
       </div>
 

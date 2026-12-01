@@ -821,6 +821,22 @@ export async function activate(ctx) {
   });
 
   /**
+   * 把镜头带到某一点。
+   *
+   * 和 `viewport` 的区别：那个是「视口变成这样」（谁改都行），这个是「去这里看看」
+   * —— 界面点表格一行时用。推一次全量状态，让所有视图跟上。
+   */
+  ctx.rpc.handle("focus", async ({ lng, lat, zoom }) => {
+    viewport = {
+      ...viewport,
+      center: [Number(lng), Number(lat)],
+      zoom: Number(zoom) > 0 ? Number(zoom) : Math.max(viewport.zoom, 14),
+    };
+    await pushState("focus");
+    return viewport;
+  });
+
+  /**
    * 视口变化。
    *
    * 这是 zoom fence 的入口：generation +1，排队中的旧瓦片全部作废。只靠客户端
@@ -1109,16 +1125,50 @@ export async function activate(ctx) {
     return { stats };
   });
 
-  /** 按几何列取一行要素，属性面板用。 */
-  ctx.rpc.handle("feature.get", async ({ table, rowid }) => {
+  /**
+   * 取一行要素。
+   *
+   * 优先用 `_gid`：`OFFSET` 在翻页、排序、筛选之后指向的是另一个行 ——
+   * 表格里点第 3 行，拿到的可能是全表的第 3 行，而不是筛完之后的第 3 行。
+   * 只有老表没有 `_gid` 时才退回 OFFSET。
+   *
+   * 顺带算一个**地图能直接用的中心点**：几何是 3857（米），MapLibre 要经纬度，
+   * 所以在这里转好，界面拿到 `center` 就能 `flyTo`，不用再懂坐标系。
+   */
+  ctx.rpc.handle("feature.get", async ({ table, gid, rowid }) => {
     if (!db?.ready) return null;
     const layer = catalog.find((l) => l.table === table);
     if (!layer) return null;
     const geom = layer.geomColumn;
+    const where =
+      gid !== undefined && gid !== null
+        ? `WHERE _gid = ${Number(gid)}`
+        : `LIMIT 1 OFFSET ${Number(rowid) || 0}`;
     const rows = await db.query(
-      `SELECT ${geom ? `ST_AsGeoJSON(${quoteIdent(geom)}) AS __geojson, ` : ""}* EXCLUDE (${geom ? quoteIdent(geom) : "__none__"}) FROM ${quoteIdent(table)} LIMIT 1 OFFSET ${Number(rowid) || 0}`,
+      `SELECT ${geom ? `ST_AsGeoJSON(${quoteIdent(geom)}) AS __geojson, ` : ""}* EXCLUDE (${geom ? quoteIdent(geom) : "__none__"}) FROM ${quoteIdent(table)} ${where}`,
     );
-    return rows[0] ?? null;
+    const row = rows[0];
+    if (!row) return null;
+    if (geom) {
+      /*
+       * 单独查中心点，别拼进上面那条 `* EXCLUDE (geom)` ——
+       * 外层已经把几何列排除掉了，子查询里再引用它会报
+       * `Referenced column "geometry" not found`。
+       */
+      const center = await db.query(
+        `SELECT ST_X(g) AS lng, ST_Y(g) AS lat
+           FROM (
+             SELECT ST_Transform(
+               CASE WHEN ST_GeometryType(${quoteIdent(geom)}) IN ('POINT','MULTIPOINT')
+                    THEN ${quoteIdent(geom)}
+                    ELSE ST_Centroid(${quoteIdent(geom)}) END,
+               'EPSG:3857', 'EPSG:4326') AS g
+             FROM ${quoteIdent(table)} ${where}
+           )`,
+      );
+      if (center[0]) row.__center = { lng: center[0].lng, lat: center[0].lat };
+    }
+    return row;
   });
 
   ctx.rpc.handle("table.describe", async ({ table }) => {
