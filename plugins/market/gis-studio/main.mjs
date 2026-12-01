@@ -257,6 +257,28 @@ async function buildState() {
   };
 }
 
+/**
+ * 缩放跨过整数级就敲一次 fence。
+ *
+ * 为什么按整数而不是「只要变了就敲」：
+ *   MapLibre 的缩放是连续的，滚一下 14.2 → 14.9，期间同一层的瓦片都还有效
+ *   （只是中心挪了一点）。每次都作废等于把已经算完的结果扔掉重算。
+ *
+ * 为什么无论如何都必须敲 —— 这是之前漏掉的一条：
+ *   `focus`（点表格一行、点数据的「定位」、Agent 调 gis_view）也会改 zoom，
+ *   但它当时**没走这条路**。于是 zoom 变了而 fence 没动，队列里排着的旧层级
+ *   请求照样在跑，新层级的请求排在后面 —— 测得 z10 → z12.2 一直是 779 个
+ *   要素不动，跳到 12.4 才刷新成 1249。
+ *
+ *   凡是改 `viewport.zoom` 的地方都要走这里，不能各写各的。
+ */
+function applyZoomFence(fromZoom, toZoom) {
+  const crossed = Math.floor(Number(toZoom)) !== Math.floor(Number(fromZoom));
+  if (!crossed) return false;
+  tileGeneration = db?.bumpGeneration?.() ?? tileGeneration + 1;
+  return true;
+}
+
 /** 让某个图层的瓦片缓存失效。内容变了就必须重新出片。 */
 function invalidateLayer(layerId) {
   const layer = catalog.find((l) => l.id === layerId);
@@ -1400,6 +1422,7 @@ export async function activate(ctx) {
    * 而面板的可用尺寸它不知道，所以按一个保守的面板尺寸算，宁可稍微远一点。
    */
   ctx.rpc.handle("focus", async ({ lng, lat, zoom, bounds }) => {
+    const previousZoom = viewport.zoom;
     if (Array.isArray(bounds) && bounds.length === 4) {
       const [west, south, east, north] = bounds.map(Number);
       const center = [(west + east) / 2, (south + north) / 2];
@@ -1420,6 +1443,7 @@ export async function activate(ctx) {
         zoom: Number(zoom) > 0 ? Number(zoom) : Math.max(viewport.zoom, 14),
       };
     }
+    applyZoomFence(previousZoom, viewport.zoom);
     await pushState("focus");
     return viewport;
   });
@@ -1437,24 +1461,7 @@ export async function activate(ctx) {
     if (!next) return viewport;
     const previousZoom = viewport.zoom;
     viewport = { ...viewport, ...next };
-
-    /*
-     * fence 只在**缩放跨过整数级**时敲。
-     *
-     * 原来每次 viewport 变化都 +1，包括小幅平移 —— 平移时正在出的瓦片还是
-     * 有效的（同一层级、只是中心挪了一点），作废它们纯属浪费：已经算完的
-     * 结果被丢掉，下一帧还得重算一遍。
-     *
-     * 缩放才真的换层级：第 14 级的瓦片在第 16 级没有任何用处，这时候把
-     * 队列里排着的旧请求作废才有意义。
-     *
-     * `Math.floor` 而不是比较精确值：MapLibre 缩放是连续的，14.2 → 14.9 不该
-     * 触发，14.9 → 15.1 才该。
-     */
-    const crossedZoomLevel = Math.floor(Number(next.zoom ?? previousZoom)) !== Math.floor(previousZoom);
-    if (crossedZoomLevel) {
-      tileGeneration = db?.bumpGeneration?.() ?? tileGeneration + 1;
-    }
+    applyZoomFence(previousZoom, viewport.zoom);
     /*
      * `from` 区分谁在动：
      *   "ui"   用户自己滚地图 —— main 只记下来，不回推，否则飞过去又被自己的

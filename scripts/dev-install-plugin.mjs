@@ -61,7 +61,18 @@ await mkdir(target, { recursive: true });
 await cp(join(source, "dist"), join(target, "dist"), { recursive: true });
 await cp(join(source, "plugin.json"), join(target, "plugin.json"));
 
-for (const extra of ["demo", "README.md", "DESIGN.md"]) {
+/*
+ * 除了 dist 和清单，还有一些东西必须一起过去：
+ *
+ *   plugin.nls.json  语言文件。**漏了它，界面上全是 `%ui.panel%` 这种占位符** ——
+ *                    manifest 里写的是 key，翻译在 nls 里
+ *   demo/            示例数据，`demo.load` 要用
+ *   README/DESIGN    给人看的
+ *
+ * 这个列表漏一个，表现就是「装上了但某处是空/是占位符」，而原因跟插件逻辑
+ * 完全无关，很难往这上面想。
+ */
+for (const extra of ["demo", "plugin.nls.json", "README.md", "DESIGN.md", "ROADMAP.md"]) {
   const from = join(source, extra);
   if (existsSync(from)) await cp(from, join(target, extra), { recursive: true });
 }

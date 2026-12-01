@@ -105,7 +105,13 @@ for (const dir of dirs) {
   await cp(dist, join(target, "dist"), { recursive: true });
   await cp(join(source, "plugin.json"), join(target, "plugin.json"));
 
-  for (const extra of ["README.md", "DESIGN.md", "ROADMAP.md", "demo"]) {
+  /*
+   * `plugin.nls.json` 必须一起过去。
+   *
+   * manifest 里的 `title` 写的是 `%ui.panel%` 这种 key，翻译在这个文件里 ——
+   * 漏了它，界面上直接显示 `%ui.panel%`。
+   */
+  for (const extra of ["README.md", "DESIGN.md", "ROADMAP.md", "demo", "plugin.nls.json"]) {
     const from = join(source, extra);
     if (!existsSync(from)) continue;
     const info = await stat(from);
