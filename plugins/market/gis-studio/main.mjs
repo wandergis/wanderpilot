@@ -29,6 +29,13 @@ let viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0, bearing: 0 };
 let selection = null;
 let ctxRef = null;
 let tileGeneration = 0;
+/**
+ * 每个工具注册成没成。
+ *
+ * 注册是异步的，失败时只在插件 worker 的日志里留一行 —— 人和 Agent 都看不见。
+ * 存下来让 `tools.status` 能回答「Agent 到底有没有这些工具」，而不是靠猜。
+ */
+const toolState = new Map();
 const tiles = new TileCache(512);
 
 const log = (level, message) => {
@@ -459,23 +466,55 @@ export async function activate(ctx) {
         const result = register.call(ctx.agent ?? ctx, tool);
         if (result && typeof result.then === "function") {
           result.then(
-            () => log("info", `工具已注册: ${tool.name}`),
-            (error) => log("error", `注册工具 ${tool.name} 失败: ${error?.message ?? error}`),
+            () => {
+              toolState.set(tool.name, { ok: true });
+              log("info", `工具已注册: ${tool.name}`);
+            },
+            (error) => {
+              toolState.set(tool.name, { ok: false, error: String(error?.message ?? error) });
+              log("error", `注册工具 ${tool.name} 失败: ${error?.message ?? error}`);
+            },
           );
         } else {
+          toolState.set(tool.name, { ok: true });
           log("info", `工具已注册: ${tool.name}`);
         }
       } catch (error) {
+        toolState.set(tool.name, { ok: false, error: error.message });
         log("error", `注册工具 ${tool.name} 失败: ${error.message}`);
       }
     }
   } else {
+    /*
+     * 记下来，而不是只写日志。
+     *
+     * 日志在插件 worker 里，用户和 Agent 都看不到。没有这条，症状是「插件看起来
+     * 正常、地图也能用，但 Agent 说它没法调 GIS 工具」，而且无从查起。
+     * `tools.status` 这个 RPC 就是给人和 Agent 查这件事的。
+     */
+    for (const tool of toolResults()) {
+      toolState.set(tool.name, { ok: false, error: "宿主没有暴露 registerTool" });
+    }
     log("warn", "宿主没有暴露 registerTool，Agent 暂时用不了这些工具");
   }
 
   /* ------------------------------------------------------------- rpc */
 
   ctx.rpc.handle("state", async () => ({ ...(await buildState()), basemap }));
+
+  /**
+   * Agent 到底有没有这些工具。
+   *
+   * 注册是异步的，而且可能失败（宿主没暴露、名字不合法、Promise 被拒）。
+   * 失败时插件照样 active、地图照样能用，只有 Agent 那边悄悄少了几个工具 ——
+   * 从界面上完全看不出来。这个端点让「Agent 说它调不了 GIS」有据可查。
+   */
+  ctx.rpc.handle("tools.status", () => ({
+    tools: toolResults().map((tool) => ({
+      name: tool.name,
+      ...(toolState.get(tool.name) ?? { ok: false, error: "还没有结果（注册可能仍在进行）" }),
+    })),
+  }));
 
   ctx.rpc.handle("tile", async ({ layerId, z, x, y }) => {
     if (!db?.ready) return null;
