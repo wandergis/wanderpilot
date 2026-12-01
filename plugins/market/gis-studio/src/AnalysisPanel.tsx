@@ -10,8 +10,9 @@ import type { Layer, PanelApi } from "./types";
 interface OperationParam {
   key: string;
   label: string;
-  type: "number" | "layer" | "field";
-  default?: number;
+  type: "number" | "layer" | "field" | "choice" | "text";
+  default?: number | string;
+  choices?: Array<{ value: string; label: string }>;
 }
 
 interface Operation {
@@ -56,9 +57,16 @@ export function AnalysisPanel({
     if (!op) return;
     const next: Record<string, string | number> = {};
     for (const param of op.params) {
-      if (param.type === "number") next[param.key] = param.default ?? 0;
-      else if (param.type === "layer") next[param.key] = layers.find((l) => l.table !== activeTable)?.table ?? "";
-      else next[param.key] = "";
+      if (param.type === "number") next[param.key] = Number(param.default ?? 0);
+      else if (param.type === "layer") {
+        next[param.key] = layers.find((l) => l.table !== activeTable)?.table ?? "";
+      } else if (param.type === "choice") {
+        next[param.key] = String(param.default ?? param.choices?.[0]?.value ?? "");
+      } else if (param.type === "text") {
+        next[param.key] = String(param.default ?? "");
+      } else {
+        next[param.key] = "";
+      }
     }
     setParams(next);
   }, [op, layers, activeTable]);
@@ -147,6 +155,28 @@ export function AnalysisPanel({
                       </option>
                     ))}
                 </select>
+              ) : param.type === "choice" ? (
+                <select
+                  className="gis-select"
+                  value={String(params[param.key] ?? "")}
+                  onChange={(event) =>
+                    setParams((current) => ({ ...current, [param.key]: event.currentTarget.value }))
+                  }
+                >
+                  {(param.choices ?? []).map((choice) => (
+                    <option key={choice.value} value={choice.value}>
+                      {choice.label}
+                    </option>
+                  ))}
+                </select>
+              ) : param.type === "text" ? (
+                <input
+                  className="gis-input"
+                  value={String(params[param.key] ?? "")}
+                  onChange={(event) =>
+                    setParams((current) => ({ ...current, [param.key]: event.currentTarget.value }))
+                  }
+                />
               ) : (
                 <select
                   className="gis-select"

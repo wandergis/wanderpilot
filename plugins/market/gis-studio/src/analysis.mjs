@@ -87,6 +87,26 @@ export const OPERATIONS = [
     hint: "给每个要素加 area / length 两列（椭球面，单位米）",
     params: [],
   },
+  {
+    id: "spatialjoin",
+    label: "空间连接",
+    hint: "按位置关系把另一个图层的字段接过来（属性落到源要素上）",
+    params: [
+      { key: "other", label: "连接图层", type: "layer" },
+      {
+        key: "predicate",
+        label: "关系",
+        type: "choice",
+        choices: [
+          { value: "intersects", label: "相交" },
+          { value: "within", label: "落在内部" },
+          { value: "contains", label: "包含" },
+          { value: "nearest", label: "最近" },
+        ],
+        default: "intersects",
+      },
+    ],
+  },
 ];
 
 /**
@@ -189,6 +209,72 @@ SELECT ${z} AS grid_zoom,
 FROM ${table}
 WHERE ${geom} IS NOT NULL
 GROUP BY 1, 2`;
+    }
+    case "spatialjoin": {
+      const other = quoteIdent(params.other);
+      const predicate = String(params.predicate ?? "intersects");
+      /*
+       * 三种关系，各有各的坑：
+       *
+       * - intersects / within / contains：一个源要素可能命中多个目标，直接 JOIN
+       *   会让行数翻倍。`LEFT JOIN LATERAL ... LIMIT 1` 只取第一个命中，保证
+       *   「源有多少行，结果还是多少行」—— 属性连接不该改变要素数量。
+       * - nearest：用 `<->` 的 KNN 运算符，配合 LIMIT 1，走空间索引。
+       *
+       * 目标图层的几何列名不一定是 geom，从 duckdb_columns 里找 —— 但 SQL 里
+       * 没法查元数据，所以按约定用 geom，找不到就报错让用户知道。
+       */
+      const relation =
+        predicate === "within"
+          ? `ST_Within(s.${geom}, t.geom)`
+          : predicate === "contains"
+            ? `ST_Contains(s.${geom}, t.geom)`
+            : `ST_Intersects(s.${geom}, t.geom)`;
+
+      /*
+       * 目标图层的几何列名可能是 geom，也可能叫别的。这里假设是 geom ——
+       * SQL 里查不到元数据。找不到时 duckdb 会报「column not found」，
+       * 错误信息里带着列名，比我们编一句「找不到几何列」有用。
+       */
+      const otherGeom = "geom";
+      if (predicate === "nearest") {
+        /*
+         * 用 ST_Distance 排序而不是 `<->` 运算符。
+         *
+         * 实测这版 spatial 里没有 `<->`（PostGIS 的 KNN 语法）：
+         * `No function matches the given name and argument types '<->(GEOMETRY, GEOMETRY)'`。
+         * ST_Distance 走不了索引，但连接图层通常不大，够用。
+         */
+        return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT s.*, t.* EXCLUDE (${quoteIdent(otherGeom)})
+FROM ${table} s
+LEFT JOIN LATERAL (
+  SELECT * FROM ${other} o
+  ORDER BY ST_Distance(o.${quoteIdent(otherGeom)}, s.${geom})
+  LIMIT 1
+) t ON true`;
+      }
+
+      /*
+       * `LEFT JOIN LATERAL … LIMIT 1`：只取第一个命中。
+       *
+       * 直接 JOIN 会让「一个点落在三个面里」变成三行，结果表的行数比源表多，
+       * 后面所有按行数的操作都错。属性连接不该改变要素数量。
+       *
+       * 负号选择：先按「是否命中」给 1/0，命中的排前面 —— 没命中的行仍然保留
+       * （LEFT JOIN 的语义），只是连接字段为空。
+       */
+      return `
+CREATE OR REPLACE TABLE ${out} AS
+SELECT s.*, t.* EXCLUDE (${quoteIdent(otherGeom)})
+FROM ${table} s
+LEFT JOIN LATERAL (
+  SELECT * FROM ${other} o
+  WHERE ${relation.replace(/\bt\./g, "o.")}
+  ORDER BY ${relation.replace(/\bt\./g, "o.")} DESC
+  LIMIT 1
+) t ON true`;
     }
     case "measure":
       /*
