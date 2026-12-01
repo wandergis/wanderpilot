@@ -31,11 +31,35 @@ export function LayerList({
   const [demoReady, setDemoReady] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
 
+  /*
+   * 示例数据可不可用。
+   *
+   * 要重试。面板在渲染进程先挂载，插件 main 在 worker 里异步激活 —— 第一次
+   * 调必然拿到 `No RPC handler for demo.available`，跟 `panel.hello` 是同
+   * 一个时序问题。不重试的话「加载示例数据」按钮永远不出现，而空状态里那句
+   * 「或者直接跟 Agent 说」就成了新用户唯一的出路。
+   */
   useEffect(() => {
-    void api.rpc
-      .invoke("demo.available")
-      .then((result) => setDemoReady(Boolean((result as { available?: boolean }).available)))
-      .catch(() => setDemoReady(false));
+    let tries = 0;
+    let timer = 0;
+    let alive = true;
+    const probe = () => {
+      tries += 1;
+      void api.rpc
+        .invoke("demo.available")
+        .then((result) => {
+          if (alive) setDemoReady(Boolean((result as { available?: boolean }).available));
+        })
+        .catch(() => {
+          if (!alive || tries >= 16) return;
+          timer = window.setTimeout(probe, 250);
+        });
+    };
+    probe();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
   }, [api]);
 
   const update = (id: string, patch: Partial<Layer>) => {

@@ -396,14 +396,30 @@
 
 /* ------------------------------------------------------------- 空/错 */
 
+/*
+ * 空状态。
+ *
+ * 必须是 column 布局。原来是普通块 —— `<span>` 是 inline、`<button>` 是
+ * inline-block，两者排在同一行里流动，于是按钮插进了句子中间：
+ *
+ *   导入一个 GeoJSON、Shapefile 或 GeoParquet，或者直
+ *   接跟 Agent 说「把它导进来」  [加载示例数据]
+ *
+ * 一句话被劈成两半，从「接」字重新起行。跟之前修过的「重置可以回到预设列表」
+ * 是同一类问题：文字和控件放进同一个流式容器就会被拆开。
+ */
 .gis-empty {
   padding: 28px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   text-align: center;
   color: var(--color-text-dim);
 }
 
 .gis-empty p {
-  margin: 0 0 4px;
+  margin: 0;
   color: var(--color-text-muted);
   font-size: 11.5px;
   font-weight: 550;
@@ -412,6 +428,8 @@
 .gis-empty span {
   font-size: 10.5px;
   line-height: 1.5;
+  /* 两侧留白，句子别贴着卡片边缘折行 */
+  padding: 0 4px;
 }
 
 .gis-loading {
