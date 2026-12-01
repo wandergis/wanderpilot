@@ -28,6 +28,9 @@ export interface LayerStyle {
   sizeBy?: { field: string; breaks: number[] } | null;
   labelField?: string | null;
   opacity?: number;
+  render?: "auto" | "heatmap" | "extrude";
+  heightBy?: string | null;
+  heightScale?: number;
 }
 
 export interface Layer {

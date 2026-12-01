@@ -54,6 +54,16 @@ export function defaultStyle(color) {
     // 点的半径、线的宽度都可以按字段放大，后面单独扩。
     sizeBy: null,
     labelField: null,
+    /*
+     * 渲染方式。几何本身决定「能怎么画」，这里决定「实际怎么画」：
+     *   auto    按几何自动（点用圆、线用描边、面用填充）—— 默认
+     *   heatmap 热力图（只有点有意义，密度一目了然）
+     *   extrude 3D 拉伸（只有面有意义，用字段定高度）
+     */
+    render: "auto",
+    /** 3D 拉伸的高度字段和倍数。 */
+    heightBy: null,
+    heightScale: 1,
   };
 }
 

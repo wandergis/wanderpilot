@@ -227,7 +227,7 @@ export function MapView({
       // 删掉已经不在状态里的
       for (const styleLayer of instance.getStyle()?.layers ?? []) {
         if (!styleLayer.id.startsWith("gis-")) continue;
-        const layerId = styleLayer.id.slice(4).replace(/-(fill|line|point|label|hit)$/, "");
+        const layerId = styleLayer.id.slice(4).replace(/-(fill|line|point|label|heat|3d|hit)$/, "");
         if (!wanted.has(layerId)) {
           if (instance.getLayer(styleLayer.id)) instance.removeLayer(styleLayer.id);
           if (instance.getSource(`gis-${layerId}`)) instance.removeSource(`gis-${layerId}`);
@@ -244,7 +244,7 @@ export function MapView({
          */
         const previous = appliedVersion.current.get(layer.id);
         if (previous !== undefined && previous !== layer.version) {
-          for (const suffix of ["fill", "line", "point", "label"]) {
+          for (const suffix of ["fill", "line", "point", "label", "heat", "3d"]) {
             const id = `gis-${layer.id}-${suffix}`;
             if (instance.getLayer(id)) instance.removeLayer(id);
           }
@@ -389,10 +389,93 @@ function upsertLayer(instance: MlMap, layer: Layer) {
           "circle-stroke-color": "rgba(0,0,0,0.35)",
           "circle-stroke-opacity": opacity,
         },
-        layout: { visibility },
+        /*
+         * 热力图模式下把点藏起来。
+         *
+         * 两者叠在一起会互相干扰：热力图本来就表达密度，再压一圈实心点，
+         * 就变成了「一堆点上面糊了一层蓝」。hidePoint 在这里算完 render 才能
+         * 确定，所以放在这一层单独判断。
+         */
+        layout: { visibility: style?.render === "heatmap" ? "none" : visibility },
       } as maplibregl.LayerSpecification,
     ],
   ];
+
+  /*
+   * 热力图：用点密度代替一个个圆点。
+   *
+   * MapLibre 的 heatmap 类型直接从矢量瓦片采样，不需要另存一份聚合结果。
+   * 权重默认取 1 —— 有数值字段时用它当权重更有意义（比如人口加权的密度）。
+   */
+  const render = style?.render ?? "auto";
+  if (render === "heatmap") {
+    specs.push([
+      `${sourceId}-heat`,
+      {
+        id: `${sourceId}-heat`,
+        type: "heatmap",
+        source: sourceId,
+        "source-layer": layer.table,
+        paint: {
+          "heatmap-weight": style?.field
+            ? ["interpolate", ["linear"], ["to-number", ["get", style.field]], 0, 0, 1, 1]
+            : 1,
+          /*
+           * 强度随 zoom **下降**，不是上升。
+           *
+           * 放大之后每个像素里的点变少，但 MapLibre 的密度是逐瓦片归一化的 ——
+           * 实测 3000 个点在高 zoom 下整片糊成深蓝，层次全丢。把 intensity 从
+           * 0.6 降到 0.25、radius 收敛，才能看出「哪里最密」。
+           */
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 0, 0.5, 10, 0.35, 14, 0.22],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 0, 10, 10, 22, 14, 34],
+          "heatmap-opacity": opacity,
+          "heatmap-color": [
+            "interpolate",
+            ["linear"],
+            ["heatmap-density"],
+            0, "rgba(33,102,172,0)",
+            0.2, "#6baed6",
+            0.4, "#4292c6",
+            0.6, "#2171b5",
+            0.8, "#08519c",
+            1, "#08306b",
+          ],
+        },
+        layout: { visibility },
+      } as maplibregl.LayerSpecification,
+    ]);
+  }
+
+  /*
+   * 3D 拉伸：把面拉起来。
+   *
+   * 高度取 `heightBy` 字段 × 比例，没有字段就给一个固定高度 —— 后者也有用：
+   * 把所有建筑拉到同一高度，一眼能看出「这里密、那里空」。
+   * 需要地图有 pitch（倾斜角），否则俯视看不出高度。
+   */
+  if (render === "extrude") {
+    const height = style?.heightBy
+      ? ["*", ["to-number", ["get", style.heightBy]], Number(style.heightScale ?? 1)]
+      : 60;
+    specs.push([
+      `${sourceId}-3d`,
+      {
+        id: `${sourceId}-3d`,
+        type: "fill-extrusion",
+        source: sourceId,
+        "source-layer": layer.table,
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: {
+          "fill-extrusion-color": color,
+          "fill-extrusion-height": height as number,
+          "fill-extrusion-opacity": opacity,
+          "fill-extrusion-base": 0,
+        },
+        layout: { visibility },
+      } as maplibregl.LayerSpecification,
+    ]);
+  }
 
   if (labelField) {
     specs.push([

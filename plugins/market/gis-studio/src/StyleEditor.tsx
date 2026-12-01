@@ -191,6 +191,46 @@ export function StyleEditor({
       </div>
 
       <div className="gis-style-row">
+        <span className="gis-style-label">渲染</span>
+        <div className="gis-seg">
+          {(
+            [
+              { id: "auto", label: "常规" },
+              { id: "heatmap", label: "热力" },
+              { id: "extrude", label: "3D" },
+            ] as const
+          ).map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className={`gis-seg-btn${(style.render ?? "auto") === option.id ? " is-on" : ""}`}
+              onClick={() => onChange({ render: option.id })}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {style.render === "extrude" ? (
+        <div className="gis-style-row">
+          <span className="gis-style-label">高度</span>
+          <select
+            className="gis-select"
+            value={style.heightBy ?? ""}
+            onChange={(event) => onChange({ heightBy: event.currentTarget.value || null })}
+          >
+            <option value="">固定高度</option>
+            {fields.map((field) => (
+              <option key={field} value={field}>
+                {field}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
+      <div className="gis-style-row">
         <span className="gis-style-label">标注</span>
         <select
           className="gis-select"
