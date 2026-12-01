@@ -13,6 +13,7 @@ import { TablePanel } from "./TablePanel";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Legend } from "./Legend";
 import { SqlPanel } from "./SqlPanel";
+import { SelectionPanel } from "./SelectionPanel";
 import type { GisState, Layer, PanelApi, Viewport } from "./types";
 
 const DEFAULT_VIEWPORT: Viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0 };
@@ -76,6 +77,7 @@ function Panel({ api }: { api: PanelApi }) {
   const layers = useMemo<Layer[]>(() => state?.layers ?? [], [state]);
   const viewport = state?.viewport ?? DEFAULT_VIEWPORT;
   const basemap = state?.basemap ?? "https://tiles.openfreemap.org/styles/liberty";
+  const layerLabel = (id: string) => layers.find((layer) => layer.id === id)?.label ?? id;
 
   const importFile = useCallback(async () => {
     if (!api.ui.pickFile) {
@@ -148,6 +150,8 @@ function Panel({ api }: { api: PanelApi }) {
 
       {/* 图例贴左上、按钮组下面：右上角是按钮，左下角是抽屉，那里会打架。 */}
       <Legend layers={layers} hasDrawer={drawer !== null} />
+
+      <SelectionPanel api={api} selection={state?.selection ?? null} layerLabel={layerLabel} />
 
       {drawer ? (
         <div className="gis-drawer">

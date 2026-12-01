@@ -1309,3 +1309,116 @@
   padding: 0 14px;
   height: 26px;
 }
+
+/* ------------------------------------------------------------- 选中面板 */
+
+/*
+ * 浮在底部中间偏右，避开左下的抽屉。
+ * 选中是临时状态，所以它是个窄条，不是抽屉。
+ */
+.gis-selection {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-40%);
+  width: min(260px, calc(100% - 20px));
+  max-height: 220px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in oklab, var(--color-accent) 45%, var(--color-border));
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--color-panel-raised) 96%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 6%), 0 14px 34px -12px rgb(0 0 0 / 34%);
+  overflow: hidden;
+  z-index: 7;
+}
+
+.gis-selection-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 5px 5px 9px;
+}
+
+.gis-selection-count {
+  color: var(--color-text-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.gis-selection-count b {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.gis-selection-fill {
+  flex: 1;
+}
+
+.gis-selection-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 9px 7px;
+  border-top: 1px solid color-mix(in oklab, var(--color-accent) 18%, transparent);
+}
+
+.gis-selection-body::-webkit-scrollbar {
+  width: 7px;
+}
+
+.gis-selection-body::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--color-text) 16%, transparent);
+  background-clip: content-box;
+}
+
+.gis-selection-group + .gis-selection-group {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 35%, transparent);
+}
+
+.gis-selection-layer {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 0 2px;
+  color: var(--color-text);
+  font-size: 10px;
+  font-weight: 550;
+}
+
+.gis-selection-n {
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.gis-selection-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gis-selection-item {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.5;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gis-selection-item.is-more {
+  color: var(--color-text-dim);
+  font-style: normal;
+}

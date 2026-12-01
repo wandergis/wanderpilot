@@ -61,12 +61,18 @@ export interface TilesStats {
   misses: number;
 }
 
+/** 选中的要素。按图层分组，属性快照最多 200 条。 */
+export interface Selection {
+  total: number;
+  layers: Record<string, { count: number; features: Array<Record<string, unknown>> }>;
+}
+
 export interface GisState {
   ready: boolean;
   error?: string | null;
   layers: Layer[];
   viewport: Viewport;
-  selection: unknown;
+  selection: Selection | null;
   tiles: TilesStats;
   basemap?: string;
   reason?: string;

@@ -177,7 +177,25 @@ export async function importFile(db, { path, table, label }) {
   }
 
   const count = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(table)}`);
-  return { table, geomColumn, rowCount: Number(count[0]?.n ?? 0), label: label ?? table };
+  /*
+   * 带上列名。
+   *
+   * 目录里不存列名的话，`tileColumns` 就没法决定「单色图层该带哪几列进瓦片」，
+   * 结果瓦片只有几何、没有属性 —— 悬停提示是空的、点选拿到空对象。这个字段
+   * 之前漏了，只有走 readTables 那条路的图层才有。
+   */
+  const columnRows = await db.query(`
+    SELECT column_name FROM duckdb_columns()
+    WHERE schema_name = 'main' AND table_name = '${escapeLiteral(table)}'
+    ORDER BY column_index`);
+
+  return {
+    table,
+    geomColumn,
+    rowCount: Number(count[0]?.n ?? 0),
+    label: label ?? table,
+    columns: columnRows.map((row) => row.column_name),
+  };
 }
 
 /** 导出成标准 GeoParquet。 */

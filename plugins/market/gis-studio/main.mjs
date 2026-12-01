@@ -107,7 +107,21 @@ function tileColumns(layer) {
   if (style?.labelField) wanted.add(style.labelField);
   // 类别着色要把值带过来比对
   if (style?.mode === "categorized" && style.field) wanted.add(style.field);
-  // 点选要靠主键回查，没有主键时退化成「不带属性也能画」
+
+  /*
+   * 没有任何样式字段时，仍然带前几列。
+   *
+   * 只带「着色用的列」会让单色图层的瓦片完全没有属性 —— 悬停提示是空的、
+   * 点选只能得到一个空对象、Agent 也读不到。而单色恰恰是最常见的状态。
+   *
+   * 取前 6 列是个折中：够让人认出「这是什么」，又不至于把宽表塞满每个瓦片。
+   */
+  if (wanted.size === 0) {
+    for (const column of (layer.columns ?? []).slice(0, 6)) {
+      if (column === layer.geomColumn) continue;
+      wanted.add(column);
+    }
+  }
   return [...wanted].filter(Boolean);
 }
 
@@ -282,6 +296,37 @@ function toolResults() {
       }),
     },
   {
+      name: "gis_selection",
+      label: "Read or clear the selection",
+      description:
+        "读当前选中的要素，或者清空。人在界面上点选/框选的东西会出现在这里 —— " +
+        "「对选中的这些做点什么」时先调它拿属性。op 默认 read。",
+      parameters: {
+        type: "object",
+        properties: {
+          op: { type: "string", description: "read | clear" },
+        },
+      },
+      execute: async ({ op }) => {
+        if (op === "clear") {
+          selection = null;
+          await pushState("selection");
+          return { text: "已清空选中" };
+        }
+        if (!selection?.total) return { text: "当前没有选中的要素" };
+        const lines = [`共选中 ${selection.total} 个要素：`];
+        for (const [layerId, entry] of Object.entries(selection.layers)) {
+          const layer = catalog.find((candidate) => candidate.id === layerId);
+          lines.push(`\n${layer?.label ?? layerId}（${entry.count} 个）：`);
+          for (const feature of entry.features.slice(0, 10)) {
+            lines.push(`- ${JSON.stringify(feature)}`);
+          }
+          if (entry.count > 10) lines.push(`  …还有 ${entry.count - 10} 个`);
+        }
+        return { text: lines.join("\n"), details: selection };
+      },
+    },
+    {
       name: "gis_analyze",
       label: "Spatial analysis",
       description: [
@@ -491,10 +536,73 @@ export async function activate(ctx) {
     return viewport;
   });
 
-  ctx.rpc.handle("selection", async (next) => {
-    selection = next ?? null;
+  /**
+   * 选中集。
+   *
+   * 结构：`{ layers: { [layerId]: { count, features } }, total }`。
+   * `features` 是属性快照（最多留 200 条）—— 够属性面板和 Agent 引用，
+   * 又不至于把几万条选中塞进状态里。
+   *
+   * 不按「MVT 要素 id」存：那个 id 是瓦片内的序列号，换个 zoom 就变。属性快照
+   * 才是能跨缩放、跨会话认回来的东西。
+   */
+  ctx.rpc.handle("selection.set", async ({ layerId, features, replace }) => {
+    const next = { layers: { ...(selection?.layers ?? {}) }, total: 0 };
+    const list = Array.isArray(features) ? features : [];
+    if (replace) next.layers = {};
+    if (list.length === 0) {
+      delete next.layers[layerId];
+    } else {
+      next.layers[layerId] = { count: list.length, features: list.slice(0, 200) };
+    }
+    next.total = Object.values(next.layers).reduce((sum, entry) => sum + entry.count, 0);
+    selection = next.total > 0 ? next : null;
     await pushState("selection");
     return selection;
+  });
+
+  ctx.rpc.handle("selection.clear", async () => {
+    selection = null;
+    await pushState("selection");
+    return null;
+  });
+
+  /** 把选中集导成一张表 —— 「选中了这些，然后呢」。 */
+  ctx.rpc.handle("selection.export", async ({ tableName }) => {
+    if (!selection?.total) throw new Error("没有选中的要素");
+    const name = String(tableName ?? "selection").trim();
+    if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error("表名只能用小写字母、数字和下划线");
+
+    /*
+     * 按属性快照回查。
+     *
+     * 选中集里存的是属性，不是主键 —— 所以要用「所有属性都相等」来定位行。
+     * 这对点数据足够（属性组合几乎不会重复），对线面也只在属性完全相同时才
+     * 会多选（比漏选安全）。
+     */
+    const clauses = [];
+    for (const [layerId, entry] of Object.entries(selection.layers ?? {})) {
+      const layer = catalog.find((candidate) => candidate.id === layerId);
+      if (!layer?.geomColumn) continue;
+      for (const feature of entry.features) {
+        const conditions = Object.entries(feature)
+          .filter(([key]) => key !== layer.geomColumn)
+          .map(([key, value]) => {
+            if (value === null || value === undefined) return `${quoteIdent(key)} IS NULL`;
+            if (typeof value === "number") return `${quoteIdent(key)} = ${value}`;
+            return `${quoteIdent(key)} = '${String(value).replace(/'/g, "''")}'`;
+          });
+        if (conditions.length) {
+          clauses.push(`SELECT * FROM ${quoteIdent(layer.table)} WHERE ${conditions.join(" AND ")}`);
+        }
+      }
+    }
+    if (clauses.length === 0) throw new Error("选中的要素没有可用的属性");
+
+    await db.query(`CREATE OR REPLACE TABLE ${quoteIdent(name)} AS ${clauses.join(" UNION ALL ")}`);
+    const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(name)}`);
+    await pushState("selection.export");
+    return { table: name, rowCount: Number(counted[0]?.n ?? 0) };
   });
 
   ctx.rpc.handle("layer.update", async ({ id, patch }) => {
@@ -552,6 +660,7 @@ export async function activate(ctx) {
     const existing = catalog.find((l) => l.table === table);
     if (existing) {
       existing.geomColumn = result.geomColumn ?? existing.geomColumn;
+      existing.columns = result.columns ?? existing.columns;
       invalidateLayer(existing.id);
     } else {
       const color = pickColor(catalog.length);
@@ -560,6 +669,7 @@ export async function activate(ctx) {
         table,
         label: result.label ?? label ?? table,
         geomColumn: result.geomColumn,
+        columns: result.columns ?? [],
         visible: true,
         color,
         opacity: 1,
@@ -843,7 +953,11 @@ export async function activate(ctx) {
         const existing = catalog.find((l) => l.table === dataset.table);
         const color = pickColor(catalog.length);
         if (existing) {
-          Object.assign(existing, { rowCount: result.rowCount, geomColumn: result.geomColumn });
+          Object.assign(existing, {
+            rowCount: result.rowCount,
+            geomColumn: result.geomColumn,
+            columns: result.columns ?? existing.columns,
+          });
           invalidateLayer(existing.id);
         } else {
           catalog.push({
@@ -851,6 +965,7 @@ export async function activate(ctx) {
             table: dataset.table,
             label: dataset.label,
             geomColumn: result.geomColumn,
+            columns: result.columns ?? [],
             visible: true,
             color,
             opacity: 1,

@@ -65,6 +65,18 @@ export function MapView({
     flipY: boolean;
   } | null>(null);
 
+  /**
+   * 选中集：layerId → 属性签名的集合。
+   *
+   * 用属性签名而不是要素 id，理由和 main 侧一样 —— MVT 的 id 是瓦片内序号，
+   * 缩放一变就对不上。
+   */
+  const [selected, setSelected] = useState<Map<string, Set<string>>>(new Map());
+  /** 给 click 回调读，避免闭包拿到旧值。 */
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+
+
   /* 初始化一次。 */
   useEffect(() => {
     if (!holder.current || map.current) return;
@@ -185,6 +197,77 @@ export function MapView({
     };
     instance.on("mousemove", onMove);
     instance.on("mouseout", () => setHover(null));
+
+    /*
+     * 点选。
+     *
+     * 三件事：
+     *   1. 把命中的要素属性存进选中集（跨图层）
+     *   2. 用 feature-state 把它标亮 —— 不需要重新请求瓦片
+     *   3. 按住 Shift / Cmd 时追加，否则替换
+     *
+     * feature-state 需要要素有 id。MVT 的 id 是瓦片内序号，所以这里用
+     * `promoteId` 让 MapLibre 用某个属性当 id —— 见 addSource 的配置。
+     */
+    instance.on("click", (event: maplibregl.MapMouseEvent) => {
+      const interactiveLayers = (instance.getStyle()?.layers ?? [])
+        .map((styleLayer) => styleLayer.id)
+        .filter((id) => id.startsWith("gis-") && /-(point|line|fill)$/.test(id));
+      const hits = instance.queryRenderedFeatures(event.point, { layers: interactiveLayers });
+      if (hits.length === 0) {
+        if (!event.originalEvent.shiftKey && !event.originalEvent.metaKey) {
+          setSelected(new Map());
+          void api.rpc.invoke("selection.clear");
+        }
+        return;
+      }
+
+      const feature = hits[0];
+      const sourceId = String(feature.layer?.id ?? "")
+        .replace(/^gis-/, "")
+        .replace(/-(point|line|fill)$/, "");
+      const props = { ...(feature.properties ?? {}) };
+      // 几何列不进快照 —— 回查时用不上，还占地方。
+      for (const key of Object.keys(props)) {
+        if (/^(geom|geometry|OGC_FID)$/i.test(key)) delete props[key];
+      }
+
+      /*
+       * 记下「属性签名 → 要素 id」。高亮要 id，业务要属性，两边都得存。
+       *
+       * 要素 id 只在这个 source 的生命周期内稳定 —— 重建 source（改样式、
+       * 换版本）之后旧 id 就失效了，所以重建时要把这份映射清掉。
+       */
+      const signature = JSON.stringify(props);
+      const identity = feature.id;
+      if (identity !== undefined) {
+        selectionIds(instance).set(`${sourceId}|${signature}`, identity);
+      }
+
+      const additive = event.originalEvent.shiftKey || event.originalEvent.metaKey;
+      const next = additive ? new Map(selectedRef.current) : new Map<string, Set<string>>();
+      const bucket = next.get(sourceId) ?? new Set<string>();
+      if (additive && bucket.has(signature)) bucket.delete(signature);
+      else bucket.add(signature);
+      if (bucket.size === 0) next.delete(sourceId);
+      else next.set(sourceId, bucket);
+
+      setSelected(next);
+      applyHighlight(instance, next);
+
+      /*
+       * 上报给 main 的只有属性快照。
+       *
+       * 加选时要把该图层**已有**的选中一起发上去（`replace: false` 的语义是
+       * 「这个图层现在是这些」），否则 main 那边会被最后一次点击覆盖，前面
+       * 选的全丢。
+       */
+      void api.rpc.invoke("selection.set", {
+        layerId: sourceId,
+        features: [...bucket].map((text) => JSON.parse(text)),
+        replace: !additive,
+      });
+    });
 
     return () => {
       instance.remove();
@@ -335,7 +418,20 @@ function upsertLayer(instance: MlMap, layer: Layer) {
   const url = `${PROTOCOL}://${layer.id}/{z}/{x}/{y}?v=${layer.version ?? 1}`;
 
   if (!instance.getSource(sourceId)) {
-    instance.addSource(sourceId, { type: "vector", tiles: [url], minzoom: 0, maxzoom: 16 });
+    instance.addSource(sourceId, {
+      type: "vector",
+      tiles: [url],
+      minzoom: 0,
+      maxzoom: 16,
+      /*
+       * `generateId` 给每个要素一个 id，`feature-state` 靠它高亮。
+       *
+       * 不能用 MVT 自带的 id（那是瓦片内序号，缩放一变就换），也不方便用
+       * `promoteId` 指定属性列 —— 用户的数据不一定有主键。生成 id 在同一个
+       * source 生命周期内是稳定的，够做「点一下标亮」。
+       */
+      generateId: true,
+    } as maplibregl.VectorSourceSpecification);
   }
 
   const style = layer.style;
@@ -497,6 +593,33 @@ function upsertLayer(instance: MlMap, layer: Layer) {
     ]);
   }
 
+  /*
+   * 选中高亮。
+   *
+   * 用 `feature-state` 的 `selected` 而不是加一个独立图层 —— 加图层要重新
+   * 请求数据，而 feature-state 只改绘制，点一下是即时的。
+   *
+   * 只对点做高亮环：线和面的选中态用增加描边宽度表达，那需要三套 paint 属性，
+   * 收益不如点明显（点选中后要一眼看出「就是这个」）。
+   */
+  specs.push([
+    `${sourceId}-selected`,
+    {
+      id: `${sourceId}-selected`,
+      type: "circle",
+      source: sourceId,
+      "source-layer": layer.table,
+      filter: ["==", ["geometry-type"], "Point"],
+      paint: {
+        "circle-radius": ["+", 6, ["*", 2, ["to-number", ["coalesce", ["feature-state", "selected"], 0]]]],
+        "circle-color": "rgba(0,0,0,0)",
+        "circle-stroke-width": ["case", ["boolean", ["feature-state", "selected"], false], 2.5, 0],
+        "circle-stroke-color": "#ffd43b",
+        "circle-stroke-opacity": 1,
+      },
+    } as maplibregl.LayerSpecification,
+  ]);
+
   if (labelField) {
     specs.push([
       `${sourceId}-label`,
@@ -538,6 +661,46 @@ function upsertLayer(instance: MlMap, layer: Layer) {
     if (specs.some(([id]) => id === existing.id)) continue;
     if (instance.getLayer(existing.id)) instance.removeLayer(existing.id);
   }
+}
+
+/**
+ * 把选中集同步到 MapLibre 的 feature-state。
+ *
+ * 先清掉所有旧的 `selected` 再设新的 —— `feature-state` 是增量接口，漏清一个
+ * 就会留下一个永远亮着的点。
+ */
+function applyHighlight(instance: MlMap, selected: Map<string, Set<string>>) {
+  const mapping = selectionIds(instance);
+  for (const [key, id] of mapping) {
+    const [layerId] = key.split("|");
+    // 只清当前这批图层，其他图层的状态不受影响。
+    if (!selected.has(layerId)) {
+      instance.removeFeatureState({ source: `gis-${layerId}`, id });
+    }
+  }
+  for (const [layerId, signatures] of selected) {
+    for (const signature of signatures) {
+      const id = mapping.get(`${layerId}|${signature}`);
+      if (id === undefined) continue;
+      instance.setFeatureState({ source: `gis-${layerId}`, id }, { selected: true });
+    }
+  }
+}
+
+/**
+ * feature.id 映射按 Map 实例挂在组件外面。
+ *
+ * 放在组件 state 里会引发「改状态 → 重渲染 → 重建图层」的循环，而这个映射只
+ * 是给高亮用的缓存。WeakMap 让它在 map.remove() 之后自然被回收。
+ */
+const FEATURE_IDS = new WeakMap<MlMap, Map<string, string | number>>();
+function selectionIds(instance: MlMap) {
+  let mapping = FEATURE_IDS.get(instance);
+  if (!mapping) {
+    mapping = new Map();
+    FEATURE_IDS.set(instance, mapping);
+  }
+  return mapping;
 }
 
 function base64ToBuffer(b64: string): ArrayBuffer {
