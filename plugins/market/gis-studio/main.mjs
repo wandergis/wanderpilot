@@ -21,6 +21,7 @@ import {
 } from "./src/catalog.mjs";
 import { computeBreaks, categorize, toNumberArray, defaultStyle } from "./src/symbology.mjs";
 import { OPERATIONS, analyzeSql, resultTable } from "./src/analysis.mjs";
+import { runScript, CODEMODE_API } from "./src/codemode.mjs";
 
 /** 运行时状态。不写进 store —— 库文件才是数据的家。 */
 let db = null;
@@ -36,6 +37,54 @@ let tileGeneration = 0;
  * 存下来让 `tools.status` 能回答「Agent 到底有没有这些工具」，而不是靠猜。
  */
 const toolState = new Map();
+
+/**
+ * 正在等面板回话的地图指令。
+ *
+ * MapLibre 跑在面板进程里，脚本跑在这个进程里（见 `src/codemode.mjs` 顶部的说明）。
+ * 所以 `gis.map.flyTo(...)` 实际是：发一条 `map.call` 事件给面板 → 面板执行 →
+ * 用 `map.result` 回传 → 这里按 callId 唤醒等待的 Promise。
+ *
+ * 没有超时是不行的：面板没开、崩了、或者 MapLibre 抛错没回，脚本会永远挂着，
+ * Agent 那边看到的是一次永不结束的工具调用。
+ */
+const mapCalls = new Map();
+let mapCallSeq = 0;
+const MAP_CALL_TIMEOUT_MS = 15_000;
+
+function callMap(action, args) {
+  const map = ctxRef?.rpc?.emit;
+  if (typeof map !== "function") return Promise.reject(new Error("宿主没有暴露 rpc.emit"));
+  // 面板没挂载时没人会回话，早点报错比等 15 秒好。
+  if (!mapSubscribed) return Promise.reject(new Error("地图面板没有打开 —— 先让用户切到 GIS 面板"));
+
+  const callId = `mc${++mapCallSeq}`;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      mapCalls.delete(callId);
+      reject(new Error(`地图指令超时（${action}）—— 面板可能没有响应`));
+    }, MAP_CALL_TIMEOUT_MS);
+    mapCalls.set(callId, {
+      resolve: (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      reject: (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    });
+    ctxRef.rpc.emit("map.call", { callId, action, args: args ?? {} });
+  });
+}
+
+/**
+ * 面板在不在。
+ *
+ * 面板挂载时调 `panel.hello`，卸载时调 `panel.bye`。用这个而不是「有没有收到过
+ * 消息」来判断，因为地图指令是异步的 —— 发出去的时候没人接，就永远不会有回音。
+ */
+let mapSubscribed = false;
 const tiles = new TileCache(512);
 
 const log = (level, message) => {
@@ -404,6 +453,87 @@ function toolResults() {
         };
       }),
     },
+    {
+      name: "gis_code",
+      label: "Run GIS script",
+      description: [
+        "跑一段 JavaScript 直接操作整个工作台 —— 查数据、做分析、控地图。",
+        "",
+        "**什么时候用它而不是别的工具**：任务需要多步、中间有循环、或者要拿中间结果再算。",
+        "比如「找出咖啡店最多的 5 个街区，逐个飞过去看一眼」—— 走 gis_sql / gis_view",
+        "要来回五六轮，这里一段脚本就完事，中间结果也不用搬回对话。",
+        "单步任务（就查一个数、就看一眼某处）用对应的单步工具更直接。",
+        "",
+        "脚本是 async 的，直接 await。可用对象：",
+        "- `gis.sql(text)` → 行数组；`gis.sqlOne(text)` → 第一行",
+        "- `gis.tables()` / `gis.count(table?)` / `gis.snapshot()`",
+        "- `gis.analyze(table, op, params)` → 结果表名（op 见 gis_analyze）",
+        "- `gis.toTable(name, sql)` → 把查询结果存成表",
+        "- `gis.map.flyTo(lng, lat, zoom)` / `jumpTo` / `fitBounds([w,s,e,n])` / `view()`",
+        "- `gis.map.setVisible(layerId, bool)` / `setStyle(layerId, patch)` / `screenshot()`",
+        "- `gis.log(...)` → 输出随结果返回给你",
+        "",
+        "`return` 的值会原样回来。例：",
+        "```js",
+        "const rows = await gis.sql(`SELECT name_1 d, count(*) n FROM demo_places_spatialjoin",
+        "  WHERE category='coffee_shop' GROUP BY 1 ORDER BY 2 DESC LIMIT 5`);",
+        "for (const r of rows) {",
+        "  const pt = await gis.sqlOne(`SELECT ST_X(g) x, ST_Y(g) y FROM (SELECT ST_Centroid(geometry) g",
+        "    FROM demo_districts WHERE name='${r.d}')`);",
+        "  if (pt) await gis.map.flyTo(pt.x, pt.y, 13);",
+        "}",
+        "return rows;",
+        "```",
+      ].join("\n"),
+      parameters: {
+        type: "object",
+        properties: {
+          source: { type: "string", description: "脚本正文。可以 await，可以 return。" },
+        },
+        required: ["source"],
+      },
+      execute: withPush(async ({ source }) => {
+        if (!db?.ready) return { text: "数据库未就绪" };
+        const result = await runScript(source, {
+          query: (sql) => db.query(sql),
+          state: () => buildState(),
+          map: (action, args) => callMap(action, args),
+          exportTable: async ({ sql, table }) => {
+            const name = String(table).trim();
+            if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error("表名只能用小写字母、数字和下划线");
+            await db.query(`CREATE OR REPLACE TABLE ${quoteIdent(name)} AS ${sql}`);
+            const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(name)}`);
+            return { table: name, rowCount: Number(counted[0]?.n ?? 0) };
+          },
+          runAnalysis: async ({ table, op, params }) => {
+            const layer = catalog.find((l) => l.table === table);
+            if (!layer?.geomColumn) throw new Error(`表 ${table} 没有几何列`);
+            const definition = OPERATIONS.find((candidate) => candidate.id === op);
+            if (!definition) throw new Error(`未知的操作: ${op}`);
+            const outTable = resultTable(table, op);
+            await db.query(analyzeSql(op, { table, geomColumn: layer.geomColumn }, withOtherGeom(params, outTable)));
+            const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(outTable)}`);
+            return { table: outTable, rowCount: Number(counted[0]?.n ?? 0) };
+          },
+          importFile: async ({ path, table, label }) => {
+            const result = await importFile(db, { path, table, label });
+            return { table, rowCount: result.rowCount };
+          },
+        });
+        if (!result.ok) {
+          return { text: `脚本出错：\n${result.error}`, details: { logs: result.logs } };
+        }
+        const lines = [];
+        if (result.logs.length) lines.push(...result.logs);
+        if (result.value !== null && result.value !== undefined) {
+          lines.push(`返回：${JSON.stringify(result.value).slice(0, 2000)}`);
+        }
+        return {
+          text: lines.join("\n") || "执行完成（没有输出）",
+          details: { value: result.value, logs: result.logs },
+        };
+      }),
+    },
   ];
 }
 
@@ -501,6 +631,139 @@ export async function activate(ctx) {
   /* ------------------------------------------------------------- rpc */
 
   ctx.rpc.handle("state", async () => ({ ...(await buildState()), basemap }));
+
+  /* ------------------------------------------------- 代码模式的地图通道 */
+
+  ctx.rpc.handle("panel.hello", () => {
+    mapSubscribed = true;
+    return { ok: true, api: CODEMODE_API };
+  });
+
+  ctx.rpc.handle("panel.bye", () => {
+    mapSubscribed = false;
+    // 面板走了，正在等它的指令永远等不到 —— 全部拒掉，别让脚本挂死。
+    for (const [callId, pending] of mapCalls) {
+      pending.reject(new Error("地图面板已关闭"));
+      mapCalls.delete(callId);
+    }
+    return { ok: true };
+  });
+
+  ctx.rpc.handle("map.result", ({ callId, value, error }) => {
+    const pending = mapCalls.get(callId);
+    if (!pending) return { ok: false, reason: "这条指令已经超时了" };
+    mapCalls.delete(callId);
+    if (error) pending.reject(new Error(String(error)));
+    else pending.resolve(value);
+    return { ok: true };
+  });
+
+  /**
+   * 跑一段脚本。
+   *
+   * 信任级别和 `gis_sql` 相同 —— 能跑任意 SQL 的人本来就能做任何事，
+   * 所以这里不假装沙箱。但**中间结果留在脚本里**，不用在对话里来回搬，
+   * 这是它和「一堆单步工具调用」之间真正的差别。
+   */
+  ctx.rpc.handle("code.run", async ({ source }) => {
+    if (!db?.ready) return { ok: false, error: "数据库未就绪", logs: [] };
+    const result = await runScript(source, {
+      query: (sql) => db.query(sql),
+      state: () => buildState(),
+      map: (action, args) => callMap(action, args),
+      exportTable: async ({ sql, table }) => {
+        const name = String(table).trim();
+        if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error("表名只能用小写字母、数字和下划线");
+        await db.query(`CREATE OR REPLACE TABLE ${quoteIdent(name)} AS ${sql}`);
+        const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(name)}`);
+        const rowCount = Number(counted[0]?.n ?? 0);
+        const existing = catalog.find((l) => l.table === name);
+        if (existing) {
+          existing.rowCount = rowCount;
+          invalidateLayer(existing.id);
+        } else {
+          catalog.push({
+            id: name,
+            table: name,
+            label: name,
+            // 结果表可能是纯属性表（比如聚合成一张统计表），没有几何就不当空间图层用。
+            geomColumn: (await db.query(
+              `SELECT column_name FROM duckdb_columns() WHERE schema_name='main' AND table_name='${name.replace(/'/g, "''")}' AND data_type LIKE 'GEOMETRY%' LIMIT 1`,
+            ))[0]?.column_name ?? null,
+            visible: true,
+            color: pickColor(catalog.length),
+            opacity: 1,
+            version: 1,
+          });
+        }
+        await pushState("code");
+        return { table: name, rowCount };
+      },
+      runAnalysis: async ({ table, op, params }) => {
+        const layer = catalog.find((l) => l.table === table);
+        if (!layer?.geomColumn) throw new Error(`表 ${table} 没有几何列`);
+        const definition = OPERATIONS.find((candidate) => candidate.id === op);
+        if (!definition) throw new Error(`未知的操作: ${op}`);
+        const outTable = resultTable(table, op);
+        const sql = analyzeSql(op, { table, geomColumn: layer.geomColumn }, withOtherGeom(params, outTable));
+        await db.query(sql);
+        const counted = await db.query(`SELECT count(*) AS n FROM ${quoteIdent(outTable)}`);
+        const rowCount = Number(counted[0]?.n ?? 0);
+        if (rowCount === 0) {
+          await db.query(`DROP TABLE IF EXISTS ${quoteIdent(outTable)}`);
+          throw new Error("分析结果是空的");
+        }
+        const label = `${layer.label} · ${definition.label}`;
+        const existing = catalog.find((l) => l.table === outTable);
+        if (existing) {
+          existing.rowCount = rowCount;
+          existing.label = label;
+          invalidateLayer(existing.id);
+        } else {
+          catalog.push({
+            id: outTable,
+            table: outTable,
+            label,
+            geomColumn: layer.geomColumn,
+            visible: false,
+            color: pickColor(catalog.length),
+            opacity: 1,
+            version: 1,
+            style: defaultStyle(pickColor(catalog.length)),
+          });
+        }
+        await pushState("code");
+        return { table: outTable, rowCount };
+      },
+      importFile: async ({ path, table, label }) => {
+        const result = await importFile(db, { path, table, label });
+        const existing = catalog.find((l) => l.table === table);
+        if (existing) {
+          existing.geomColumn = result.geomColumn ?? existing.geomColumn;
+          existing.rowCount = result.rowCount;
+          invalidateLayer(existing.id);
+        } else {
+          catalog.push({
+            id: table,
+            table,
+            label: result.label ?? table,
+            geomColumn: result.geomColumn,
+            visible: true,
+            color: pickColor(catalog.length),
+            opacity: 1,
+            version: 1,
+          });
+        }
+        await pushState("code");
+        return { table, rowCount: result.rowCount };
+      },
+    });
+    await pushState("code");
+    return result;
+  });
+
+  /** 代码模式的能力清单 —— 面板用它渲染帮助。 */
+  ctx.rpc.handle("code.api", () => ({ api: CODEMODE_API }));
 
   /**
    * Agent 到底有没有这些工具。
@@ -648,16 +911,34 @@ export async function activate(ctx) {
     const layer = catalog.find((l) => l.id === id);
     if (layer && patch) {
       /*
+       * 改名要真的 `ALTER TABLE RENAME`，不能只改目录里的字段。
+       *
+       * 之前 `Object.assign(layer, patch)` 只改了 `layer.table`，而库里的表还叫
+       * 旧名 —— 下一轮 `buildState` 跑 `readTables` 就会发现「目录里有个表不存在」，
+       * 把它当幽灵图层丢掉，然后给旧表重建一条目录。表现是「改完名刷新就变回去了」，
+       * 而且改名后所有 SQL 都会报找不到表。
+       */
+      if (patch.table !== undefined && patch.table !== layer.table) {
+        const next = String(patch.table).trim();
+        if (!/^[a-z_][a-z0-9_]*$/.test(next)) throw new Error("表名只能用小写字母、数字和下划线");
+        if (catalog.some((l) => l.table === next)) throw new Error(`已经有表叫 ${next}`);
+        await db.query(`ALTER TABLE ${quoteIdent(layer.table)} RENAME TO ${quoteIdent(next)}`);
+        // 目录里的 id 就是表名（见各处的 `id: table`），一起换，否则图层对不上。
+        layer.id = next;
+        layer.table = next;
+      }
+      const { table: _ignored, ...rest } = patch;
+      /*
        * 只要有 style 或可见性变化就让瓦片失效。
        *
        * 只比「列有没有变」不够：从单色切到分级时字段可能已经在了，但瓦片里
        * 并没有那一列的值 —— 而 `["get", field]` 拿到 null 会静默落到第一档，
-       * 表现就是「改了样式但颜色没变」。宁可多重算一次，也不要这种静默失败。
+       * 表现是「改了样式但颜色没变」。宁可多重算一次，也不要这种静默失败。
        */
       const styleChanged = patch.style !== undefined;
-      Object.assign(layer, patch);
+      Object.assign(layer, rest);
       if (styleChanged || patch.table || patch.sql || patch.geomColumn) {
-        invalidateLayer(id);
+        invalidateLayer(layer.id);
       }
     }
     await pushState("layer");

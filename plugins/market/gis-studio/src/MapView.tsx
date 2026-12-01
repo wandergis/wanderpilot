@@ -643,6 +643,129 @@ export function MapView({
     };
   }, [basemap]);
 
+  /*
+   * 代码模式的地图通道。
+   *
+   * main 侧的脚本调 `gis.map.flyTo(...)` 时，实际发的是 `map.call` 事件。
+   * MapLibre 只在这个进程里，所以这里执行，再用 `map.result` 把结果送回去。
+   *
+   * **一定要回传，包括出错的时候。** main 那边每条指令都带超时，不回就报
+   * 「面板没有响应」—— 而真实原因是某个 action 抛了异常。把错误原样送回去，
+   * 脚本里 `await gis.map.x()` 才会在正确的地方炸。
+   */
+  useEffect(() => {
+    const off = api.rpc.on("map.call", (payload) => {
+      const { callId, action, args } = payload as {
+        callId: string;
+        action: string;
+        args: Record<string, unknown>;
+      };
+      const instance = map.current;
+      const reply = (value: unknown, error?: string) => {
+        void api.rpc.invoke("map.result", { callId, value, error }).catch(() => undefined);
+      };
+      if (!instance) {
+        reply(null, "地图还没初始化好");
+        return;
+      }
+      try {
+        switch (action) {
+          case "flyTo":
+          case "jumpTo": {
+            const center = (args.center ?? []) as [number, number];
+            const options: maplibregl.JumpToOptions = { center };
+            if (typeof args.zoom === "number") options.zoom = args.zoom;
+            quiet.current = true;
+            if (action === "flyTo") instance.flyTo(options);
+            else instance.jumpTo(options);
+            /*
+             * 挪完必须**把新视口推给 main**，不能只是「不回推」。
+             *
+             * main 里的 `viewport` 还是旧值，`pushState` 之后 React 拿旧视口重渲染，
+             * 那个「main 改了视口就飞过去」的 effect 会把地图拉回原处 ——
+             * 实测 `jumpTo` 当场读到 zoom 13，同一帧内又被拉回 3.5，
+             * 而脚本那边返回的是 13，看着像成功了。
+             *
+             * 所以这里主动同步一次，让两边说的是同一件事。
+             */
+            const sync = () => {
+              quiet.current = false;
+              const view = getView(instance);
+              void api.rpc.invoke("viewport", { ...view, from: "ui" }).catch(() => undefined);
+            };
+            if (action === "flyTo") instance.once("moveend", sync);
+            else setTimeout(sync, 0);
+            reply(getView(instance));
+            return;
+          }
+          case "fitBounds": {
+            const bounds = (args.bounds ?? []) as [number, number, number, number];
+            quiet.current = true;
+            instance.fitBounds(
+              [
+                [bounds[0], bounds[1]],
+                [bounds[2], bounds[3]],
+              ],
+              { padding: Number(args.padding ?? 24), duration: 0 },
+            );
+            setTimeout(() => {
+              quiet.current = false;
+              // 同 flyTo / jumpTo：新视口要同步给 main，否则会被旧值拉回去。
+              void api.rpc.invoke("viewport", { ...getView(instance), from: "ui" }).catch(() => undefined);
+            }, 0);
+            reply(getView(instance));
+            return;
+          }
+          case "getViewport":
+            reply(getView(instance));
+            return;
+          case "setVisible": {
+            const layerId = String(args.layerId ?? "");
+            const visible = args.visible !== false;
+            for (const suffix of ["fill", "line", "point", "label", "heat", "3d", "selected"]) {
+              const id = `gis-${layerId}-${suffix}`;
+              if (instance.getLayer(id)) instance.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+            }
+            void api.rpc.invoke("layer.update", { id: layerId, patch: { visible } }).catch(() => undefined);
+            reply({ layerId, visible });
+            return;
+          }
+          case "setStyle": {
+            const layerId = String(args.layerId ?? "");
+            void api.rpc
+              .invoke("layer.update", { id: layerId, patch: { style: args.patch } })
+              .catch(() => undefined);
+            reply({ layerId, patched: true });
+            return;
+          }
+          case "screenshot": {
+            /*
+             * `canvas.toDataURL` 要求 preserveDrawingBuffer，而 MapLibre 默认关着
+             * （省内存）。所以走它自己的 `getCanvas().toDataURL` 是拿不到内容的 ——
+             * 必须先 `triggerRepaint` 再在同一帧里读，这里用两帧等待来保证。
+             */
+            instance.triggerRepaint();
+            setTimeout(() => {
+              try {
+                reply({ dataUrl: instance.getCanvas().toDataURL("image/png") });
+              } catch (error) {
+                reply(null, `截图失败：${(error as Error).message}`);
+              }
+            }, 60);
+            return;
+          }
+          default:
+            reply(null, `未知的地图指令：${action}`);
+        }
+      } catch (error) {
+        reply(null, (error as Error).message);
+      }
+    });
+    return () => {
+      off?.();
+    };
+  }, [api]);
+
   return (
     <div className={`gis-map${boxMode ? " is-boxing" : ""}`} ref={holder}>
       {dragBox ? (
@@ -999,4 +1122,15 @@ function base64ToBuffer(b64: string): ArrayBuffer {
 function round(value: number, digits = 4): number {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
+}
+
+/** 当前视口，代码模式里 `gis.map.view()` 的返回值。 */
+function getView(instance: MlMap) {
+  const center = instance.getCenter();
+  return {
+    center: [round(center.lng, 6), round(center.lat, 6)],
+    zoom: round(instance.getZoom(), 3),
+    pitch: round(instance.getPitch(), 2),
+    bearing: round(instance.getBearing(), 2),
+  };
 }

@@ -43,20 +43,47 @@
 
 ### Agent
 
-7 个工具，全部注册成功（可用 `tools.status` RPC 查）：
+8 个工具，全部注册成功（可用 `tools.status` RPC 查）：
 
 | 工具 | 做什么 |
 | --- | --- |
 | `gis_sql` | 跑任意 SQL，建表改表直接执行 |
 | `gis_import` | 导入文件 |
-| `gis_layer` | 增删改图层（显隐、样式、标注） |
+| `gis_layer` | 增删改图层（显隐、样式、标注、改名） |
 | `gis_view` | 移地图到指定位置 |
 | `gis_publish` | 导出 GeoParquet |
 | `gis_selection` | 读当前选中集 |
 | `gis_analyze` | 跑空间分析 |
+| **`gis_code`** | **写一段 JS 直接操作整个工作台** |
 
 Agent 和界面共享同一份状态：Agent 建了表，图层列表立刻出现；用户在界面上选的要素，
 Agent 能读。
+
+### 代码模式（`gis_code`）
+
+多步任务不用来回问。脚本里能查数据、做分析、控地图：
+
+```js
+const rows = await gis.sql(`
+  SELECT name_1 d, count(*) n FROM demo_places_spatialjoin
+  WHERE category='coffee_shop' GROUP BY 1 ORDER BY 2 DESC LIMIT 3`);
+
+for (const r of rows) {
+  const c = await gis.sqlOne(
+    `SELECT ST_X(g) x, ST_Y(g) y FROM (SELECT ST_Transform(ST_Centroid(geometry),
+       'EPSG:3857','EPSG:4326') g FROM demo_districts WHERE name='${r.d}')`);
+  await gis.map.jumpTo(c.x, c.y, 13);
+}
+return rows;
+```
+
+实测一句「查出咖啡店最多的 3 个街区，逐个飞过去看」跑完 **8 次工具调用、17 秒**，
+Agent 还自己多算了面积和密度（朝阳区 154 家但密度只有 0.19，首都功能核心区 68 家
+密度 0.43），并指出「首都功能核心区」是规划区、和东城区有包含关系会重复计数。
+
+**地图 API 是 RPC 代理**：MapLibre 在面板进程里，脚本在插件 main 里。所以
+`gis.map.*` 实际是发指令给面板、执行完再回传。面板没开时会明确报
+「地图面板没有打开」，不会静默挂住。
 
 ---
 
@@ -72,8 +99,13 @@ Agent 能读。
 - **分屏对比**：两个地图实例联动缩放
 - **坐标显示**：跟随鼠标的经纬度
 - **分析链**：上一步结果直接作下一步输入，不用手动切图层
-- **表名重命名保护**：被 Agent 引用过的表改名后，SQL 就找不到了。规则应该是
-  「引用过就不能改名，要改就是复制成新表 + 旧名留视图」
+
+### 已经稳的（容易被当成还差的）
+
+- **表名重命名**：走真正的 `ALTER TABLE RENAME`，不是只改目录字段。有依赖的表
+  DuckDB 会自己拒绝（`Cannot alter entry "x" because there are entries that depend
+  on it`）—— 视图、空间连接结果都算依赖，所以「被引用过就不能改名」这条不需要
+  自己实现，数据库已经保证了。
 
 ### 明确不做
 

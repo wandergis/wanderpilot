@@ -4,7 +4,7 @@
  * 布局：地图占满，控制层浮在上面。不用实心侧栏切割画布 —— 地图是主角，其余都退让。
  * 下面那条是「数据/图层」抽屉，可以收起，收起后地图就是整块。
  */
-import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { MapView } from "./MapView";
@@ -78,6 +78,55 @@ function Panel({ api }: { api: PanelApi }) {
       alive = false;
       off?.();
       offViewport?.();
+    };
+  }, [api]);
+
+  /*
+   * 告诉 main「面板开着」。
+   *
+   * 代码模式里的 `gis.map.*` 是从 main 发指令过来、由这里执行完回传的
+   * （MapLibre 只在这里）。main 得知道有没有人在接活 —— 否则指令会挂到超时，
+   * 报「地图没有响应」，而真实原因是面板根本没打开。
+   */
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    /*
+     * 报到要重试。
+     *
+     * 面板比插件 main 先挂载是常态 —— 面板模块在渲染进程，main 在 worker 里
+     * 异步激活。第一次调 `panel.hello` 得到的可能还是
+     * `No RPC handler for panel.hello`（handler 还没注册完），而这一次失败如果
+     * 就这么算了，main 那边永远以为面板没开，代码模式里所有 `gis.map.*` 都会报
+     * 「地图面板没有打开」。
+     *
+     * 重试到成功为止，但有上限 —— 插件真没装的话不该无限转。
+     */
+    let tries = 0;
+    let helloTimer = 0;
+    const hello = () => {
+      tries += 1;
+      void api.rpc.invoke("panel.hello").catch(() => {
+        if (!alive.current || tries >= 20) return;
+        helloTimer = window.setTimeout(hello, 250);
+      });
+    };
+    hello();
+
+    /*
+     * 延迟再报「走了」。
+     *
+     * StrictMode 会把 effect 跑两遍（mount → cleanup → mount）。cleanup 里立刻
+     * 发 `panel.bye` 的话，第二次 mount 的 `panel.hello` 有可能先到（两个 IPC
+     * 的顺序不保证），最后 main 以为面板已经关了 —— 表现是「面板明明开着，
+     * 地图指令却报『面板没有打开』」。
+     */
+    return () => {
+      alive.current = false;
+      window.clearTimeout(helloTimer);
+      window.setTimeout(() => {
+        if (!alive.current) void api.rpc.invoke("panel.bye").catch(() => undefined);
+      }, 300);
     };
   }, [api]);
 

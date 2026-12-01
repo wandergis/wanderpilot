@@ -177,21 +177,55 @@ viewport 变化 → generation++
 
 ### 3.6 Agent 工具
 
-`satisfies` 这几条就够用，不需要更多：
-
 | 工具 | 作用 |
 | --- | --- |
-| `gis_sql` | 跑一条 SQL，返回 `-agent` 风格的紧凑表格 |
+| `gis_sql` | 跑一条 SQL，返回紧凑表格 |
 | `gis_import` | 导入文件 → 建表 → 加图层 |
-| `gis_layer` | 加/删/改图层样式、显隐、顺序 |
-| `gis_query` | 按 bbox / 属性查要素，返回 GeoJSON |
+| `gis_layer` | 加/删/改图层样式、显隐、改名 |
+| `gis_view` | 设置视口 —— 让 Agent 能把镜头带过去 |
 | `gis_publish` | 导出 GeoParquet 并给出路径 |
-| `gis_view` | 设置视口（缩放、中心）—— 让 Agent 能把镜头带过去 |
+| `gis_selection` | 读当前选中集 |
+| `gis_analyze` | 跑空间分析，结果落新图层 |
+| `gis_code` | 写一段 JS 直接操作整个工作台 |
 
-每次工具执行完都 `rpc.emit("state")`，界面自己更新。
+每次工具执行完都 `rpc.emit("state")`，界面自己更新。注册成功与否存在 `toolState` 里，
+由 `tools.status` 暴露 —— 注册失败只在 worker 日志里留一行，人和 Agent 都看不见。
 
 **写操作的边界**：CREATE / INSERT / ALTER 直接放行（探索需要），DROP / DELETE 走
 `api.ui.confirm()`。每次 Agent 调用包在事务里，出错回滚。
+
+#### 代码模式（`gis_code`）
+
+一句话概括：**把「一次一问」变成「一次写完」。**
+
+7 个单步工具在简单任务上很好用，但真实的 GIS 问题往往带循环和中间判断 ——
+「找出前 5 个街区，逐个飞过去看，挑一个放大」。走工具要五六轮，每轮都重带一遍
+全部工具描述。
+
+脚本在**插件 main 进程**里用 `new Function` 包成 async 函数跑（`src/codemode.mjs`）。
+不用 `vm`：它在这个进程里也拦不住 `process.exit`，而代价是 `import()` 和现代语法全废。
+**信任级别和 `gis_sql` 相同** —— 能跑任意 SQL 的脚本本来就能做任何事，不假装隔离。
+
+关键约束：**MapLibre 在面板进程里，脚本在 main 里。** 所以 `gis.map.*` 是一组 RPC
+代理：
+
+```
+脚本 await gis.map.jumpTo(...)
+  → main 发 map.call（带 callId，15 秒超时）
+  → 面板 MapView 执行，map.result 回传
+  → main 按 callId 唤醒 Promise
+```
+
+三个必须处理的点：
+
+1. **面板可能没开。** main 用 `mapSubscribed` 判断（面板挂载时调 `panel.hello`）。
+   没开就立刻报「地图面板没有打开」，而不是等 15 秒超时。
+2. **`panel.hello` 会失败。** 面板在渲染进程、main 在 worker 里异步激活，第一次调
+   多半是 `No RPC handler for panel.hello`。要**重试**（250ms 一次，上限 20 次）。
+3. **挪完地图要主动同步视口。** 只「不回推」不够 —— main 里的 `viewport` 还是旧值，
+   `pushState` 之后 React 拿旧视口重渲染，那个「main 改了视口就飞过去」的 effect
+   会把地图拉回原处。实测 `jumpTo` 当场读到 zoom 13、同一帧被拉回 3.5，
+   而脚本返回的是 13，看着像成功了。所以执行完要 `rpc.invoke("viewport", {…, from:"ui"})`。
 
 ### 3.7 `@` 上下文
 
@@ -293,6 +327,12 @@ viewport 变化 → generation++
 | 31 | 框选框出来了但一个都没选上 | MapLibre 拖完框会**补发一次 `click`**，把刚写好的选中集清空。框选模式下要挡住 click |
 | 32 | `_gid` 取不到，`ids` 永远是空数组 | 先把它从属性里 `delete` 了，后面又去读。要先存局部变量再删 |
 | 33 | 底图拉不下来时数据图层也画不出来 | 判 `isStyleLoaded()` 等于把数据图层绑在底图网络上。改判 `getStyle()?.layers?.length > 0`，并听 `styledata` 而不是一次性的 `once("load")` |
+| 34 | 加了 `useRef` 但没加进 import，整个面板白屏 | `useRef is not defined` 在运行时才炸，构建期不报。React 面板白屏且插件状态还是 `active` |
+| 35 | `panel.hello` 报 `No RPC handler` | 面板在渲染进程先挂载，插件 main 在 worker 里异步激活。要重试（250ms × 20 次） |
+| 36 | 代码模式 `jumpTo` 报成功但地图没动 | main 里的 `viewport` 还是旧值，`pushState` 后 React 用旧视口重渲染把它拉回去。挪完要主动 `rpc.invoke("viewport", {…, from:"ui"})` |
+| 37 | 「改名」之后刷新就变回去了 | 原来只 `Object.assign(layer, {table})`，库里表还是旧名，`readTables` 发现目录项不存在就当幽灵扔掉。要 `ALTER TABLE … RENAME TO …` |
+| 38 | 有依赖的表改名报 `Cannot alter entry … because there are entries that depend on it` | 这不是 bug，是 DuckDB 的真实依赖图在保护 —— 比「SQL 里提没提过」那种启发式强得多。不用自己实现「被引用就不能改名」 |
+| 39 | 脚本里 `ST_Centroid` 的坐标喂给 `map.jumpTo` 报 latitude 越界 | 数据是 3857（米）。要 `ST_Transform(…, 'EPSG:3857', 'EPSG:4326')` 再传给地图 |
 
 ## 8. 还没定的事
 
