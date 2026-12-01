@@ -8,7 +8,7 @@
  * 视口变化时通知 main，它会 +1 generation，让排队中的旧瓦片作废。**光靠客户端
  * abort 不够** —— abort 只是丢掉响应，duckdb 还在算，新 zoom 排在后面越拖越慢。
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
 import type { Layer, PanelApi, Viewport } from "./types";
@@ -41,6 +41,29 @@ export function MapView({
   const quiet = useRef(false);
   /** 每个图层上次画的是哪个内容版本 —— 变了就要重建 source。 */
   const appliedVersion = useRef(new Map<string, number>());
+  /**
+   * 最新图层的引用。
+   *
+   * 初始化 effect 只在挂载时跑一次，闭包里拿不到后来的 layers —— 但 mousemove
+   * 又要用它把 sourceId 翻成显示名。用 ref 让回调永远读到最新值。
+   */
+  const layersRef = useRef<Layer[]>(layers);
+  layersRef.current = layers;
+  /**
+   * 悬停提示。
+   *
+   * 只在有要素命中时为非 null。`rows` 是一组 [字段名, 值] —— 用数组而不是对象，
+   * 因为顺序要跟样式里声明的一致，而不是 JSON 的键顺序。
+   */
+  const [hover, setHover] = useState<{
+    x: number;
+    y: number;
+    layer: string;
+    rows: Array<Array<[string, string]>>;
+    /** 靠近右/下边缘时翻到光标另一侧，否则提示会跑出可视区。 */
+    flipX: boolean;
+    flipY: boolean;
+  } | null>(null);
 
   /* 初始化一次。 */
   useEffect(() => {
@@ -109,6 +132,59 @@ export function MapView({
     };
     instance.on("moveend", syncViewport);
     instance.on("zoomend", syncViewport);
+
+    /*
+     * 悬停查要素。
+     *
+     * 用 `queryRenderedFeatures` 而不是自己算 bbox —— 只有真正画在屏幕上的要
+     * 素才算命中，被遮挡或缩小到不可见的都不该弹提示。
+     *
+     * 节流靠 requestAnimationFrame：mousemove 每秒几十次，每次都查要素会拖慢
+     * 拖动。一帧查一次，够跟手。
+     */
+    let frame = 0;
+    const onMove = (event: maplibregl.MapMouseEvent) => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const hits = instance.queryRenderedFeatures(event.point, {
+          layers: (instance.getStyle()?.layers ?? [])
+            .map((layer) => layer.id)
+            .filter((id) => id.startsWith("gis-") && id.endsWith("-point")),
+        });
+        if (hits.length === 0) {
+          setHover(null);
+          return;
+        }
+        const feature = hits[0];
+        const sourceId = String(feature.layer?.id ?? "").replace(/^gis-/, "").replace(/-point$/, "");
+        const props = feature.properties ?? {};
+        /*
+         * 名字类字段排最前。
+         *
+         * MVT 里的属性顺序不是建表顺序（实测 `pop` 会跑到 `name` 前面），而提示
+         * 的第一行是读的人最先看到的 —— 那里应该是「这是谁」，不是「它多大」。
+         */
+        const NAME_LIKE = /^(name|title|label|名称|名字)$/i;
+        const pairs = Object.entries(props)
+          .filter(([key]) => !/^(OGC_FID|geom)$/i.test(key))
+          .sort(([a], [b]) => Number(NAME_LIKE.test(b)) - Number(NAME_LIKE.test(a)))
+          .slice(0, 6)
+          .map(([key, value]) => [key, String(value ?? "")] as [string, string]);
+        const box = instance.getContainer().getBoundingClientRect();
+        setHover({
+          x: event.point.x,
+          y: event.point.y,
+          layer: layersRef.current.find((l) => l.id === sourceId)?.label ?? sourceId,
+          rows: [pairs],
+          // 右边缘 220px 内、下边缘 140px 内就翻到另一侧（提示的估计尺寸）。
+          flipX: event.point.x > box.width - 220,
+          flipY: event.point.y > box.height - 140,
+        });
+      });
+    };
+    instance.on("mousemove", onMove);
+    instance.on("mouseout", () => setHover(null));
 
     return () => {
       instance.remove();
@@ -199,7 +275,40 @@ export function MapView({
     };
   }, [basemap]);
 
-  return <div className="gis-map" ref={holder} />;
+  return (
+    <div className="gis-map" ref={holder}>
+      {hover ? (
+        <div
+          className="gis-tooltip"
+          /*
+           * 靠近右边缘/下边缘时翻到另一侧。
+           *
+           * 面板只有 317px 宽，光标停在右边缘的要素上时，往右下偏移的提示会
+           * 整个跑出可视区 —— 看起来就是「悬停了没反应」。
+           */
+          style={{
+            left: hover.x,
+            top: hover.y,
+            transform: `translate(${hover.flipX ? "calc(-100% - 12px)" : "12px"}, ${
+              hover.flipY ? "calc(-100% - 12px)" : "12px"
+            })`,
+          }}
+        >
+          <div className="gis-tooltip-head">{hover.layer}</div>
+          {hover.rows.map((row, index) => (
+            <div key={index} className="gis-tooltip-row">
+              {row.map(([key, value]) => (
+                <span key={key} className="gis-tooltip-field">
+                  <b>{key}</b>
+                  <em>{value}</em>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function upsertLayer(instance: MlMap, layer: Layer) {

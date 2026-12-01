@@ -58,7 +58,25 @@ async function buildState() {
   } catch (error) {
     log("warn", `读取目录失败: ${error.message}`);
   }
-  catalog = mergeCatalog(tables, catalog);
+  /*
+   * 只在库里的表和目录对不上时才重建。
+   *
+   * 每次都重建的话，`mergeCatalog` 会按「表名 → 目录项」重新生成，而它只认识
+   * 表本身就有的东西。于是刚导入时设的显示名（「中国城市」）会被下一次
+   * buildState 冲掉，变回表名 `cities` —— 表现是「导进去的名字一会儿就没了」。
+   * 行数这类会变的字段单独同步。
+   */
+  const known = new Set(catalog.map((layer) => layer.table));
+  const missing = tables.some((table) => !known.has(table.name));
+  const gone = catalog.some((layer) => !tables.some((table) => table.name === layer.table));
+  if (missing || gone) {
+    catalog = mergeCatalog(tables, catalog);
+  } else {
+    for (const layer of catalog) {
+      const table = tables.find((candidate) => candidate.name === layer.table);
+      if (table) layer.rowCount = table.rowCount;
+    }
+  }
   return {
     ready: true,
     layers: catalog,
@@ -525,15 +543,17 @@ export async function activate(ctx) {
       existing.geomColumn = result.geomColumn ?? existing.geomColumn;
       invalidateLayer(existing.id);
     } else {
+      const color = pickColor(catalog.length);
       catalog.push({
         id: table,
         table,
-        label: result.label ?? table,
+        label: result.label ?? label ?? table,
         geomColumn: result.geomColumn,
         visible: true,
-        color: pickColor(catalog.length),
+        color,
         opacity: 1,
         version: 1,
+        style: defaultStyle(color),
       });
     }
     await pushState("import");

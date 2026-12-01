@@ -11,6 +11,7 @@ import { MapView } from "./MapView";
 import { LayerList } from "./LayerList";
 import { TablePanel } from "./TablePanel";
 import { AnalysisPanel } from "./AnalysisPanel";
+import { Legend } from "./Legend";
 import type { GisState, Layer, PanelApi, Viewport } from "./types";
 
 const DEFAULT_VIEWPORT: Viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0 };
@@ -136,6 +137,9 @@ function Panel({ api }: { api: PanelApi }) {
         <div className="gis-hud-fill" />
         <span className="gis-scale">{formatZoom(viewport.zoom)}</span>
       </div>
+
+      {/* 图例贴左上、按钮组下面：右上角是按钮，左下角是抽屉，那里会打架。 */}
+      <Legend layers={layers} hasDrawer={drawer !== null} />
 
       {drawer ? (
         <div className="gis-drawer">
