@@ -215,6 +215,7 @@ export function MapView({
         const url = new URL(params.url);
         const layerId = url.hostname;
         const [z, x, y] = url.pathname.split("/").filter(Boolean).map(Number);
+
         /*
          * 调试用：记录瓦片请求。
          *
@@ -224,12 +225,39 @@ export function MapView({
         const w = window as unknown as { __gisTiles?: string[] };
         (w.__gisTiles ??= []).push(`${layerId}/${z}/${x}/${y}`);
         if (w.__gisTiles.length > 200) w.__gisTiles.shift();
+
+        /*
+         * 「没有数据」有三种，必须分开处理：
+         *
+         *   1. 真的空瓦片（这块范围里没有要素）
+         *      → 返回 0 字节是**对**的。地图上就该是空的，别再问。
+         *
+         *   2. 被 fence 作废的瓦片（`{ stale: true }`）
+         *      → **不能返回空**。返回空等于告诉 MapLibre「这块就长这样」，
+         *        它不会重试，那个位置会一直空着，直到平移出视野再滚回来。
+         *        这正是「缩放中间会有空白」的成因。抛错，让它重试。
+         *
+         *   3. 网络或数据库出错
+         *      → 同上。静默画成空只会让人以为数据没了。
+         */
         try {
-          const b64 = (await api.rpc.invoke("tile", { layerId, z, x, y })) as string | null;
-          if (!b64) return { data: new ArrayBuffer(0) };
-          return { data: base64ToBuffer(b64) };
-        } catch {
-          return { data: new ArrayBuffer(0) };
+          const result = (await api.rpc.invoke("tile", { layerId, z, x, y })) as
+            | string
+            | null
+            | { stale: true };
+
+          if (result && typeof result === "object" && "stale" in result) {
+            throw new Error("tile superseded");
+          }
+          if (!result) return { data: new ArrayBuffer(0) };
+          return { data: base64ToBuffer(result as string) };
+        } catch (error) {
+          // 抛出去，不要吞成空瓦片 —— 吞了那块地方就永久留白。
+          console.warn(
+            `[gis] 瓦片取用失败 ${layerId}/${z}/${x}/${y}:`,
+            (error as Error).message,
+          );
+          throw error;
         }
       });
     }

@@ -181,7 +181,13 @@ export class DuckDbProcess {
    * `generation` 是 fence：任务真正轮到执行时，如果全局 generation 已经变了，
    * 直接丢弃。这样快速缩放时旧 zoom 的瓦片根本不进入计算，而不是算完再丢。
    */
-  query(sql, { generation, timeoutMs = QUERY_TIMEOUT_MS } = {}) {
+  /**
+   * @param {{ generation?: number, timeoutMs?: number, killOnTimeout?: boolean }} options
+   *
+   * `killOnTimeout: false` 给瓦片用 —— 一条瓦片卡住不值得把整个进程杀掉，
+   * 那会连带打断正在跑的用户 SQL，还要重读一次库。让它自己跑完，结果丢掉。
+   */
+  query(sql, { generation, timeoutMs = QUERY_TIMEOUT_MS, killOnTimeout = true } = {}) {
     /*
      * 进程被杀过（超时）就先把新的拉起来。
      *
@@ -197,6 +203,7 @@ export class DuckDbProcess {
             sql,
             generation,
             timeoutMs,
+            killOnTimeout,
             // 写操作跑完要 CHECKPOINT，见 #drain 里的说明。
             checkpoint: WRITES_DATA.test(sql),
             resolve,
@@ -250,7 +257,7 @@ export class DuckDbProcess {
           continue;
         }
         try {
-          const rows = await this.#exec(job.sql, job.timeoutMs);
+          const rows = await this.#exec(job.sql, job.timeoutMs, job.killOnTimeout);
           /*
            * 写操作落地就 CHECKPOINT。
            *
@@ -277,7 +284,7 @@ export class DuckDbProcess {
     }
   }
 
-  #exec(sql, timeoutMs = QUERY_TIMEOUT_MS) {
+  #exec(sql, timeoutMs = QUERY_TIMEOUT_MS, killOnTimeout = true) {
     return new Promise((resolve, reject) => {
       const child = this.child;
       if (!child?.stdin?.writable) {
@@ -300,7 +307,13 @@ export class DuckDbProcess {
         if (this.pending?.sql !== sql) return;
         this.pending = null;
         reject(new Error(`查询超时（${timeoutMs} ms）: ${sql.slice(0, 120)}`));
-        this.#abortForTimeout();
+        /*
+         * 只有"长查询"才值得杀进程。
+         *
+         * 瓦片是高频短查询，杀掉进程的代价（打断用户 SQL、重读库、重放 WAL）
+         * 远大于收益。让它跑完、结果丢掉，下一次请求自然会重新算。
+         */
+        if (killOnTimeout) this.#abortForTimeout();
       }, timeoutMs);
 
       this.pending = {

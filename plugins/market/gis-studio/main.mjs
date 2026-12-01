@@ -1393,17 +1393,30 @@ export async function activate(ctx) {
            *
            * 8 秒没出来就认输：宁可这一块瓦片空着（下次滚回来会重试），
            * 也不要让整张地图等着。
+           *
+           * `killOnTimeout: false` —— 瓦片是高频短查询，杀掉进程的代价
+           * （打断用户 SQL、重读库、重放 WAL）远大于收益。让它跑完、结果丢掉。
            */
           timeoutMs: 8_000,
+          killOnTimeout: false,
         },
       );
       const bytes = decodeTile(rows);
       if (bytes) tiles.set(key, bytes);
       return bytes ? bytes.toString("base64") : null;
     } catch (error) {
-      if (error instanceof StaleTileError) return null;
+      /*
+       * 作废要**明确告诉面板**，不能跟「这块真没数据」混成同一个 `null`。
+       *
+       * 之前两种都返回 `null`，面板一律翻成 0 字节的瓦片交给 MapLibre ——
+       * 那等于说「这块就长这样」，它不会重试，那块地方就一直空着。
+       *
+       * 返回 `{ stale: true }` 让它抛错重试；真出错也一样重试（网络抖动、
+       * 数据库临时占用都该重试，而不是画成空白骗人）。
+       */
+      if (error instanceof StaleTileError) return { stale: true };
       log("warn", `出瓦片失败 ${layerId}/${z}/${x}/${y}: ${error.message}`);
-      return null;
+      throw error;
     }
   });
 
