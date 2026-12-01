@@ -276,6 +276,16 @@ export interface WorkbenchCoreOptions {
   appDataDir: string;
   cwd: string;
   builtinPluginsDir: string;
+  /**
+   * 开发模式下额外从源码加载的插件目录。
+   *
+   * `plugins/market/*` 平时要走「打包成 zip → 安装 → 解压到 appDataDir」，
+   * 每改一行都得重来一遍。开了这个之后它们跟 builtin 一样直接读源码 ——
+   * 改完（重新构建 dist）刷新就生效。
+   *
+   * 生产环境不传，行为完全不变。
+   */
+  devPluginDirs?: string[];
   /** `app.isPackaged`; a shipped build hides internal plugin/extension plumbing. */
   packaged?: boolean;
   /** Path to the utility-process bootstrap for installed plugins. */
@@ -522,6 +532,7 @@ export class WorkbenchCore {
 
     this.host = new PluginHost({
       builtinDir: this.options.builtinPluginsDir,
+      devDirs: this.options.devPluginDirs,
       userDir: join(this.options.appDataDir, "plugins"),
       statePath: join(this.options.appDataDir, "plugin-state.json"),
       cwd: this.options.cwd,

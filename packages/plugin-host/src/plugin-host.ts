@@ -140,6 +140,17 @@ export interface HostServices {
 
 export interface PluginHostOptions {
   builtinDir: string;
+  /**
+   * 额外的插件源码目录，**只在开发模式下有值**。
+   *
+   * 用途是让 `plugins/market/*` 像 builtin 一样直接从源码加载，不用先打包、
+   * 再解压到 `<dataDir>/plugins/`。开发者改一行就该看到效果，而不是
+   * 「build → 打包 → 装 → 重启」四步，而这四步里任何一步的顺序错了都会
+   * 得到「我明明改了」的假象。
+   *
+   * 同一个 id 在两处都存在时，**这里的优先** —— 源码比之前解压出来的副本新。
+   */
+  devDirs?: string[];
   userDir: string;
   statePath: string;
   cwd: string;
@@ -252,6 +263,8 @@ const HOOK_TIMEOUT_MS = 2000;
 export class PluginHost extends EventEmitter {
   private readonly plugins = new Map<string, ActivePlugin>();
   private readonly builtinDir: string;
+  /** 开发模式下额外扫的源码目录；生产环境是空数组。 */
+  private readonly devDirs: string[];
   private readonly userDir: string;
   private readonly statePath: string;
   private cwd: string;
@@ -270,6 +283,7 @@ export class PluginHost extends EventEmitter {
   constructor(options: PluginHostOptions) {
     super();
     this.builtinDir = resolve(options.builtinDir);
+    this.devDirs = (options.devDirs ?? []).map((dir) => resolve(dir));
     this.userDir = resolve(options.userDir);
     this.statePath = resolve(options.statePath);
     this.cwd = resolve(options.cwd);
@@ -333,7 +347,22 @@ export class PluginHost extends EventEmitter {
     await this.loadState();
     const builtins = await this.discover(this.builtinDir, "builtin");
     const installed = await this.discover(this.userDir, "installed");
-    const entries = [...builtins, ...installed];
+    /*
+     * 开发模式下的源码目录。
+     *
+     * 放在已安装之后、但覆盖它的位置 —— 同一个 id 两边都有时，源码胜出。
+     * 理由很直接：源码是刚改过的，而 `userDir` 里那份是上次解压 zip 留下的
+     * 副本，它的时间戳取决于「你最后一次装插件」而不是「你最后一次改代码」。
+     *
+     * 这跟 builtin 的做法一致：dev 下 builtin 也是直接读 `plugins/builtin`，
+     * 不打拷。
+     */
+    const dev = [];
+    for (const dir of this.devDirs) {
+      dev.push(...(await this.discover(dir, "installed")));
+    }
+    const entries = [...builtins, ...installed, ...dev];
+    // 后写的覆盖先写的：dev → installed → builtin 的顺序里 dev 最后，赢。
     for (const entry of entries) this.plugins.set(entry.manifest.id, entry);
     for (const entry of entries) {
       if (this.plugins.get(entry.manifest.id) !== entry) continue;

@@ -37,8 +37,8 @@
     }
   },
   "scripts": {
-    "dev": "pnpm build:plugins && node scripts/build-market.mjs && node scripts/sync-dev-plugins.mjs && node scripts/dev.mjs",
-    "dev:hidden": "pnpm build:plugins && node scripts/build-market.mjs && node scripts/sync-dev-plugins.mjs && WANDERPILOT_HIDE_INTERNALS=1 node scripts/dev.mjs",
+    "dev": "pnpm build:plugins && pnpm build:market-dev && node scripts/dev.mjs",
+    "dev:hidden": "pnpm build:plugins && pnpm build:market-dev && WANDERPILOT_HIDE_INTERNALS=1 node scripts/dev.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint packages/plugin-api/src packages/plugin-host/src packages/pi-bridge/src apps/desktop/src scripts && node scripts/check-version-pins.mjs && node scripts/check-plugin-parse.mjs && node scripts/check-template-backticks.mjs && node scripts/check-panel-tokens.mjs && node scripts/check-icon-system.mjs && node scripts/check-alignment.mjs --self-test && node scripts/check-alignment.mjs && node scripts/check-untranslated.mjs && node scripts/check-release-notes.mjs && node scripts/check-plugin-docs.mjs && node scripts/gen-plugin-api-surface.mjs --check && node scripts/check-shell-generator.mjs && node scripts/check-commit-msg.mjs --range origin/main..HEAD && tsx scripts/check-docs.ts",
     "test": "vitest run",
@@ -68,8 +68,7 @@
     "check:plugin": "node plugins/builtin/plugin-dev/skills/plugin-development/scripts/plugin-check.mjs",
     "check:api-surface": "node scripts/gen-plugin-api-surface.mjs --check",
     "build:market": "node scripts/build-market.mjs",
-    "sync:plugins": "node scripts/sync-dev-plugins.mjs",
-    "rebuild:plugin": "npm run build --prefix plugins/market/gis-studio && node scripts/build-market.mjs gis-studio"
+    "build:market-dev": "node scripts/build-market-dev.mjs"
   },
   "devDependencies": {
     "@lobehub/icons": "^6.16.0",

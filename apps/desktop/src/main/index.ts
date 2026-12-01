@@ -225,6 +225,16 @@ function resolveOptions(): WorkbenchCoreOptions {
     builtinPluginsDir: packaged
       ? join(process.resourcesPath, "plugins", "builtin")
       : join(projectRoot, "plugins", "builtin"),
+    /*
+     * 开发模式下 market 插件直接从源码加载。
+     *
+     * 跟 builtin 一个待遇 —— 改完重新 `npm run build`（产出 dist）就生效，
+     * 不用打包成 zip、不用装、不用管 registry 的 sha256。
+     *
+     * 只扫 `plugins/market/*` 里**有 plugin.json** 的目录；还没构建出 dist
+     * 的会被 host 跳过（`discover` 会检查清单和入口）。
+     */
+    devPluginDirs: packaged ? undefined : [join(projectRoot, "plugins", "market")],
     pluginWorkerPath: packaged
       ? join(process.resourcesPath, "worker", "plugin-worker.mjs")
       : join(projectRoot, "apps", "desktop", "src", "main", "plugin-worker.mjs"),
