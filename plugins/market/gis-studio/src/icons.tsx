@@ -94,3 +94,12 @@ export function MeasureIcon() {
     </svg>
   );
 }
+/** 底图：一张叠起来的地图纸 */
+export function BasemapIcon() {
+  return (
+    <svg {...base}>
+      <path d="M2.4 4.2 5.8 2.6l4.4 1.6 3.4-1.6v9.2l-3.4 1.6-4.4-1.6-3.4 1.6z" />
+      <path d="M5.8 2.6v9.2M10.2 4.2v9.2" opacity=".5" />
+    </svg>
+  );
+}

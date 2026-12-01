@@ -41,10 +41,34 @@
   background: var(--color-panel-raised);
 }
 
+/*
+ * 归属声明。
+ *
+ * MapLibre 默认把它钉在左下角，而左下角正是面板状态栏（「就绪」那行）的位置 ——
+ * 在 317px 宽的面板里直接压上去，截图里只剩下半截
+ * 「penFreeMap © OpenMapTiles…」。
+ *
+ * 挪到右下，跟坐标/缩放**同一行**：读数在右侧、归属在左侧。
+ * 往上抬一行会撞到抽屉（它从 bottom:32px 起），所以只能在同一条线上分左右。
+ */
 .gis-map .maplibregl-ctrl-attrib {
-  font-size: 9px;
+  right: 8px;
+  left: auto;
+  bottom: 8px;
+  font-size: 8.5px;
+  line-height: 1.4;
   background: color-mix(in oklab, var(--color-panel-raised) 82%, transparent);
-  opacity: 0.7;
+  opacity: 0.62;
+  /* 面板窄，别让它撑出一行之外 */
+  max-width: calc(100% - 16px);
+}
+
+.gis-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  min-width: 0;
+}
+
+.gis-map .maplibregl-ctrl-attrib a {
+  color: var(--color-text-dim);
 }
 
 /* ------------------------------------------------------------------ HUD */
@@ -2279,4 +2303,76 @@
   font-family: var(--font-mono);
   font-size: 8.5px;
   font-weight: 400;
+}
+
+/* ------------------------------------------------------------ 底图切换 */
+
+/*
+ * 底图菜单。
+ *
+ * 挂在 HUD 顶栏右侧（跟导入按钮并排）。317px 宽的面板里，菜单从按钮左下方
+ * 展开而不是右下方 —— 靠右展开会直接出画布。
+ */
+.gis-basemap {
+  position: relative;
+  flex: none;
+}
+
+.gis-basemap-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  width: 186px;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: 7px;
+  background: var(--color-panel-raised);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.18);
+}
+
+.gis-basemap-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gis-basemap-item:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-text) 7%, transparent);
+}
+
+.gis-basemap-item.is-on {
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+}
+
+.gis-basemap-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gis-basemap-name {
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.gis-basemap-item.is-on .gis-basemap-name {
+  color: var(--color-accent);
+}
+
+/* 提示行说「什么时候该用它」，比「浅灰」这种名字有用 */
+.gis-basemap-hint {
+  color: var(--color-text-dim);
+  font-size: 9px;
+  line-height: 1.4;
 }

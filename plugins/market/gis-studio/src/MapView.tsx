@@ -68,6 +68,13 @@ export function MapView({
 }) {
   const holder = useRef<HTMLDivElement | null>(null);
   const map = useRef<MlMap | null>(null);
+  /**
+   * 上一次真正应用到地图上的底图 URL。
+   *
+   * 用来跳过首帧：建地图时 `style` 已经是这个 basemap，再 setStyle 一次
+   * 等于把刚建好的样式扔掉重建。
+   */
+  const appliedBasemap = useRef<string | undefined>(undefined);
   const registered = useRef(false);
   /** 正在由我们驱动视口时不要再把事件回传给 main，否则会自己推自己。 */
   const quiet = useRef(false);
@@ -115,6 +122,17 @@ export function MapView({
    * source/paint 更新，拖动时每帧都改会很卡，而这块只是「正在画的东西」，
    * 不该进地图的数据模型。
    */
+  /**
+   * 地图建成没有。
+   *
+   * 地图在另一个 effect 里创建，而这个组件的其它 effect 依赖 `map.current`
+   * —— ref 变化**不会**触发重渲染，所以「basemap 变了就 setStyle」那个
+   * effect 在首帧时 `map.current` 还是 null，直接 return 掉了，之后
+   * basemap 变的时候也不会重跑（依赖里只有 basemap）。
+   *
+   * 用 state 记一下，让依赖能感知到「地图好了」。
+   */
+  const [mapReady, setMapReady] = useState(false);
   const [dragBox, setDragBox] = useState<{
     x1: number;
     y1: number;
@@ -233,6 +251,11 @@ export function MapView({
       },
     });
     map.current = instance;
+    // 建图时 `style` 用的就是这个 basemap，记下来 —— 底图那个 effect 靠它
+    // 跳过首帧，不用把刚建好的样式扔掉重建一遍。
+    // 让依赖 basemap 的 effect 在这次渲染之后能跑起来（ref 赋值不触发渲染）。
+    setMapReady(true);
+    appliedBasemap.current = basemap;
     /*
      * 暴露给调试用。
      *
@@ -746,21 +769,51 @@ export function MapView({
     };
   }, [layers]);
 
+  /*
+   * 底图切换。
+   *
+   * **必须真的 `setStyle`。** 这一段原来只做 HEAD 探测：通就什么都不做、
+   * 不通退回离线灰底。于是切底图时 main 侧记下了新 URL，地图却还停在旧样式上
+   * —— 两边不一致，而且地图卡在那里不动（`loaded()` 永远 false，瓦片请求
+   * 排在被丢弃的样式后面）。
+   *
+   * 图层不用手动重挂：上面那个 `styledata` 监听会在新样式解析完之后把
+   * source / layer 重新加回去。
+   *
+   * 先用 HEAD 探一下，不通就用离线灰底 —— 断网时切底图不该得到一张空白。
+   */
   useEffect(() => {
     const instance = map.current;
     if (!instance || !basemap) return;
     let cancelled = false;
+
+    /*
+     * 只在真的换了的时候 setStyle。
+     *
+     * 判断用「ref 里记的和当前不一样」，**不要**给 ref 设一个 undefined 的
+     * 特殊初值 —— 那个分支在 StrictMode 双跑、panel 先挂载后收 state 这些
+     * 时序下会误吞掉真正的那次切换（试过，切底图毫无反应，而 main 侧记的
+     * 已经是新的 URL）。
+     *
+     * 建图时用 `style: basemap` 初始化，同时把 ref 设成同一个值（在下面
+     * 创建地图的地方），所以首帧这里天然相等、不会重复 setStyle。
+     */
+    if (appliedBasemap.current === basemap) return;
+    appliedBasemap.current = basemap;
+
     fetch(basemap, { method: "HEAD" })
       .then((response) => {
-        if (!cancelled && !response.ok) instance.setStyle(OFFLINE_STYLE);
+        if (cancelled) return;
+        instance.setStyle(response.ok ? basemap : OFFLINE_STYLE);
       })
       .catch(() => {
         if (!cancelled) instance.setStyle(OFFLINE_STYLE);
       });
+
     return () => {
       cancelled = true;
     };
-  }, [basemap]);
+  }, [basemap, mapReady]);
 
   /*
    * 代码模式的地图通道。
@@ -1003,7 +1056,17 @@ function upsertLayer(instance: MlMap, layer: Layer) {
       type: "vector",
       tiles: [url],
       minzoom: 0,
-      maxzoom: 16,
+      /*
+       * 18，不是 16。
+       *
+       * `maxzoom` 是「**瓦片**能到这个层级」，超过之后 MapLibre 不再请求新瓦片，
+       * 而是把最后一层的瓦片放大 —— 第 16 级的瓦片里有几个点，放大四倍还是
+       * 那几个点。实测 zoom 16 只剩 9 个要素、zoom 18 直接 0 个，看着像
+       * 「放大之后图层不加载」。
+       *
+       * 后端各级都只要 3-5ms（连 z19 都是），没有任何理由卡在 16。
+       */
+      maxzoom: 18,
       /*
        * `generateId` 给每个要素一个 id，`feature-state` 靠它高亮。
        *

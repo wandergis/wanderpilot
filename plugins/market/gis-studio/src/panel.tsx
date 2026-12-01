@@ -11,6 +11,7 @@ import { MapView } from "./MapView";
 import { LayerList } from "./LayerList";
 import { TablePanel } from "./TablePanel";
 import { SourcePanel } from "./SourcePanel";
+import { BasemapMenu } from "./BasemapMenu";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Legend } from "./Legend";
 import {
@@ -295,6 +296,8 @@ function Panel({ api }: { api: PanelApi }) {
         </button>
 
         <div className="gis-hud-fill" />
+
+        <BasemapMenu api={api} />
 
         <button
           type="button"

@@ -28,6 +28,57 @@ import { buildSources, reattachExtraLayers, layersOfSource, nextLayerId } from "
 
 /** 运行时状态。不写进 store —— 库文件才是数据的家。 */
 let db = null;
+
+/**
+ * 当前底图的 URL。
+ *
+ * 模块级，不放 activate 里 —— `pushState` 也要读它。底图变了必须跟着全量
+ * 状态一起推下去，否则面板收不到：`state` 事件推的是 `buildState()` 的结果，
+ * 而 basemap 不在里面，界面永远显示旧的那个（切了没反应）。
+ */
+let currentBasemap = "";
+
+/**
+ * 可选的底图。
+ *
+ * 全部来自 OpenFreeMap（免 key、免注册、和插件一样走公开端点）。四套风格覆盖
+ * 了实际会遇到的场景：
+ *
+ *   liberty   默认。齐全（路网、建筑、POI 图标、中英文标注），适合看数据分布
+ *   bright    色彩饱和，路网更粗 —— 演示和截图好看，长时间看会累
+ *   positron  近白，把地图压到背景 —— **主题是数据本身时用它**，橙色 POI 在
+ *             上面最清楚
+ *   dark      深色 —— 夜间看，或者要荧光色系的点
+ *
+ * 没有加卫星图：OpenFreeMap 不提供，换别家又要 key，而这个插件的前提是
+ * 装完就能用。
+ */
+const BASEMAP_PRESETS = [
+  {
+    id: "liberty",
+    label: "标准",
+    hint: "路网、建筑、标注都齐",
+    url: "https://tiles.openfreemap.org/styles/liberty",
+  },
+  {
+    id: "bright",
+    label: "鲜明",
+    hint: "色彩饱和，适合演示和截图",
+    url: "https://tiles.openfreemap.org/styles/bright",
+  },
+  {
+    id: "positron",
+    label: "浅灰",
+    hint: "地图退到背景，数据最突出",
+    url: "https://tiles.openfreemap.org/styles/positron",
+  },
+  {
+    id: "dark",
+    label: "深色",
+    hint: "夜间，或者配亮色数据",
+    url: "https://tiles.openfreemap.org/styles/dark",
+  },
+];
 /**
  * 图层目录。
  *
@@ -150,7 +201,8 @@ const log = (level, message) => {
 /** 每次状态变化推一次全量快照。渲染进程永远拿整份，不做增量合并。 */
 async function pushState(reason) {
   const snapshot = await buildState();
-  ctxRef?.rpc?.emit?.("state", { ...snapshot, reason });
+  // 底图跟着全量状态一起推 —— 它变了要立刻生效，不能等下次别的操作。
+  ctxRef?.rpc?.emit?.("state", { ...snapshot, basemap: currentBasemap, reason });
 }
 
 async function buildState() {
@@ -996,7 +1048,16 @@ export async function activate(ctx) {
 
   // `settings.get()` 返回整份配置对象，不是 get(key)。
   const settings = (await ctx.settings?.get?.().catch(() => ({}))) ?? {};
-  const basemap = settings.basemap || "https://tiles.openfreemap.org/styles/liberty";
+  /*
+   * 底图。
+   *
+   * 原来只从 settings 读一次，界面上没有任何入口 —— 想换个底图只能去改配置。
+   * 而底图恰好是「同一份数据好看难看」的最大变量：深色底图上看橙色 POI 很跳，
+   * 浅灰底图上就糊成一片。专业平台都让人随时切。
+   *
+   * 状态放这里（不是每次从 settings 读），因为切换之后要立刻生效并记住。
+   */
+  currentBasemap = settings.basemap || BASEMAP_PRESETS[0].url;
   const maxTiles = Number(settings.maxTiles ?? 512);
   tiles.max = Number.isFinite(maxTiles) && maxTiles > 0 ? maxTiles : 512;
 
@@ -1101,7 +1162,28 @@ export async function activate(ctx) {
 
   /* ------------------------------------------------------------- rpc */
 
-  ctx.rpc.handle("state", async () => ({ ...(await buildState()), basemap }));
+  ctx.rpc.handle("state", async () => ({ ...(await buildState()), basemap: currentBasemap }));
+
+  /** 能选哪些底图。界面拿它渲染菜单，不要自己硬编码 URL。 */
+  ctx.rpc.handle("basemap.presets", () => ({
+    presets: BASEMAP_PRESETS.map(({ id, label, hint }) => ({ id, label, hint })),
+    current: BASEMAP_PRESETS.find((preset) => preset.url === currentBasemap)?.id ?? null,
+  }));
+
+  /**
+   * 换底图。
+   *
+   * 立刻推一次全量状态 —— `basemap` 在 state 里，面板那个「basemap 变了就
+   * setStyle」的 effect 会重载样式。图层的 source / layer 会在新样式加载完后
+   * 由那个 `styledata` 监听重新挂上去，所以这里不用管。
+   */
+  ctx.rpc.handle("basemap.set", async ({ id }) => {
+    const preset = BASEMAP_PRESETS.find((candidate) => candidate.id === id);
+    if (!preset) throw new Error(`没有这个底图: ${id}`);
+    currentBasemap = preset.url;
+    await pushState("basemap");
+    return { id: preset.id };
+  });
 
   /* ------------------------------------------------- 代码模式的地图通道 */
 
@@ -1279,7 +1361,19 @@ export async function activate(ctx) {
             columns: tileColumns(layer),
           }),
         ),
-        { generation: tileGeneration },
+        {
+          generation: tileGeneration,
+          /*
+           * 瓦片用短超时，不是 120 秒。
+           *
+           * 一条瓦片查询卡住的话，`#drain` 是串行的 —— 排在后面的几十个瓦片
+           * 全要等它两分钟。表现就是「放大之后图层不加载」，而地图本身还能动。
+           *
+           * 8 秒没出来就认输：宁可这一块瓦片空着（下次滚回来会重试），
+           * 也不要让整张地图等着。
+           */
+          timeoutMs: 8_000,
+        },
       );
       const bytes = decodeTile(rows);
       if (bytes) tiles.set(key, bytes);
@@ -1333,13 +1427,34 @@ export async function activate(ctx) {
   /**
    * 视口变化。
    *
-   * 这是 zoom fence 的入口：generation +1，排队中的旧瓦片全部作废。只靠客户端
-   * abort 不够 —— abort 只丢响应，计算还在跑，新 zoom 的请求排在后面越拖越慢。
+   * 缩放跨整数级时敲一次 fence：generation +1，排队中的旧瓦片全部作废。
+   * 只靠客户端 abort 不够 —— abort 只丢响应，计算还在跑，新 zoom 的请求
+   * 排在后面越拖越慢。
+   *
+   * **平移不敲**：同一层级的瓦片挪一下中心还是有效的，作废等于白算。
    */
   ctx.rpc.handle("viewport", async (next) => {
     if (!next) return viewport;
+    const previousZoom = viewport.zoom;
     viewport = { ...viewport, ...next };
-    tileGeneration = db?.bumpGeneration?.() ?? tileGeneration + 1;
+
+    /*
+     * fence 只在**缩放跨过整数级**时敲。
+     *
+     * 原来每次 viewport 变化都 +1，包括小幅平移 —— 平移时正在出的瓦片还是
+     * 有效的（同一层级、只是中心挪了一点），作废它们纯属浪费：已经算完的
+     * 结果被丢掉，下一帧还得重算一遍。
+     *
+     * 缩放才真的换层级：第 14 级的瓦片在第 16 级没有任何用处，这时候把
+     * 队列里排着的旧请求作废才有意义。
+     *
+     * `Math.floor` 而不是比较精确值：MapLibre 缩放是连续的，14.2 → 14.9 不该
+     * 触发，14.9 → 15.1 才该。
+     */
+    const crossedZoomLevel = Math.floor(Number(next.zoom ?? previousZoom)) !== Math.floor(previousZoom);
+    if (crossedZoomLevel) {
+      tileGeneration = db?.bumpGeneration?.() ?? tileGeneration + 1;
+    }
     /*
      * `from` 区分谁在动：
      *   "ui"   用户自己滚地图 —— main 只记下来，不回推，否则飞过去又被自己的
