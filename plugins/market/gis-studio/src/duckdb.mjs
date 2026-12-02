@@ -77,6 +77,11 @@ export class DuckDbProcess {
     this.aborting = false;
     /** 每次视口变化 +1，用来丢掉旧 zoom 的瓦片任务。 */
     this.generation = 0;
+    /**
+     * 当前正在执行的那个 job —— `bumpGeneration` 靠它给在跑的任务挂
+     * `abandoned`，让结果一回来就丢，而不是等它算完再丢。
+     */
+    this.current = null;
   }
 
   async start() {
@@ -234,6 +239,10 @@ export class DuckDbProcess {
   /** 视口变化时调用：作废排队中的旧任务，并让新任务拿到新的 generation。 */
   bumpGeneration() {
     this.generation += 1;
+
+    /*
+     * 排队中的直接丢。这一步原来就有。
+     */
     const stale = [];
     this.queue = this.queue.filter((job) => {
       if (job.generation !== undefined && job.generation < this.generation) {
@@ -243,6 +252,26 @@ export class DuckDbProcess {
       return true;
     });
     for (const job of stale) job.reject(new StaleTileError());
+
+    /*
+     * **正在跑的那条也要立刻放弃，不等它算完。**
+     *
+     * 这是「快速缩放时前端 cancel」真正需要的那一半。原来只丢排队的，
+     * 在跑的那条要自然结束 —— 一次缩放到下一个整数级，旧 zoom 的
+     * 二十几个瓦片会一个一个算完，每一个都在等前面那个（#drain 串行），
+     * 于是新 zoom 的瓦片排在几十条死任务后面。
+     *
+     * 现在：给它挂一个 `abandoned` 标记，`#exec` 每一行结果回来时检查，
+     * 发现就 reject。**不杀进程** —— 瓦片查询很便宜，杀掉重读库更贵。
+     * 让它多跑几毫秒，但调用方立刻拿到结果（StaleTileError → 前端重试）。
+     *
+     * 注意这不是「取消」的完整实现：DuckDB 那条 SQL 还会跑完，只是没人
+     * 等它。真正的取消需要 `PRAGMA interrupt` 或者进程级信号，代价远大于
+     * 收益 —— 一条瓦片最多几百毫秒。
+     */
+    if (this.current && this.current.generation !== undefined && this.current.generation < this.generation) {
+      this.current.abandoned = true;
+    }
     return this.generation;
   }
 
@@ -257,7 +286,19 @@ export class DuckDbProcess {
           continue;
         }
         try {
+          this.current = job;
           const rows = await this.#exec(job.sql, job.timeoutMs, job.killOnTimeout);
+          /*
+           * 跑完才发现被作废了 —— 结果直接丢。
+           *
+           * 这就是「前端 cancel」落到后端的样子：SQL 已经跑完，但没人要了。
+           * 判据在 `#exec` 的行回调里也有，那是为了尽早丢；这里兜底，
+           * 因为最后一行之后不会再进回调。
+           */
+          if (job.abandoned) {
+            job.reject(new StaleTileError());
+            continue;
+          }
           /*
            * 写操作落地就 CHECKPOINT。
            *
@@ -277,6 +318,8 @@ export class DuckDbProcess {
           job.resolve(rows);
         } catch (error) {
           job.reject(error);
+        } finally {
+          this.current = null;
         }
       }
     } finally {
@@ -407,6 +450,28 @@ export class DuckDbProcess {
   #onValue(text) {
     const pending = this.pending;
     if (!pending) return;
+
+    /*
+     * 被作废了 —— 立刻 reject，不再累积行。
+     *
+     * 这是「快速缩放时前端 cancel」能真正省下工作的那一半。没有这一步的话，
+     * 一个旧 zoom 的瓦片即使没人要了，也会把 7 万行结果全部收完才被丢掉。
+     *
+     * 注意 SQL 还在 duckdb 里跑 —— 这里只是不接它的输出。真正的取消要
+     * `PRAGMA interrupt` 或者杀进程，代价远大于收益（瓦片最多几百毫秒）。
+     */
+    if (this.current?.abandoned) {
+      /*
+       * `this.pending = null` 之后，后续的行和哨兵都会被 `if (!pending) return`
+       * 挡掉 —— 不需要额外的「丢弃模式」。下一条查询重新赋值 `pending`。
+       *
+       * 前提是**这一条**就是被作废的那条。`current` 只在 `#drain` 里设置，
+       * 而 `#drain` 串行，所以不可能是别的。
+       */
+      this.pending = null;
+      pending.reject(new StaleTileError());
+      return;
+    }
 
     let parsed;
     try {

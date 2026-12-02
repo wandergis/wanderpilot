@@ -65,18 +65,15 @@ export function tileSql({
    * 剔除。
    *
    * z9 的一张瓦片里有 7 万条路、941 KB —— 不剔除既画不动也传不动。
-   * 但**点和线要用不同的策略**，细节在 `cull.mjs` 里：
    *
-   * - 点：空间格网摊薄（少一个圆点不影响别人）
-   * - 线/面：按道路等级分层，层内按长度降序（骨架优先，断成线段就全毁了）
+   * 策略不按几何类型写 if，而是一个统一问题：「名额有限时哪些该留」。
+   * 答案取决于剔除一个要素会损失什么 —— 点损失一个位置、线损失一段
+   * 连接、面损失一块区域。细节在 `cull.mjs`。
    *
-   * 几何类型从图层声明来 —— 一条 GEOMETRY 列里可能混着各种类型，但一个
-   * 图层通常只有一种，用声明值够准，也省掉一次 `ST_GeometryType` 扫描。
-   *
-   * 道路等级字段的候选名。
-   *
-   * Overture 叫 `road_class`，OSM 叫 `highway`，Natural Earth 叫 `fclass`。
-   * 有就用，没有就传 null（剔除退化成「大的优先」）。
+   * 两个输入来自图层：几何类型（决定「损失什么」）和分级字段（决定
+   * 线里谁更重要）。分级字段按常见命名探测 —— Overture 的 `road_class`、
+   * OSM 的 `highway`、Natural Earth 的 `fclass`。没有就退化成纯尺寸排序，
+   * 这是「这个图层没有等级概念」的正常情况（建筑、街区），不是特例。
    */
   const classField = columns?.find(
     (c) => c === "road_class" || c === "highway" || c === "fclass",
@@ -86,9 +83,6 @@ export function tileSql({
     geom: quoteIdent(geomColumn),
     geomType,
     classColumn: classField ? quoteIdent(classField) : null,
-    z,
-    x,
-    y,
     max: maxFeatures,
   });
 
