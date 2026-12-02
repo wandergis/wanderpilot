@@ -11,6 +11,8 @@
  * 缓存键带上图层版本号：Agent 改了一条 SQL 就等于换了一个图层，旧瓦片必须失效。
  */
 
+import { cullPlan, MAX_FEATURES_PER_TILE } from "./cull.mjs";
+
 const EXTENT = 4096;
 const BUFFER = 256;
 
@@ -27,7 +29,18 @@ const BUFFER = 256;
  * @param {string[]} [options.columns] 要带进瓦片的属性列，省略表示全部
  * @param {string} [options.where] 额外过滤条件（样式过滤、时间筛选）
  */
-export function tileSql({ table, geomColumn = "geom", z, x, y, layerName, columns, where, simplify }) {
+export function tileSql({
+  table,
+  geomColumn = "geom",
+  z,
+  x,
+  y,
+  layerName,
+  columns,
+  where,
+  simplify,
+  maxFeatures = MAX_FEATURES_PER_TILE,
+}) {
   const cols = columns?.length ? `${columns.map(quoteIdent).join(", ")}, ` : "";
   const filter = where ? ` AND (${where})` : "";
   /*
@@ -44,13 +57,37 @@ export function tileSql({ table, geomColumn = "geom", z, x, y, layerName, column
   const geom = tol > 0
     ? `ST_Simplify(${quoteIdent(geomColumn)}, ${tol})`
     : quoteIdent(geomColumn);
+
+  /*
+   * 剔除。
+   *
+   * z8 的一张瓦片里能有 7 万条路（1.7 MB），不剔除既画不动也传不动。但
+   * 剔除方式会直接决定「看着是否舒服」—— 随机抽会让要素在滚动时跳动，
+   * `LIMIT` 会留下稠密的一角、旁边一片空。所以走空间格网 + 确定性散列，
+   * 细节在 `cull.mjs` 里。
+   *
+   * 只对**低 zoom** 生效是错的 —— z12 的单瓦片也有 5882 条路，照样要管。
+   * 上限是「绝对数量」，不是「按级别放宽」。真正的差别在于高 zoom 时
+   * 一个瓦片里本来就装不下那么多要素，剔除自然不触发。
+   */
+  const plan = cullPlan(quoteIdent(geomColumn), z, x, y, maxFeatures);
+
   return `
-WITH env AS (SELECT ST_Extent(ST_TileEnvelope(${z}, ${x}, ${y})) AS box)
+WITH env AS (SELECT ST_Extent(ST_TileEnvelope(${z}, ${x}, ${y})) AS box),
+culled AS (
+  SELECT * FROM (
+    SELECT *,
+      ${plan.order} AS _rank
+    FROM ${quoteIdent(table)}, env
+    WHERE ST_Intersects(${quoteIdent(geomColumn)}, ST_TileEnvelope(${z}, ${x}, ${y}))${filter}
+  ) ranked
+  WHERE _rank <= ${plan.perCell}
+)
 SELECT ST_AsMVT(g, '${escapeLiteral(layerName)}') AS tile
 FROM (
   SELECT ${cols}ST_AsMVTGeom(${geom}, env.box, ${EXTENT}, ${BUFFER}, true) AS geom
-  FROM ${quoteIdent(table)}, env
-  WHERE ST_Intersects(${quoteIdent(geomColumn)}, ST_TileEnvelope(${z}, ${x}, ${y}))${filter}
+  FROM culled, env
+  LIMIT ${plan.limit}
 ) g`;
 }
 
