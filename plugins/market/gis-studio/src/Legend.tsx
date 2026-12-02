@@ -5,50 +5,12 @@
  * 「人口少」。所以它和着色用**同一份** breaks 和色带，不是另画一个示意图。
  */
 import { useState } from "react";
-import type { Layer, LayerStyle } from "./types";
-import { RAMPS } from "./symbology.mjs";
-
-/** 从样式里取出「每一档对应什么颜色」—— 和 colorExpression 的分档逻辑一致。 */
-function swatches(style: LayerStyle): Array<{ color: string; label: string }> {
-  const ramp = (RAMPS as Record<string, string[]>)[style.ramp ?? "sequential"] ?? RAMPS.sequential;
-
-  if (style.mode === "categorized") {
-    return (style.categories ?? []).slice(0, 8).map((cat) => ({
-      color: cat.color,
-      label: cat.value,
-    }));
-  }
-
-  const breaks = style.breaks ?? [];
-  if (breaks.length === 0) return [{ color: style.color, label: "全部" }];
-
-  if (style.mode === "ramp") {
-    // 连续渐变只给两端和一个中点，中间是插值出来的，列全了反而误导。
-    const last = Math.max(breaks.length - 1, 1);
-    const pick = (i: number) => ramp[Math.round((i / last) * (ramp.length - 1))];
-    return [
-      { color: pick(0), label: formatNum(breaks[0]) },
-      { color: pick(Math.floor(last / 2)), label: formatNum(breaks[Math.floor(breaks.length / 2)]) },
-      { color: pick(last), label: formatNum(breaks[breaks.length - 1]) },
-    ];
-  }
-
-  // 分级：每档一个色块，标签是「下限 – 上限」。
-  const last = Math.max(breaks.length - 1, 1);
-  return breaks.map((value, index) => {
-    const next = breaks[index + 1];
-    return {
-      color: ramp[Math.round((index / last) * (ramp.length - 1))],
-      label: next === undefined ? `≥ ${formatNum(value)}` : `${formatNum(value)} – ${formatNum(next)}`,
-    };
-  });
-}
+import type { Layer } from "./types";
+import { swatches } from "./swatches.mjs";
 
 const OPEN_KEY = "gis.legend.open";
 
 /**
- * 图例。
- *
  * 默认展开 —— 图例是理解配色的唯一入口，藏起来等于让人猜颜色。
  *
  * 但展开后它在地图左上角占 156×184，317px 的面板里挡掉不少视野，所以
@@ -119,13 +81,4 @@ export function Legend({ layers, hasDrawer = false }: { layers: Layer[]; hasDraw
       ) : null}
     </div>
   );
-}
-
-function formatNum(value: number): string {
-  if (!Number.isFinite(value)) return "—";
-  const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1000) return `${(value / 1000).toFixed(1)}k`;
-  if (abs >= 10) return value.toFixed(0);
-  return value.toFixed(2).replace(/\.?0+$/, "");
 }

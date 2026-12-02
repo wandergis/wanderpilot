@@ -113,25 +113,62 @@ let sources = new Map();
  */
 let sourceMeta = new Map();
 
-/** 把 sourceMeta 写回 store。store 是整体替换，所以永远整份写。 */
-async function persistSourceMeta() {
+/**
+ * 被删掉的主图层（`id === table` 的那条）。
+ *
+ * 为什么需要记这个：`mergeCatalog` 是**按库里的表**推导图层的 —— 只要表还在，
+ * 它就会重新产出一条主图层。于是「删掉主图层」下一次 `buildState` 就复活了，
+ * 界面上看起来像按钮没生效。
+ *
+ * 所以删主图层要在这里落一笔，建目录时跳过它。数据不动 —— 数据面板里还在，
+ * 也能「新建图层」重新挂一个（那条 id 是 `表名-2`，不受这份名单影响）。
+ */
+let removedPrimary = new Set();
+
+/**
+ * 把插件的 store 写回去。
+ *
+ * **`store.set` 是整体替换不是合并**，所以不管改的是哪一块，都要整份写 ——
+ * 否则写「出处」时会把「删过的图层」冲掉，反过来也一样。
+ */
+async function persistStore() {
   try {
-    await ctxRef?.store?.set?.({ sources: [...sourceMeta.entries()] });
+    await ctxRef?.store?.set?.({
+      sources: [...sourceMeta.entries()],
+      removedPrimary: [...removedPrimary],
+    });
   } catch (error) {
-    log("warn", `保存数据源出处失败: ${error.message}`);
+    log("warn", `保存插件状态失败: ${error.message}`);
   }
 }
 
-/** 启动时把出处读回来。 */
-async function loadSourceMeta() {
+/** 启动时把 store 读回来。 */
+async function loadStore() {
   try {
     const saved = (await ctxRef?.store?.get?.()) ?? {};
     const entries = Array.isArray(saved.sources) ? saved.sources : [];
     sourceMeta = new Map(entries.filter((entry) => Array.isArray(entry) && entry.length === 2));
+    removedPrimary = new Set(
+      (Array.isArray(saved.removedPrimary) ? saved.removedPrimary : []).filter(
+        (name) => typeof name === "string" && name,
+      ),
+    );
   } catch (error) {
-    log("warn", `读取数据源出处失败: ${error.message}`);
+    log("warn", `读取插件状态失败: ${error.message}`);
     sourceMeta = new Map();
+    removedPrimary = new Set();
   }
+}
+
+/**
+ * 去掉用户删过的主图层。
+ *
+ * 只认主图层（`id === table`）：附加图层不在「按表推导」的范围里，删了就是
+ * 从 `catalog` 里摘掉，不需要记名单。
+ */
+function dropRemoved(layers) {
+  if (removedPrimary.size === 0) return layers;
+  return layers.filter((layer) => !(layer.id === layer.table && removedPrimary.has(layer.table)));
 }
 let viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0, bearing: 0 };
 let selection = null;
@@ -231,12 +268,19 @@ async function buildState() {
    * buildState 冲掉，变回表名 `cities` —— 表现是「导进去的名字一会儿就没了」。
    * 行数这类会变的字段单独同步。
    */
-  const known = new Set(catalog.map((layer) => layer.table));
+  /*
+   * 删过的主图层也算「已经登记过」—— 否则每一次 buildState 都会因为
+   * 「库里有这张表、目录里没有」而重建一遍目录。
+   */
+  const known = new Set([
+    ...catalog.map((layer) => layer.table),
+    ...removedPrimary,
+  ]);
   const missing = tables.some((table) => !known.has(table.name));
   const gone = catalog.some((layer) => !tables.some((table) => table.name === layer.table));
   if (missing || gone) {
     // 重建时把同源的附加图层接回去 —— 一个表可以有多个图层。
-    catalog = reattachExtraLayers(mergeCatalog(tables, catalog), catalog);
+    catalog = reattachExtraLayers(dropRemoved(mergeCatalog(tables, catalog)), catalog);
   } else {
     for (const layer of catalog) {
       const table = tables.find((candidate) => candidate.name === layer.table);
@@ -847,7 +891,7 @@ async function loadDemoData(ctx) {
     }
   }
 
-  if (loaded.some((item) => !item.skipped)) await persistSourceMeta();
+  if (loaded.some((item) => !item.skipped)) await persistStore();
 
   /*
    * 把人送到数据跟前。
@@ -1084,7 +1128,7 @@ export async function activate(ctx) {
   tiles.max = Number.isFinite(maxTiles) && maxTiles > 0 ? maxTiles : 512;
 
   // 出处（原始文件、导入时间）先从 store 读回来，下面组装数据源时要用。
-  await loadSourceMeta();
+  await loadStore();
 
   const dbPath = workspaceDbPath(ctx.cwd ?? process.cwd());
   db = new DuckDbProcess({ dbPath, log: (level, message) => log(level, message) });
@@ -1103,7 +1147,7 @@ export async function activate(ctx) {
     let existingTables = [];
     try {
       existingTables = await readTables(db);
-      catalog = mergeCatalog(existingTables, catalog);
+      catalog = dropRemoved(mergeCatalog(existingTables, catalog));
     } catch (error) {
       log("warn", `初次读目录失败: ${error.message}`);
     }
@@ -1629,6 +1673,43 @@ export async function activate(ctx) {
     return buildState();
   });
 
+  /**
+   * 删图层。
+   *
+   * **只删这一层，不动数据。** 数据和图层拆开之后这是两件事 —— 一个图层
+   * 删掉了，它的数据源还在数据面板里，随时可以再挂一个新图层。
+   *
+   * 主图层（`id === table`）要额外记一笔：`mergeCatalog` 是按库里的表推导
+   * 图层的，不记的话下一次 buildState 就把它复活了 —— 用户看到的是
+   * 「按了删除，它又回来了」。记的名字放 `removedPrimary`，见上面的注释。
+   */
+  ctx.rpc.handle("layer.remove", async ({ id }) => {
+    const layer = catalog.find((l) => l.id === id);
+    if (!layer) return buildState();
+
+    // 先停瓦片，再摘目录 —— 瓦片会按 layerId 去查表，不留残骸。
+    tiles.invalidateLayer(layer.id);
+    catalog = catalog.filter((l) => l.id !== layer.id);
+
+    if (layer.id === layer.table && !removedPrimary.has(layer.table)) {
+      removedPrimary.add(layer.table);
+      await persistStore();
+    }
+
+    // 选中集里这一层的那份也清掉。
+    if (selection?.layers?.[layer.id]) {
+      delete selection.layers[layer.id];
+      selection.total = Object.values(selection.layers).reduce(
+        (sum, group) => sum + (group.ids?.length ?? 0),
+        0,
+      );
+      if (selection.total === 0) selection = null;
+    }
+
+    await pushState("layer.remove");
+    return buildState();
+  });
+
   ctx.rpc.handle("layer.update", async ({ id, patch }) => {
     const layer = catalog.find((l) => l.id === id);
     if (layer && patch) {
@@ -1706,7 +1787,7 @@ export async function activate(ctx) {
   if (sourceMeta.has(id)) {
     sourceMeta.set(next, sourceMeta.get(id));
     sourceMeta.delete(id);
-    await persistSourceMeta();
+    await persistStore();
   }
 
   await pushState("source.rename");
@@ -1732,7 +1813,7 @@ export async function activate(ctx) {
 
   await db.query(`DROP TABLE IF EXISTS ${quoteIdent(id)}`);
   sources.delete(id);
-  if (sourceMeta.delete(id)) await persistSourceMeta();
+  if (sourceMeta.delete(id)) await persistStore();
 
   // 选中集里可能还有这张表的要素，一并清掉。
   if (selection?.layers?.[id]) {
@@ -1756,6 +1837,12 @@ export async function activate(ctx) {
   if (!source.geomColumn) throw new Error("这份数据没有几何列，不能画在地图上");
 
   const layerId = nextLayerId(catalog, id);
+  /*
+   * 主图层被删过的话，这里正好把它「重新挂」回来 —— `nextLayerId` 找不到
+   * `id === sourceId` 会把这个 id 还回来。那就得把删除记录清掉，否则下一次
+   * buildState 又按名单把它过滤掉，表现是「新建了但看不到」。
+   */
+  if (removedPrimary.delete(id)) await persistStore();
   const color = pickColor(catalog.length);
   const base = catalog.find((layer) => layer.id === id)?.style;
 
@@ -1843,7 +1930,7 @@ export async function activate(ctx) {
         origin: path.split("/").pop() ?? path,
         importedAt: new Date().toISOString(),
       });
-      await persistSourceMeta();
+      await persistStore();
     }
 
     await pushState("import");

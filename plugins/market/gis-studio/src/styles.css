@@ -273,9 +273,23 @@
 
 .gis-layer {
   display: flex;
-  align-items: center;
+  /*
+   * `flex-start` 不是 `center`。
+   *
+   * 中间的 `.gis-layer-body` 是两行（名字 + 色带），而左右两侧的图标只有
+   * 22px 高。`center` 会让它们对齐到两行的中缝，而 overflow 一旦生效，
+   * 上下各被裁掉一截。
+   */
+  align-items: flex-start;
   gap: 7px;
-  height: 34px;
+  /*
+   * `min-height` 不是 `height`。
+   *
+   * 这一行装着「名字 + 色带 + 一句画法」两行内容，写死 34px 会把内容压出
+   * 容器 —— 表现是 DOM 里元素都在、量出来高度都是 34，但视觉上只画出最后
+   * 一行，上面全是空白。固定高度只在「内容一定不超过它」时才安全。
+   */
+  min-height: 34px;
   padding: 0 6px 0 5px;
   border-radius: 6px;
   cursor: pointer;
@@ -331,6 +345,18 @@
 }
 
 .gis-layer-meta {
+  /*
+   * 第二行：色带 + 「分级 · confidence」。
+   *
+   * 必须能收缩 —— 行宽 317px 里左边 22px 色块、右边 3 个按钮，留给这行不到
+   * 200px。不给 min-width:0 的话 flex 子项不肯缩，文字会顶成两行，整行高度
+   * 从 28 涨到 40，四个图层就多出一屏。
+   */
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
   color: var(--color-text-dim);
   font-family: var(--font-mono);
   font-size: 9.5px;
@@ -2375,4 +2401,90 @@
   color: var(--color-text-dim);
   font-size: 9px;
   line-height: 1.4;
+}
+
+/* ------------------------------------------------- 图层行的色带与删除 */
+
+/* 图层行第二行：色带 + 一句「怎么画」，见下面的 .gis-swatchbar */
+
+.gis-layer-hint {
+  /*
+   * 一行写完，超了就省略号。
+   *
+   * 「分级 · confidence」在 317px 的行里放不下，不给 nowrap 会折成两行，
+   * 把这一行从 28px 顶到 40px —— 四个图层就多出一屏。
+   */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 色带本身。
+ *
+ * 单色时就是一小段实色；分级/分类时并排几格。宽度固定 34px —— 让它跟下面
+ * 的文字对齐，而不是随档数变长把文字挤出去。
+ */
+.gis-swatchbar {
+  flex: none;
+  display: inline-flex;
+  width: 34px;
+  height: 8px;
+  border-radius: 2px;
+  overflow: hidden;
+  /* 浅色底图上白色/极浅的颜色会看不见，给一圈极淡的边 */
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
+}
+
+.gis-swatchbar-part {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+/* 删除：默认很淡，悬停才显形 —— 它是个破坏性操作，不该抢注意力 */
+.gis-layer-remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 110ms ease, background 110ms ease, color 110ms ease;
+}
+
+.gis-layer:hover .gis-layer-remove,
+.gis-layer-remove:focus-visible {
+  opacity: 0.6;
+}
+
+.gis-layer-remove:hover {
+  opacity: 1;
+  background: color-mix(in oklab, var(--color-destructive, #d33) 14%, transparent);
+  color: color-mix(in oklab, var(--color-destructive, #d33) 85%, var(--color-text));
+}
+
+/*
+ * 行内图标跟第一行文字对齐，不再垂直居中。
+ *
+ * 行布局改成 flex-start 之后，图标会贴顶；加一点上边距让它跟名字那行的
+ * 视觉中心对齐（名字 11.5px，图标 22px，(22-13)/2 ≈ 4px）。
+ */
+.gis-layer > .gis-layer-eye,
+.gis-layer > .gis-layer-filter,
+.gis-layer > .gis-layer-style,
+.gis-layer > .gis-layer-remove,
+.gis-layer > .gis-layer-move {
+  margin-top: 3px;
 }

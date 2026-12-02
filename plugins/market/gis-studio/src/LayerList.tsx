@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import type { Layer, LayerStyle, PanelApi } from "./types";
 import { StyleEditor } from "./StyleEditor";
 import { FilterEditor } from "./FilterEditor";
+import { swatches } from "./swatches.mjs";
 
 export function LayerList({
   api,
@@ -174,14 +175,14 @@ export function LayerList({
                   </span>
                 )}
                 {/*
-                  这一行说「怎么画」，不说「多少行」。
+                  色带 + 一句「怎么画」。
                   行数是数据的事，在数据面板里；同一份数据挂两个图层时，
                   区别恰恰在这一行（一个分类着色、一个热力图）。
-                  数据来源用 `table` 表示，只有非主图层才写出来 —— 主图层的
-                  名字通常就是数据名，重复一遍是噪音。
+                  色带比文字快得多 —— 一眼就知道这一层是单色、分五档、还是分类。
                 */}
                 <span className="gis-layer-meta">
-                  {styleHint(layer.style) || "单色"}
+                  <SwatchBar style={layer.style} />
+                  <span className="gis-layer-hint">{styleHint(layer.style) || "单色"}</span>
                   {layer.id !== layer.table ? (
                     <span className="gis-layer-source" title={`基于 ${layer.table}`}>
                       {layer.table}
@@ -266,6 +267,32 @@ export function LayerList({
                   <circle cx="8" cy="10.6" r="2.6" fill="currentColor" opacity=".72" />
                 </svg>
               </button>
+
+              {/*
+                删图层。**只删这一层，数据还在** —— 数据和图层拆开之后这是
+                两件事，删掉的图层随时能从数据面板重新挂一个。
+
+                主图层（`id === table`）删掉之后 `mergeCatalog` 会按数据把它
+                重建回来 —— 也就是说删主图层等于「把样式恢复成默认」。
+                真要删数据得去数据面板。这一点在 tooltip 里说清楚。
+              */}
+              <button
+                type="button"
+                className="gis-layer-remove"
+                title={
+                  layer.id === layer.table
+                    ? "移除这一层（数据还在；下次会以默认样式重新出现）"
+                    : "移除这个图层（数据还在）"
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void api.rpc.invoke("layer.remove", { id: layer.id });
+                }}
+              >
+                <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+              </button>
             </div>
 
             {open ? (
@@ -297,7 +324,6 @@ function formatCount(count: number | undefined): string {
   return `${(count / 1_000_000).toFixed(1)}M 行`;
 }
 
-/** 列表行上的一行提示，说明这层现在按什么上色。 */
 /**
  * 图层的「画法」一句话。
  *
@@ -305,6 +331,27 @@ function formatCount(count: number | undefined): string {
  * 单色 / 分级 / 分类 / 热力图 / 3D。这是图层面板存在的理由 ——
  * 同一份数据挂两个图层，区别就在这一行。
  */
+/**
+ * 图层行上的小色带。
+ *
+ * 单色时是一小段实色，分级/分类时是并排的几格。用 `swatches()` 算 ——
+ * 跟图例和实际渲染是同一份算法，不会出现「列表说五档、地图画三档」。
+ */
+function SwatchBar({ style }: { style: LayerStyle | undefined }) {
+  const items = swatches(style);
+  if (items.length === 0) return null;
+
+  // 分类可能到 8 类，行里放不下。超过 5 个就压成一条渐变 —— 细节在图例里看。
+  const shown = items.length > 5 ? items.slice(0, 5) : items;
+  return (
+    <span className="gis-swatchbar" aria-hidden="true">
+      {shown.map((item, index) => (
+        <span key={index} className="gis-swatchbar-part" style={{ background: item.color }} />
+      ))}
+    </span>
+  );
+}
+
 function styleHint(style: LayerStyle | undefined): string {
   if (!style) return "";
 
