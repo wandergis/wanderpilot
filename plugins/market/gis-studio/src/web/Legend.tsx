@@ -5,8 +5,8 @@
  * 「人口少」。所以它和着色用**同一份** breaks 和色带，不是另画一个示意图。
  */
 import { useState } from "react";
-import type { Layer } from "./types";
-import { swatches } from "./swatches.mjs";
+import type { Layer } from "../shared/types";
+import { swatches } from "../shared/swatches.mjs";
 
 const OPEN_KEY = "gis.legend.open";
 

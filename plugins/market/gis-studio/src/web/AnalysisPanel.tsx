@@ -5,7 +5,7 @@
  * 所以「试一下」是安全的。
  */
 import { useEffect, useState } from "react";
-import type { Layer, PanelApi } from "./types";
+import type { Layer, PanelApi } from "../shared/types";
 
 interface OperationParam {
   key: string;

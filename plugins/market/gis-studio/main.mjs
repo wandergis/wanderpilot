@@ -9,8 +9,8 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { DuckDbProcess, StaleTileError, resolveDuckdb, workspaceDbPath } from "./src/duckdb.mjs";
-import { tileSql, tileBinarySql, decodeTile, TileCache, quoteIdent } from "./src/tiles.mjs";
+import { DuckDbProcess, StaleTileError, resolveDuckdb, workspaceDbPath } from "./src/server/duckdb.mjs";
+import { tileSql, tileBinarySql, decodeTile, TileCache, quoteIdent } from "./src/server/tiles.mjs";
 import {
   readTables,
   mergeCatalog,
@@ -20,11 +20,11 @@ import {
   EXPORT_FORMATS,
   describeTable,
   pickColor,
-} from "./src/catalog.mjs";
-import { computeBreaks, categorize, toNumberArray, defaultStyle } from "./src/symbology.mjs";
-import { OPERATIONS, analyzeSql, resultTable } from "./src/analysis.mjs";
-import { runScript, CODEMODE_API } from "./src/codemode.mjs";
-import { buildSources, reattachExtraLayers, layersOfSource, nextLayerId } from "./src/sources.mjs";
+} from "./src/server/catalog.mjs";
+import { computeBreaks, categorize, toNumberArray, defaultStyle } from "./src/shared/symbology.mjs";
+import { OPERATIONS, analyzeSql, resultTable } from "./src/server/analysis.mjs";
+import { runScript, CODEMODE_API } from "./src/server/codemode.mjs";
+import { buildSources, reattachExtraLayers, layersOfSource, nextLayerId } from "./src/server/sources.mjs";
 
 /** 运行时状态。不写进 store —— 库文件才是数据的家。 */
 let db = null;
@@ -1921,12 +1921,12 @@ export async function activate(ctx) {
   });
 
   /** 分类字段：出现过的值 + 各自的颜色。 */
-  ctx.rpc.handle("style.categories", async ({ table, field }) => {
+  ctx.rpc.handle("style.categories", async ({ table, field, ramp }) => {
     if (!db?.ready) return { categories: [] };
     const rows = await db.query(
       `SELECT ${quoteIdent(field)} AS v, count(*) AS n FROM ${quoteIdent(table)} GROUP BY 1 ORDER BY n DESC LIMIT 50`,
     );
-    return { categories: categorize(rows.map((r) => ({ v: r.v })), "v") };
+    return { categories: categorize(rows.map((r) => ({ v: r.v })), "v", 50, ramp) };
   });
 
   ctx.rpc.handle("import", async ({ path, table, label }) => {

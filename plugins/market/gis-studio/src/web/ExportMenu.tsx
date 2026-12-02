@@ -10,7 +10,7 @@
  * 路径可预期，再导出也能覆盖。
  */
 import { useEffect, useRef, useState } from "react";
-import type { PanelApi } from "./types";
+import type { PanelApi } from "../shared/types";
 
 interface Format {
   ext: string;

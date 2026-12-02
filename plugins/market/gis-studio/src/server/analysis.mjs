@@ -7,7 +7,7 @@
  * 这些函数 DuckDB 全都有（实测过），这里只是把它们包成可点的一步操作，
  * 并统一处理坐标系、几何列命名和结果落表。
  */
-import { quoteIdent } from "./tiles.mjs";
+import { quoteIdent } from ".//tiles.mjs";
 
 /**
  * 支持的操作。

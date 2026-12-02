@@ -9,7 +9,7 @@
  * 一两百 KB 的编辑器不划算。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PanelApi } from "./types";
+import type { PanelApi } from "../shared/types";
 
 interface TableColumn {
   name: string;

@@ -7,8 +7,8 @@
  *
  * 约定：一张表最多对应一个图层。表是数据，图层是它的呈现方式。
  */
-import { quoteIdent } from "./tiles.mjs";
-import { RAMPS, defaultStyle } from "./symbology.mjs";
+import { quoteIdent } from ".//tiles.mjs";
+import { rampColors, defaultStyle } from "../shared/symbology.mjs";
 
 /** 从 duckdb 读出所有用户表，以及每张表里的几何列。 */
 export async function readTables(db) {
@@ -201,7 +201,18 @@ export function mergeCatalog(tables, catalog) {
  * 调色板本身来自 symbology.mjs，两处各定义一份迟早会分叉。
  */
 export function pickColor(index) {
-  const palette = RAMPS.categorical;
+  /*
+   * 用分类色带里的 `vivid`。
+   *
+   * 以前这里写 `RAMPS.categorical` —— 扩色带库时那个名字变成了 `vivid`，
+   * 而这一行没跟着改，于是 `palette` 是 undefined，`palette.length` 直接抛
+   * `Cannot read properties of undefined`，整个插件起不来（面板一片空白，
+   * 日志里什么都没有）。
+   *
+   * 走 `rampColors()` 而不是直接下标：它有别名表和兜底，以后再改名也不会
+   * 崩 —— 最多是颜色变了。
+   */
+  const palette = rampColors("vivid");
   return palette[index % palette.length];
 }
 

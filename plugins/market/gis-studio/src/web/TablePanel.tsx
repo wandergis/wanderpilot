@@ -8,8 +8,8 @@
  * 和「SQL 能改」变成两套语义，而它们迟早会不一致。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PanelApi, TablePreview } from "./types";
-import { ExportMenu } from "./ExportMenu";
+import type { PanelApi, TablePreview } from "../shared/types";
+import { ExportMenu } from ".//ExportMenu";
 
 interface ColumnInfo {
   name: string;

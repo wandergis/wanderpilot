@@ -11,13 +11,14 @@
  * 表格本身没浪费，挪到图层那边去了（点某一行看它的内容）。
  */
 import { useCallback, useEffect, useState } from "react";
-import type { Layer, PanelApi, Source } from "./types";
+import type { Layer, PanelApi, Source } from "../shared/types";
 
 export function SourcePanel({
   api,
   sources,
   layers,
   onOpenTable,
+  onOpenLayer,
   onUpload,
 }: {
   api: PanelApi;
@@ -25,6 +26,8 @@ export function SourcePanel({
   layers: Layer[];
   /** 点「看数据」时切到属性表 —— 那是图层的属性，不是数据源管理。 */
   onOpenTable: (table: string) => void;
+  /** 点图层行时切到图层面板并展开它的样式。 */
+  onOpenLayer?: (layerId: string) => void;
   onUpload: () => void;
 }) {
   const [confirmDrop, setConfirmDrop] = useState<string | null>(null);
@@ -120,6 +123,7 @@ export function SourcePanel({
       <ul className="gis-source-list">
         {sources.map((source) => {
           const count = layerCount(source.id);
+          const layerItems = layers.filter((layer) => layer.sourceId === source.id);
           const isConfirming = confirmDrop === source.id;
           const isRenaming = renaming?.id === source.id;
 
@@ -221,6 +225,55 @@ export function SourcePanel({
                   删除
                 </button>
               </div>
+
+              {/*
+                这份数据挂了哪些图层，就地列出来。
+                Kepler 的「数据在上、图层在下」就是让人在一屏里看到这个关系——
+                以前要点「图层」抽屉才知道某份数据画成了几层、都长什么样，
+                再点回来才能继续管数据，来回切一次丢一次上下文。
+              */}
+              {layerItems.length > 0 ? (
+                <ul className="gis-source-layerlist">
+                  {layerItems.map((layer) => (
+                    <li key={layer.id} className="gis-source-layerrow">
+                      <button
+                        type="button"
+                        className={`gis-source-eyedot${layer.visible ? " is-on" : ""}`}
+                        title={layer.visible ? "隐藏这一层" : "显示这一层"}
+                        onClick={() =>
+                          void api.rpc.invoke("layer.update", {
+                            id: layer.id,
+                            patch: { visible: !layer.visible },
+                          })
+                        }
+                      >
+                        <span style={{ background: layer.style?.color ?? layer.color }} />
+                      </button>
+                      <button
+                        type="button"
+                        className="gis-source-layername"
+                        title="打开图层样式"
+                        onClick={() => onOpenLayer?.(layer.id)}
+                      >
+                        {layer.label}
+                      </button>
+                      <span className="gis-source-layerstyle">
+                        {layer.style?.mode === "graduated"
+                          ? `分级 ${layer.style.field ?? ""}`
+                          : layer.style?.mode === "categorized"
+                            ? `分类 ${layer.style.field ?? ""}`
+                            : layer.style?.mode === "ramp"
+                              ? `渐变 ${layer.style.field ?? ""}`
+                              : layer.style?.render === "heatmap"
+                                ? "热力图"
+                                : layer.style?.render === "extrude"
+                                  ? "3D"
+                                  : "单色"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
 
               {isConfirming ? (
                 <div className="gis-source-confirm">

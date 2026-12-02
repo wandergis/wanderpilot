@@ -7,13 +7,13 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
-import { MapView } from "./MapView";
-import { LayerList } from "./LayerList";
-import { TablePanel } from "./TablePanel";
-import { SourcePanel } from "./SourcePanel";
-import { BasemapMenu } from "./BasemapMenu";
-import { AnalysisPanel } from "./AnalysisPanel";
-import { Legend } from "./Legend";
+import { MapView } from ".//MapView";
+import { LayerList } from ".//LayerList";
+import { TablePanel } from ".//TablePanel";
+import { SourcePanel } from ".//SourcePanel";
+import { BasemapMenu } from ".//BasemapMenu";
+import { AnalysisPanel } from ".//AnalysisPanel";
+import { Legend } from ".//Legend";
 import {
   LayersIcon,
   TableIcon,
@@ -22,10 +22,10 @@ import {
   ImportIcon,
   BoxSelectIcon,
   MeasureIcon,
-} from "./icons";
-import { SqlPanel } from "./SqlPanel";
-import { SelectionPanel } from "./SelectionPanel";
-import type { GisState, Layer, PanelApi, Viewport } from "./types";
+} from ".//icons";
+import { SqlPanel } from ".//SqlPanel";
+import { SelectionPanel } from ".//SelectionPanel";
+import type { GisState, Layer, PanelApi, Viewport } from "../shared/types";
 
 const DEFAULT_VIEWPORT: Viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0 };
 
@@ -410,6 +410,12 @@ function Panel({ api }: { api: PanelApi }) {
                 sources={state?.sources ?? []}
                 layers={layers}
                 onOpenTable={(table) => setActiveTable(table)}
+                /*
+                 * 点数据下面的图层行 → 切到图层面板打开它的样式。
+                 * 两个面板仍然各管各的，但「数据 → 它怎么画的」只需要一次点击，
+                 * 不用先切抽屉再找行。
+                 */
+                onOpenLayer={() => setDrawer("layers")}
                 onUpload={importFile}
               />
             ) : (

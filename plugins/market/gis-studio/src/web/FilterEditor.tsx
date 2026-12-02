@@ -9,8 +9,8 @@
  * 瓦片，所以滑杆/输入是即时的。代价是表达力有限，复杂条件还是走 SQL 面板。
  */
 import { useEffect, useState } from "react";
-import type { Layer, LayerFilter, PanelApi } from "./types";
-import type { ColumnStat } from "./TablePanel";
+import type { Layer, LayerFilter, PanelApi } from "../shared/types";
+import type { ColumnStat } from ".//TablePanel";
 
 const OPS: Array<{ value: LayerFilter["op"]; label: string }> = [
   { value: "=", label: "等于" },

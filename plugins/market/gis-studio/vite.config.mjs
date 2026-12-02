@@ -82,7 +82,7 @@ export default defineConfig({
     cssCodeSplit: true,
     sourcemap: false,
     lib: {
-      entry: "src/panel.tsx",
+      entry: "src/web/panel.tsx",
       formats: ["es"],
       fileName: () => "panel.mjs",
     },

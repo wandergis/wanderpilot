@@ -144,6 +144,27 @@ export function activate(ctx) {
 放错的代价很具体：在 UI 里读文件要用户授权目录、在 UI 里存密钥等于存进
 localStorage、在 UI 里做长连接会被页面刷新打断。
 
+### 目录必须分三层
+
+前后端混在一个 `src/` 里，三个月后没人分得清哪个文件碰得到数据库、哪个
+只能在浏览器跑。放错是**运行时白屏，构建不报错**。
+
+```text
+src/
+  server/    ← 跑在 Node 进程：文件、网络、数据库
+  web/       ← 跑在渲染进程：DOM、React 组件
+  shared/    ← 两边都 import：纯逻辑，不碰 node 也不碰 DOM
+```
+
+判断标准就一条：**这段代码需要什么？** 要 `node:fs` 就去 `server/`，
+要 `document` 就去 `web/`，都不要就是 `shared/`。
+
+`shared/` 最容易写错 —— 把「算颜色的函数」和「读配置」放一个文件，web 那边
+一 import，面板加载就 `fileURLToPath is not a function`。
+
+带后端的插件建议加个边界检查脚本挂进 `build`，规则写死在这三行里。
+完整写法见 [example-backend.md](references/example-backend.md#边界检查)。
+
 两边怎么通信、依赖怎么分别分发、完整例子 ——
 见 [example-backend.md](references/example-backend.md)。
 

@@ -5,7 +5,8 @@
   "type": "module",
   "description": "DuckDB-backed GIS workbench: import, query, tile and publish geodata, with the agent working on the same state.",
   "scripts": {
-    "build": "vite build --config vite.config.mjs && esbuild src/context.mjs --format=esm --target=es2022 --outfile=dist/context.mjs --minify && esbuild main.mjs --bundle --format=esm --platform=node --target=node24 --outfile=dist/main.mjs --external:duckdb"
+    "build": "node scripts/check-boundaries.mjs && vite build --config vite.config.mjs && esbuild src/server/context.mjs --format=esm --target=es2022 --outfile=dist/context.mjs --minify && esbuild main.mjs --bundle --format=esm --platform=node --target=node24 --outfile=dist/main.mjs --external:duckdb",
+    "check": "node scripts/check-boundaries.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^6.20.0",

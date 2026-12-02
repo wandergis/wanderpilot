@@ -11,7 +11,7 @@
  * 缓存键带上图层版本号：Agent 改了一条 SQL 就等于换了一个图层，旧瓦片必须失效。
  */
 
-import { cullPlan, MAX_FEATURES_PER_TILE } from "./cull.mjs";
+import { cullPlan, MAX_FEATURES_PER_TILE } from ".//cull.mjs";
 
 const EXTENT = 4096;
 const BUFFER = 256;

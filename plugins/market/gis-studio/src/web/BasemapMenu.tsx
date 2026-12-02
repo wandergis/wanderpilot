@@ -8,8 +8,8 @@
  * URL 不该在界面里硬编码一份。
  */
 import { useEffect, useRef, useState } from "react";
-import type { PanelApi } from "./types";
-import { BasemapIcon } from "./icons";
+import type { PanelApi } from "../shared/types";
+import { BasemapIcon } from ".//icons";
 
 interface Preset {
   id: string;

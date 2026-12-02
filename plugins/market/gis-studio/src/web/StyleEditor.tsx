@@ -8,7 +8,8 @@
  * 同一套 quantile 定义。
  */
 import { useEffect, useMemo, useState } from "react";
-import type { Layer, LayerStyle, PanelApi } from "./types";
+import type { Layer, LayerStyle, PanelApi } from "../shared/types";
+import { rampsFor, rampColors, RAMP_KIND } from "../shared/symbology.mjs";
 
 const MODES: Array<{ id: LayerStyle["mode"]; label: string }> = [
   { id: "single", label: "单色" },
@@ -17,11 +18,12 @@ const MODES: Array<{ id: LayerStyle["mode"]; label: string }> = [
   { id: "categorized", label: "分类" },
 ];
 
-const RAMP_NAMES: Array<{ id: NonNullable<LayerStyle["ramp"]>; label: string }> = [
-  { id: "sequential", label: "顺序" },
-  { id: "diverging", label: "双向" },
-  { id: "categorical", label: "多样" },
-];
+/** 色带的中文名。认不出的直接显英文 key，总比显示「未知」有信息。 */
+const RAMP_LABEL: Record<string, string> = {
+  blue: "蓝", green: "绿", orange: "橙", purple: "紫", teal: "青", gray: "灰",
+  redBlue: "棕-青", purpleGreen: "紫-绿", orangePurple: "橙-紫",
+  vivid: "鲜明", pastel: "柔和", dark: "深色", earth: "大地",
+};
 
 const SWATCHES = [
   "#2f7ed8", "#e8763a", "#3fae6a", "#c0468c", "#8a6bd1",
@@ -79,6 +81,8 @@ export function StyleEditor({
       const result = (await api.rpc.invoke("style.categories", {
         table: layer.table,
         field: style.field,
+        // 传当前色带 —— 换色带时要重新分配分类颜色，不是只改色块。
+        ramp: style.ramp,
       })) as { categories: Array<{ value: string; count: number; color: string }> };
       onChange({ categories: result.categories });
     } finally {
@@ -142,18 +146,34 @@ export function StyleEditor({
 
           <div className="gis-style-row">
             <span className="gis-style-label">配色</span>
-            <div className="gis-seg">
-              {RAMP_NAMES.map((ramp) => (
-                <button
-                  key={ramp.id}
-                  type="button"
-                  className={`gis-seg-btn${style.ramp === ramp.id ? " is-on" : ""}`}
-                  onClick={() => onChange({ ramp: ramp.id })}
-                >
-                  {ramp.label}
-                </button>
-              ))}
-            </div>
+            {/*
+              色带选择器。
+              以前是三个文字按钮（顺序 / 双向 / 多样）—— 选之前完全不知道
+              点下去会变成什么颜色。色带是个纯视觉的东西，文字描述不了。
+              现在每个选项直接画成一条渐变带。
+            */}
+            <RampPicker
+              mode={style.mode}
+              value={style.ramp}
+              onPick={(ramp) => {
+                onChange({ ramp });
+                /*
+                 * 分类模式的颜色是**存在 categories 里的**，不是从 ramp 实时
+                 * 算的。换了色带而不重算，色块还是旧的 —— 用户会觉得「点了
+                 * 没反应」。分级/渐变不用管：它们的颜色在渲染时按 ramp 现算。
+                 */
+                if (style.mode === "categorized" && style.field) {
+                  void (async () => {
+                    const result = (await api.rpc.invoke("style.categories", {
+                      table: layer.table,
+                      field: style.field,
+                      ramp,
+                    })) as { categories: Array<{ value: string; count: number; color: string }> };
+                    onChange({ categories: result.categories });
+                  })();
+                }
+              }}
+            />
           </div>
 
           {style.mode === "categorized" ? (
@@ -245,6 +265,57 @@ export function StyleEditor({
           ))}
         </select>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 色带选择器。
+ *
+ * 每个选项画成一条真实渐变 —— 用的就是渲染时那份颜色数组，所以「看到的」
+ * 和「画出来的」一定一致。
+ *
+ * 只列出跟当前模式匹配的色带：分类模式给分类色板，分级/渐变给顺序和发散。
+ * 拿发散色带配分级数值时，中间那档是最浅的灰白，看起来像「没有数据」；
+ * 反过来拿顺序色带做分类，类别之间有明暗差，人会以为「深的那类数值大」。
+ */
+function RampPicker({
+  mode,
+  value,
+  onPick,
+}: {
+  mode: LayerStyle["mode"];
+  value: string | undefined;
+  onPick: (ramp: string) => void;
+}) {
+  const options = useMemo(() => rampsFor(mode), [mode]);
+  /* 老图层存的是 sequential/diverging/categorical —— 高亮要跟着别名走。 */
+  const active = options.includes(value ?? "") ? value : options[0];
+
+  return (
+    <div className="gis-ramp-picker">
+      {options.map((key) => {
+        const colors = rampColors(key);
+        const kind = RAMP_KIND[key];
+        return (
+          <button
+            key={key}
+            type="button"
+            className={`gis-ramp-opt${active === key ? " is-on" : ""}`}
+            title={`${RAMP_LABEL[key] ?? key}${
+              kind === "diverging" ? " · 发散" : kind === "categorical" ? " · 分类" : " · 顺序"
+            }`}
+            onClick={() => onPick(key)}
+          >
+            <span className="gis-ramp-strip">
+              {colors.map((color, index) => (
+                <span key={index} style={{ background: color }} />
+              ))}
+            </span>
+            <span className="gis-ramp-name">{RAMP_LABEL[key] ?? key}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

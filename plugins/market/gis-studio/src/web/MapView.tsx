@@ -17,10 +17,10 @@ import { useEffect, useRef, useState } from "react";
  */
 import * as maplibregl from "maplibre-gl";
 import type { Map as MlMap } from "maplibre-gl";
-import type { Layer, PanelApi, Viewport } from "./types";
-import { colorExpression, sizeExpression } from "./symbology.mjs";
-import { layerFilter } from "./filter.mjs";
-import { pathMeters, polygonArea, formatDistance, formatArea } from "./measure.mjs";
+import type { Layer, PanelApi, Viewport } from "../shared/types";
+import { colorExpression, sizeExpression } from "../shared/symbology.mjs";
+import { layerFilter } from "../shared/filter.mjs";
+import { pathMeters, polygonArea, formatDistance, formatArea } from "../shared/measure.mjs";
 
 const PROTOCOL = "gis";
 

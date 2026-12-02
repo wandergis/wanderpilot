@@ -15,28 +15,91 @@
  * 第一档，图上一片同色。分位数保证每档要素数接近。
  */
 
-/** 结果落在哪一档 —— 也是 ColorBrewer 那套经得起看的配色。 */
+/**
+ * 色带库。
+ *
+ * `kind` 决定这个色带能用在哪些模式：
+ *
+ *   sequential   顺序 —— 数值有大小之分（人口、产值）。浅 → 深。
+ *   diverging    发散 —— 数值有中心（变化率、差值）。两端深、中间浅。
+ *   categorical  分类 —— 没有大小之分（类型、等级）。等亮度、互不冲突。
+ *
+ * 只给「顺序」和「发散」两个色带是不够的：全是蓝色系的话，同一张图上两个
+ * 分级图层根本分不开。也不能让用户随便选 —— 拿发散色带去配分级数值，中间
+ * 那档会变成最浅的灰白，看起来像「没有数据」。
+ *
+ * 所以 `rampKind()` 会按模式过滤可选项：分级/渐变只给顺序和发散，分类只给
+ * 分类色板。
+ *
+ * 全部来自 ColorBrewer，但**抬高起点**：ColorBrewer 的浅端（`#f7fcf0`、
+ * `#ffffcc`）画在浅色底图上和背景几乎同色，最低那档会变成一个个空洞。
+ * 实测过（人口最少的几个城市完全消失），所以每个顺序色带的第一档都加深了。
+ */
 export const RAMPS = {
-  /*
-   * 顺序色带：从浅蓝到深藏青。
-   *
-   * 不能用 ColorBrewer 的 Greens —— 它的起点 `#f7fcf0` 几乎是白色，画在浅色
-   * 底图上最低那档根本看不见（实测：人口最少的几个城市变成一个个空洞）。这里
-   * 改用蓝系并抬高起点，浅色底图和深色底图上都能读出五档。
-   */
-  sequential: [
-    "#c6dbef", "#9ecae1", "#6baed6", "#4292c6", "#2171b5",
-    "#08519c", "#08306b",
-  ],
-  diverging: [
-    "#8c510a", "#bf812d", "#dfc27d", "#f6e8c3", "#f5f5f5",
-    "#c7eae5", "#80cdc1", "#35978f", "#01665e",
-  ],
-  categorical: [
-    "#2f7ed8", "#e8763a", "#3fae6a", "#c0468c", "#8a6bd1",
-    "#d9a72b", "#2aa3b8", "#c9524b", "#5f7a3c", "#7c5c47",
-  ],
+  // ---- 顺序 ----
+  blue: ["#c6dbef", "#9ecae1", "#6baed6", "#4292c6", "#2171b5", "#08519c", "#08306b"],
+  green: ["#c7e9c0", "#a1d99b", "#74c476", "#41ab5d", "#238b45", "#006d2c", "#00441b"],
+  orange: ["#fdd0a2", "#fdae6b", "#fd8d3c", "#f16913", "#d94801", "#a63603", "#7f2704"],
+  purple: ["#dadaeb", "#bcbddc", "#9e9ac8", "#807dba", "#6a51a3", "#54278f", "#3f007d"],
+  teal: ["#c7eae5", "#a6dbd6", "#7fcdbb", "#41b6c4", "#1d91c0", "#225ea8", "#0c2c84"],
+  gray: ["#d9d9d9", "#bdbdbd", "#969696", "#737373", "#525252", "#252525"],
+
+  // ---- 发散 ----
+  redBlue: ["#8c510a", "#bf812d", "#dfc27d", "#f6e8c3", "#f5f5f5", "#c7eae5", "#80cdc1", "#35978f", "#01665e"],
+  purpleGreen: ["#762a83", "#9970ab", "#c2a5cf", "#e7d4e8", "#f7f7f7", "#d9f0d3", "#a6dba0", "#5aae61", "#1b7837"],
+  orangePurple: ["#b35806", "#e08214", "#fdb863", "#fee0b6", "#f7f7f7", "#d8daeb", "#b2abd2", "#8073ac", "#542788"],
+
+  // ---- 分类 ----
+  vivid: ["#2f7ed8", "#e8763a", "#3fae6a", "#c0468c", "#8a6bd1", "#d9a72b", "#2aa3b8", "#c9524b", "#5f7a3c", "#7c5c47"],
+  pastel: ["#8dd3c7", "#ffffb3", "#bebada", "#fb8072", "#80b1d3", "#fdb462", "#b3de69", "#fccde5", "#d9d9d9", "#bc80bd"],
+  dark: ["#1f78b4", "#33a02c", "#e31a1c", "#ff7f00", "#6a3d9a", "#b15928", "#a6cee3", "#b2df8a", "#fb9a99", "#fdbf6f"],
+  earth: ["#8c6d31", "#5f7a3c", "#a05a2c", "#43657a", "#7c5c47", "#2aa3b8", "#c9a227", "#6b4e71"],
 };
+
+/**
+ * 旧名字的别名。
+ *
+ * `sequential` / `diverging` / `categorical` 是之前存进 `localStorage` 和
+ * 图层数据里的值。老图层读出来要还能显示，不能变成「未知色带」→ 退回默认。
+ */
+export const LEGACY_RAMP_ALIAS = {
+  sequential: "blue",
+  diverging: "redBlue",
+  categorical: "vivid",
+};
+
+/** 解析色带名 → 颜色数组。认不出就用蓝。 */
+export function rampColors(name) {
+  const key = RAMPS[name] ? name : LEGACY_RAMP_ALIAS[name] ?? "blue";
+  return RAMPS[key] ?? RAMPS.blue;
+}
+
+/** 每个色带的类别，给界面过滤用。 */
+export const RAMP_KIND = Object.fromEntries(
+  Object.keys(RAMPS).map((key) => [
+    key,
+    key === "vivid" || key === "pastel" || key === "dark" || key === "earth"
+      ? "categorical"
+      : key === "redBlue" || key === "purpleGreen" || key === "orangePurple"
+        ? "diverging"
+        : "sequential",
+  ]),
+);
+
+/**
+ * 某个样式模式下能选哪些色带。
+ *
+ * 分类模式只给分类色板 —— 拿顺序色带做分类，类别之间会有明暗差，人会以为
+ * 「深的那类数值大」。反过来，分级数值配分类色板，邻档颜色毫无关系，看不出
+ * 高低。
+ */
+export function rampsFor(mode) {
+  const want = mode === "categorized" ? "categorical" : "numeric";
+  return Object.keys(RAMPS).filter((key) => {
+    const kind = RAMP_KIND[key];
+    return want === "categorical" ? kind === "categorical" : kind !== "categorical";
+  });
+}
 
 export const SYMBOLOGY_MODES = ["single", "graduated", "ramp", "categorized"];
 
@@ -45,7 +108,8 @@ export function defaultStyle(color) {
   return {
     mode: "single",
     color,
-    ramp: "sequential",
+    // 新值。老图层里存的 "sequential" 由 rampColors() 的别名表兜住。
+    ramp: "blue",
     field: null,
     classes: 5,
     method: "quantile",
@@ -122,7 +186,7 @@ export function colorExpression(style) {
     return args;
   }
 
-  const ramp = RAMPS[style.ramp] ?? RAMPS.sequential;
+  const ramp = rampColors(style.ramp);
   const breaks = style.breaks ?? [];
   if (breaks.length === 0) return style.color ?? "#2f7ed8";
 
@@ -180,7 +244,7 @@ export function toNumberArray(rows, field) {
 }
 
 /** 分类字段：取出现过的值，按频次排序，给每个值一个颜色。 */
-export function categorize(rows, field, limit = 12) {
+export function categorize(rows, field, limit = 12, rampName = "vivid") {
   const counts = new Map();
   for (const row of rows) {
     const raw = row[field];
@@ -189,9 +253,16 @@ export function categorize(rows, field, limit = 12) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
+  /*
+   * 用**当前选的**分类色带，不是写死的那一个。
+   *
+   * 用户选了「柔和」就该看到柔和的颜色 —— 以前这里固定 `RAMPS.categorical`，
+   * 色带选择器对分类模式完全无效。
+   */
+  const palette = rampColors(rampName);
   return sorted.map(([value, count], index) => ({
     value,
     count,
-    color: RAMPS.categorical[index % RAMPS.categorical.length],
+    color: palette[index % palette.length],
   }));
 }

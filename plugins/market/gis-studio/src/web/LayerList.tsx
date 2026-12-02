@@ -8,10 +8,10 @@
  * 失效并推新状态，所以改完立刻能看到效果。
  */
 import { useEffect, useState } from "react";
-import type { Layer, LayerStyle, PanelApi } from "./types";
-import { StyleEditor } from "./StyleEditor";
-import { FilterEditor } from "./FilterEditor";
-import { swatches } from "./swatches.mjs";
+import type { Layer, LayerStyle, PanelApi } from "../shared/types";
+import { StyleEditor } from ".//StyleEditor";
+import { FilterEditor } from ".//FilterEditor";
+import { swatches } from "../shared/swatches.mjs";
 
 export function LayerList({
   api,

@@ -33,7 +33,8 @@ export interface PanelApi {
 export interface LayerStyle {
   mode: "single" | "graduated" | "ramp" | "categorized";
   color: string;
-  ramp?: "sequential" | "diverging" | "categorical";
+  /** 色带名，见 symbology.mjs 的 RAMPS。旧值 sequential/diverging/categorical 仍可读。 */
+  ramp?: string;
   field: string | null;
   classes?: number;
   method?: "quantile" | "equal";

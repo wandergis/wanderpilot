@@ -6,27 +6,84 @@
 比代码本身更重要。
 
 - `main.mjs` 跑在独立的 Node 进程里：连接池、读 `~/.ssh/config`、执行命令
-- `src/` 是普通 React 项目：渲染、点击、加载态
-
-
+- `web/` 是普通 React 项目：渲染、点击、加载态
 
 ## 目录
 
+**`src/` 必须分三层。** 前后端混在一个目录里，三个月后没人分得清哪个文件
+碰得到数据库、哪个只能在浏览器里跑 —— 而放错的代价是运行时白屏，构建时
+不报错。
+
 ```text
 demo.ssh/
-  plugin.json
-  README.md
-  package.json           ← 两种依赖都在这里，装法不同（见下）
-  tsconfig.json
+  plugin.json            ← 入口指向 dist/，不是 src/
+  package.json
   vite.config.mjs
-  main.mjs               ← Node 那一半
+  main.mjs               ← Node 那一半的入口（activate）
+
   src/
-    panel.tsx            ← mount 入口
-    App.tsx
-  dist/
-    panel.mjs            ← Vite 生成
-  node_modules/          ← 只有 main.mjs 的依赖需要分发
+    server/              ← 跑在 Node 进程。碰文件、网络、数据库
+      ssh.mjs
+      config.mjs
+    web/                 ← 跑在渲染进程。碰 DOM、React
+      panel.tsx          ← mount 入口（vite 的 entry）
+      App.tsx
+      styles.css
+    shared/              ← 两边都 import。**纯逻辑，不碰 node 也不碰 DOM**
+      types.ts
+      format.mjs
+
+  dist/                  ← 构建产物，plugin.json 指向这里
+    main.mjs
+    panel.mjs
+  node_modules/          ← 只有 main.mjs 的运行时依赖需要分发
 ```
+
+### 怎么判断放哪
+
+一句话：**这段代码需要什么？**
+
+| 需要 | 放 | 理由 |
+|---|---|---|
+| `node:fs`、`child_process`、网络、数据库连接 | `server/` | 渲染进程里没有这些 |
+| `document`、`window`、React 组件 | `web/` | Node 进程里没有 DOM |
+| 纯函数：格式化、颜色计算、类型定义 | `shared/` | 两边用同一份，避免分叉 |
+
+**`shared/` 是最容易写错的。** 图省事把「算颜色的函数」和「读配置文件」
+放进同一个文件，然后 web 那边 import 了它 —— 面板一加载就是
+`fileURLToPath is not a function`。而 Vite 构建不会报这个：它只会把 node
+内置模块标成 external，跑起来才炸。
+
+### 三层之间怎么通信
+
+- `web/` → `server/`：**只能** `api.rpc.invoke("方法名", 参数)`
+- `server/` → `web/`：`ctx.rpc.handle("方法名", fn)`，结果自动回传
+- `shared/`：被 import，不参与通信
+
+`web/` 里绝不能 `import "../server/xxx.mjs"` —— 那会把 node 代码打进浏览器
+包。这条用脚本守：见下面的「边界检查」。
+
+### 边界检查
+
+带后端的插件建议加一个检查脚本，挂进 `build`：
+
+```js
+// scripts/check-boundaries.mjs —— 完整版见 plugins/market/gis-studio/scripts/
+// 规则：
+//   shared/  不能 import node: / duckdb / server/，不能出现 document / window
+//   web/     不能 import node: / server/
+//   server/  不能出现 document / window
+```
+
+跑起来是一行：
+
+```bash
+node scripts/check-boundaries.mjs
+# [boundaries] ✓ 27 个文件，三层边界干净
+```
+
+没有这个的话，「shared 里不小心 import 了 node:fs」只能等到用户打开面板
+白屏才发现。
 
 ## 依赖怎么装
 
@@ -60,7 +117,7 @@ demo.ssh/
 | | 谁用 | 怎么分发 |
 | --- | --- | --- |
 | `ssh2` | `main.mjs` | **留在 `node_modules/`**，跟着插件目录走 |
-| `react`、`react-dom` | `src/` | 被 Vite 打进 `dist/panel.mjs`，不用分发 |
+| `react`、`react-dom` | `src/web/` | 被 Vite 打进 `dist/panel.mjs`，不用分发 |
 
 `main.mjs` 的 `import "ssh2"` 解析到插件自己的 `node_modules`（实测过）。
 UI 的依赖打完包就没用了 —— 分发时 `node_modules` 里只剩 `ssh2`。
@@ -205,7 +262,7 @@ export async function activate(ctx) {
 }
 ```
 
-## src/types.ts
+## src/shared/types.ts
 
 ```ts
 export interface Host {
@@ -238,7 +295,7 @@ export interface PanelApi {
 }
 ```
 
-## src/App.tsx
+## src/web/App.tsx
 
 ```tsx
 import { useCallback, useEffect, useState } from "react";
@@ -310,7 +367,7 @@ export function App({ api }: { api: PanelApi }) {
 }
 ```
 
-## src/styles.css
+## src/web/styles.css
 
 ```css
 .ssh { padding: 10px 12px; font: 12px var(--font-ui); display: flex; flex-direction: column; gap: 8px; }
@@ -345,7 +402,7 @@ export function App({ api }: { api: PanelApi }) {
 }
 ```
 
-## src/panel.tsx
+## src/web/panel.tsx
 
 ```tsx
 import { createRoot } from "react-dom/client";
@@ -392,7 +449,7 @@ function inlineCss() {
 export default defineConfig({
   plugins: [react(), inlineCss()],
   build: {
-    lib: { entry: "src/panel.tsx", formats: ["es"], fileName: () => "panel.mjs" },
+    lib: { entry: "src/web/panel.tsx", formats: ["es"], fileName: () => "panel.mjs" },
     outDir: "dist",
     cssCodeSplit: false,
     minify: "esbuild",

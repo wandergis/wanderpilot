@@ -7,7 +7,7 @@
  * 跟 `colorExpression` 的分档逻辑必须一致（`symbology.mjs`），这里是它的
  * 显示版本。
  */
-import { RAMPS } from "./symbology.mjs";
+import { rampColors } from ".//symbology.mjs";
 
 export function formatBins(value) {
   if (value === null || value === undefined) return "—";
@@ -39,7 +39,7 @@ export function swatches(style) {
     return [{ color: style.color, label: style.heightBy ? `高度 ${style.heightBy}` : "统一高度" }];
   }
 
-  const ramp = RAMPS[style.ramp ?? "sequential"] ?? RAMPS.sequential;
+  const ramp = rampColors(style.ramp);
 
   if (style.mode === "categorized") {
     return (style.categories ?? []).slice(0, 8).map((cat) => ({

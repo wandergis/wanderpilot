@@ -5,7 +5,7 @@
  * 不做成抽屉：选中是个临时状态，看得见就够，不该占掉半屏地图。
  */
 import { useState } from "react";
-import type { PanelApi, Selection } from "./types";
+import type { PanelApi, Selection } from "../shared/types";
 
 export function SelectionPanel({
   api,
