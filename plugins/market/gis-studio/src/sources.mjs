@@ -32,6 +32,8 @@ function describeSource(table, meta) {
     rowCount: table.rowCount ?? 0,
     columns: table.columns ?? [],
     geomColumn: table.geomColumn ?? null,
+    /** POINT / LINESTRING / POLYGON —— 瓦片剔除按类型分流。 */
+    geomType: table.geomType ?? null,
     /** 字段数单独给一下，列表里要显示「12 个字段」。 */
     columnCount: (table.columns ?? []).length,
 

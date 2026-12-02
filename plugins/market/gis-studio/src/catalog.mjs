@@ -44,6 +44,29 @@ export async function readTables(db) {
     const geomColumn = geom[0]?.column_name ?? null;
 
     /*
+     * 几何类型。
+     *
+     * 瓦片剔除要按类型分流：点走空间摊薄，线/面走「大的优先」。拿得到类型
+     * 就不用猜 —— 一条 `GEOMETRY` 列里可能混着各种形状，但一个图层通常只有
+     * 一种，取第一行的 `ST_GeometryType` 就够。
+     *
+     * 拿不到（空表、几何全 null）时留 null，剔除逻辑会按线/面处理 ——
+     * 宁可多留也不要切碎。
+     */
+    let geomType = null;
+    if (geomColumn) {
+      try {
+        const row = await db.query(
+          `SELECT ST_GeometryType(${quoteIdent(geomColumn)}) AS t FROM ${quoteIdent(name)}
+           WHERE ${quoteIdent(geomColumn)} IS NOT NULL LIMIT 1`,
+        );
+        geomType = row[0]?.t ? String(row[0].t) : null;
+      } catch {
+        // 拿不到就算了，剔除逻辑有默认值。
+      }
+    }
+
+    /*
      * 坐标系和空间范围。
      *
      * 每张表都算一次 bbox 会拖慢启动 —— 14.5 万行的路网要扫一遍。但这两样
@@ -102,6 +125,7 @@ export async function readTables(db) {
       rowCount: Number(count[0]?.n ?? 0),
       columns: columns.map((c) => c.column_name),
       geomColumn,
+      geomType,
       crs,
       bbox,
     });
@@ -146,6 +170,13 @@ export function mergeCatalog(tables, catalog) {
       sourceId: saved.sourceId ?? table.name,
       label: saved.label ?? table.name,
       geomColumn: saved.geomColumn ?? table.geomColumn,
+      /*
+       * 几何类型跟着数据走，不该被保存的图层覆盖。
+       *
+       * `saved.geomType` 只在数据源换了之后才可能过期 —— 那种情况下表名也
+       * 换了，会走不到这条。所以直接用 table 的。
+       */
+      geomType: table.geomType ?? saved.geomType ?? null,
       visible: saved.visible ?? true,
       color,
       opacity: saved.opacity ?? 1,
@@ -299,9 +330,30 @@ export async function importFile(db, { path, table, label }) {
     WHERE schema_name = 'main' AND table_name = '${escapeLiteral(table)}'
     ORDER BY column_index`);
 
+  /*
+   * 几何类型一并返回。
+   *
+   * 调用方（示例数据加载、导入）要把这个传给图层，瓦片剔除才能分流：
+   * 点走空间摊薄、线/面走「大的优先」。查一次很便宜（LIMIT 1），
+   * 而猜错的代价是路网被切成碎片。
+   */
+  let geomType = null;
+  if (geomColumn) {
+    try {
+      const row = await db.query(
+        `SELECT ST_GeometryType(${quoteIdent(geomColumn)}) AS t FROM ${quoteIdent(table)}
+         WHERE ${quoteIdent(geomColumn)} IS NOT NULL LIMIT 1`,
+      );
+      geomType = row[0]?.t ?? null;
+    } catch {
+      // 空表或者几何全 null —— 留给剔除逻辑用默认值。
+    }
+  }
+
   return {
     table,
     geomColumn,
+    geomType,
     rowCount: Number(count[0]?.n ?? 0),
     label: label ?? table,
     columns: columnRows.map((row) => row.column_name),

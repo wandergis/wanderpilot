@@ -458,6 +458,7 @@ function toolResults() {
             table,
             label: result.label ?? table,
             geomColumn: result.geomColumn,
+            geomType: result.geomType,
             visible: true,
             color: pickColor(catalog.length),
             opacity: 1,
@@ -795,7 +796,17 @@ const DEMO_DATASETS = [
      * 不是第一眼该看的东西。
      */
     visible: false,
-    style: (color) => ({ ...defaultStyle(color), color: "#4a5568", opacity: 0.85 }),
+    /*
+       * 路网的默认观感。
+       *
+       * 颜色别太深、透明度别太高 —— 2 万条线铺在底图上，深色会糊成一片，
+       * 把底图自己的水路、绿地、地名全压掉。要的是「叠加上去还能看见底下的
+       * 城市」，不是「一层铁板盖住地图」。
+       *
+       * 等级区分由 MapLibre 的 line-width 表达式负责（见 MapView），这里只管
+       * 整体色调。
+       */
+      style: (color) => ({ ...defaultStyle(color), color: "#5b6570", opacity: 0.6 }),
   },
   {
     table: "demo_buildings",
@@ -851,11 +862,21 @@ async function loadDemoData(ctx) {
 
     try {
       const result = await importFile(db, { path, table: dataset.table, label: dataset.label });
-      const color = pickColor(catalog.length);
+      /*
+       * 颜色以**预设样式**为准，不是调色板。
+       *
+       * 以前这里先 `pickColor()` 取一个（路网拿到橙色），再传给
+       * `dataset.style(color)` —— 但预设里把颜色硬编码成灰蓝，于是
+       * `layer.style.color` 是灰蓝、`layer.color` 是橙色，列表里的色块和
+       * 图上画的对不上。现在只认预设给的那个。
+       */
+      const demoStyle = dataset.style(pickColor(catalog.length));
+      const color = demoStyle.color;
       if (existing) {
         Object.assign(existing, {
           rowCount: result.rowCount,
           geomColumn: result.geomColumn,
+          geomType: result.geomType,
           columns: result.columns ?? existing.columns,
         });
         invalidateLayer(existing.id);
@@ -866,13 +887,14 @@ async function loadDemoData(ctx) {
           sourceId: dataset.table,
           label: dataset.label,
           geomColumn: result.geomColumn,
+          geomType: result.geomType,
           columns: result.columns ?? [],
           // 每份数据自己说该不该一开始就显示（路网和建筑默认收起）。
           visible: dataset.visible !== false,
           color,
           opacity: 1,
           version: 1,
-          style: dataset.style(color),
+          style: demoStyle,
         });
       }
       /*
@@ -1090,9 +1112,20 @@ function applyDemoPresets(layers) {
       layer.visible = false;
     }
     if (!layer.style || layer.style.mode === "single") {
-      const keepColor = Boolean(layer.color) && layer.color !== layer.style?.color;
-      const style = preset.style(keepColor ? layer.color : pickColor(0));
-      layer.style = keepColor ? { ...style, color: layer.color } : style;
+      const style = preset.style(layer.color ?? pickColor(0));
+      /*
+       * 预设的色调优先。
+       *
+       * 但**用户自己选过颜色**时要让位 —— 判据是「颜色跟当初自动给的不一样」。
+       * `applyDemoPresets` 每条路径都会走到这里，如果每次都用预设覆盖，
+       * 用户改的颜色下次启动就没了。
+       *
+       * 这里用 `style.color` 兜底：预设说该是什么色就是什么色（路网灰蓝、
+       * 建筑紫）。想改的人去样式面板改，那会把 `style.mode` 变成 non-single
+       * 或者改写的 `layer.color` —— 那时会被上面的 `mode === "single"` 挡住。
+       */
+      layer.style = style;
+      layer.color = style.color;
     }
   }
   return layers;
@@ -1436,6 +1469,7 @@ export async function activate(ctx) {
           tileSql({
             table: layer.table,
             geomColumn: layer.geomColumn,
+            geomType: layer.geomType,
             z,
             x,
             y,

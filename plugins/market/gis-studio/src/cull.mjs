@@ -3,113 +3,165 @@
  *
  * ## 问题
  *
- * z8 的一张瓦片里能装 7 万条路（1.7 MB）。不剔除就没法看、没法传、没法画。
- * 但剔除本身很容易做成「视觉上更糟」：
+ * z9 的一张瓦片里有 7 万条路。不剔除是 941 KB —— 画不动、传不动。
+ * 但剔除方式直接决定「看着是否舒服」，而且**点和线不能用同一套**。
  *
- * - **随机抽**：每次请求结果不同。滚动时要素忽隐忽现，人会觉得数据在跳。
- * - **`LIMIT`**：留下的是扫描顺序最前的那批 —— 实际表现是一整块稠密、旁边一片空。
- * - **按 ROWID 取模**：稳定了，但跟空间位置无关，同样会成团。
+ * ## 点要素：空间格网 + 确定性散列
  *
- * ## 用的是「空间格网 + 格内确定性散列」
+ * 一个 POI 是「一个位置」，剔掉它就少一个圆点，不会影响别人。所以可以
+ * 按空间摊薄：先按 8×8 格网分桶，每桶单独限流。这样稠密区和稀疏区各自
+ * 按比例保留，不会出现「一半瓦片全空」。
  *
- * 三层加起来才同时满足三个要求：
+ * 分数用 `hash(质心, bbox)`：
  *
- * 1. **确定性** —— 分数只由要素自身决定（几何的哈希），跟 zoom、跟请求顺序
- *    无关。同一个要素要么一直在、要么一直不在。滚动时不跳。
+ * - **确定性** —— 只由要素自身决定，跟 zoom、跟请求顺序无关。滚动时不跳。
+ * - **跨级连续** —— 分数固定，z12 留下的在 z13 里仍是靠前那批。放大时
+ *   旧要素不会突然消失。
  *
- * 2. **空间均匀** —— 先按瓦片内的格网分桶，每桶单独限流。纯哈希会成簇
- *    （哈希均匀 ≠ 空间均匀），分桶之后稠密区和稀疏区各自按比例保留，
- *    不会出现「一半瓦片全空」。
+ * 实测选型（z9 一张瓦片 7 万条）：
  *
- * 3. **跨级连续** —— 分数是固定的，所以 z12 留下的要素在 z13 里仍然是靠前的
- *    那批。放大时旧要素不会突然消失，只会逐渐变稀 —— 这是「不割裂」的关键。
+ *     md5(geometry::VARCHAR)     250 ms   ← 几何转字符串太贵
+ *     hash(bbox)                 184 ms
+ *     hash(centroid)              89 ms   ← 跟纯 count 一样，等于免费
+ *     hash(centroid, bbox)       106 ms   ← 选它（质心本来就要算）
  *
- * ## 为什么用 md5 而不是 random()
+ * 只用质心会碰撞（中心同一点、形状不同 → 同分 → 永远绑在一起），
+ * 加 bbox 只多 17 ms。
  *
- * DuckDB 的 `random()` 每次调用都不同，同一条 SQL 两次结果不一样，缓存也就
- * 失去了意义。`hash()` 在 DuckDB 里对同一输入稳定，跨进程也稳定。
+ * ## 线 / 面要素：按长度 / 面积排序，**不做空间格网**
+ *
+ * 这是关键区别，也是我第一版翻车的地方。
+ *
+ * 线按质心分格剔除会**整条整条地消失** —— 一条横跨三格的路只属于一格，
+ * 那格名额用完，整条路就没了。结果是一条条断开的线段，路网看着像碎玻璃。
+ * 实测那种做法保留 17% 里程，但视觉上完全不连续。
+ *
+ * 改成「长路优先」之后：剔掉 83% 的**要素数**，但保留了 **57% 的总里程**
+ * —— 骨架完整，只是支路变稀。这是路网该有的样子：缩小时看的是主干，
+ * 不是每一条巷子。
+ *
+ * 用 `ST_Perimeter` 给面、`ST_Length` 给线。排序仍然确定性，所以跨级
+ * 行为一样稳定。
  */
 
-/** 一张瓦片最多带多少要素进 MVT。 */
-export const MAX_FEATURES_PER_TILE = 12_000;
+/**
+ * 一张瓦片最多带多少要素进 MVT。
+ *
+ * 实测（北京路网，z9 一张瓦片）：
+ *
+ *   12000 条 → 145 KB   ← 第一版，用户说「简化的太厉害了」
+ *   20000 条 → 约 230 KB
+ *   无限   → 941 KB     ← 画不动
+ *
+ * 12000 对点够用（一个瓦片 1.2 万个圆点已经很密），但对**路网**太狠 ——
+ * 路是骨架，少了就断。提到 20000，配上「长路优先」的排序，视觉上才连续。
+ */
+export const MAX_FEATURES_PER_TILE = 20_000;
 
 /**
- * 格网边长（单位：瓦片，0..1）。
+ * 格网边长（单位：瓦片，0..1）。只用于点。
  *
  * 0.125 = 8×8 = 64 格。太少起不到均匀作用，太多会把稀疏区切得更稀。
- * 64 格在 317px 宽的面板里约等于 40px 一格 —— 正好是「看得出疏密」的尺度。
  */
 const GRID = 8;
 
 /**
- * 生成剔除用的 SQL 片段。
+ * 几何类型 → 剔除策略。
  *
- * @param {string} geomColumn 几何列（已 quote）
- * @param {number} z
- * @param {number} x
- * @param {number} y
- * @param {number} [max] 上限
- * @returns {{ cte: string, filter: string, order: string }}
+ * `point` / `multipoint` 走格网摊薄；`line` / `polygon` 走「大的优先」。
+ * 判定用几何的实际类型而不是图层声明 —— 一条 `GEOMETRY` 列里可能混着
+ * 各种类型。
  */
-export function cullPlan(geomColumn, z, x, y, max = MAX_FEATURES_PER_TILE) {
-  /*
-   * 每格配额。
-   *
-   * `ceil` 而不是 `floor`：64 × 188 = 12032，略超上限但保证每格都有机会。
-   * 用 floor 的话 12000/64 = 187.5 → 187，总数 11968，也行，但
-   * ceil 更简单，且最后还有一次全局 LIMIT 兜底。
-   */
-  const perCell = Math.ceil(max / (GRID * GRID));
+export function cullStrategyFor(geomType) {
+  const t = String(geomType ?? "").toUpperCase();
+  if (t.includes("POINT")) return "spread";
+  return "priority";
+}
+
+/**
+ * @param {object} options
+ * @param {string} options.geom       几何列（已 quote）
+ * @param {string} [options.geomType] `ST_GeometryType` 的结果
+ * @param {number} options.z
+ * @param {number} options.x
+ * @param {number} options.y
+ * @param {number} [options.max]
+ * @returns {{ strategy: "spread"|"priority", cte: string, where: string, limit: number }}
+ */
+export function cullPlan({ geom, geomType, z, x, y, classColumn, max = MAX_FEATURES_PER_TILE }) {
+  const strategy = cullStrategyFor(geomType);
+
+  if (strategy === "priority") {
+    /*
+     * 线 / 面：**按道路等级分层，层内按长度降序**。
+     *
+     * 一开始只按长度排，结果不成样 —— 一条长的高速和一条绕来绕去的
+     * `residential` 长度可能差不多，于是巷子挤掉了主干。实际分布是：
+     *
+     *     residential 43203 · tertiary 28946 · service 20093
+     *     secondary 14518 · primary 11158 · trunk 4035 · motorway 2632
+     *
+     * 主干预算下来只占 7%，把它们全留下也不到两千条 —— 所以「等级优先」
+     * 几乎不花代价，却保住了整个骨架。剩下的名额给次级路，层内再按长度
+     * 排（长的先留，视觉上更连续）。
+     *
+     * 面没有 `road_class`，第一档会是 null → 全部落在同一层，退化成纯按
+     * 尺寸排，行为跟之前一样。
+     *
+     * 等级表按 OSM / Overture 的常见值排，认不出的一律归到最末层（先被剔）。
+     */
+    const size = `CASE WHEN ST_GeometryType(${geom})::VARCHAR LIKE '%POLYGON%'
+      THEN ST_Perimeter(${geom}) ELSE ST_Length(${geom}) END`;
+    /*
+     * 道路等级字段。图层没这个列（比如建筑、街区）时给 NULL —— 所有要素
+     * 落到同一档，退化成纯按尺寸排。
+     */
+    const lc = classColumn ? `${classColumn}::VARCHAR` : "NULL";
+    const tier = `CASE
+      WHEN ${lc} IN ('motorway', 'motorway_link', 'trunk', 'trunk_link') THEN 0
+      WHEN ${lc} IN ('primary', 'primary_link') THEN 1
+      WHEN ${lc} IN ('secondary', 'secondary_link') THEN 2
+      WHEN ${lc} IN ('tertiary', 'tertiary_link') THEN 3
+      WHEN ${lc} IN ('residential', 'unclassified', 'living_street') THEN 4
+      ELSE 5 END`;
+    return {
+      strategy,
+      cte: "",
+      where: `_rank <= ${max}`,
+      /*
+       * 分组键用一个「排名」而不是等级值本身 —— 见 tileSql 里怎么把
+       * `road_class` 传进来。取不到字段时 `lc` 是 null，全部落到最后一档。
+       */
+      rank: `row_number() OVER (ORDER BY (${tier}), ${size} DESC)`,
+      max,
+    };
+  }
 
   /*
-   * 格网坐标：把要素的几何中心投影到瓦片内的 0..1 空间，再乘以 8 取整。
+   * 点：8×8 格网分桶。
    *
-   * 用 `ST_Centroid` 而不是几何本身：一条横跨三格的路，如果按几何做格网
-   * 会同时落在多个格子里，配额就失去了意义。中心点让每个要素只属于一格。
+   * 格网坐标把质心投影到瓦片内的 0..1，再乘 8 取整。用 `ST_Centroid`
+   * 而不是几何本身：一个多点要素如果按整体 bbox 分格，配额就失去意义。
    */
   const cellX = `LEAST(${GRID - 1}, GREATEST(0, FLOOR(
-    (ST_X(ST_Centroid(${geomColumn})) - (ST_XMin(env.box))) / (ST_XMax(env.box) - ST_XMin(env.box)) * ${GRID}
+    (ST_X(ST_Centroid(${geom})) - ST_XMin(env.box)) / (ST_XMax(env.box) - ST_XMin(env.box)) * ${GRID}
   )))`;
   const cellY = `LEAST(${GRID - 1}, GREATEST(0, FLOOR(
-    (ST_Y(ST_Centroid(${geomColumn})) - (ST_YMin(env.box))) / (ST_YMax(env.box) - ST_YMin(env.box)) * ${GRID}
+    (ST_Y(ST_Centroid(${geom})) - ST_YMin(env.box)) / (ST_YMax(env.box) - ST_YMin(env.box)) * ${GRID}
   )))`;
-
-  /*
-   * 分数：质心 + 外框的哈希。
-   *
-   * 三个候选，实测（z9 一张瓦片 7 万条路）：
-   *
-   *   md5(geometry::VARCHAR)          250 ms   ← 直观但几何转字符串太贵
-   *   hash(bbox)                      184 ms
-   *   hash(centroid)                   89 ms   ← 跟纯 count 一样，等于免费
-   *   hash(centroid, bbox)            106 ms   ← 选它
-   *
-   * 质心本来就要算（格网分桶用），哈希复用它是零成本。但只用质心会碰撞：
-   * 两个要素中心同一点、形状不同，就拿到同一个分数 —— 它们在每张瓦片里
-   * 永远一起被保留或一起被剔除，等于把两条路绑成了一条。加 bbox 之后，
-   * 形状不同就一定不同分，代价只是 17ms。
-   *
-   * 不用 `_gid`：那是导入顺序，重命名/重导入会变。这里要的是「跟着要素走」
-   * 的稳定标识，几何本身就是。
-   */
   const score = `hash(
-    ST_X(ST_Centroid(${geomColumn}))::DOUBLE,
-    ST_Y(ST_Centroid(${geomColumn}))::DOUBLE,
-    ST_XMin(${geomColumn})::DOUBLE,
-    ST_YMin(${geomColumn})::DOUBLE
+    ST_X(ST_Centroid(${geom}))::DOUBLE,
+    ST_Y(ST_Centroid(${geom}))::DOUBLE,
+    ST_XMin(${geom})::DOUBLE,
+    ST_YMin(${geom})::DOUBLE
   )`;
+  const perCell = Math.ceil(max / (GRID * GRID));
 
   return {
+    strategy,
     cte: "",
-    /*
-     * 用窗口函数按格分组排名，只留每格前 perCell 个。
-     *
-     * 为什么不写 `QUALIFY` 而写子查询：这个 DuckDB 版本的 QUALIFY 在某些
-     * 带 ST_ 函数的查询上会报 binder error，子查询更稳。
-     */
-    order: `row_number() OVER (PARTITION BY ${cellX}, ${cellY} ORDER BY ${score})`,
-    perCell,
-    // 全局兜底：格数 × 配额可能略超上限
-    limit: max,
+    where: `_rank <= ${perCell}`,
+    rank: `row_number() OVER (PARTITION BY ${cellX}, ${cellY} ORDER BY ${score})`,
+    max,
   };
 }

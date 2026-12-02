@@ -28,6 +28,8 @@ const BUFFER = 256;
  * @param {string} options.layerName MVT 里的图层名，MapLibre 用它做 source-layer
  * @param {string[]} [options.columns] 要带进瓦片的属性列，省略表示全部
  * @param {string} [options.where] 额外过滤条件（样式过滤、时间筛选）
+ * @param {string} [options.geomType] 几何类型（POINT / LINESTRING / POLYGON…），
+ *   决定剔除策略。省略时按「线/面」处理 —— 宁可多留也不要断成碎片。
  */
 export function tileSql({
   table,
@@ -39,6 +41,7 @@ export function tileSql({
   columns,
   where,
   simplify,
+  geomType,
   maxFeatures = MAX_FEATURES_PER_TILE,
 }) {
   const cols = columns?.length ? `${columns.map(quoteIdent).join(", ")}, ` : "";
@@ -61,33 +64,50 @@ export function tileSql({
   /*
    * 剔除。
    *
-   * z8 的一张瓦片里能有 7 万条路（1.7 MB），不剔除既画不动也传不动。但
-   * 剔除方式会直接决定「看着是否舒服」—— 随机抽会让要素在滚动时跳动，
-   * `LIMIT` 会留下稠密的一角、旁边一片空。所以走空间格网 + 确定性散列，
-   * 细节在 `cull.mjs` 里。
+   * z9 的一张瓦片里有 7 万条路、941 KB —— 不剔除既画不动也传不动。
+   * 但**点和线要用不同的策略**，细节在 `cull.mjs` 里：
    *
-   * 只对**低 zoom** 生效是错的 —— z12 的单瓦片也有 5882 条路，照样要管。
-   * 上限是「绝对数量」，不是「按级别放宽」。真正的差别在于高 zoom 时
-   * 一个瓦片里本来就装不下那么多要素，剔除自然不触发。
+   * - 点：空间格网摊薄（少一个圆点不影响别人）
+   * - 线/面：按道路等级分层，层内按长度降序（骨架优先，断成线段就全毁了）
+   *
+   * 几何类型从图层声明来 —— 一条 GEOMETRY 列里可能混着各种类型，但一个
+   * 图层通常只有一种，用声明值够准，也省掉一次 `ST_GeometryType` 扫描。
+   *
+   * 道路等级字段的候选名。
+   *
+   * Overture 叫 `road_class`，OSM 叫 `highway`，Natural Earth 叫 `fclass`。
+   * 有就用，没有就传 null（剔除退化成「大的优先」）。
    */
-  const plan = cullPlan(quoteIdent(geomColumn), z, x, y, maxFeatures);
+  const classField = columns?.find(
+    (c) => c === "road_class" || c === "highway" || c === "fclass",
+  );
+
+  const plan = cullPlan({
+    geom: quoteIdent(geomColumn),
+    geomType,
+    classColumn: classField ? quoteIdent(classField) : null,
+    z,
+    x,
+    y,
+    max: maxFeatures,
+  });
 
   return `
 WITH env AS (SELECT ST_Extent(ST_TileEnvelope(${z}, ${x}, ${y})) AS box),
 culled AS (
   SELECT * FROM (
     SELECT *,
-      ${plan.order} AS _rank
+      ${plan.rank} AS _rank
     FROM ${quoteIdent(table)}, env
     WHERE ST_Intersects(${quoteIdent(geomColumn)}, ST_TileEnvelope(${z}, ${x}, ${y}))${filter}
   ) ranked
-  WHERE _rank <= ${plan.perCell}
+  WHERE ${plan.where}
 )
 SELECT ST_AsMVT(g, '${escapeLiteral(layerName)}') AS tile
 FROM (
   SELECT ${cols}ST_AsMVTGeom(${geom}, env.box, ${EXTENT}, ${BUFFER}, true) AS geom
   FROM culled, env
-  LIMIT ${plan.limit}
+  LIMIT ${plan.max}
 ) g`;
 }
 

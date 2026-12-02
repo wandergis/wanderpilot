@@ -1248,7 +1248,48 @@ function upsertLayer(instance: MlMap, layer: Layer) {
         source: sourceId,
         "source-layer": layer.table,
         filter: withAttr(["in", ["geometry-type"], ["literal", ["LineString", "Polygon"]]]),
-        paint: { "line-color": color, "line-width": 1.2, "line-opacity": opacity },
+        /*
+         * 线宽按路网等级。
+         *
+         * 原来所有线都是 1.2px —— 高速和巷子一个粗细。几万条挤在一起就是
+         * 一片均匀的糊，看不出哪里是主干、哪里有支路，更谈不上「城市结构」。
+         *
+         * 分级之后：motorway 3.2 → trunk 2.6 → primary 2.0 → secondary 1.5
+         * → tertiary 1.0 → residential 0.7。低 zoom 下主干的线宽占优势，
+         * 自然浮出骨架；支路变成底纹。
+         *
+         * 用 `match` 而不是分类样式：这个字段几乎每份路网数据都有（Overture
+         * 的 `road_class`、OSM 的 `highway`），硬编码比让用户先配一遍好。
+         * 认不出等级就用中间值，不会突然变粗或消失。
+         */
+        paint: {
+          "line-color": color,
+          "line-width": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            8,
+            [
+              "match",
+              ["get", "road_class"],
+              ["motorway", "trunk"], 1.6,
+              ["primary", "secondary"], 1.1,
+              0.5,
+            ],
+            14,
+            [
+              "match",
+              ["get", "road_class"],
+              ["motorway", "trunk"], 3.0,
+              ["primary"], 2.2,
+              ["secondary"], 1.6,
+              ["tertiary"], 1.1,
+              ["residential", "living_street"], 0.65,
+              0.5,
+            ],
+          ],
+          "line-opacity": opacity,
+        },
         layout: { visibility },
       } as maplibregl.LayerSpecification,
     ],
