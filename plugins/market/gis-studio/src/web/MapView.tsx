@@ -390,8 +390,20 @@ export function MapView({
       }
     });
 
+    /*
+     * 建图后的 `moveend` 不算用户操作。
+     *
+     * MapLibre 创建实例后会自己触发一次 `moveend`（初始位置落定）。那一次
+     * 推上去的是**建图时用的初始视口**，而面板首帧的 state 可能还是 null、
+     * 用的是 `DEFAULT_VIEWPORT`（3.5）—— 于是这次推送会把 main 里刚恢复的
+     * 位置覆盖成 3.5，然后落盘。表现是「改过的视口重开就没了」。
+     *
+     * 挡 1.2 秒：比一次 flyTo（600ms）长，比人真正拖动地图早。
+     */
+    const created = performance.now();
     const syncViewport = () => {
       if (quiet.current) return;
+      if (performance.now() - created < 1200) return;
       const center = instance.getCenter();
       void api.rpc.invoke("viewport", {
         center: [round(center.lng), round(center.lat)],

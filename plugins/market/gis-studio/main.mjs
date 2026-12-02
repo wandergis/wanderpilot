@@ -126,6 +126,29 @@ let sourceMeta = new Map();
 let removedPrimary = new Set();
 
 /**
+ * 视口。
+ *
+ * 声明要在 `loadStore` 之前 —— 它在恢复时被赋值，而函数体在定义时就绑定了
+ * 这个变量。放到文件后半段会撞上 TDZ（`Cannot access before initialization`）。
+ */
+let viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0, bearing: 0 };
+/** 上次退出时存的图层状态，等目录建出来之后套上去。 */
+let savedLayers = [];
+/** 上次用的底图。 */
+let restoredBasemap = null;
+/** 上次的视口是否恢复成功 —— 决定要不要自动 fit。 */
+let restoredViewport = false;
+/**
+ * 有没有收到过「真实」的视口推送。
+ *
+ * 面板挂载时会推一次初始视口（那还是恢复之前的默认值），要挡掉它，
+ * 否则恢复出来的位置立刻被覆盖。
+ */
+let viewportAccepted = false;
+/** 插件启动时刻，用来划「首帧视口」的时间窗。 */
+const startedAt = Date.now();
+
+/**
  * 把插件的 store 写回去。
  *
  * **`store.set` 是整体替换不是合并**，所以不管改的是哪一块，都要整份写 ——
@@ -136,6 +159,33 @@ async function persistStore() {
     await ctxRef?.store?.set?.({
       sources: [...sourceMeta.entries()],
       removedPrimary: [...removedPrimary],
+      /*
+       * 图层和视口也要存 —— 这是「工程恢复」的全部内容。
+       *
+       * 以前只存数据源出处，所以关掉应用再打开：数据还在（它在库里），但
+       * **所有图层样式、可见性、视口位置全丢**，回到开机默认。人做了一小时
+       * 的分类着色、筛选、3D 拉伸，重开就没了 —— 那不叫工作台。
+       *
+       * 只存「用户可能改过、且不能从库里推导出来」的部分：
+       *
+       * - `id / table`：用来对上库里的表
+       * - `style`：这一步的核心
+       * - `visible`：故意隐藏的层不能又冒出来
+       * - `label / color`：改过名的、挑过颜色的
+       *
+       * 不存 `rowCount / columns / geomType` —— 那些每次从库里读，比存下来准。
+       */
+      layers: catalog.map((layer) => ({
+        id: layer.id,
+        table: layer.table,
+        label: layer.label,
+        color: layer.color,
+        visible: layer.visible,
+        style: layer.style,
+        version: layer.version ?? 1,
+      })),
+      viewport,
+      basemap: currentBasemap,
     });
   } catch (error) {
     log("warn", `保存插件状态失败: ${error.message}`);
@@ -153,11 +203,55 @@ async function loadStore() {
         (name) => typeof name === "string" && name,
       ),
     );
+    /*
+     * 恢复图层和视口。
+     *
+     * `savedLayers` 在这里只读出来存着，真正套到图层上发生在 `mergeCatalog`
+     * 之后 —— 那时候才有「库里的表」和「上次存的样式」可以对上。
+     */
+    savedLayers = Array.isArray(saved.layers) ? saved.layers : [];
+    if (saved.viewport && typeof saved.viewport.zoom === "number") {
+      const { center, zoom, pitch, bearing } = saved.viewport;
+      if (Array.isArray(center) && center.length === 2 && center.every(Number.isFinite)) {
+        viewport = { center, zoom, pitch: pitch ?? 0, bearing: bearing ?? 0 };
+        restoredViewport = true;
+      }
+    }
+    if (typeof saved.basemap === "string" && saved.basemap) {
+      restoredBasemap = saved.basemap;
+    }
   } catch (error) {
     log("warn", `读取插件状态失败: ${error.message}`);
     sourceMeta = new Map();
     removedPrimary = new Set();
+    savedLayers = [];
   }
+}
+
+/**
+ * 把上次存的图层状态套到刚建出来的目录上。
+ *
+ * 按 `id` 对，不是按 `table` —— 一份数据可以有多个图层（分类着色一个、
+ * 热力图一个），按表对会把它们混成一个。
+ *
+ * `rowCount / columns / geomType` 一律用新读的，不信存下来的：库里的表可能
+ * 换过、重新导过。
+ */
+function applySavedLayers(layers) {
+  if (!savedLayers.length) return layers;
+  const byId = new Map(savedLayers.map((entry) => [entry.id, entry]));
+  return layers.map((layer) => {
+    const saved = byId.get(layer.id);
+    if (!saved) return layer;
+    return {
+      ...layer,
+      label: saved.label ?? layer.label,
+      color: saved.color ?? layer.color,
+      visible: saved.visible ?? layer.visible,
+      style: saved.style ?? layer.style,
+      version: saved.version ?? layer.version,
+    };
+  });
 }
 
 /**
@@ -170,7 +264,6 @@ function dropRemoved(layers) {
   if (removedPrimary.size === 0) return layers;
   return layers.filter((layer) => !(layer.id === layer.table && removedPrimary.has(layer.table)));
 }
-let viewport = { center: [116.4, 39.9], zoom: 3.5, pitch: 0, bearing: 0 };
 let selection = null;
 let ctxRef = null;
 let tileGeneration = 0;
@@ -240,6 +333,25 @@ async function pushState(reason) {
   const snapshot = await buildState();
   // 底图跟着全量状态一起推 —— 它变了要立刻生效，不能等下次别的操作。
   ctxRef?.rpc?.emit?.("state", { ...snapshot, basemap: currentBasemap, reason });
+  /*
+   * 顺手落盘（防抖）。
+   *
+   * `pushState` 的调用点很密：拖滑块、改颜色、缩放都可能连着触发十几次。
+   * 每次都写会打满磁盘（`store.set` 是整份写）。250ms 的合并窗口足够让
+   * 「连续调参」只落一笔，又短到用户不会觉得「改完立刻关掉会丢」。
+   */
+  schedulePersist();
+}
+
+let persistTimer = null;
+
+/** 合并短时间内的多次状态变化，只落一次盘。 */
+function schedulePersist() {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    void persistStore();
+  }, 250);
 }
 
 async function buildState() {
@@ -1098,7 +1210,46 @@ function sortByPreset(layers) {
  * 只在用户没改过的时候补。判据：
  * - label 还是表名 → 没改过
  * - style.mode === "single" → 没改过（预设里 POI 是 auto、建筑是 extrude）
+ *
+ * ---
+ *
+ * 分类着色的数量上限。
+ *
+ * 色板有 10 个颜色，超过 10 类就开始循环 —— 两个毫不相干的类别拿到同一个
+ * 颜色，人看了会以为它们是一类。**分类超过 10 个就该换个字段，或者用分级。**
+ *
+ * 但用户（尤其是 Agent）不一定知道这一点，会直接把 462 个类别塞进来。
+ * 所以这里兜住：保留频次最高的 N 个，其余合并成「其他」。
+ *
+ * 阈值 12 而不是 10：留两个余量，让「第 11、12 类」还能有自己的颜色，
+ * 而不是一到 11 就突然出现一大块「其他」。
+ *
+ * 原来的数据不动 —— `count` 是频次，用来排序；合并后的「其他」把它们的
+ * 频次加起来，图例里能看出它占多少。
  */
+function capCategories(categories) {
+  const MAX = 12;
+  if (categories.length <= MAX) return categories;
+
+  // 按频次降序（调用方可能没排）。
+  const sorted = [...categories].sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
+  const kept = sorted.slice(0, MAX - 1);
+  const rest = sorted.slice(MAX - 1);
+  const restCount = rest.reduce((sum, cat) => sum + (cat.count ?? 0), 0);
+
+  return [
+    ...kept,
+    {
+      // 「其他」用一个中性灰 —— 它不是一个真实类别，不该抢注意力。
+      value: `其他（${rest.length} 类）`,
+      count: restCount,
+      color: "#8b95a1",
+      // 标记成合并项，图例可以据此不显示为正常类别。
+      merged: true,
+    },
+  ];
+}
+
 function applyDemoPresets(layers) {
   for (const layer of layers) {
     const preset = DEMO_DATASETS.find((dataset) => dataset.table === layer.table);
@@ -1162,6 +1313,14 @@ export async function activate(ctx) {
 
   // 出处（原始文件、导入时间）先从 store 读回来，下面组装数据源时要用。
   await loadStore();
+  /*
+   * store 里记的底图优先于 settings。
+   *
+   * settings 是插件的**配置**（用户选的默认值），store 是**上一次会话的
+   * 实际状态**。切过底图之后，重开应该回到上次那个，而不是配置里的默认 ——
+   * 否则「我明明切成深色了，一重开又变回来」。
+   */
+  if (restoredBasemap) currentBasemap = restoredBasemap;
 
   const dbPath = workspaceDbPath(ctx.cwd ?? process.cwd());
   db = new DuckDbProcess({ dbPath, log: (level, message) => log(level, message) });
@@ -1213,7 +1372,26 @@ export async function activate(ctx) {
        * 层级是有道理的：面在底、线在中、点在顶。预设里写的那个顺序就是它。
        */
       catalog = applyDemoPresets(sortByPreset(catalog));
-      await fitViewportToData();
+      /*
+       * 先把上次的图层状态套上。
+       *
+       * 顺序很重要：`applyDemoPresets` 会按预设重置样式（「没改过」的图层
+       * 给回默认色），所以恢复必须发生在它**之后** —— 否则用户做的分类
+       * 着色会被预设冲回单色。
+       */
+      catalog = applySavedLayers(catalog);
+      /*
+       * 只有在**没有恢复视口**时才自动 fit。
+       *
+       * `fitViewportToData()` 会把视口拉到「所有数据的外框」，那是首次打开
+       * 该做的事。但如果上次退出时用户停在某个地方，那才是他要的视图 ——
+       * 重开又跳回去等于每次都在重置他。
+       */
+      if (restoredViewport) {
+        log("info", `恢复上次视口 zoom ${viewport.zoom.toFixed(2)}`);
+      } else {
+        await fitViewportToData();
+      }
     }
   }
 
@@ -1573,6 +1751,31 @@ export async function activate(ctx) {
    */
   ctx.rpc.handle("viewport", async (next) => {
     if (!next) return viewport;
+    /*
+     * 恢复期间不接受前端的「首帧视口」。
+     *
+     * 面板挂载时 MapView 会按初始 `viewport` 推一次 —— 那是**恢复之前**的
+     * 默认值（3.5）。如果不挡住，它会把刚读回来的 11.3 覆盖掉，然后
+     * schedulePersist 又把 3.5 写回 store，下次重开还是 3.5。
+     *
+     */
+    /*
+     * 恢复之后、地图就位之前，挡住前端的首帧视口。
+     *
+     * 面板挂载时 MapView 会推一次建图用的初始值（通常是默认的 3.5）。那是
+     * **恢复之前**的值 —— 接受它会把刚读回来的位置覆盖掉，然后落盘，下次
+     * 重开还是 3.5。
+     *
+     * 挡 3 秒：够 MapView 收到 state 然后 flyTo（600ms）飞完。之后正常接受。
+     * 用时间窗而不是「只挡一次」—— 前端可能连推几次（moveend + zoomend），
+     * 挡一次不够。
+     */
+    if (restoredViewport && next.from === "ui" && Date.now() - startedAt < 3000) {
+      void pushState("viewport-restore");
+      return viewport;
+    }
+    viewportAccepted = true;
+
     const previousZoom = viewport.zoom;
     viewport = { ...viewport, ...next };
     applyZoomFence(previousZoom, viewport.zoom);
@@ -1585,6 +1788,15 @@ export async function activate(ctx) {
      */
     if (next.from === "ui") {
       ctx.rpc.emit("viewport", viewport);
+      /*
+       * 用户滚地图也要落盘。
+       *
+       * 这条分支以前只 emit、不 pushState —— 所以「滚到一个地方 → 关掉应用
+       * → 重开」会回到原来的位置。而「我停在哪」正是恢复时最该记住的东西。
+       *
+       * 走同一个防抖，拖地图时不会每帧写一次。
+       */
+      schedulePersist();
     } else {
       await pushState("viewport.moved");
     }
@@ -1746,6 +1958,28 @@ export async function activate(ctx) {
 
   ctx.rpc.handle("layer.update", async ({ id, patch }) => {
     const layer = catalog.find((l) => l.id === id);
+
+    /*
+     * 分类数量保护。
+     *
+     * 实测过一次灾难：让 Agent「按 category 分类着色」，它老老实实把
+     * **462 个类别**全塞进 style.categories。色板只有 10 个颜色，于是
+     * 462 类循环取色 —— 汉堡店和酒店同色，图上一片彩色噪点，比单色还糟。
+     *
+     * 分类着色的意义是「看得出类别」，超过色板的颜色数就没有意义了。
+     * 所以在这里兜住：**保留频次最高的 N 个，其余的合并成「其他」**。
+     * 这个判断不该指望调用方（Agent 或界面）记得做。
+     */
+    if (patch?.style?.mode === "categorized" && Array.isArray(patch.style.categories)) {
+      patch = {
+        ...patch,
+        style: {
+          ...patch.style,
+          categories: capCategories(patch.style.categories),
+        },
+      };
+    }
+
     if (layer && patch) {
       /** 改之前的过滤字段，用来判断要不要重出瓦片。 */
       const beforeFilterField = layer.filter?.field ?? null;
@@ -1923,10 +2157,19 @@ export async function activate(ctx) {
   /** 分类字段：出现过的值 + 各自的颜色。 */
   ctx.rpc.handle("style.categories", async ({ table, field, ramp }) => {
     if (!db?.ready) return { categories: [] };
+    /*
+     * 只取前 12 个。
+     *
+     * 以前是 50 —— 分类着色的意义是「看得出类别」，超过色板颜色数（10）就
+     * 开始循环，两类别同色。给多了没法用，只会让人以为图坏了。
+     *
+     * 频次最高的 12 个覆盖了绝大多数场景（POI 的 category 里「其他」有
+     * 四百多个但加起来不到一成）。
+     */
     const rows = await db.query(
-      `SELECT ${quoteIdent(field)} AS v, count(*) AS n FROM ${quoteIdent(table)} GROUP BY 1 ORDER BY n DESC LIMIT 50`,
+      `SELECT ${quoteIdent(field)} AS v, count(*) AS n FROM ${quoteIdent(table)} GROUP BY 1 ORDER BY n DESC LIMIT 12`,
     );
-    return { categories: categorize(rows.map((r) => ({ v: r.v })), "v", 50, ramp) };
+    return { categories: categorize(rows.map((r) => ({ v: r.v })), "v", 12, ramp) };
   });
 
   ctx.rpc.handle("import", async ({ path, table, label }) => {
