@@ -68,6 +68,8 @@ export function MapView({
 }) {
   const holder = useRef<HTMLDivElement | null>(null);
   const map = useRef<MlMap | null>(null);
+  /** 合并连续 resize —— 面板从 329 → 0 → 1480 会连着触发好几次。 */
+  const resizeTimer = useRef<number | null>(null);
   /**
    * 上一次真正应用到地图上的底图 URL。
    *
@@ -303,6 +305,80 @@ export function MapView({
      */
     (window as unknown as { __gisMap?: MlMap }).__gisMap = instance;
 
+    /*
+     * 容器尺寸变了就 `resize()`。
+     *
+     * MapLibre 在创建时把 canvas 的像素尺寸**写死**成当时容器的大小。之后
+     * 容器变宽（最典型的是「全屏面板」：329px → 1480px），CSS 会把 canvas
+     * 拉伸，但地图内部仍按 329px 计算视口和瓦片 —— 表现是**地图只画左边
+     * 那一块，右边一片空白**，而且看起来像是瓦片没加载。
+     *
+     * 不用 `window.onresize`：面板宽度变化时窗口本身没变，那个事件不触发。
+     * 所以用 ResizeObserver，并且只在**真的有尺寸**时 resize。
+     *
+     * 面板切换的那一帧容器宽度是 0（`hidden` 掉或者还没布局），这时代
+     * `resize()` 会让 MapLibre 按 0×0 重算视口 —— 它会把 zoom 归到最小、
+     * 中心跑到世界的某个角，然后再也回不来（我实测到 zoom 从 12.4 掉到
+     * 3.5，地图跳到了北欧）。
+     *
+     * 一连串 resize（329→0→1480）合并到下一帧，免得中间态被当成真正的变化。
+     */
+    const scheduleResize = () => {
+      if (resizeTimer.current) cancelAnimationFrame(resizeTimer.current);
+      // 等一帧让新布局落地，再量尺寸、再 resize。`holder` 那一刻才是准的。
+      resizeTimer.current = requestAnimationFrame(() => {
+        resizeTimer.current = null;
+        const box = holder.current?.getBoundingClientRect();
+        if (!box || box.width < 32 || box.height < 32) return;
+        instance.resize();
+      });
+    };
+
+    /*
+     * 观察**两个**东西。
+     *
+     * `.gis-map` 自己是 `position: absolute` 撑满 `.gis-root` —— 它的尺寸
+     * 由父级决定。ResizeObserver 对「从 0 变有尺寸」的绝对定位元素并不可靠
+     * （实测：全屏面板 329→1480 时它一次都没触发，canvas 停在 400px，
+     * 右半边全空）。
+     *
+     * 所以再加一层父级观察 —— 父级是正常的 flex 子项，尺寸变化一定能收到。
+     * 两个都观察、`scheduleResize` 幂等，多触发几次没有副作用。
+     */
+    const resizeObserver = new ResizeObserver(scheduleResize);
+    if (holder.current) resizeObserver.observe(holder.current);
+    if (holder.current?.parentElement) resizeObserver.observe(holder.current.parentElement);
+
+    /*
+     * 再加一层：直接盯容器的祖先链上每一次尺寸/属性变化。
+     *
+     * ResizeObserver 对**绝对定位的撑满层**并不可靠 —— `.gis-map` 是
+     * `position:absolute; inset:0`，它的宽高完全由父级决定，浏览器在父级
+     * 尺寸变化时并不总会给它产生一个 ResizeObserver 通知（我实测：面板
+     * 329→1480 时 `.gis-map` / `.gis-root` / `.panel-stack` / `.panel-dock`
+     * 四个元素一个都没触发）。
+     *
+     * `window.resize` 也不行 —— 面板变宽时窗口本身没变。
+     *
+     * 所以留一条最笨但一定生效的路：轮询比对尺寸。150ms 一次、只在值真的
+     * 变了才 `resize()`，开销可以忽略（就是一次 `getBoundingClientRect`）。
+     * 有人可能觉得这不好看 —— 但「全屏之后右半边空白」比一个 150ms 的
+     * 定时器难看得多。
+     */
+    let lastW = 0;
+    let lastH = 0;
+    const poll = window.setInterval(() => {
+      const box = holder.current?.getBoundingClientRect();
+      if (!box) return;
+      if (Math.abs(box.width - lastW) < 1 && Math.abs(box.height - lastH) < 1) return;
+      lastW = box.width;
+      lastH = box.height;
+      scheduleResize();
+    }, 150);
+
+    // 建图时容器可能还没最终布局，load 之后补一次。
+    instance.once("load", scheduleResize);
+
     instance.on("error", (event) => {
       /*
        * 6.0 起事件是真正的类，`error` 的类型变成 `ErrorLike`（只保证有 message），
@@ -519,6 +595,9 @@ export function MapView({
     });
 
     return () => {
+      resizeObserver.disconnect();
+      window.clearInterval(poll);
+      if (resizeTimer.current) cancelAnimationFrame(resizeTimer.current);
       instance.remove();
       map.current = null;
     };
