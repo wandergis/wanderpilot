@@ -167,7 +167,7 @@ const STYLE = `${PAGE_CSS}
 /* A dialog rather than an inline expansion: a few thousand characters inside a
    row pushes every neighbour off screen, and comparing two skills becomes a
    scroll-and-lose-your-place exercise. */
-[data-pw-ui="customize"] .cu-doc-layer { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:32px; background:color-mix(in srgb, var(--color-canvas) 82%, transparent); }
+[data-pw-ui="customize"] .cu-doc-layer { position:fixed; inset:0; z-index:var(--z-app-blocking); display:flex; align-items:center; justify-content:center; padding:32px; background:color-mix(in srgb, var(--color-canvas) 82%, transparent); }
 [data-pw-ui="customize"] .cu-doc { display:flex; flex-direction:column; width:min(720px, 100%); max-height:min(78vh, 720px); border:1px solid var(--color-border-strong); border-radius:11px; background:var(--color-panel-raised); box-shadow:0 18px 48px var(--color-shadow); overflow:hidden; }
 [data-pw-ui="customize"] .cu-doc-head { display:flex; align-items:center; gap:10px; padding:12px 12px 10px 16px; border-bottom:1px solid var(--color-border); }
 [data-pw-ui="customize"] .cu-doc-title { flex:1; min-width:0; font:600 13px var(--font-ui); color:var(--color-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

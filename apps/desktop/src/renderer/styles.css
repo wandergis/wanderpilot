@@ -15,6 +15,35 @@
   --z-report: 300; /* toast + progress: the user just did something */
   --z-tooltip: 3000; /* transient, must clear the thing it describes */
 
+  /*
+   * 完整层级表。
+   *
+   * 之前 33 处 z-index 散落成 0/1/2/3/4/5/6/7/24/30/32/40/45/46/50/60/160…
+   * 谁能盖住谁全靠碰运气 —— `.app-page`（设置、插件市场这种整页）是 5，
+   * 而输入框的弹出菜单是 30，于是一个下拉菜单会盖住整页。同类问题还有：
+   * 插件内部的浮层盖住设置页（已用 `isolation` 兜住，但那是补丁不是契约）。
+   *
+   * 下面按「这个东西是什么角色」分层，每层留出间隔方便将来插新东西。
+   * **不要在组件里写裸数字** —— 加一条对应的语义 token。
+   *
+   *   10   面板内部：resizer、页脚条、粘性元素
+   *   20   面板内的浮动块：dock、jump-latest
+   *   30   面板内的弹出层：菜单、下拉、tooltip（相对当前面板）
+   *   40   应用层的整页：设置、插件市场、文件浏览（`app-page`）
+   *   50   应用层的模态：overlay 背景 + 内容
+   *   60   应用层的阻塞式提示：宿主确认框
+   *   100  图片懒加载层：全屏看图，必须盖住模态
+   *   300  toast / 进度：用户刚做了一件事，必须看得见
+   *   3000 tooltip：最短暂，必须压过它所描述的东西
+   */
+  --z-panel-rail: 10;
+  --z-panel-float: 20;
+  --z-panel-popover: 30;
+  --z-app-page: 40;
+  --z-app-modal: 50;
+  --z-app-blocking: 60;
+  --z-lightbox: 100;
+
   color-scheme: light;
   --color-canvas: #ffffff;
   --color-sidebar: #f6f8fa;
@@ -420,7 +449,7 @@ body.resizing-window /*
 .persistent-overlay {
   position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: var(--z-panel-float);
   pointer-events: none;
 }
 /*
@@ -538,7 +567,7 @@ body.resizing-window *::after {
   transform: translate(calc(-50% + var(--chat-sheet-dx, 0px)), var(--chat-sheet-dy, 0px));
   width: min(860px, calc(100vw - 72px));
   max-height: min(78vh, 720px);
-  z-index: 45;
+  z-index: var(--z-panel-rail);
   border: 1px solid var(--color-border-strong);
   border-radius: 14px;
   background: var(--color-panel);
@@ -689,7 +718,7 @@ body.resizing-window *::after {
      6px and sat under the model/version text. 28 + 12 keeps the same visual gap
      from the bar that 22px gave from the window edge. */
   bottom: 40px;
-  z-index: 46;
+  z-index: var(--z-panel-float);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -776,7 +805,7 @@ html[data-theme="carbon-ember"] .rail {
   bottom: 0;
   width: 8px;
   /* Pages span the sidebar column; keep their content above this hit area. */
-  z-index: 4;
+  z-index: var(--z-panel-rail);
   cursor: col-resize;
 }
 
@@ -893,7 +922,7 @@ body.resizing-inspector .workspace {
 
 .floating-dock {
   position: relative;
-  z-index: 24;
+  z-index: var(--z-panel-float);
   display: flex;
   flex: none;
   flex-direction: column;
@@ -1037,7 +1066,7 @@ body.resizing-inspector .workspace {
   bottom: 0;
   width: 8px;
   /* Pages span the inspector column too; keep their content clickable. */
-  z-index: 4;
+  z-index: var(--z-panel-rail);
   cursor: col-resize;
 }
 
@@ -1446,7 +1475,7 @@ body.resizing-inspector {
   position: absolute;
   bottom: 18px;
   left: 50%;
-  z-index: 6;
+  z-index: var(--z-panel-float);
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1485,7 +1514,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   position: absolute;
   top: 50%;
   right: 10px;
-  z-index: 5;
+  z-index: var(--z-panel-rail);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1542,7 +1571,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   position: absolute;
   right: 26px;
   top: 50%;
-  z-index: 30;
+  z-index: var(--z-panel-popover);
   display: flex;
   gap: 8px;
   width: 260px;
@@ -1653,7 +1682,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
   transition:
     opacity 0.12s ease,
     transform 0.12s ease;
-  z-index: 2;
+  z-index: var(--z-panel-rail);
 }
 
 .message:hover .message-actions,
@@ -2120,7 +2149,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 .image-lightbox-scrim {
   position: fixed;
   inset: 0;
-  z-index: 160;
+  z-index: var(--z-lightbox);
   display: grid;
   place-items: center;
   padding: 22px 26px;
@@ -2262,7 +2291,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
 .image-lightbox-marks {
   position: fixed;
   pointer-events: none;
-  z-index: 2;
+  z-index: var(--z-lightbox);
 }
 
 .image-lightbox-stage.is-annotating {
@@ -2283,7 +2312,7 @@ body[data-overlay]:not([data-overlay=""]) .jump-latest {
      always room here, and sitting on the artwork hid the thing being annotated. */
   left: 16px;
   transform: translateY(-50%);
-  z-index: 3;
+  z-index: var(--z-lightbox);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4669,7 +4698,7 @@ kbd {
 .transcript-drawer {
   position: absolute;
   inset: 0;
-  z-index: 40;
+  z-index: var(--z-app-modal);
   display: flex;
   justify-content: flex-end;
 }
@@ -4757,7 +4786,7 @@ kbd {
 
 .composer {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-panel-rail);
   width: min(880px, 100%);
   margin: 0 auto;
   padding: 12px 13px 9px;
@@ -4776,7 +4805,7 @@ kbd {
    (z-index 6). Full-page plugin surfaces sit at z-index 5 and must stay above
    the composer, so only lift it while the chat itself is the visible surface. */
 .workspace:not(:has(> .app-page)) .composer {
-  z-index: 7;
+  z-index: var(--z-panel-float);
 }
 
 .composer:focus-within {
@@ -4795,7 +4824,7 @@ kbd {
   left: 0;
   right: 0;
   bottom: calc(100% + 8px);
-  z-index: 30;
+  z-index: var(--z-panel-popover);
   max-height: 340px;
   overflow: auto;
   padding: 6px;
@@ -4893,7 +4922,7 @@ kbd {
   position: absolute;
   top: 1px;
   left: 2px;
-  z-index: 2;
+  z-index: var(--z-panel-rail);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -4982,7 +5011,7 @@ kbd {
  */
 .composer-stack {
   position: relative;
-  z-index: 0;
+  z-index: var(--z-panel-float);
   width: min(880px, 100%);
   margin: 0 auto -12px;
   padding: 2px 3px 16px;
@@ -5331,7 +5360,7 @@ kbd {
   position: absolute;
   right: 0;
   bottom: 30px;
-  z-index: 32;
+  z-index: var(--z-panel-popover);
   width: 176px;
   padding: 5px;
   border: 1px solid var(--color-border-strong);
@@ -5441,7 +5470,7 @@ kbd {
   position: absolute;
   bottom: 30px;
   left: 0;
-  z-index: 32;
+  z-index: var(--z-panel-popover);
   width: 238px;
   padding: 5px;
   border: 1px solid var(--color-border-strong);
@@ -5487,7 +5516,7 @@ kbd {
   position: absolute;
   bottom: 30px;
   left: -6px;
-  z-index: 30;
+  z-index: var(--z-panel-popover);
   width: min(548px, calc(100vw - 56px));
   height: 338px;
   display: flex;
@@ -5960,7 +5989,7 @@ kbd {
 .overlay-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--z-app-modal);
   display: grid;
   place-items: start center;
   padding-top: 12vh;
@@ -6071,7 +6100,7 @@ kbd {
 .app-page {
   grid-column: 2 / -1;
   grid-row: 1;
-  z-index: 5;
+  z-index: var(--z-app-page);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -6428,7 +6457,7 @@ kbd {
 .host-prompt-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-app-blocking);
   display: grid;
   place-items: start center;
   padding-top: 16vh;
@@ -6706,7 +6735,7 @@ kbd {
   position: absolute;
   left: 0;
   bottom: calc(100% + 6px);
-  z-index: 40;
+  z-index: var(--z-panel-popover);
   min-width: 200px;
   max-width: 280px;
   /* 大约 8 行，再多就滚 —— 面板不该高到把对话顶出去 */

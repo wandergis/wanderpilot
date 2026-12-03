@@ -12,14 +12,32 @@
   /*
    * 把内部所有 z-index 关进这个元素自己的层叠上下文。
    *
-   * 没有这一条时，抽屉的 `z-index: 6`、热力提示的 `z-index: 20` 会**跟应用
-   * 里所有元素一起比较** —— 而应用的面板是普通流（`.panel-dock` 没有
-   * z-index），于是插件内部的浮层能盖到设置页那种应用级界面上。
+   * 没有这一条时，抽屉和热力提示的 z-index 会**跟应用里所有元素一起比较**
+   * —— 而应用的面板是普通流（`.panel-dock` 没有 z-index），于是插件内部的
+   * 浮层能盖到设置页那种应用级界面上。
    *
    * `isolation: isolate` 让这里成为一个独立的层叠上下文：内部的 z-index
    * 只在这里面排序，对外整体算作一层。插件永远盖不到它所在的容器之外。
    */
   isolation: isolate;
+
+  /*
+   * 这个隔离层内部的层级表。
+   *
+   * 有了 `isolation` 之后，插件**盖不到应用层**；但内部谁盖谁还是要有个
+   * 说法，不然下次加一个浮层又得重新猜。按「离地图多远」排：
+   *
+   *   1  地图上的标注：测量线、拖拽框、悬浮建议
+   *   2  HUD 和它的小部件：工具条、图例、比例尺读数
+   *   3  抽屉和选中条：用户主动打开的面板
+   *   4  抽屉里的弹出层：底图菜单、导出菜单
+   *   5  跟着鼠标走的：tooltip —— 最短暂，必须压过它所描述的东西
+   */
+  --gis-z-overlay: 1;
+  --gis-z-hud: 2;
+  --gis-z-panel: 3;
+  --gis-z-popover: 4;
+  --gis-z-cursor: 5;
   background: var(--color-bg);
   color: var(--color-text);
   /*
@@ -89,7 +107,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  z-index: 5;
+  z-index: var(--gis-z-hud);
 }
 
 .gis-hud-top {
@@ -213,7 +231,7 @@
   backdrop-filter: blur(12px);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 32px -12px rgb(0 0 0 / 32%);
   overflow: hidden;
-  z-index: 6;
+  z-index: var(--gis-z-panel);
 }
 
 .gis-drawer-head {
@@ -1128,7 +1146,7 @@
   backdrop-filter: blur(10px);
   box-shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 8px 24px -10px rgb(0 0 0 / 26%);
   overflow: hidden;
-  z-index: 5;
+  z-index: var(--gis-z-hud);
 }
 
 /* 抽屉打开时图例让出下半屏，别被压在底下 */
@@ -1255,7 +1273,7 @@
   backdrop-filter: blur(10px);
   box-shadow: 0 2px 4px rgb(0 0 0 / 6%), 0 10px 28px -10px rgb(0 0 0 / 30%);
   pointer-events: none;
-  z-index: 10;
+  z-index: var(--gis-z-cursor);
 }
 
 .gis-tooltip-head {
@@ -1348,7 +1366,7 @@
   left: 6px;
   bottom: 4px;
   transform: translateY(100%);
-  z-index: 4;
+  z-index: var(--gis-z-overlay);
   margin: 0;
   padding: 3px;
   list-style: none;
@@ -1464,7 +1482,7 @@
   backdrop-filter: blur(12px);
   box-shadow: 0 2px 4px rgb(0 0 0 / 6%), 0 14px 34px -12px rgb(0 0 0 / 34%);
   overflow: hidden;
-  z-index: 7;
+  z-index: var(--gis-z-panel);
 }
 
 .gis-selection-head {
@@ -1571,7 +1589,7 @@
 
 .gis-dragbox {
   position: absolute;
-  z-index: 6;
+  z-index: var(--gis-z-overlay);
   pointer-events: none;
   border: 1px solid var(--color-accent);
   background: color-mix(in oklab, var(--color-accent) 12%, transparent);
@@ -1737,7 +1755,7 @@
   position: absolute;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 20;
+  z-index: var(--gis-z-popover);
   min-width: 132px;
   padding: 3px;
   display: flex;
@@ -1828,7 +1846,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  z-index: 5;
+  z-index: var(--gis-z-overlay);
   pointer-events: none;
   /* 线的端点落在画布边缘时不要被切掉 */
   overflow: visible;
@@ -1858,7 +1876,7 @@
 /* 读数标签：跟着最后一个点，翻到它左上方 */
 .gis-measure-label {
   position: absolute;
-  z-index: 6;
+  z-index: var(--gis-z-overlay);
   transform: translate(10px, calc(-100% - 8px));
   padding: 2px 6px;
   border-radius: 5px;
@@ -2359,7 +2377,7 @@
   position: absolute;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 20;
+  z-index: var(--gis-z-popover);
   width: 186px;
   padding: 3px;
   display: flex;

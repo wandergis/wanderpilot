@@ -163,3 +163,57 @@ export function mount(root) {
 选的一样没问题——只要你能说出为什么。默认的一样，那就是没在设计。
 
 用户不要求每个插件都惊艳。他们要求的是：**看起来是有人想过的。**
+
+## 层级（z-index）
+
+**不要在插件里写裸数字。** 应用有一套命名层级，插件内部也有一套。
+
+### 应用层
+
+```
+--z-panel-rail       10   面板内部：resizer、页脚条、粘性元素
+--z-panel-float      20   面板内的浮动块：dock、jump-latest
+--z-panel-popover    30   面板内的弹出层：菜单、下拉
+--z-app-page         40   整页：设置、插件市场（.app-page）
+--z-app-modal        50   模态：背景 + 内容
+--z-app-blocking     60   阻塞提示：宿主确认框
+--z-lightbox        100   全屏看图
+--z-report          300   toast / 进度
+--z-tooltip        3000   tooltip
+```
+
+### 插件内部
+
+`.gis-root` 那种「插件自己一层」的容器要**同时**做两件事：
+
+```css
+.gis-root {
+  isolation: isolate;   /* 内部 z-index 不再跟应用比较 */
+
+  --gis-z-overlay: 1;   /* 地图上的标注：测量线、拖拽框 */
+  --gis-z-hud: 2;       /* HUD、图例、读数 */
+  --gis-z-panel: 3;     /* 抽屉、选中条 */
+  --gis-z-popover: 4;   /* 抽屉里的菜单 */
+  --gis-z-cursor: 5;    /* tooltip —— 最短暂，压过一切 */
+}
+```
+
+**`isolation: isolate` 是必须的。** 没有它，插件内部的 `z-index: 6` 会跟应用
+里所有元素一起比较 —— 而应用的面板是普通流（`.panel-dock` 没有 z-index），
+于是插件里的抽屉能盖到设置页上面。这条不是风格问题，是「插件永远盖不到它
+所在的容器之外」这个契约。
+
+### 例外
+
+注入到**别人网页**里的覆盖层（浏览器插件的标注层、选择框）要用
+`2147483647`。那是在别人的层叠上下文里抢最上层，跟本应用无关 ——
+`--z-tooltip` 那种命名层级在这里没有意义。`scripts/check-z-index.mjs` 认这个例外。
+
+### 检查
+
+```bash
+node scripts/check-z-index.mjs
+# [z-index] ✓ 没有裸数字
+```
+
+已挂进 `pnpm lint`。
