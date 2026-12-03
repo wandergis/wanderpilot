@@ -1977,16 +1977,12 @@ export class PiEngine {
     this.queue.clear();
     await this.disposeSession();
     /*
-     * 丢掉上一轮的 toolkit 应用器。
+     * 清空上一轮的工具门控声明。
      *
-     * 它闭包捕获的是**那个** `pi`（ExtensionAPI）。session 重建之后旧的
-     * extension 会被标记失效，再用就报
-     * `Extension "<inline:1>" failed to load and its API is no longer active`。
-     *
-     * 注册完成后（下面）会重新赋值。在这之间如果有人调 `setSessionToolkits`，
-     * 只会记下值、等下一次注册生效 —— 丢一次应用，不炸。
+     * 它按当前插件状态重建（下面的 extension factory 会重新赋值）。留着旧的
+     * 会让一次「插件变了 + 会话重建」之后应用到已经不存在的工具名。
      */
-    this.applyToolkits = undefined;
+    this.gatedTools = [];
     this.status = "booting";
     this.pendingEdits.clear();
     this.baselines.clear();
@@ -2069,6 +2065,15 @@ export class PiEngine {
       ),
     );
     await session.bindExtensions({ mode: "rpc", uiContext: this.createUiContext() });
+
+    /*
+     * 现在才应用「哪些工作台工具可见」。
+     *
+     * 必须在 bindExtensions **之后** —— 之后 provider 才真正注册进 runtime。
+     * 在 extension factory 里提前调 `setActiveTools` 会让 provider 注册失效：
+     * 模型列表变空、`setModel` 报 Unknown model。实测过。
+     */
+    this.applyToolkits?.(this.sessionToolkits);
 
     await this.loadCheckpoints(session.sessionId);
     this.transcript = this.decorateTranscript(
@@ -2481,35 +2486,16 @@ export class PiEngine {
       }
 
       /*
-       * 按会话挂载工作台工具。
+       * 记下哪些工具要按会话挂载，**不在这里应用**。
        *
-       * 到这里所有插件工具都注册完了，但带 `toolkit` 的那批还没激活。现在
-       * 把「这个会话接了哪些工作台」翻译成一次 `setActiveTools`：
+       * 这个 extension factory 跑在 `bindExtensions` 之前。那时候调用
+       * `setActiveToolsByName` 会让 provider 注册一起失效：模型列表变空、
+       * `setModel` 报 `Unknown model`。
        *
-       *   激活的 = 现在活着的所有工具 - 这个会话没接的那些工作台
-       *
-       * 用「减去」而不是「加上」：`getActiveTools()` 里已经有文件读写、插件
-       * 管理这些，它们不在我们的门控名单里，别动它们。
-       *
-       * 会话一个工作台都没接时，模型看到的就是纯通用工具 —— 这正是
-       * 「开个新会话说帮我改 CSS」该有的样子。
+       * 实测对比过 —— 同一份 provider 配置，禁用那次调用 `models=1`，
+       * 启用就 `models=0`。所以应用必须挪到 bind 之后（`createSession` 里）。
        */
-      if (gated.length > 0) {
-        this.applyToolkits = (toolkits: string[] | undefined) => {
-          const enabled = new Set(toolkits ?? []);
-          const blocked = new Set(
-            gated.filter((entry) => !enabled.has(entry.toolkit)).map((entry) => entry.name),
-          );
-          const current = pi.getActiveTools();
-          const next = current.filter((name) => !blocked.has(name));
-          // 新接入工作台时，那些工具还没在 active 里 —— 补上。
-          for (const entry of gated) {
-            if (enabled.has(entry.toolkit) && !next.includes(entry.name)) next.push(entry.name);
-          }
-          pi.setActiveTools(next);
-        };
-        this.applyToolkits(this.sessionToolkits);
-      }
+      this.gatedTools = gated;
     };
   }
 
@@ -2520,28 +2506,44 @@ export class PiEngine {
    * 工作台，模型只看得到通用工具。
    */
   private sessionToolkits?: string[];
-  /** 注册完成后才可用；`setSessionToolkits` 靠它把变更推给 live 的工具集。 */
-  private applyToolkits?: (toolkits: string[] | undefined) => void;
+  /**
+   * 需要按会话挂载的工具（`{ name, toolkit }`）。
+   *
+   * 在 extension factory 里只记录、不应用 —— 见那里的说明。
+   */
+  private gatedTools: Array<{ name: string; toolkit: string }> = [];
+
+  /** 按 `sessionToolkits` 重新算「哪些工具可见」并应用到 live session。 */
+  private applyToolkits(toolkits: string[] | undefined = this.sessionToolkits): void {
+    const live = this.session;
+    if (!live || this.gatedTools.length === 0) return;
+    const enabled = new Set(toolkits ?? []);
+    const blocked = new Set(
+      this.gatedTools.filter((entry) => !enabled.has(entry.toolkit)).map((entry) => entry.name),
+    );
+    const next = live.getActiveToolNames().filter((name) => !blocked.has(name));
+    for (const entry of this.gatedTools) {
+      if (enabled.has(entry.toolkit) && !next.includes(entry.name)) next.push(entry.name);
+    }
+    try {
+      live.setActiveToolsByName(next);
+    } catch (error) {
+      // 应用失败不该把开关卡住 —— 值已经记在 `sessionToolkits` 里，
+      // 下一次会话重建会重新应用。
+      console.warn("[workbench] applying toolkits failed", error);
+    }
+  }
 
   /**
    * 设置当前会话接入了哪些工作台，并**立即生效**。
    *
-   * 不需要重建 session —— pi 的 `setActiveTools` 就是干这个的，它改的是
-   * 「声明给模型的工具集」，不动已注册的工具。所以中途从「不接」切到「接」
-   * 只需要一次调用，用户下一句话就能用上新工具，对话历史一点不丢。
+   * 不需要重建 session —— pi 的 `setActiveToolsByName` 改的是「声明给模型的
+   * 工具集」，不动已注册的工具。所以中途从「不接」切到「接」只需要一次调用，
+   * 用户下一句话就能用上新工具，对话历史一点不丢。
    */
   setSessionToolkits(toolkits: string[]): void {
     this.sessionToolkits = toolkits;
-    /*
-     * 应用失败不该把调用方打崩 —— 值已经记下了（`sessionToolkits`），下一次
-     * 注册完成时会重新应用。最坏情况是「接入了但这一轮的模型还看不到工具」，
-     * 下一句话就好了；而抛出去会让面板的开关卡在半路。
-     */
-    try {
-      this.applyToolkits?.(toolkits);
-    } catch (error) {
-      console.warn("[workbench] applying toolkits failed", error);
-    }
+    this.applyToolkits(toolkits);
     this.emitState();
   }
 

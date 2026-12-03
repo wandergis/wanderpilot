@@ -1204,6 +1204,7 @@ export async function activate(ctx) {
   ctx.agent.registerTool({
     name: "ssh_hosts",
     label: "SSH hosts",
+    toolkit: "ssh",
     description: "列出已配置的 SSH 主机（来自 ~/.ssh/config 与 SSH Deck 里手工添加的条目）。",
     parameters: { type: "object", properties: {}, additionalProperties: false },
     async execute() {
@@ -1219,6 +1220,7 @@ export async function activate(ctx) {
   ctx.agent.registerTool({
     name: "ssh_exec",
     label: "SSH exec",
+    toolkit: "ssh",
     description:
       "在一台已配置的 SSH 主机上执行命令并返回 stdout/stderr。会复用 SSH Deck 面板里建立的连接；主机密钥未确认时需要在面板里点一次“信任”。",
     parameters: {

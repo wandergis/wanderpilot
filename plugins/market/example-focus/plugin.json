@@ -6,9 +6,19 @@
   "description": "%plugin.description%",
   "author": "Third-party example",
   "main": "main.mjs",
-  "engines": { "workbench": ">=0.1.0" },
-  "capabilities": ["fs", "agent", "ui"],
-  "activationEvents": ["onStartup", "onCommand:focus.start", "onCommand:focus.reset"],
+  "engines": {
+    "workbench": ">=0.1.0"
+  },
+  "capabilities": [
+    "fs",
+    "agent",
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartup",
+    "onCommand:focus.start",
+    "onCommand:focus.reset"
+  ],
   "contributes": {
     "commands": [
       {
@@ -63,8 +73,12 @@
         "order": 60
       }
     ],
-    "themes": ["themes/botanical.json"],
-    "skills": ["skills"],
+    "themes": [
+      "themes/botanical.json"
+    ],
+    "skills": [
+      "skills"
+    ],
     "configuration": {
       "title": "%config.title%",
       "description": "%config.description%",
@@ -90,6 +104,18 @@
           "default": true
         }
       }
+    },
+    "workbench": {
+      "id": "focus",
+      "chip": "专注笔记",
+      "title": "Focus Studio",
+      "blurb": "专注计时 · 随手记下决定和杂念",
+      "tools": 1,
+      "accent": "orange",
+      "examples": [
+        "开始一个 25 分钟的专注",
+        "记一下：这个方案先做最小版本"
+      ]
     }
   }
 }

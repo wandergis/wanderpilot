@@ -40,6 +40,7 @@ export function activate(ctx) {
   ctx.agent.registerTool({
     name: "focus_note",
     label: "Focus note",
+    toolkit: "focus",
     description:
       "Append a short note to the focus notebook and return the file path. Use when the user wants to capture a decision, next action or distraction during a focus block.",
     parameters: {

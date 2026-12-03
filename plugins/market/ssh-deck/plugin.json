@@ -35,6 +35,19 @@
         "entry": "dist/panel.mjs",
         "order": 55
       }
-    ]
+    ],
+    "workbench": {
+      "id": "ssh",
+      "chip": "连服务器",
+      "title": "SSH Deck",
+      "blurb": "远程主机 · 执行命令 · SFTP",
+      "tools": 2,
+      "accent": "purple",
+      "examples": [
+        "列出我配置过的 SSH 主机",
+        "连上生产机看最近 100 行日志",
+        "把这台机器的 /tmp 目录下载下来"
+      ]
+    }
   }
 }

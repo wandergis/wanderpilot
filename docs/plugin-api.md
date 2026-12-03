@@ -60,6 +60,7 @@ Manifest caps, so a manifest can be rejected before anyone reads this file line 
 | `contributes.fileViewers` | 20 | [File Viewers](#file-viewers) |
 | `contributes.artifactRenderers` | 20 | [Artifact renderers](#artifact-renderers) |
 | `contributes.mcpServers` | 10 | [MCP Servers](#mcp-servers) |
+| `contributes.workbench` | 1 | [Workbench (composer launcher)](#workbench-composer-launcher) |
 | `extensionDependencies` | 20 | this section |
 | `activationEvents` | 20 | this section |
 | `capabilities` | 9 (`fs`, `process`, `network`, `secrets`, `clipboard`, `agent`, `browser`, `terminal`, `ui`) | this section |
