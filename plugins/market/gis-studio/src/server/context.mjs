@@ -94,6 +94,33 @@ function describeViewport(state) {
       lines.push(parts.join(" · "));
     }
   }
+
+  /*
+   * 用户此刻选中了什么。
+   *
+   * 这是「人和 Agent 共同操作」最关键的一环，以前完全没给模型 —— 于是人说
+   * 「把选中的这些导出成 SHP」，它得先问「哪些是选中的」，或者去猜。
+   *
+   * 选中集是按 **layerId** 分组的，而一个图层可能只是某份数据的一个视图；
+   * 所以同时给出图层名和数据表名，模型才知道该对哪张表写 SQL。
+   */
+  const selection = state.selection;
+  if (selection?.total > 0) {
+    lines.push(`用户当前选中了 ${selection.total} 个要素：`);
+    for (const [layerId, group] of Object.entries(selection.layers ?? {})) {
+      const count = group?.ids?.length ?? 0;
+      if (count === 0) continue;
+      const layer = layers.find((l) => l.id === layerId);
+      const table = layer?.table ?? layerId;
+      lines.push(`- ${layer?.label ?? layerId}（表 ${table}）· ${count} 个`);
+    }
+    lines.push(
+      "（要对这些要素做操作，用 `SELECT * FROM <表> WHERE _gid IN (…)`，gid 用 `gis_selection` 取）",
+    );
+  } else {
+    lines.push("用户当前没有选中要素。");
+  }
+
   lines.push("</gis-viewport>");
   return lines.join("\n");
 }

@@ -586,21 +586,50 @@ function toolResults() {
     },
     {
       name: "gis_layer",
-      label: "Style or toggle a layer",
-      description: "改图层的显示名、颜色、透明度、可见性，或者删掉这个图层（不删数据）。",
+      label: "Read or style a layer",
+      description: [
+        "读或改图层。**不传 id 就返回当前所有图层和用户选中的要素** —— 想知道现在是什么状态，先调这个。",
+        "改单个属性：传 id + label / color / opacity / visible / remove。",
+        "按字段上色：传 id + field + mode（graduated 分级 / categorized 分类 / ramp 渐变），会自动算分级或取分类值；ramp 可选 blue/green/orange/purple/teal/gray 或 redBlue/purpleGreen/orangePurple（发散），分类用 vivid/pastel/dark/earth。",
+        "不要自己算颜色写 style —— 这里已经做了，而且会按色板限制分类数量。",
+      ].join(" "),
       parameters: {
         type: "object",
         properties: {
-          id: { type: "string", description: "图层 id（等于表名）" },
+          id: { type: "string", description: "图层 id（等于表名）。省略则只读不写。" },
           label: { type: "string" },
           color: { type: "string", description: "十六进制颜色，例如 #2f7ed8" },
           opacity: { type: "number" },
           visible: { type: "boolean" },
           remove: { type: "boolean", description: "从界面上移除，数据留着" },
+          field: { type: "string", description: "按这个字段上色" },
+          mode: {
+            type: "string",
+            enum: ["graduated", "categorized", "ramp", "single"],
+            description: "上色方式。single 回到单色。",
+          },
+          classes: { type: "number", description: "分级档数，默认 5" },
+          method: {
+            type: "string",
+            enum: ["quantile", "equal"],
+            description: "分级方法，默认分位数（偏态数据更准）",
+          },
+          ramp: { type: "string", description: "色带名，见 description" },
         },
-        required: ["id"],
+        required: [],
       },
-      execute: withPush(async ({ id, label, color, opacity, visible, remove }) => {
+      execute: withPush(async ({ id, label, color, opacity, visible, remove, field, mode, classes, method, ramp }) => {
+        /*
+         * 不传 id = 纯读。
+         *
+         * 这是 Agent 最缺的一项：它以前只能写、不能读，所以每次都得先猜
+         * 「现在有几层、叫什么、用户选中了什么」。让人说「把选中的导出」时它
+         * 只能反问，因为它手里没有这个信息。
+         */
+        if (!id) {
+          return { text: describeCurrentState(), details: { layers: catalog.length } };
+        }
+
         const index = catalog.findIndex((l) => l.id === id);
         if (index < 0) return { text: `没有这个图层: ${id}` };
         if (remove) {
@@ -613,6 +642,55 @@ function toolResults() {
         if (color !== undefined) layer.color = color;
         if (opacity !== undefined) layer.opacity = Math.max(0, Math.min(1, opacity));
         if (visible !== undefined) layer.visible = visible;
+
+        /*
+         * 按字段上色。
+         *
+         * 这一段以前不存在 —— Agent 想「按 category 分类着色」只能去写
+         * `gis code`，用几十行 JS 手搓色板（实测跑 16 步、46 秒，还把 462 个
+         * 类别全塞进去）。内置能力就该覆盖这种最常见的诉求。
+         *
+         * 断点和分类都交给库里算，跟界面走的是同一套 —— 免得两边算出不同的档。
+         */
+        if (field && mode && mode !== "single") {
+          if (mode === "categorized") {
+            const rows = await db.query(
+              `SELECT ${quoteIdent(field)} AS v, count(*) AS n FROM ${quoteIdent(layer.table)} GROUP BY 1 ORDER BY n DESC LIMIT 12`,
+            );
+            const categories = categorize(rows.map((r) => ({ v: r.v })), "v", 12, ramp);
+            layer.style = {
+              ...(layer.style ?? defaultStyle(color ?? layer.color)),
+              mode: "categorized",
+              field,
+              categories: capCategories(categories),
+              ramp: ramp ?? "vivid",
+            };
+          } else {
+            const result = await computeStyleBreaks(layer.table, field, classes ?? 5, method ?? "quantile");
+            layer.style = {
+              ...(layer.style ?? defaultStyle(color ?? layer.color)),
+              mode,
+              field,
+              breaks: result.breaks,
+              ramp: ramp ?? "blue",
+            };
+          }
+          tiles.invalidateLayer(layer.id);
+          const how =
+            mode === "categorized"
+              ? `分类着色（${(layer.style.categories ?? []).length} 类）`
+              : `${mode === "ramp" ? "连续渐变" : `分级 ${(layer.style.breaks ?? []).length} 档`}`;
+          return {
+            text: `已把 ${id} 按 ${field} ${how}`,
+            details: { mode, field, ramp: layer.style.ramp },
+          };
+        }
+        if (mode === "single") {
+          layer.style = { ...(layer.style ?? defaultStyle(layer.color)), mode: "single", field: null };
+          tiles.invalidateLayer(layer.id);
+          return { text: `已把 ${id} 改回单色` };
+        }
+
         return { text: `已更新图层 ${id}` };
       }),
     },
@@ -1226,7 +1304,82 @@ function sortByPreset(layers) {
  *
  * 原来的数据不动 —— `count` 是频次，用来排序；合并后的「其他」把它们的
  * 频次加起来，图例里能看出它占多少。
+ *
+ * ---
+ *
+ * 算某个字段的分级断点。
+ *
+ * 界面（`style.breaks` RPC）和 Agent 工具（`gis_layer` 传 field+mode）共用
+ * 这一份 —— 两边各算一遍迟早会算出不同的档，而人看到的和 Agent 说的不一致
+ * 是最难查的那种不一致。
+ *
+ * 取 5 万个样本而不是全表：断点是统计量，5 万足够稳，而 1.4 万行的路网全扫
+ * 一次要几十毫秒，攒起来很可观。
  */
+async function computeStyleBreaks(table, field, classes = 5, method = "quantile") {
+  if (!db?.ready) return { breaks: [], min: null, max: null };
+  const rows = await db.query(
+    `SELECT ${quoteIdent(field)} AS v FROM ${quoteIdent(table)} WHERE ${quoteIdent(field)} IS NOT NULL LIMIT 50000`,
+  );
+  const values = toNumberArray(rows, "v");
+  const breaks = computeBreaks(values, classes, method);
+  return {
+    breaks,
+    min: values.length ? Math.min(...values) : null,
+    max: values.length ? Math.max(...values) : null,
+    count: values.length,
+  };
+}
+
+/**
+ * 一句话说清「现在是什么状态」—— 给 Agent 的只读入口。
+ *
+ * Agent 以前只能写、不能读，所以每次都得先猜「现在有几层、哪层开着、用户
+ * 选中了什么」。人说「把选中的这些导出」，它只能反问。
+ *
+ * 写成人能读的样子，不是 JSON：模型读文字比读嵌套对象准得多，而且这段也
+ * 会进上下文窗口，省一个 token 是一个。
+ */
+function describeCurrentState() {
+  if (catalog.length === 0) return "当前没有任何图层。";
+
+  const lines = [`当前有 ${catalog.length} 个图层：`];
+  for (const layer of catalog) {
+    const style = layer.style ?? {};
+    const how =
+      style.mode === "categorized"
+        ? `分类着色 · ${style.field ?? "?"}（${(style.categories ?? []).length} 类）`
+        : style.mode === "graduated"
+          ? `分级 · ${style.field ?? "?"}（${(style.breaks ?? []).length} 档）`
+          : style.mode === "ramp"
+            ? `渐变 · ${style.field ?? "?"}`
+            : style.render === "heatmap"
+              ? "热力图"
+              : style.render === "extrude"
+                ? `3D 拉伸 · ${style.heightBy ?? "统一高度"}`
+                : "单色";
+    lines.push(
+      `- ${layer.id}（${layer.label}）· ${layer.table} · ${layer.rowCount ?? 0} 行 · ${how}${layer.visible ? "" : " · 当前隐藏"}`,
+    );
+  }
+
+  const [lon, lat] = viewport.center ?? [0, 0];
+  lines.push(`视口：${lon.toFixed(4)}, ${lat.toFixed(4)} · 缩放 ${viewport.zoom.toFixed(2)}`);
+
+  if (selection?.total > 0) {
+    const groups = Object.entries(selection.layers ?? {})
+      .filter(([, group]) => (group?.ids?.length ?? 0) > 0)
+      .map(([layerId, group]) => {
+        const layer = catalog.find((l) => l.id === layerId);
+        return `${layer?.label ?? layerId}（表 ${layer?.table ?? layerId}）${group.ids.length} 个`;
+      });
+    lines.push(`用户选中了 ${selection.total} 个要素：${groups.join("；")}`);
+  } else {
+    lines.push("用户当前没有选中要素。");
+  }
+  return lines.join("\n");
+}
+
 function capCategories(categories) {
   const MAX = 12;
   if (categories.length <= MAX) return categories;
@@ -2139,20 +2292,9 @@ export async function activate(ctx) {
    * 放在 Node 侧而不是 SQL 侧：同一个字段可能被反复试不同档数，每次都查一遍
    * 库没必要。这里一次取样本、在内存里算完，前端点档数时直接重算。
    */
-  ctx.rpc.handle("style.breaks", async ({ table, field, classes = 5, method = "quantile" }) => {
-    if (!db?.ready) return { breaks: [], min: null, max: null };
-    const rows = await db.query(
-      `SELECT ${quoteIdent(field)} AS v FROM ${quoteIdent(table)} WHERE ${quoteIdent(field)} IS NOT NULL LIMIT 50000`,
-    );
-    const values = toNumberArray(rows, "v");
-    const breaks = computeBreaks(values, classes, method);
-    return {
-      breaks,
-      min: values.length ? Math.min(...values) : null,
-      max: values.length ? Math.max(...values) : null,
-      count: values.length,
-    };
-  });
+  ctx.rpc.handle("style.breaks", async ({ table, field, classes = 5, method = "quantile" }) =>
+    computeStyleBreaks(table, field, classes, method),
+  );
 
   /** 分类字段：出现过的值 + 各自的颜色。 */
   ctx.rpc.handle("style.categories", async ({ table, field, ramp }) => {
