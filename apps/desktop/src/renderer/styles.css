@@ -6760,3 +6760,58 @@ kbd {
 .wb-more-item .wb-dot[data-accent="purple"] { background: #8a6bd1; }
 .wb-more-item .wb-dot[data-accent="teal"] { background: #2aa3b8; }
 .wb-more-item .wb-dot[data-accent="gray"] { background: #8b95a1; }
+
+/* ------------------------------------------------- 欢迎页里的能力条 */
+
+/*
+ * 它在欢迎页，跟「最近会话」上下相邻 —— 不是输入框的附属物。
+ *
+ * 原来的位置（贴着输入框）离内容太远：视觉上会被读成「输入框的一部分」，
+ * 而不是「这个应用能干什么」。放到欢迎区之后，它跟 slogan、快捷入口、
+ * 最近会话是同一组东西：都在回答「我现在该做什么」。
+ *
+ * 边距比 `welcome-recent` 小一档 —— 它不是分隔区，是那组内容里的第一项。
+ */
+.welcome .wb-bar {
+  width: 100%;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  /*
+   * 一条很淡的分隔线。
+   *
+   * 上面是 slogan + 快捷按钮 + 键盘提示，下面是「可以做什么」—— 它们不是
+   * 同一类东西。没有这条线，`试试： 地图分析` 会孤零零地挂在快捷键下面，
+   * 看起来像漏掉了一块的残片。
+   *
+   * 用 border 而不是额外元素：`welcome-recent` 也是这么分的，两处一致。
+   */
+  border-top: 1px solid color-mix(in oklab, var(--color-border) 60%, transparent);
+}
+
+/* 欢迎页比面板宽得多，词可以横着铺，不需要折行 */
+.welcome .wb-chips {
+  gap: 4px;
+  min-height: 22px;
+}
+
+.welcome .wb-chip {
+  font-size: 11.5px;
+  padding: 2px 8px;
+}
+
+.welcome .wb-lead {
+  font-size: 11.5px;
+}
+
+/* 展开的详情卡也跟着放宽 */
+.welcome .wb-detail {
+  padding: 9px 11px;
+}
+
+.welcome .wb-detail-title {
+  font-size: 12px;
+}
+
+.welcome .wb-example {
+  font-size: 11px;
+}

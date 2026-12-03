@@ -50,7 +50,6 @@ import type { LoadedContextProvider, PluginRuntime } from "../plugin-runtime";
 import { useI18n } from "../i18n";
 import { Slot } from "./Slot";
 import { SlashIcon } from "./SlashIcon";
-import { WorkbenchBar } from "./WorkbenchBar";
 
 interface Attachment {
   providerId: string;
@@ -828,17 +827,6 @@ export function Composer({
 
   return (
     <div className="composer-wrap">
-      {/*
-        输入框上方的「能力条」。
-
-        **由宿主统一渲染，不是插件插槽。** 插件只提供 manifest 里的
-        `contributes.workbench`（chip / title / examples），界面长什么样由这里
-        决定 —— 十个插件各自的卡片堆起来就是灾难，实测过：五张卡占掉 484px，
-        是 940px 视口的一半。
-
-        收起时一行词（有钩子、不占地），点开只展开那一个。
-      */}
-      <WorkbenchBar plugins={plugins} />
       {queued.length > 0 ? (
         <div className="composer-stack" data-testid="composer-queue">
           <div className="composer-stack-list">

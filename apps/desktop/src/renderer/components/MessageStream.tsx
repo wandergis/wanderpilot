@@ -70,6 +70,7 @@ import { ImageLightbox } from "./ImageLightbox";
 import { imageFileActions } from "./image-actions";
 import { Markdown } from "./Markdown";
 import { TurnResultCard } from "./TurnResultCard";
+import { WorkbenchBar } from "./WorkbenchBar";
 import { WorkspaceCwdContext } from "../workspace-cwd";
 import { referencedArtifacts } from "@wanderpilot/plugin-api/artifact-refs";
 
@@ -1698,6 +1699,14 @@ function MessageStreamView({
               <kbd>⌘,</kbd> {t("chat.shortcut.settings")}
             </span>
           </div>
+          {/*
+            能力条。
+
+            放在欢迎页、跟「最近会话」挨着 —— 那才是「我刚进来、还没想好
+            干什么」的位置。之前贴在输入框上面，离内容太远，看着像输入框的
+            附属物而不是「可以做什么」。
+          */}
+          <WorkbenchBar plugins={plugins} />
           {recentSessions.length > 0 ? (
             <div className="welcome-recent">
               {recentSessions.length > 0 ? (
