@@ -2163,6 +2163,23 @@ export class PluginHost extends EventEmitter {
         tools: plugin.tools.map((tool) => tool.name),
         providers: plugin.providers.map((provider) => provider.id),
         exports: this.exportIds(plugin.manifest.id),
+        /*
+         * 输入框上方「能力条」的声明。
+         *
+         * 原样带出去，宿主统一渲染 —— 插件不画界面，只给 chip / title /
+         * examples 这些数据。这是「样式不可能乱套」的前提。
+         */
+        workbench: plugin.manifest.contributes.workbench
+          ? {
+              id: plugin.manifest.contributes.workbench.id,
+              chip: plugin.manifest.contributes.workbench.chip,
+              title: plugin.manifest.contributes.workbench.title,
+              blurb: plugin.manifest.contributes.workbench.blurb,
+              tools: plugin.manifest.contributes.workbench.tools,
+              accent: plugin.manifest.contributes.workbench.accent,
+              examples: plugin.manifest.contributes.workbench.examples,
+            }
+          : undefined,
       },
     };
   }

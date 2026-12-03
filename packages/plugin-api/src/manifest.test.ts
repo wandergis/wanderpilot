@@ -424,6 +424,7 @@ describe("contributes.workbench", () => {
     const result = validateManifest(
       withWorkbench({
         id: "gis",
+        chip: "地图分析",
         title: "GIS Studio",
         blurb: "地图 · 空间分析",
         tools: 8,
@@ -459,11 +460,11 @@ describe("contributes.workbench", () => {
 
   it("accent 只接受预设的六个颜色", () => {
     const ok = validateManifest(
-      withWorkbench({ id: "gis", title: "GIS", blurb: "地图", accent: "teal" }),
+      withWorkbench({ id: "gis", chip: "地图分析", title: "GIS", blurb: "地图", accent: "teal" }),
     );
     expect(ok.ok).toBe(true);
     const bad = validateManifest(
-      withWorkbench({ id: "gis", title: "GIS", blurb: "地图", accent: "#ff0000" }),
+      withWorkbench({ id: "gis", chip: "地图分析", title: "GIS", blurb: "地图", accent: "#ff0000" }),
     );
     expect(bad.ok).toBe(false);
   });
@@ -473,5 +474,29 @@ describe("contributes.workbench", () => {
       withWorkbench({ id: "GIS Studio", title: "GIS", blurb: "地图" }),
     );
     expect(bad.ok).toBe(false);
+  });
+});
+
+describe("workbench.chip", () => {
+  const withChip = (chip: unknown) => ({
+    ...valid,
+    contributes: {
+      ...valid.contributes,
+      workbench: { id: "gis", chip, title: "GIS Studio", blurb: "地图", examples: [] },
+    },
+  });
+
+  it("chip 超过 8 个字必须被拒 —— 写不下就说明没想清楚能干什么", () => {
+    const result = validateManifest(withChip("这是一个特别长的能力描述超过八个数"));
+    expect(result.ok).toBe(false);
+  });
+
+  it("chip 不能是空的或单个字", () => {
+    expect(validateManifest(withChip("")).ok).toBe(false);
+    expect(validateManifest(withChip("图")).ok).toBe(false);
+  });
+
+  it("chip 里不能有换行", () => {
+    expect(validateManifest(withChip("地图\n分析")).ok).toBe(false);
   });
 });

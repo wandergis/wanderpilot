@@ -94,6 +94,21 @@ export interface PluginSnapshot {
     providers: string[];
     /** Export ids this plugin currently provides for other plugins. */
     exports: string[];
+    /**
+     * 输入框上方「能力条」用的声明（manifest 的 `contributes.workbench`）。
+     *
+     * 宿主统一渲染 —— 插件只提供数据（chip / title / examples），不提供界面。
+     * 十个插件的卡片长什么样必须一致，否则装满之后就是一片乱七八糟。
+     */
+    workbench?: {
+      id: string;
+      chip: string;
+      title: string;
+      blurb: string;
+      tools?: number;
+      accent?: string;
+      examples: string[];
+    };
   };
 }
 

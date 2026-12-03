@@ -34,15 +34,6 @@ export const UI_SLOTS = [
   "chat.aside",
   "chat.floating",
   "chat.activity",
-  /**
-   * 输入框**上方**的一条带。
-   *
-   * `composer.actions` 是底部工具栏里的一行按钮（放「接入」，宽度紧张）；
-   * 这里是可以展开的卡片式区域，适合「用户还没想好要问什么」时的引导。
-   *
-   * 默认收起时不占高度 —— 由插件自己决定展开时机。
-   */
-  "composer.above",
   "composer.actions",
   "right.panel",
   "statusbar.left",
@@ -126,6 +117,20 @@ const workbenchSchema = z.object({
     .max(40)
     .regex(/^[a-z][a-z0-9_-]*$/, "lowercase id, matches the toolkit name"),
   title: z.string().min(2).max(40),
+  /**
+   * 收起时那一行里显示的词。
+   *
+   * **这是整个交互的钩子。** 收起状态只有一行，用户能不能被吸引全靠它 ——
+   * 「地图分析」四个字比「GIS Studio」有用得多，「4 个能力」更是等于没说。
+   *
+   * 限 2–8 个字：写不下就说明没想清楚自己能干什么。不许带品牌名或版本号，
+   * 那些在展开后的 title 里。
+   */
+  chip: z
+    .string()
+    .min(2)
+    .max(8)
+    .refine((v) => !/[<>\r\n]/.test(v), "chip must be plain single-line text"),
   blurb: z.string().min(2).max(80),
   /** 工具数量，显示成「8 个工具」。省略就不显示。 */
   tools: z.number().int().min(0).max(999).optional(),

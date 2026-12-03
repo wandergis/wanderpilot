@@ -17,13 +17,6 @@
         "title": "%ui.panel%",
         "entry": "dist/panel.mjs",
         "order": 45
-      },
-      {
-        "id": "gis-studio.launcher",
-        "slot": "composer.above",
-        "title": "%ui.launcher%",
-        "entry": "dist/launcher.mjs",
-        "order": 40
       }
     ],
     "commands": [
@@ -82,7 +75,8 @@
         "按 category 给兴趣点分类着色",
         "找出 500 米内没有咖啡店的街区",
         "把选中的要素导出成 SHP"
-      ]
+      ],
+      "chip": "地图分析"
     }
   }
 }

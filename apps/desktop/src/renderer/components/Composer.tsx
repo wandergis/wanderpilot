@@ -50,6 +50,7 @@ import type { LoadedContextProvider, PluginRuntime } from "../plugin-runtime";
 import { useI18n } from "../i18n";
 import { Slot } from "./Slot";
 import { SlashIcon } from "./SlashIcon";
+import { WorkbenchBar } from "./WorkbenchBar";
 
 interface Attachment {
   providerId: string;
@@ -828,15 +829,16 @@ export function Composer({
   return (
     <div className="composer-wrap">
       {/*
-        输入框上方的一条带。
+        输入框上方的「能力条」。
 
-        用来放「你还能干什么」这类引导 —— 用户刚进来不知道能问什么的时候，
-        这里列几个一键就能用的起点。
+        **由宿主统一渲染，不是插件插槽。** 插件只提供 manifest 里的
+        `contributes.workbench`（chip / title / examples），界面长什么样由这里
+        决定 —— 十个插件各自的卡片堆起来就是灾难，实测过：五张卡占掉 484px，
+        是 940px 视口的一半。
 
-        刻意放在 composer 外面、wrap 里面：收起时高度是 0，不占地方；
-        展开时把输入框往下推，而不是盖住消息流。
+        收起时一行词（有钩子、不占地），点开只展开那一个。
       */}
-      <Slot name="composer.above" plugins={plugins} runtime={runtime} />
+      <WorkbenchBar plugins={plugins} />
       {queued.length > 0 ? (
         <div className="composer-stack" data-testid="composer-queue">
           <div className="composer-stack-list">

@@ -6487,25 +6487,197 @@ kbd {
   margin-top: 6px;
 }
 
-/* ------------------------------------------------- 输入框上方的引导带 */
+
+/* -------------------------------------------------- 输入框上方的能力条 */
 
 /*
- * `composer.above`：插件在这里放「你能干什么」的引导。
+ * 一整块的高度约束：
  *
- * 默认不占高度 —— 插件不往这个 slot 里塞东西时，它必须是零高，否则每个
- * 没装相关插件的人都会看到一条空白。
+ *   收起 = 一行（22px）
+ *   展开 = 一行 + 一个详情卡（约 100px）
  *
- * 宽度跟输入框一致，靠外部 `.composer-wrap` 的 padding 对齐。
+ * **不随插件数量增长** —— 这是整个设计的前提。之前让每个插件自己画卡片，
+ * 五个插件 484px，直接吃掉半个视口。
  */
-[data-slot="composer.above"] {
-  display: block;
+.wb-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
-[data-slot="composer.above"]:empty {
-  display: none;
+.wb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  min-height: 20px;
 }
 
-[data-slot="composer.above"] .plugin-mount,
-[data-slot="composer.above"] .plugin-host {
-  display: block;
+.wb-lead {
+  font-size: 10.5px;
+  color: var(--color-text-dim);
+  margin-right: 2px;
+}
+
+/*
+ * 一个词 = 一个插件。
+ *
+ * 不给它按钮的外框 —— 它看起来应该像一句提示里的词，不是一组必须处理
+ * 的选项。悬停才有底色，说明「可点」就够了。
+ */
+.wb-chip {
+  border: 0;
+  background: transparent;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.wb-chip:hover {
+  background: color-mix(in oklab, var(--color-text) 7%, transparent);
+}
+
+.wb-chip.is-open {
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
+}
+
+/* 已接入的加一条很淡的下划线，不抢注意力但一眼看得出状态 */
+.wb-chip.is-linked {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, #2aa3b8 60%, transparent);
+  text-underline-offset: 3px;
+}
+
+.wb-more {
+  color: var(--color-text-dim);
+}
+
+.wb-detail {
+  border: 1px solid color-mix(in oklab, var(--color-text) 9%, transparent);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: color-mix(in oklab, var(--color-text) 2.5%, transparent);
+}
+
+.wb-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 一个小圆点，用插件声明的 accent 上色 —— 唯一的个性化，且只有一个元素 */
+.wb-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--wb-accent, #2f7ed8);
+}
+
+.wb-detail[data-accent="green"] { --wb-accent: #3fae6a; }
+.wb-detail[data-accent="orange"] { --wb-accent: #e8763a; }
+.wb-detail[data-accent="purple"] { --wb-accent: #8a6bd1; }
+.wb-detail[data-accent="teal"] { --wb-accent: #2aa3b8; }
+.wb-detail[data-accent="gray"] { --wb-accent: #8b95a1; }
+
+.wb-detail-title {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.wb-detail-blurb {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--color-text-dim);
+}
+
+.wb-detail-tools {
+  flex: none;
+  font-size: 9.5px;
+  color: var(--color-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-gap {
+  flex: 1 1 auto;
+}
+
+.wb-link {
+  flex: none;
+  border: 1px solid color-mix(in oklab, var(--color-accent) 45%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 10px;
+  padding: 1px 7px;
+  cursor: pointer;
+}
+
+.wb-link:hover {
+  background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+}
+
+.wb-link.is-on {
+  border-color: transparent;
+  background: color-mix(in oklab, #2aa3b8 14%, transparent);
+  color: color-mix(in oklab, #2aa3b8 85%, var(--color-text));
+}
+
+.wb-close {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-dim);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.wb-close:hover {
+  color: var(--color-text);
+}
+
+/*
+ * 案例：竖排、每行一个、带「›」。
+ *
+ * 横排挤成一行的话三个句子会连成一句（实测过），读不出边界。
+ */
+.wb-examples {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin-top: 5px;
+}
+
+.wb-example {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 10px;
+  color: var(--color-text-dim);
+  cursor: pointer;
+  text-align: left;
+}
+
+.wb-example::before {
+  content: "› ";
+  opacity: 0.45;
+}
+
+.wb-example:hover {
+  color: var(--color-accent);
 }
