@@ -6681,3 +6681,82 @@ kbd {
 .wb-example:hover {
   color: var(--color-accent);
 }
+
+/* -------------------------------------------- 「+N」弹出菜单（纵向滚动） */
+
+/*
+ * 为什么是弹出而不是横向滚动：
+ *
+ * 输入框上方那块是**文本编辑区**，横向手势属于光标和选区。装一条能横滚的
+ * 带子在那里，拖一下就变成选文字 —— 交互会打架。
+ *
+ * 纵向菜单的滚动手势不冲突，而且装多少插件都放得下（`max-height` + 滚动）。
+ * 往上弹是因为它在输入框上方，往下弹会盖住输入框。
+ */
+.wb-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.wb-more.is-open {
+  background: color-mix(in oklab, var(--color-text) 9%, transparent);
+}
+
+.wb-more-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+  min-width: 200px;
+  max-width: 280px;
+  /* 大约 8 行，再多就滚 —— 面板不该高到把对话顶出去 */
+  max-height: 224px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, var(--color-text) 10%, transparent);
+  background: var(--color-panel-raised, var(--color-background));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+
+.wb-more-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.wb-more-item:hover {
+  background: color-mix(in oklab, var(--color-text) 7%, transparent);
+}
+
+.wb-more-chip {
+  flex: none;
+  font-size: 10.5px;
+  color: var(--color-text);
+}
+
+.wb-more-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  color: var(--color-text-dim);
+}
+
+/* 菜单里的点也要跟着插件声明的 accent 走 */
+.wb-more-item .wb-dot[data-accent="green"] { background: #3fae6a; }
+.wb-more-item .wb-dot[data-accent="orange"] { background: #e8763a; }
+.wb-more-item .wb-dot[data-accent="purple"] { background: #8a6bd1; }
+.wb-more-item .wb-dot[data-accent="teal"] { background: #2aa3b8; }
+.wb-more-item .wb-dot[data-accent="gray"] { background: #8b95a1; }

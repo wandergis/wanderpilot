@@ -86,12 +86,17 @@ export function WorkbenchBar({ plugins }: { plugins: PluginSnapshot[] }) {
 
   /* 点外面收起。展开的卡片不该一直挂着。 */
   useEffect(() => {
-    if (!openId) return;
+    if (!openId && !showAll) return;
     const onDown = (event: MouseEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) setOpenId(null);
+      // 点外面同时收起详情和「+N」菜单 —— 两个都是临时状态。
+      if (wrap.current?.contains(event.target as Node)) return;
+      setOpenId(null);
+      setShowAll(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenId(null);
+      if (event.key !== "Escape") return;
+      setOpenId(null);
+      setShowAll(false);
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -99,7 +104,7 @@ export function WorkbenchBar({ plugins }: { plugins: PluginSnapshot[] }) {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [openId]);
+  }, [openId, showAll]);
 
   const toggleLink = async (id: string) => {
     const current = await invoke<string[]>("agent:toolkits").catch((): string[] => []);
@@ -118,8 +123,16 @@ export function WorkbenchBar({ plugins }: { plugins: PluginSnapshot[] }) {
 
   if (entries.length === 0) return null;
 
-  const shown = showAll ? entries : entries.slice(0, MAX_CHIPS);
-  const hidden = entries.length - shown.length;
+  /*
+   * 一行最多放 MAX_CHIPS 个词，其余收进「+N」的弹出菜单。
+   *
+   * 为什么不是横向滚动：输入框上方那一块是**文本编辑区**，横向手势天生属于
+   * 光标/选区。装一条可以横滚的带子在那里，拖一下就变成选文字。
+   *
+   * 弹出菜单是纵向的，滚动手势不冲突，而且能容纳任意多个 —— 不用猜上限。
+   */
+  const shown = entries.slice(0, MAX_CHIPS);
+  const rest = entries.slice(MAX_CHIPS);
   const active = entries.find((entry) => entry.id === openId) ?? null;
 
   return (
@@ -144,10 +157,37 @@ export function WorkbenchBar({ plugins }: { plugins: PluginSnapshot[] }) {
             {entry.chip}
           </button>
         ))}
-        {hidden > 0 ? (
-          <button type="button" className="wb-chip wb-more" onClick={() => setShowAll(true)}>
-            +{hidden}
-          </button>
+        {rest.length > 0 ? (
+          <div className="wb-more-wrap">
+            <button
+              type="button"
+              className={`wb-chip wb-more${showAll ? " is-open" : ""}`}
+              onClick={() => setShowAll((v) => !v)}
+              title={t("workbench.more", { n: rest.length })}
+            >
+              +{rest.length}
+            </button>
+            {showAll ? (
+              <div className="wb-more-menu" role="menu">
+                {rest.map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    role="menuitem"
+                    className="wb-more-item"
+                    onClick={() => {
+                      setOpenId(entry.id);
+                      setShowAll(false);
+                    }}
+                  >
+                    <span className="wb-dot" data-accent={entry.accent ?? "blue"} />
+                    <span className="wb-more-chip">{entry.chip}</span>
+                    <span className="wb-more-title">{entry.title}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
