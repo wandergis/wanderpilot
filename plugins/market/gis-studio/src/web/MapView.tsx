@@ -1216,13 +1216,19 @@ function upsertLayer(instance: MlMap, layer: Layer) {
        */
       maxzoom: 18,
       /*
-       * `generateId` 给每个要素一个 id，`feature-state` 靠它高亮。
+       * `feature-state` 靠 feature id 定位要素，而 **`generateId` 只对
+       * GeoJSONSource 有效** —— 这是 MapLibre 的限制，写在 `VectorSource`
+       * 上会被静默忽略。
        *
-       * 不能用 MVT 自带的 id（那是瓦片内序号，缩放一变就换），也不方便用
-       * `promoteId` 指定属性列 —— 用户的数据不一定有主键。生成 id 在同一个
-       * source 生命周期内是稳定的，够做「点一下标亮」。
+       * 实测过：配了 `generateId: true` 之后 `querySourceFeatures()` 返回的
+       * 要素 `id` 仍然是 `undefined`，于是 `setFeatureState` 全部失效 ——
+       * 表现就是「框选了几十个要素，地图上一片安静，没有任何高亮」。
+       *
+       * 用 `promoteId` 指定 `_gid`：它每张表都有（导入时自动加的主键），
+       * 而且**跨缩放稳定** —— 这点很重要，MVT 自带的 id 是瓦片内序号，
+       * 换个 zoom 就指向另一个要素了。
        */
-      generateId: true,
+      promoteId: "_gid",
     } as maplibregl.VectorSourceSpecification);
   }
 
@@ -1458,13 +1464,20 @@ function upsertLayer(instance: MlMap, layer: Layer) {
   }
 
   /*
-   * 选中高亮。
+   * 选中高亮。**点、线、面都要有。**
    *
    * 用 `feature-state` 的 `selected` 而不是加一个独立图层 —— 加图层要重新
    * 请求数据，而 feature-state 只改绘制，点一下是即时的。
    *
-   * 只对点做高亮环：线和面的选中态用增加描边宽度表达，那需要三套 paint 属性，
-   * 收益不如点明显（点选中后要一眼看出「就是这个」）。
+   * 三种几何各用一种「一眼看出这个词被选中了」的表达：
+   *
+   *   点  → 外面加一圈黄环（原来的做法，保留）
+   *   线  → 底下垫一条更粗的黄线，原线不变
+   *   面  → 加一圈黄色描边
+   *
+   * 一开始只做了点，理由是「线和面需要三套 paint 属性，收益不如点明显」。
+   * 但框选一框几十个要素时，线面图层**完全看不出选中了哪些** —— 那个理由
+   * 站不住：看不出来就是没做。
    */
   specs.push([
     `${sourceId}-selected`,
@@ -1477,9 +1490,89 @@ function upsertLayer(instance: MlMap, layer: Layer) {
       paint: {
         "circle-radius": ["+", 6, ["*", 2, ["to-number", ["coalesce", ["feature-state", "selected"], 0]]]],
         "circle-color": "rgba(0,0,0,0)",
-        "circle-stroke-width": ["case", ["boolean", ["feature-state", "selected"], false], 2.5, 0],
+        "circle-stroke-width": ["case", ["boolean", ["feature-state", "selected"], false], 0, 2.5],
         "circle-stroke-color": "#ffd43b",
         "circle-stroke-opacity": 1,
+      },
+    } as maplibregl.LayerSpecification,
+  ]);
+
+  /*
+   * 线的选中态：**在下面垫一条更粗的黄线**。
+   *
+   * 不是改原线的颜色 —— 原线可能按等级分了宽度和颜色（主干 3px 深灰、
+   * 巷子 0.65px 浅灰），改色会让"这条路是什么等级"这件事看不出来。
+   * 垫在底下等于给它描了个黄边，原有信息一点不动。
+   *
+   * 线宽比原线宽一点，保证描边露得出来。`line-gap-width` 也能做这个，但它
+   * 是在线**中间**挖空，配合 `line-width` 需要二次计算原宽 —— 而这里的原宽
+   * 是 data-driven 的表达式，写在两处一定会分叉。
+   */
+  specs.push([
+    `${sourceId}-selected-line`,
+    {
+      id: `${sourceId}-selected-line`,
+      type: "line",
+      source: sourceId,
+      "source-layer": layer.table,
+      filter: withAttr(["==", ["geometry-type"], "LineString"]),
+      paint: {
+        "line-color": "#ffd43b",
+        /*
+         * 宽度 = 基础 4px + 选中时再 +2.4。
+         *
+         * 不按 `road_class` 分级：那个字段只有路网数据有，别的线图层（河流、
+         * 边界）拿不到，`["get"]` 会返回 null → 落到默认档，看起来像 bug。
+         * 统一 4px 就够 —— 黄边的作用是「这条被选中了」，不是「这条多宽」。
+         */
+        /*
+         * 选中时 **8px** 的粗黄线，不是 4+2.4。
+         *
+         * 4px 在 317px 宽的面板里只有两三个像素可见，而底图自己的道路是青色
+         * 细线叠在上面 —— 实测根本看不出哪条被选中了。8px 才压得住底图。
+         *
+         * 用 `case` 直接切 0/8 而不是「基础宽度 + 选中增量」：后者在不选中时
+         * 还留 4px 的透明线，虽然看不见，但 `queryRenderedFeatures` 会把它
+         * 算进命中，给「点选优先」那套逻辑制造噪音。
+         */
+        "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 0, 8],
+        /*
+         * 选中才不透明。
+         *
+         * `case` 的匹配项是 `["boolean", ["feature-state","selected"], false]`
+         * —— 意思是「selected 等于 false 时」，返回 **0**（不画）。
+         * 我之前写反了：false → 0.95，于是**没选中的路全都画成黄色**，而真正
+         * 选中的那些是透明的。截图里看不到高亮就是这个原因。
+         */
+        "line-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 0, 0.95],
+      },
+    } as maplibregl.LayerSpecification,
+  ]);
+
+  /*
+   * 面的选中态：黄色描边。
+   *
+   * 面的填充色可能承载信息（分类着色），所以不改填充，只加边。
+   * 描边宽度用 `feature-state` 直接切 0 / 2.5 —— 不选中的面不能有边，
+   * 否则每个建筑都描一圈黄，整个图就糊了。
+   */
+  specs.push([
+    `${sourceId}-selected-fill`,
+    {
+      id: `${sourceId}-selected-fill`,
+      type: "line",
+      source: sourceId,
+      "source-layer": layer.table,
+      filter: withAttr(["==", ["geometry-type"], "Polygon"]),
+      paint: {
+        "line-color": "#ffd43b",
+        /*
+         * 同样：选中才有描边宽度。
+         *
+         * `case` 是「selected 为 false → 0」，不是「为 false 时 2.5」。
+         */
+        "line-width": ["case", ["boolean", ["feature-state", "selected"], false], 0, 2.5],
+        "line-opacity": 0.95,
       },
     } as maplibregl.LayerSpecification,
   ]);
@@ -1535,20 +1628,42 @@ function upsertLayer(instance: MlMap, layer: Layer) {
  */
 function applyHighlight(instance: MlMap, selected: Map<string, Set<string>>) {
   const mapping = selectionIds(instance);
+
+  /*
+   * 清掉不在选中集里的图层。
+   *
+   * 遍历的是**已有映射**而不是 `selected` —— 一个图层从「有选中」变成
+   * 「没选中」时要清，而那时它已经不在 `selected` 里了，按 `selected`
+   * 遍历会漏掉它。
+   */
+  const touched = new Set<string>();
   for (const [key, id] of mapping) {
     const [layerId] = key.split("|");
-    // 只清当前这批图层，其他图层的状态不受影响。
-    if (!selected.has(layerId)) {
-      instance.removeFeatureState({ source: `gis-${layerId}`, id });
-    }
+    if (selected.has(layerId)) continue;
+    instance.removeFeatureState({ source: `gis-${layerId}`, id });
   }
-  for (const [layerId, signatures] of selected) {
-    for (const signature of signatures) {
-      const id = mapping.get(`${layerId}|${signature}`);
+
+  for (const [layerId, entries] of selected) {
+    for (const entry of entries) {
+      /*
+       * 两种来源，两种落点：
+       *
+       * - **点击选中**存的是属性签名（JSON），要靠映射反查要素 id —— 因为
+       *   用户点的是「这条数据」，而同一个签名可能对应多个几何。
+       * - **框选 / API 选中**存的就是 `_gid`。`promoteId: "_gid"` 之后
+       *   要素 id 就是它本身，不需要反查。
+       *
+       * 一开始只有第一条路 —— 于是框选几十个要素之后地图上什么高亮都没有，
+       * 面板却显示「选中 30 个」。`_gid` 是纯数字字符串，用正则区分。
+       */
+      const direct = /^\d+$/.test(entry) ? Number(entry) : undefined;
+      const id = direct ?? mapping.get(`${layerId}|${entry}`);
       if (id === undefined) continue;
       instance.setFeatureState({ source: `gis-${layerId}`, id }, { selected: true });
+      touched.add(`${layerId}|${String(id)}`);
     }
   }
+  void touched;
 }
 
 /**
