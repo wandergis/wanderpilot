@@ -223,6 +223,7 @@ key，不是同一个的两种写法。
 | `chat.aside` | 对话右侧窄栏 |
 | `chat.floating` | 对话区右上浮动总览 |
 | `chat.activity` | 输入框上方的实时活动条 |
+| `composer.above` | **输入框正上方**的引导条（不占高度时 `:empty` 隐藏） |
 | `composer.actions` | 输入框工具栏 |
 | `right.panel` | 右侧检查器（多插件分 Tab，保留挂载状态） |
 | `statusbar.left` / `statusbar.right` | 状态栏 |
@@ -230,6 +231,57 @@ key，不是同一个的两种写法。
 
 按 `order` 升序排列。UI 入口通过 `wander-plugin://<pluginId>/<entry>` 加载，是普通 ES 模块，
 没有打包器；需要 npm 依赖时自行打包成单文件，并把 `entry` 指向打包结果。
+
+### workbench（输入框上方的召唤条）
+
+带 Agent 工具的插件可以在 manifest 里描述自己，宿主会把一张很轻的卡片放在
+输入框上方 —— 用户刚开新会话、不知道该问什么的时候有个起点。
+
+```json
+{
+  "contributes": {
+    "workbench": {
+      "id": "gis",
+      "title": "GIS Studio",
+      "blurb": "地图 · 空间分析 · DuckDB SQL",
+      "tools": 8,
+      "accent": "teal",
+      "examples": [
+        "按 category 给兴趣点分类着色",
+        "找出 500 米内没有咖啡店的街区",
+        "把选中的要素导出成 SHP"
+      ]
+    }
+  }
+}
+```
+
+| 字段 | 约束 | 说明 |
+| --- | --- | --- |
+| `id` | `^[a-z][a-z0-9_-]*$`，2–40 | **必须跟工具的 `toolkit` 一致** —— 这是「点按钮」和「激活哪些工具」唯一的连接 |
+| `title` | 2–40 字 | 卡片标题 |
+| `blurb` | 2–80 字 | 一行说明 |
+| `tools` | 0–999，可选 | 显示成「8 个工具」 |
+| `accent` | 六个预设色之一 | 不允许自定义颜色 |
+| `examples` | 最多 3 条，每条 4–60 字，**纯文本单行** | 点一下填进输入框 |
+
+**为什么 examples 必须是纯文本单行：** 它进的是提示词。一个能在里面藏换行或
+HTML 的入口，就是一条绕过用户意图的注入路径。校验会拒掉 `< > \r \n`。
+
+**它不是主入口。** 工具按会话挂载（用户 Explicitly 接入），召唤条只是「发现 +
+便利」。别指望用户从这里学会所有能力 —— 用户直接说「北京有多少咖啡馆」时，
+如果没有接入，模型就是看不见工具。这是有意的：权限要显式给。
+
+**点 example 是预填，不是执行。** 把文字放进输入框，用户还能改。
+
+插件侧自己在 `composer.above` 里画界面（不用等宿主统一渲染）：
+
+```js
+// 预填，不发送
+window.dispatchEvent(
+  new CustomEvent("workbench:composer-draft", { detail: { text: "按 category 分类着色" } }),
+);
+```
 
 ### chatBlocks
 

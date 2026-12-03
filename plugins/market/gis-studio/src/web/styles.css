@@ -2638,3 +2638,127 @@
   white-space: nowrap;
   max-width: 45%;
 }
+
+/* ------------------------------------------------- 输入框上方的召唤条 */
+
+/*
+ * 刻意做得**轻**。
+ *
+ * 它不是主入口 —— 工具按会话挂载，那条路在右侧面板。这里是「不知道问什么
+ * 的时候给个起点」，所以不能长得像必须处理的东西。一行标题 + 三个短句，
+ * 浅底、无边框、字号小。
+ */
+.gis-launch-card {
+  margin: 0 0 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--color-text) 3%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-text) 7%, transparent);
+}
+
+.gis-launch-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.gis-launch-badge {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #0d6b62;
+  background: color-mix(in oklab, #2aa3b8 18%, transparent);
+}
+
+.gis-launch-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--color-text-dim);
+}
+
+.gis-launch-gap {
+  flex: 1 1 auto;
+}
+
+.gis-launch-link {
+  flex: none;
+  border: 1px solid color-mix(in oklab, var(--color-accent) 45%, transparent);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 10px;
+  padding: 1px 7px;
+  cursor: pointer;
+}
+
+.gis-launch-link:hover {
+  background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+}
+
+.gis-launch-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gis-launch-on {
+  flex: none;
+  font-size: 9.5px;
+  color: color-mix(in oklab, #2aa3b8 80%, var(--color-text));
+}
+
+/*
+ * 每个例子一行。
+ *
+ * 一开始用 `flex-wrap` 挤在一行 —— 三个短句连成「按 category 给兴趣点分类
+ * 着色 找出 500 米内没有咖啡店的街区 把选中的要素导出成 SHP」，读起来像一句
+ * 话。例子之间必须有明确的边界，竖排最省事也最清楚。
+ */
+.gis-launch-examples {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 5px;
+}
+
+/*
+ * 每个「试试」是一个短句胶囊。
+ *
+ * 不加图标、不加箭头 —— 它就是一句话，点了会出现在输入框里。
+ * 用 hover 的下划线和底色变化来表达「可点」，不用按钮的外框，
+ * 免得三个胶囊看起来像三个必须选的选项。
+ */
+/*
+ * 每个例子前面加一个「›」。
+ *
+ * 光靠「可点的下划线」区分不了三个相邻的句子 —— 加一个很轻的行首标记，
+ * 视线落下来就知道这里有三条。
+ */
+.gis-launch-example::before {
+  content: "› ";
+  opacity: 0.45;
+}
+
+.gis-launch-example {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 10px;
+  color: var(--color-text-dim);
+  cursor: pointer;
+  border-bottom: 1px dashed color-mix(in oklab, var(--color-text) 22%, transparent);
+}
+
+.gis-launch-example:hover {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}

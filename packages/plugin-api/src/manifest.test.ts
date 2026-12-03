@@ -413,3 +413,65 @@ describe("MCP server contributions", () => {
     ).toBe(false);
   });
 });
+
+describe("contributes.workbench", () => {
+  const withWorkbench = (workbench: unknown) => ({
+    ...valid,
+    contributes: { ...valid.contributes, workbench },
+  });
+
+  it("接受一份完整的召唤条声明", () => {
+    const result = validateManifest(
+      withWorkbench({
+        id: "gis",
+        title: "GIS Studio",
+        blurb: "地图 · 空间分析",
+        tools: 8,
+        accent: "teal",
+        examples: ["按 category 分类着色", "找出没有咖啡店的街区"],
+      }),
+    );
+    expect(result.ok).toBe(true);
+    expect(result.manifest?.contributes.workbench?.examples).toHaveLength(2);
+  });
+
+  it("examples 里的 HTML 和换行必须被拒", () => {
+    // 反向验证：这条能过就说明「纯文本」的约束是假的。
+    for (const bad of ["<script>alert(1)</script>", "第一行\n第二行", "带\r回车"]) {
+      const result = validateManifest(
+        withWorkbench({ id: "gis", title: "GIS", blurb: "地图", examples: [bad] }),
+      );
+      expect(result.ok, `应该拒绝: ${JSON.stringify(bad)}`).toBe(false);
+    }
+  });
+
+  it("examples 最多 3 条", () => {
+    const result = validateManifest(
+      withWorkbench({
+        id: "gis",
+        title: "GIS",
+        blurb: "地图",
+        examples: ["一", "二", "三", "四"],
+      }),
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it("accent 只接受预设的六个颜色", () => {
+    const ok = validateManifest(
+      withWorkbench({ id: "gis", title: "GIS", blurb: "地图", accent: "teal" }),
+    );
+    expect(ok.ok).toBe(true);
+    const bad = validateManifest(
+      withWorkbench({ id: "gis", title: "GIS", blurb: "地图", accent: "#ff0000" }),
+    );
+    expect(bad.ok).toBe(false);
+  });
+
+  it("id 必须是给小写的短标识（要跟 toolkit 对上）", () => {
+    const bad = validateManifest(
+      withWorkbench({ id: "GIS Studio", title: "GIS", blurb: "地图" }),
+    );
+    expect(bad.ok).toBe(false);
+  });
+});

@@ -827,6 +827,16 @@ export function Composer({
 
   return (
     <div className="composer-wrap">
+      {/*
+        输入框上方的一条带。
+
+        用来放「你还能干什么」这类引导 —— 用户刚进来不知道能问什么的时候，
+        这里列几个一键就能用的起点。
+
+        刻意放在 composer 外面、wrap 里面：收起时高度是 0，不占地方；
+        展开时把输入框往下推，而不是盖住消息流。
+      */}
+      <Slot name="composer.above" plugins={plugins} runtime={runtime} />
       {queued.length > 0 ? (
         <div className="composer-stack" data-testid="composer-queue">
           <div className="composer-stack-list">

@@ -34,6 +34,15 @@ export const UI_SLOTS = [
   "chat.aside",
   "chat.floating",
   "chat.activity",
+  /**
+   * 输入框**上方**的一条带。
+   *
+   * `composer.actions` 是底部工具栏里的一行按钮（放「接入」，宽度紧张）；
+   * 这里是可以展开的卡片式区域，适合「用户还没想好要问什么」时的引导。
+   *
+   * 默认收起时不占高度 —— 由插件自己决定展开时机。
+   */
+  "composer.above",
   "composer.actions",
   "right.panel",
   "statusbar.left",
@@ -88,6 +97,40 @@ const uiSchema = z.object({
   title: z.string().max(80).optional(),
   entry: relativePath,
   order: z.number().int().min(0).max(10000).default(100),
+});
+
+/**
+ * 工作台在「召唤」面板里的样子。
+ *
+ * 约束的核心是**插件描述自己，不控制界面**：
+ *
+ * - `id` 就是接进会话时用的 toolkit 标识（`"gis"`），两边必须一致 ——
+ *   这是唯一能让「点这个按钮」和「哪些工具被激活」对上关系的东西。
+ * - `title / blurb` 是文案，纯文本。
+ * - `examples` 是给用户的起点，**点一下只是把文字填进输入框**，不是执行。
+ *   所以必须是纯文本、必须短。带 HTML 或换行的会被拒 —— 一个能在提示词里
+ *   藏脚本的入口，比没有这个入口危险得多。
+ * - `accent` 只允许调色板里的几个值，不许插件自定义颜色：十个插件凑出十种
+ *   按钮风格，界面就没法看了。
+ */
+const workbenchExample = z
+  .string()
+  .min(4)
+  .max(60)
+  .refine((value) => !/[<>\r\n]/.test(value), "examples must be plain single-line text");
+
+const workbenchSchema = z.object({
+  id: z
+    .string()
+    .min(2)
+    .max(40)
+    .regex(/^[a-z][a-z0-9_-]*$/, "lowercase id, matches the toolkit name"),
+  title: z.string().min(2).max(40),
+  blurb: z.string().min(2).max(80),
+  /** 工具数量，显示成「8 个工具」。省略就不显示。 */
+  tools: z.number().int().min(0).max(999).optional(),
+  accent: z.enum(["blue", "green", "orange", "purple", "teal", "gray"]).optional(),
+  examples: z.array(workbenchExample).max(3).default([]),
 });
 
 const chatBlockSchema = z
@@ -377,6 +420,7 @@ export const pluginManifestSchema = z.object({
       fileViewers: z.array(fileViewerSchema).max(CONTRIBUTION_LIMITS.fileViewers).default([]),
       artifactRenderers: z.array(artifactRendererSchema).max(CONTRIBUTION_LIMITS.artifactRenderers).default([]),
       mcpServers: z.array(mcpServerSchema).max(CONTRIBUTION_LIMITS.mcpServers).default([]),
+      workbench: workbenchSchema.optional(),
       configuration: configurationSchema.optional(),
     })
     .default({

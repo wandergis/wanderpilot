@@ -17,6 +17,7 @@ export const CONTRIBUTION_LIMITS = {
   fileViewers: 20,
   artifactRenderers: 20,
   mcpServers: 10,
+  workbench: 1,
 } as const;
 
 /** One line of the generated table: which section documents the contribution. */
@@ -31,6 +32,7 @@ export const CONTRIBUTION_DOCS: Record<keyof typeof CONTRIBUTION_LIMITS, string>
   fileViewers: "## File Viewers",
   artifactRenderers: "### Artifact renderers",
   mcpServers: "## MCP Servers",
+  workbench: "## Workbench (composer launcher)",
 };
 
 export const MANIFEST_LIMITS = {

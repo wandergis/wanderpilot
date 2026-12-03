@@ -6486,3 +6486,26 @@ kbd {
 .host-prompt .ext-dialog-actions {
   margin-top: 6px;
 }
+
+/* ------------------------------------------------- 输入框上方的引导带 */
+
+/*
+ * `composer.above`：插件在这里放「你能干什么」的引导。
+ *
+ * 默认不占高度 —— 插件不往这个 slot 里塞东西时，它必须是零高，否则每个
+ * 没装相关插件的人都会看到一条空白。
+ *
+ * 宽度跟输入框一致，靠外部 `.composer-wrap` 的 padding 对齐。
+ */
+[data-slot="composer.above"] {
+  display: block;
+}
+
+[data-slot="composer.above"]:empty {
+  display: none;
+}
+
+[data-slot="composer.above"] .plugin-mount,
+[data-slot="composer.above"] .plugin-host {
+  display: block;
+}

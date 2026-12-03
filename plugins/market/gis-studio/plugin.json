@@ -6,7 +6,9 @@
   "description": "%plugin.description%",
   "author": "wandergis",
   "main": "dist/main.mjs",
-  "activationEvents": ["onStartup"],
+  "activationEvents": [
+    "onStartup"
+  ],
   "contributes": {
     "ui": [
       {
@@ -15,6 +17,13 @@
         "title": "%ui.panel%",
         "entry": "dist/panel.mjs",
         "order": 45
+      },
+      {
+        "id": "gis-studio.launcher",
+        "slot": "composer.above",
+        "title": "%ui.launcher%",
+        "entry": "dist/launcher.mjs",
+        "order": 40
       }
     ],
     "commands": [
@@ -62,6 +71,18 @@
           "maximum": 4096
         }
       }
+    },
+    "workbench": {
+      "id": "gis",
+      "title": "GIS Studio",
+      "blurb": "地图 · 空间分析 · DuckDB SQL",
+      "tools": 8,
+      "accent": "teal",
+      "examples": [
+        "按 category 给兴趣点分类着色",
+        "找出 500 米内没有咖啡店的街区",
+        "把选中的要素导出成 SHP"
+      ]
     }
   }
 }

@@ -34,5 +34,9 @@
     "config.alwaysXY.desc": "DuckDB v2.0 必须显式开启，否则 ST_Transform 会把经纬度当成纬度/经度。关掉只有在源数据已经是投影坐标时才对。",
     "config.maxTiles": "瓦片缓存上限",
     "config.maxTiles.desc": "内存里最多留多少个瓦片。超出后按最久未用淘汰。"
+  },
+  "ui.launcher": {
+    "zh-CN": "GIS 启动器",
+    "en": "GIS launcher"
   }
 }
