@@ -105,6 +105,26 @@ const STYLE = `${PAGE_CSS}
 [data-pw-ui="customize"] .cu-btn:hover { border-color:var(--color-accent); }
 [data-pw-ui="customize"] .cu-btn.ghost { border-color:var(--color-border); background:transparent; color:var(--color-text-muted); font-weight:500; }
 [data-pw-ui="customize"] .cu-btn.ghost:hover { color:var(--color-text); }
+/*
+ * 安装中：一个 11px 的转圈 + 「安装中…」。
+ *
+ * 转圈的意义不是「装饰」—— 它让「还在动」这件事在视觉上成立。纯文字
+ * 「安装中…」看三秒就会让怀疑它卡住了。
+ *
+ * 用 currentColor 描边，跟着按钮的前景色走（primary 按钮上是白字白圈）。
+ */
+[data-pw-ui="customize"] .cu-btn.is-busy { cursor:default; opacity:.85; }
+[data-pw-ui="customize"] .cu-spinner {
+  width:11px; height:11px; flex:none; border-radius:50%;
+  border:1.6px solid color-mix(in oklab, currentColor 28%, transparent);
+  border-top-color:currentColor;
+  animation:cu-spin .7s linear infinite;
+}
+@keyframes cu-spin { to { transform:rotate(360deg); } }
+/* 系统设置里关掉动效时不要转 —— 那是个会让人不适的无意义动画 */
+@media (prefers-reduced-motion: reduce) {
+  [data-pw-ui="customize"] .cu-spinner { animation:none; border-top-color:transparent; }
+}
 [data-pw-ui="customize"] .cu-icon-btn { display:grid; place-items:center; width:28px; height:28px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--color-text-dim); cursor:pointer; padding:0; }
 [data-pw-ui="customize"] .cu-icon-btn:hover { border-color:var(--color-border); background:var(--color-selection); color:var(--color-text); }
 [data-pw-ui="customize"] .cu-body { flex:1; min-height:0; overflow:auto; padding:0 4px 4px 0; }
@@ -2497,14 +2517,37 @@ export function mount(root, api) {
     }
     for (const button of body.querySelectorAll("[data-catalog-install]")) {
       button.addEventListener("click", async () => {
+        /*
+         * 安装有状态可见。
+         *
+         * 以前只 `disabled = true` —— 文字不变、颜色不变，看起来就是「点了
+         * 没反应」。而一个带 runtime 的插件（GIS 那个 7 MB）要装几十秒，
+         * 这期间用户唯一能做的是反复点同一个按钮或者以为坏了。
+         *
+         * 现在：文字换成「安装中…」、加一个自旋标记、按钮保持 disabled。
+         * 状态写在 `data-busy` 上而不是直接改 textContent —— `paint()` 会
+         * 整体重画，改过的文字会被冲掉，而 data 属性在重画前一直有效。
+         */
+        if (button.dataset.busy === "1") return;
+        button.dataset.busy = "1";
+        const label = button.textContent;
+        const updating = /update|更新/i.test(label ?? "");
         button.disabled = true;
+        button.classList.add("is-busy");
+        button.innerHTML = `<span class="cu-spinner" aria-hidden="true"></span>${escapeHtml(
+          t(updating ? "customize.updating" : "customize.installing"),
+        )}`;
         try {
           await api.services.catalog.install(button.dataset.catalogInstall);
           await load();
           paint();
           api.ui.toast(t("customize.installedFromRegistry"), "success");
         } catch (error) {
+          // 失败要恢复可点，否则只能重开页面。
           button.disabled = false;
+          button.classList.remove("is-busy");
+          button.innerHTML = escapeHtml(label ?? "");
+          button.dataset.busy = "";
           api.ui.toast(error instanceof Error ? error.message : String(error), "error");
         }
       });
