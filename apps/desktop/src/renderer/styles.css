@@ -6790,18 +6790,73 @@ kbd {
 
 /* 欢迎页比面板宽得多，词可以横着铺，不需要折行 */
 .welcome .wb-chips {
-  gap: 4px;
-  min-height: 22px;
+  gap: 6px;
+  min-height: 28px;
+  align-items: center;
 }
 
+/*
+ * 收起态的词是**胶囊**，不是裸文字。
+ *
+ * `试试： 地图分析` 读起来像一句静态说明 —— 没有任何「这里有条路」的
+ * 暗示。加一层浅底、圆角、悬停加深，再配一个跟插件强调色一致的小点，
+ * 整块才像「可以点的东西」。
+ *
+ * 底不做实心：它不该抢过上面的主按钮（浏览工作区 / 打开设置）。所以用
+ * 5% 的中性底 + 1px 边框，悬停到 9%。
+ */
 .welcome .wb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11.5px;
-  padding: 2px 8px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent);
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--color-text) 4%, transparent);
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.welcome .wb-chip:hover {
+  border-color: color-mix(in oklab, var(--color-accent) 45%, transparent);
+  background: color-mix(in oklab, var(--color-accent) 9%, transparent);
+  color: var(--color-text);
+}
+
+.welcome .wb-chip.is-open {
+  border-color: var(--color-accent);
+  background: color-mix(in oklab, var(--color-accent) 13%, transparent);
+  color: var(--color-accent);
 }
 
 .welcome .wb-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11.5px;
+  color: var(--color-text-dim);
 }
+
+/* 一个小星号，说明「这几条是推荐」。比「试试：」三个字更快的信号。 */
+.welcome .wb-lead-mark {
+  font-size: 10px;
+  color: color-mix(in oklab, var(--color-accent) 75%, var(--color-text-dim));
+}
+
+/* 插件强调色的小圆点 —— 呼应展开后详情卡上的那个 */
+.wb-chip-dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--wb-accent, #2f7ed8);
+}
+
+.wb-chip[data-accent="green"] { --wb-accent: #3fae6a; }
+.wb-chip[data-accent="orange"] { --wb-accent: #e8763a; }
+.wb-chip[data-accent="purple"] { --wb-accent: #8a6bd1; }
+.wb-chip[data-accent="teal"] { --wb-accent: #2aa3b8; }
+.wb-chip[data-accent="gray"] { --wb-accent: #8b95a1; }
 
 /* 展开的详情卡也跟着放宽 */
 .welcome .wb-detail {

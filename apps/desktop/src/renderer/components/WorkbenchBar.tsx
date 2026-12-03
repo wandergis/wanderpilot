@@ -142,7 +142,17 @@ export function WorkbenchBar({ plugins }: { plugins: PluginSnapshot[] }) {
         这是唯一「常驻」的东西 —— 高度固定，装多少插件都不变。
       */}
       <div className="wb-chips">
-        <span className="wb-lead">{t("workbench.try")}</span>
+        {/*
+          收起态要「看起来像可以点的东西」。
+          
+          裸文字（`试试： 地图分析`）的问题是：它读起来像一句静态说明，
+          没有任何「这里有条路」的暗示。所以给每个词一个胶囊外形 + 一个
+          跟插件强调色一致的小点 —— 点本身就是「这是个入口」的最短表达。
+        */}
+        <span className="wb-lead">
+          <span className="wb-lead-mark" aria-hidden="true">✦</span>
+          {t("workbench.try")}
+        </span>
         {shown.map((entry) => (
           <button
             key={entry.id}
@@ -154,6 +164,7 @@ export function WorkbenchBar({ plugins }: { plugins: PluginSnapshot[] }) {
             onClick={() => setOpenId(openId === entry.id ? null : entry.id)}
             title={entry.blurb}
           >
+            <span className="wb-chip-dot" aria-hidden="true" />
             {entry.chip}
           </button>
         ))}

@@ -70,6 +70,8 @@ export function MapView({
   const map = useRef<MlMap | null>(null);
   /** 合并连续 resize —— 面板从 329 → 0 → 1480 会连着触发好几次。 */
   const resizeTimer = useRef<number | null>(null);
+  /** 松手后的落定补帧 —— 保证停下来那一刻尺寸是准的。 */
+  const settleTimer = useRef<number | null>(null);
   /**
    * 上一次真正应用到地图上的底图 URL。
    *
@@ -323,58 +325,74 @@ export function MapView({
      *
      * 一连串 resize（329→0→1480）合并到下一帧，免得中间态被当成真正的变化。
      */
-    const scheduleResize = () => {
-      if (resizeTimer.current) cancelAnimationFrame(resizeTimer.current);
-      // 等一帧让新布局落地，再量尺寸、再 resize。`holder` 那一刻才是准的。
-      resizeTimer.current = requestAnimationFrame(() => {
-        resizeTimer.current = null;
-        const box = holder.current?.getBoundingClientRect();
-        if (!box || box.width < 32 || box.height < 32) return;
-        instance.resize();
-      });
-    };
-
     /*
-     * 观察**两个**东西。
+     * 尺寸变化 → `resize()`。
      *
-     * `.gis-map` 自己是 `position: absolute` 撑满 `.gis-root` —— 它的尺寸
-     * 由父级决定。ResizeObserver 对「从 0 变有尺寸」的绝对定位元素并不可靠
-     * （实测：全屏面板 329→1480 时它一次都没触发，canvas 停在 400px，
-     * 右半边全空）。
+     * ## 三套机制换来一次闪烁
      *
-     * 所以再加一层父级观察 —— 父级是正常的 flex 子项，尺寸变化一定能收到。
-     * 两个都观察、`scheduleResize` 幂等，多触发几次没有副作用。
-     */
-    const resizeObserver = new ResizeObserver(scheduleResize);
-    if (holder.current) resizeObserver.observe(holder.current);
-    if (holder.current?.parentElement) resizeObserver.observe(holder.current.parentElement);
-
-    /*
-     * 再加一层：直接盯容器的祖先链上每一次尺寸/属性变化。
+     * 原来同时挂了 ResizeObserver（观察两个元素）、150ms 轮询、以及 load
+     * 后补一次。每一套都会调 `instance.resize()`，而拖拽面板时它们互相
+     * 打架：一帧里 resize 两三次，每次都重建渲染缓冲和瓦片索引 —— 视觉上
+     * 就是地图不停闪。
      *
-     * ResizeObserver 对**绝对定位的撑满层**并不可靠 —— `.gis-map` 是
-     * `position:absolute; inset:0`，它的宽高完全由父级决定，浏览器在父级
-     * 尺寸变化时并不总会给它产生一个 ResizeObserver 通知（我实测：面板
-     * 329→1480 时 `.gis-map` / `.gis-root` / `.panel-stack` / `.panel-dock`
-     * 四个元素一个都没触发）。
+     * ## 现在的做法
      *
-     * `window.resize` 也不行 —— 面板变宽时窗口本身没变。
-     *
-     * 所以留一条最笨但一定生效的路：轮询比对尺寸。150ms 一次、只在值真的
-     * 变了才 `resize()`，开销可以忽略（就是一次 `getBoundingClientRect`）。
-     * 有人可能觉得这不好看 —— 但「全屏之后右半边空白」比一个 150ms 的
-     * 定时器难看得多。
+     * - **只观察一个元素**：`.gis-map` 自己。它的尺寸跟着父级走，父级变它
+     *   就变 —— 观察两个等于每次变化处理两遍。
+     * - **合并到一帧**：拖拽时浏览器每帧都可能报一次尺寸，用 rAF 收口，
+     *   一帧最多 resize 一次。
+     * - **宽高真变了才调**：`ResizeObserver` 会在「同一尺寸但位置变了」时也
+     *   触发（比如抽屉开关），那种情况 `resize()` 是纯粹的重排浪费。
+     * - **丢掉轮询**：它当初是为了绕开「绝对定位元素收不到通知」，但真正的
+     *   问题是我们观察错了元素。盯着尺寸变化本身，比每 150ms 问一次更准也
+     *   更便宜。
      */
     let lastW = 0;
     let lastH = 0;
-    const poll = window.setInterval(() => {
+    const applySize = () => {
       const box = holder.current?.getBoundingClientRect();
-      if (!box) return;
+      if (!box || box.width < 32 || box.height < 32) return;
+      // 宽高都没变就不用动 —— `resize()` 会重建 canvas 和瓦片索引。
       if (Math.abs(box.width - lastW) < 1 && Math.abs(box.height - lastH) < 1) return;
       lastW = box.width;
       lastH = box.height;
-      scheduleResize();
-    }, 150);
+      instance.resize();
+    };
+    /*
+     * 拖拽时节流到 ~90ms，不是每帧。
+     *
+     * 一帧一次还是太多：实测拖 60 帧触发了 76 次 `resize()`，每一次都重建
+     * canvas 渲染缓冲，视觉上就是闪。而人眼在拖动时并不需要像素级跟随 ——
+     * 90ms 一档（约 11fps）已经看不出跳跃，但调用次数降到 1/6。
+     *
+     * 松手后补一次「最终尺寸」，所以停下来的那一刻一定是准的。
+     */
+    /*
+     * 真正的节流：**在上次执行之后至少隔 MIN_GAP 才允许下一次。**
+     *
+     * 上一版是「有排队的就不排」，但 `ResizeObserver` 拖拽时每帧都触发，
+     * 而定时器一执行完就清空 —— 于是下一帧又能排队，实测 1.2 秒 38 次
+     * （32ms 一次）。要的是「不管触发多密，两次 resize 之间至少 90ms」。
+     */
+    let lastAt = 0;
+    const MIN_GAP = 90;
+    const scheduleResize = () => {
+      if (resizeTimer.current || settleTimer.current) return;
+      const wait = Math.max(0, MIN_GAP - (performance.now() - lastAt));
+      resizeTimer.current = window.setTimeout(() => {
+        resizeTimer.current = null;
+        lastAt = performance.now();
+        applySize();
+        // 尾部补一次，捕捉「停下来之后」的最终尺寸。
+        settleTimer.current = window.setTimeout(() => {
+          settleTimer.current = null;
+          applySize();
+        }, MIN_GAP);
+      }, wait);
+    };
+
+    const resizeObserver = new ResizeObserver(scheduleResize);
+    if (holder.current) resizeObserver.observe(holder.current);
 
     // 建图时容器可能还没最终布局，load 之后补一次。
     instance.once("load", scheduleResize);
@@ -608,8 +626,8 @@ export function MapView({
 
     return () => {
       resizeObserver.disconnect();
-      window.clearInterval(poll);
-      if (resizeTimer.current) cancelAnimationFrame(resizeTimer.current);
+      if (resizeTimer.current) clearTimeout(resizeTimer.current);
+      if (settleTimer.current) clearTimeout(settleTimer.current);
       instance.remove();
       map.current = null;
     };

@@ -9,6 +9,17 @@
   display: flex;
   flex-direction: column;
   position: relative;
+  /*
+   * 把内部所有 z-index 关进这个元素自己的层叠上下文。
+   *
+   * 没有这一条时，抽屉的 `z-index: 6`、热力提示的 `z-index: 20` 会**跟应用
+   * 里所有元素一起比较** —— 而应用的面板是普通流（`.panel-dock` 没有
+   * z-index），于是插件内部的浮层能盖到设置页那种应用级界面上。
+   *
+   * `isolation: isolate` 让这里成为一个独立的层叠上下文：内部的 z-index
+   * 只在这里面排序，对外整体算作一层。插件永远盖不到它所在的容器之外。
+   */
+  isolation: isolate;
   background: var(--color-bg);
   color: var(--color-text);
   /*
