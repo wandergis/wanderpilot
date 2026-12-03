@@ -2,7 +2,7 @@
   "name": "ssh-deck",
   "private": true,
   "type": "module",
-  "version": "1.0.0",
+  "version": "0.1.5",
   "scripts": {
     "build": "vite build",
     "watch": "vite build --watch",

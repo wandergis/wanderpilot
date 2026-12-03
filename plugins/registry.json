@@ -6,7 +6,7 @@
       "name": "Focus Studio",
       "description": "A focus timer with a custom theme, slots, commands, an agent tool, a skill, configurable sessions and a model provider.",
       "category": "example",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "minAppVersion": ">=0.1.0",
       "apiVersion": "1.0",
       "capabilities": [
@@ -27,7 +27,7 @@
           "category": "example"
         }
       },
-      "download": "packages/example.focus-0.3.0.zip",
+      "download": "packages/example.focus-0.3.1.zip",
       "keywords": [
         "example",
         "reference",
@@ -35,15 +35,15 @@
         "localization"
       ],
       "source": "plugins/market/example-focus",
-      "sha256": "c787643890962b4c98d6f11ad869f1c55d4e44b570b0f2a66bd91d659728f72f",
-      "size": 8874
+      "sha256": "3eef9e8c58041e59993e661d0d01396844f36ecdc41b5a67218a634fdb0ca579",
+      "size": 9106
     },
     {
       "id": "ssh-deck",
       "name": "SSH Deck",
       "description": "SSH hosts from ~/.ssh/config with an interactive terminal, SFTP browsing, tunnels and host key pinning.",
       "category": "developer",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "apiVersion": "1.0",
       "nls": {
         "en": {
@@ -65,16 +65,16 @@
         "remote"
       ],
       "source": "plugins/market/ssh-deck",
-      "download": "packages/ssh-deck-0.1.4.zip",
-      "sha256": "27017093214ba3f19f04f47e8d2b767c0d647c6e205308455d30f66bce665a6d",
-      "size": 672287
+      "download": "packages/ssh-deck-0.1.5.zip",
+      "sha256": "2ad6a29a326bca15053a3c202368ce694e4aec18917e8e1f812892d9ebec024b",
+      "size": 672535
     },
     {
       "id": "gis-studio",
       "name": "GIS Studio",
       "description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
       "category": "developer",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "apiVersion": "1.0",
       "nls": {
         "default": {
@@ -85,6 +85,9 @@
         "zh-CN": {
           "name": "GIS Studio",
           "description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
+          "category": "developer"
+        },
+        "ui.launcher": {
           "category": "developer"
         }
       },
@@ -98,9 +101,9 @@
         "vector-tile"
       ],
       "source": "plugins/market/gis-studio",
-      "download": "packages/gis-studio-0.1.0.zip",
-      "sha256": "669f58f7759052b4463e8f841e4805c692d632864b727c21773a768efe5cbf85",
-      "size": 7031682
+      "download": "packages/gis-studio-0.2.0.zip",
+      "sha256": "533d2ae21d9b58df6012433d0a5d78e20792464bb97cc71259b5f819725f4f9e",
+      "size": 7053669
     }
   ]
 }

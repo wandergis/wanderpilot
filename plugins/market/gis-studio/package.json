@@ -1,7 +1,7 @@
 {
   "name": "@wanderpilot/gis-studio",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "DuckDB-backed GIS workbench: import, query, tile and publish geodata, with the agent working on the same state.",
   "scripts": {
