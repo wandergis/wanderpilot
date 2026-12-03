@@ -520,6 +520,18 @@ export class PluginRuntime {
             }
           },
           context: () => invoke("agent:context"),
+          /*
+           * 会话接入了哪些工作台。
+           *
+           * 面板用它做「接入 / 断开」开关 —— 比如 GIS 面板上一个按钮：
+           * 「让 Agent 操作本面板」。接上之后，当前会话的模型就能看到
+           * `gis_*` 工具；断开之后看不见。
+           *
+           * 这是**会话级**的：同一个应用里开另一个会话说「帮我改个 CSS」，
+           * 那边不会带着 8 个 GIS 工具。
+           */
+          toolkits: () => invoke<string[]>("agent:toolkits"),
+          setToolkits: (toolkits: string[]) => invoke("agent:set-toolkits", toolkits),
           compact: (instructions) => invoke("agent:compact", instructions),
           setThinking: async (level) => {
             const info = await invoke<AgentContextInfo>("agent:thinking", level);

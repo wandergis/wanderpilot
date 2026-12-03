@@ -269,6 +269,16 @@ interface AppSettings {
 interface SessionMeta {
   pinned: string[];
   archived: string[];
+  /**
+   * 每个会话接入了哪些工作台。
+   *
+   * `{ "<sessionId>": ["gis"] }`。没记录的会话 = 一个都没接，模型只看得到
+   * 通用工具（文件读写、插件管理）。
+   *
+   * 存这里而不是存 session 自己的 jsonl：那是 pi 的格式，往里塞我们的字段
+   * 会跟它的版本升级打架。而「接了什么」是宿主的概念。
+   */
+  toolkits: Record<string, string[]>;
 }
 
 export interface WorkbenchCoreOptions {
@@ -382,7 +392,7 @@ export class WorkbenchCore {
   private secrets!: SecretStore;
   private automations!: AutomationService;
   private settings: AppSettings = {};
-  private sessionMeta: SessionMeta = { pinned: [], archived: [] };
+  private sessionMeta: SessionMeta = { pinned: [], archived: [], toolkits: {} };
   private overlayId?: string;
   /**
    * True only while `setModel` is applying a picker choice.
@@ -740,6 +750,8 @@ export class WorkbenchCore {
           context: async () => this.engine.contextInfo(),
           compact: async (instructions) => this.engine.compact(instructions),
           setThinking: async (level) => this.engine.setThinkingLevel(level),
+          toolkits: async () => this.agentToolkits(),
+          setToolkits: async (toolkits) => this.agentSetToolkits(toolkits),
           skills: async () => this.engine.listSkills(),
           skillFile: async (baseDir) => this.engine.readSkillFile(baseDir),
           refreshModels: async () => this.refreshModels(),
@@ -1090,6 +1102,18 @@ export class WorkbenchCore {
     }
     this.engine = engine;
     this.runtime.activate(engine);
+    /*
+     * 把这个会话接的工作台告诉引擎。
+     *
+     * `activateEngine` 是所有「切到某个会话」的唯一入口（新建、打开、恢复、
+     * 后台转前台），所以在这里注入一次就够 —— 不必在四个调用点各写一遍。
+     *
+     * `setSessionToolkits` 同时会更新 live 的工具集，所以已经建好的引擎切回来
+     * 时也能立刻拿到正确的清单。
+     */
+    const sessionId = engine.getState().sessionId;
+    engine.setSessionToolkits((sessionId && this.sessionMeta.toolkits[sessionId]) || []);
+
     this.updateDockBadge();
     const idle = this.idleTimers.get(engine);
     if (idle) {
@@ -2405,6 +2429,31 @@ export class WorkbenchCore {
 
   async agentContext() {
     return this.engine.contextInfo();
+  }
+
+  /**
+   * 设置当前会话接入了哪些工作台。
+   *
+   * 立即生效：`engine.setSessionToolkits` 调 pi 的 `setActiveTools`，只改
+   * 「声明给模型看」的工具集，不重建 session —— 所以对话历史、正在跑的 turn
+   * 都不受影响，用户下一句话就能用上新接入的工具。
+   *
+   * 同时落盘到 session-meta：切走再切回来，接入状态还在。
+   */
+  async agentSetToolkits(toolkits: string[]): Promise<void> {
+    const sessionId = this.engine.getState().sessionId;
+    if (!sessionId) return;
+    const cleaned = [...new Set((toolkits ?? []).filter((x) => typeof x === "string" && x))];
+    if (cleaned.length === 0) delete this.sessionMeta.toolkits[sessionId];
+    else this.sessionMeta.toolkits[sessionId] = cleaned;
+    this.engine.setSessionToolkits(cleaned);
+    await this.writeSessionMeta({ toolkits: this.sessionMeta.toolkits });
+    this.scheduleState();
+  }
+
+  /** 当前会话接入了哪些工作台。面板用它决定显示「接入」还是「已接入」。 */
+  agentToolkits(): string[] {
+    return this.engine.getSessionToolkits();
   }
 
   async agentCompact(instructions?: string) {
@@ -4223,15 +4272,22 @@ export class WorkbenchCore {
 
   private async readSessionMeta(): Promise<SessionMeta> {
     const path = join(this.options.appDataDir, "session-meta.json");
-    if (!existsSync(path)) return { pinned: [], archived: [] };
+    if (!existsSync(path)) return { pinned: [], archived: [], toolkits: {} };
     try {
       const parsed = JSON.parse(await readFile(path, "utf8")) as Partial<SessionMeta>;
+      const toolkits: Record<string, string[]> = {};
+      if (parsed.toolkits && typeof parsed.toolkits === "object") {
+        for (const [id, list] of Object.entries(parsed.toolkits)) {
+          if (Array.isArray(list)) toolkits[id] = list.filter((x) => typeof x === "string");
+        }
+      }
       return {
         pinned: Array.isArray(parsed.pinned) ? parsed.pinned.filter(String) : [],
         archived: Array.isArray(parsed.archived) ? parsed.archived.filter(String) : [],
+        toolkits,
       };
     } catch {
-      return { pinned: [], archived: [] };
+      return { pinned: [], archived: [], toolkits: {} };
     }
   }
 
@@ -4374,11 +4430,23 @@ export class WorkbenchCore {
     return this.dshPrompts;
   }
 
-  private async writeSessionMeta(next: SessionMeta): Promise<void> {
-    this.sessionMeta = next;
+  /**
+   * 写 session-meta.json。
+   *
+   * `next` 可以只带要改的字段 —— `toolkits` 尤其容易被冲掉：它跟
+   * pinned/archived 由完全不同的操作维护（一个是「接入工作台」，一个是
+   * 「置顶/归档」），每次置顶都要求调用方把 toolkits 也传一遍是不现实的。
+   * 所以这里做一次浅合并。
+   */
+  private async writeSessionMeta(next: Partial<SessionMeta>): Promise<void> {
+    this.sessionMeta = {
+      pinned: next.pinned ?? this.sessionMeta.pinned,
+      archived: next.archived ?? this.sessionMeta.archived,
+      toolkits: next.toolkits ?? this.sessionMeta.toolkits,
+    };
     await writeFile(
       join(this.options.appDataDir, "session-meta.json"),
-      `${JSON.stringify(next, null, 2)}\n`,
+      `${JSON.stringify(this.sessionMeta, null, 2)}\n`,
       "utf8",
     );
   }

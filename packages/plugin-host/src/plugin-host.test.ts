@@ -544,6 +544,8 @@ beforeEach(async () => {
         prompt: async () => {},
         abort: async () => {},
         complete: async (_pluginId, _request) => ({ text: "", model: { provider: "", id: "" } }),
+        toolkits: async () => [],
+        setToolkits: async () => {},
         context: async () => ({
           tokens: null,
           contextWindow: 0,

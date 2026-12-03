@@ -436,6 +436,22 @@ export interface AgentToolDefinition {
   label: string;
   description: string;
   parameters: Record<string, unknown>;
+  /**
+   * 这组工具属于哪个「工作台」。
+   *
+   * 不填 = 永远可用（文件读写、插件管理这些谁都用得上）。
+   *
+   * 填了就是**按会话挂载**：一个会话要么接了 GIS 工作台、要么没接。没接的
+   * 会话里模型的工具清单里根本没有这些工具 —— 用户在新会话里说「帮我改个
+   * CSS」时，不会先被 8 个 GIS 工具的描述消耗注意力。
+   *
+   * 为什么需要这个：工具是全局注册的（`registerTool` 在 `activate` 里调一次），
+   * 而「这个会话用不用得上某个工作台」是**会话的属性**，不是插件的属性。
+   * 没有这一层的话，装了插件就等于每个会话都带着它的全套工具。
+   *
+   * 用一个小写的短标识（`gis`、`ssh`），会话里存的就是这些标识。
+   */
+  toolkit?: string;
   execute: (input: Record<string, unknown>, ctx: AgentToolRuntimeContext) => Promise<AgentToolResult>;
 }
 
@@ -1859,6 +1875,15 @@ export interface PluginMainContext {
        */
       complete: (request: PluginCompletionRequest) => Promise<PluginCompletionResult>;
       setThinking: (level: string) => Promise<AgentContextInfo>;
+      /**
+       * 当前会话接入了哪些工作台（`"gis"` 之类）。
+       *
+       * 给了「按会话挂载工具」的能力：带 `toolkit` 的插件工具默认不激活，
+       * 接上之后模型才看得到。没接的会话里，模型完全不知道这些工具存在 ——
+       * 于是在一个跟地图无关的会话里，不会先被 GIS 工具的描述占用注意力。
+       */
+      toolkits: () => Promise<string[]>;
+      setToolkits: (toolkits: string[]) => Promise<void>;
       skills: () => Promise<SkillSummary[]>;
       /** Re-reads every provider's model list from its endpoint. */
       refreshModels: () => Promise<unknown>;
@@ -2098,6 +2123,15 @@ export interface PluginUiApi {
       context: () => Promise<AgentContextInfo>;
       compact: (instructions?: string) => Promise<AgentContextInfo>;
       setThinking: (level: string) => Promise<AgentContextInfo>;
+      /**
+       * 当前会话接入了哪些工作台（`"gis"` 之类）。
+       *
+       * 给了「按会话挂载工具」的能力：带 `toolkit` 的插件工具默认不激活，
+       * 接上之后模型才看得到。没接的会话里，模型完全不知道这些工具存在 ——
+       * 于是在一个跟地图无关的会话里，不会先被 GIS 工具的描述占用注意力。
+       */
+      toolkits: () => Promise<string[]>;
+      setToolkits: (toolkits: string[]) => Promise<void>;
       skills: () => Promise<SkillSummary[]>;
       /** Re-reads every provider's model list from its endpoint. */
       refreshModels: () => Promise<unknown>;

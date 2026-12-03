@@ -521,6 +521,7 @@ function toolResults() {
     {
       name: "gis_sql",
       label: "Run SQL",
+      toolkit: "gis",
       description:
         "在本工作区的 DuckDB 上执行一条 SQL。表名用 duckdb_tables() 查。结果以紧凑表格返回。" +
         "建表、改表直接执行；DROP 和 DELETE 会被拦下来要求确认。",
@@ -544,6 +545,7 @@ function toolResults() {
     {
       name: "gis_import",
       label: "Import geodata",
+      toolkit: "gis",
       description:
         "导入一个地理数据文件成表并加为图层。支持 GeoJSON、Shapefile、GeoPackage、KML、GPX、" +
         "FlatGeobuf、Parquet(GeoParquet)，以及带 lon/lat 列的 CSV。坐标会自动转到 Web Mercator。",
@@ -587,6 +589,7 @@ function toolResults() {
     {
       name: "gis_layer",
       label: "Read or style a layer",
+      toolkit: "gis",
       description: [
         "读或改图层。**不传 id 就返回当前所有图层和用户选中的要素** —— 想知道现在是什么状态，先调这个。",
         "改单个属性：传 id + label / color / opacity / visible / remove。",
@@ -697,6 +700,7 @@ function toolResults() {
     {
       name: "gis_view",
       label: "Move the map",
+      toolkit: "gis",
       description:
         "把地图移到指定位置。center 是 [经度, 纬度]。可以先 gis_sql 查出数据的范围再调用它，" +
         "这样 Agent 能把镜头带到结果上。",
@@ -720,6 +724,7 @@ function toolResults() {
     {
       name: "gis_publish",
       label: "Publish GeoParquet",
+      toolkit: "gis",
       description:
         "把一张表导出成标准 GeoParquet（坐标转回 WGS84）。别人用 QGIS、GeoPandas 都能直接读，也可以上传到 OSS 之类的对象存储。",
       parameters: {
@@ -744,6 +749,7 @@ function toolResults() {
   {
       name: "gis_selection",
       label: "Read or clear the selection",
+      toolkit: "gis",
       description:
         "读当前选中的要素，或者清空。人在界面上点选/框选的东西会出现在这里 —— " +
         "「对选中的这些做点什么」时先调它拿属性。op 默认 read。",
@@ -775,6 +781,7 @@ function toolResults() {
     {
       name: "gis_analyze",
       label: "Spatial analysis",
+      toolkit: "gis",
       description: [
         "对图层做空间分析，结果会变成一张新表和一个新图层，原始数据不动。",
         `可用操作：${OPERATIONS.map((op) => `${op.id}(${op.hint})`).join("；")}。`,
@@ -839,6 +846,7 @@ function toolResults() {
     {
       name: "gis_code",
       label: "Run GIS script",
+      toolkit: "gis",
       description: [
         "跑一段 JavaScript 直接操作整个工作台 —— 查数据、做分析、控地图。",
         "",

@@ -141,6 +141,16 @@ export function registerIpc(core: WorkbenchCore): void {
   ipcMain.handle("workbench:agent:thinking", (_event, level: string) =>
     core.agentSetThinking(level),
   );
+  /*
+   * 会话接入了哪些工作台。
+   *
+   * 面板调 `set` 来「接入 / 断开」，宿主立即生效（不用重建会话），并落盘。
+   * `list` 给界面判断按钮该显示「接入 GIS」还是「已接入」。
+   */
+  ipcMain.handle("workbench:agent:toolkits", () => core.agentToolkits());
+  ipcMain.handle("workbench:agent:set-toolkits", (_event, toolkits: string[]) =>
+    core.agentSetToolkits(toolkits),
+  );
   ipcMain.handle("workbench:agent:skills", () => core.agentSkills());
   ipcMain.handle("workbench:agent:skill-file", (_event, baseDir: string) =>
     core.readSkillFile(baseDir),

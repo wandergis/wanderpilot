@@ -8,12 +8,27 @@ export interface PanelApi {
     t: (key: string, params?: Record<string, string | number>) => string;
     locale?: string;
   };
+
   ui: {
     toast: (message: string, tone?: "info" | "success" | "warning" | "error") => void;
     pickFile?: (options?: { title?: string; extensions?: string[] }) => Promise<string | undefined>;
     saveFile?: (options?: { title?: string; defaultName?: string }) => Promise<string | undefined>;
   };
   services: {
+    /**
+     * 跟 Agent 的会话级联动。
+     *
+     * 在 `api.services.agent`，**不是** `api.agent` —— 所有宿主能力都挂在
+     * `services` 下面。
+     *
+     * 只在宿主提供了这些能力时存在（老版本宿主没有 `toolkits`），所以要判空。
+     */
+    agent?: {
+      /** 当前会话接入了哪些工作台。 */
+      toolkits?: () => Promise<string[]>;
+      /** 改接入状态。立即生效，不用新开会话。 */
+      setToolkits?: (toolkits: string[]) => Promise<void>;
+    };
     files: {
       /** 在 Finder / 资源管理器里定位这个文件。 */
       reveal: (path: string) => Promise<void>;

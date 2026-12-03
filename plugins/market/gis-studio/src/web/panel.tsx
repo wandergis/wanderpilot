@@ -297,6 +297,17 @@ function Panel({ api }: { api: PanelApi }) {
 
         <div className="gis-hud-fill" />
 
+        {/*
+          「接入 Agent」开关。
+
+          接上之后，**当前这个会话**的模型才能看到 `gis_*` 工具。断开之后
+          看不见 —— 所以在另一个跟地图无关的会话说「帮我改个 CSS」时，它
+          不会先被 8 个 GIS 工具的描述占掉注意力。
+
+          会话级而不是全局：同一个应用里可以一个会话做地图、另一个写代码。
+        */}
+        <AgentLink api={api} />
+
         <BasemapMenu api={api} />
 
         <button
@@ -425,6 +436,87 @@ function Panel({ api }: { api: PanelApi }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * 「让 Agent 操作本面板」开关。
+ *
+ * 不显示在工具条里看不清的话，至少状态要可见：接了是实心、没接是空心。
+ *
+ * 之所以需要这个开关：插件工具是全局注册的，但**用不用得上**是会话的属性。
+ * 没有它，装了 GIS 插件就等于每个会话都背着 8 个工具的描述 —— 开个新会话
+ * 说「帮我改个 CSS」，模型先要读完一堆 `gis_sql` 的说明。
+ */
+function AgentLink({ api }: { api: PanelApi }) {
+  const [linked, setLinked] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /* 读一次当前状态。宿主老版本没有这个方法，就整块不显示。 */
+  useEffect(() => {
+    if (!api.services.agent?.toolkits) return;
+    let alive = true;
+    void api.services.agent
+      .toolkits()
+      .then((list) => {
+        if (alive) setLinked(list.includes("gis"));
+      })
+      .catch(() => {
+        if (alive) setLinked(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [api]);
+
+  if (linked === null) return null;
+
+  const toggle = async () => {
+    if (!api.services.agent?.toolkits || !api.services.agent.setToolkits) return;
+    setBusy(true);
+    try {
+      const current = await api.services.agent.toolkits();
+      const next = linked ? current.filter((k) => k !== "gis") : [...current, "gis"];
+      await api.services.agent.setToolkits(next);
+      setLinked(!linked);
+      api.ui.toast(
+        linked ? "已让 Agent 断开本面板" : "Agent 现在可以操作本面板了",
+        linked ? "info" : "success",
+      );
+    } catch (error) {
+      api.ui.toast(`切换失败：${(error as Error).message}`, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className={`gis-chip gis-chip-tight${linked ? " is-on" : ""}`}
+      onClick={() => void toggle()}
+      disabled={busy}
+      title={
+        linked
+          ? "Agent 已接入本面板 —— 当前会话里它能读地图状态、改样式、跑 SQL"
+          : "让 Agent 操作本面板。只影响当前会话"
+      }
+      aria-pressed={linked}
+    >
+      <span className="gis-chip-icon">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <circle cx="8" cy="8" r="2.2" fill="currentColor" />
+          <path
+            d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </svg>
+      </span>
+      <span className="gis-chip-text">{linked ? "已接入" : "接入 Agent"}</span>
+    </button>
   );
 }
 

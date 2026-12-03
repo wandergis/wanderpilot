@@ -1976,6 +1976,17 @@ export class PiEngine {
     if (this.disposed) return;
     this.queue.clear();
     await this.disposeSession();
+    /*
+     * 丢掉上一轮的 toolkit 应用器。
+     *
+     * 它闭包捕获的是**那个** `pi`（ExtensionAPI）。session 重建之后旧的
+     * extension 会被标记失效，再用就报
+     * `Extension "<inline:1>" failed to load and its API is no longer active`。
+     *
+     * 注册完成后（下面）会重新赋值。在这之间如果有人调 `setSessionToolkits`，
+     * 只会记下值、等下一次注册生效 —— 丢一次应用，不炸。
+     */
+    this.applyToolkits = undefined;
     this.status = "booting";
     this.pendingEdits.clear();
     this.baselines.clear();
@@ -2397,12 +2408,29 @@ export class PiEngine {
       }));
       const contributions = this.pluginHost.getAgentContributions();
       const cwd = resolve(this.cwd);
+
+      /*
+       * 哪些工具要「按会话挂载」。
+       *
+       * 带 `toolkit` 的插件工具默认**不激活** —— 模型看不到它们，直到这个
+       * 会话明确接入了那个工作台（`setActiveTools` 在下面统一设一次）。
+       *
+       * 不这样做的话，装了 GIS 插件就等于每个会话都带着 8 个 GIS 工具的描述
+       * 和参数 schema：用户开新会话说「帮我改个 CSS」，模型先要读完一堆
+       * `gis_sql` / `gis_layer` 的说明才能开始。装的东西越多，这个税越重。
+       *
+       * `defaultActive: false` 只对**带 toolkit 的**生效；文件读写、插件管理
+       * 这类谁都用得上的工具照旧默认激活。
+       */
+      const gated: Array<{ name: string; toolkit: string }> = [];
       for (const { pluginId, tool } of contributions.tools) {
+        if (tool.toolkit) gated.push({ name: tool.name, toolkit: tool.toolkit });
         pi.registerTool({
           name: tool.name,
           label: tool.label,
           description: tool.description,
           parameters: Type.Unsafe(tool.parameters),
+          ...(tool.toolkit ? { defaultActive: false } : {}),
           execute: async (_toolCallId, params, signal, onUpdate) => {
             const result = await tool.execute(params as Record<string, unknown>, {
               cwd,
@@ -2451,7 +2479,74 @@ export class PiEngine {
           },
         });
       }
+
+      /*
+       * 按会话挂载工作台工具。
+       *
+       * 到这里所有插件工具都注册完了，但带 `toolkit` 的那批还没激活。现在
+       * 把「这个会话接了哪些工作台」翻译成一次 `setActiveTools`：
+       *
+       *   激活的 = 现在活着的所有工具 - 这个会话没接的那些工作台
+       *
+       * 用「减去」而不是「加上」：`getActiveTools()` 里已经有文件读写、插件
+       * 管理这些，它们不在我们的门控名单里，别动它们。
+       *
+       * 会话一个工作台都没接时，模型看到的就是纯通用工具 —— 这正是
+       * 「开个新会话说帮我改 CSS」该有的样子。
+       */
+      if (gated.length > 0) {
+        this.applyToolkits = (toolkits: string[] | undefined) => {
+          const enabled = new Set(toolkits ?? []);
+          const blocked = new Set(
+            gated.filter((entry) => !enabled.has(entry.toolkit)).map((entry) => entry.name),
+          );
+          const current = pi.getActiveTools();
+          const next = current.filter((name) => !blocked.has(name));
+          // 新接入工作台时，那些工具还没在 active 里 —— 补上。
+          for (const entry of gated) {
+            if (enabled.has(entry.toolkit) && !next.includes(entry.name)) next.push(entry.name);
+          }
+          pi.setActiveTools(next);
+        };
+        this.applyToolkits(this.sessionToolkits);
+      }
     };
+  }
+
+  /**
+   * 这个会话接入了哪些工作台。
+   *
+   * 由宿主在建/开 session 时写进来（`setSessionToolkits`）。空数组 = 不接任何
+   * 工作台，模型只看得到通用工具。
+   */
+  private sessionToolkits?: string[];
+  /** 注册完成后才可用；`setSessionToolkits` 靠它把变更推给 live 的工具集。 */
+  private applyToolkits?: (toolkits: string[] | undefined) => void;
+
+  /**
+   * 设置当前会话接入了哪些工作台，并**立即生效**。
+   *
+   * 不需要重建 session —— pi 的 `setActiveTools` 就是干这个的，它改的是
+   * 「声明给模型的工具集」，不动已注册的工具。所以中途从「不接」切到「接」
+   * 只需要一次调用，用户下一句话就能用上新工具，对话历史一点不丢。
+   */
+  setSessionToolkits(toolkits: string[]): void {
+    this.sessionToolkits = toolkits;
+    /*
+     * 应用失败不该把调用方打崩 —— 值已经记下了（`sessionToolkits`），下一次
+     * 注册完成时会重新应用。最坏情况是「接入了但这一轮的模型还看不到工具」，
+     * 下一句话就好了；而抛出去会让面板的开关卡在半路。
+     */
+    try {
+      this.applyToolkits?.(toolkits);
+    } catch (error) {
+      console.warn("[workbench] applying toolkits failed", error);
+    }
+    this.emitState();
+  }
+
+  getSessionToolkits(): string[] {
+    return this.sessionToolkits ?? [];
   }
 
   private registerProvider(
