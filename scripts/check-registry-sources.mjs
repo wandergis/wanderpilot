@@ -48,8 +48,29 @@ try {
 
 const plugins = Array.isArray(registry.plugins) ? registry.plugins : [];
 
+/*
+ * `bundled` 的 zip 必须真的躺在 `resources/market/` 里。
+ *
+ * registry 说随包、zip 却不在 —— 装的时候才发现「找不到包」，而那时
+ * 应用已经发出去了。反过来也一样：`release` 的 zip 如果还留在
+ * `resources/market/packages/`，它就会被 `extraResources` 复制进 dmg，
+ * 于是「不随包」只是 registry 里写了两个字。
+ */
+function zipPresentFor(entry) {
+  if (typeof entry.download !== "string" || !entry.download.startsWith("packages/")) return null;
+  return existsSync(join(root, "resources", "market", entry.download));
+}
+
 for (const entry of plugins) {
   const id = typeof entry.id === "string" ? entry.id : "(无 id)";
+
+  const present = zipPresentFor(entry);
+  if (present === false) {
+    problems.push(
+      `${id}: registry 说它随包，但 ${entry.download} 不存在。\n` +
+        `      装的时候才会报「找不到包」—— 跑 node scripts/build-market.mjs ${id}`,
+    );
+  }
 
   if (typeof entry.source !== "string" || !entry.source) {
     problems.push(`${id}: 没有 \`source\`，不知道这个包从哪来 —— 也就没法重建`);
@@ -83,6 +104,25 @@ for (const entry of plugins) {
       `${id}: registry 说 ${entry.version}，源码是 ${manifest.version}。\n` +
         `      registry 记的是另一个产物 —— 重新跑 node scripts/build-market.mjs ${id}`,
     );
+  }
+
+  /*
+   * 声明了不随包，zip 就不许留在 `resources/market/packages/`。
+   *
+   * `extraResources` 是整个目录复制，所以「registry 里改成 release」不会
+   * 把上一次构建留下的 zip 从 dmg 里拿走 —— 那一步只能靠清理。漏掉的话
+   * 结果是：dmg 里仍然装着 7 MB 的 GIS，而 registry 指向网络地址，两边
+   * 说的不是一回事。
+   */
+  if (entry.distribution === "release") {
+    const name = typeof entry.download === "string" ? entry.download.split("/").pop() : "";
+    const stray = join(root, "resources", "market", "packages", name);
+    if (name && existsSync(stray)) {
+      problems.push(
+        `${id}: 声明了 distribution: "release"，但 ${name} 还在 resources/market/packages/。\n` +
+          `      那个目录整个会进 dmg —— 跑 node scripts/build-market.mjs ${id} 清掉它`,
+      );
+    }
   }
 }
 

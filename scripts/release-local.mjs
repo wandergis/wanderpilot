@@ -22,14 +22,15 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { basename, relative, resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const releaseDir = resolve(root, "release");
 
-/** 选装插件的滚动 tag —— 跟 `scripts/build-market.mjs` 里的那一个必须一致。 */
-const PLUGIN_RELEASE_TAG = "plugins";
-
+/**
+ * 选装插件的 tag 就是版本 tag —— 跟 dmg 同一个 release，同一个可见性。
+ * `scripts/build-market.mjs` 里拼 `download` 时用的是同一个规则。
+ */
 const USAGE = `usage: node scripts/release-local.mjs <build|publish|upload|plugins> [--prerelease]
 
   build    compile both architectures into release/ and write SHA256SUMS.txt
@@ -268,50 +269,40 @@ function uploadAssets(id, assets, { announce }) {
 /**
  * Upload the plugin zips that do not ship inside the app.
  *
- * They go to a **rolling** tag (`plugins`), not the version tag: the registry
- * hard-codes the URL, so a per-version tag would make every release republish
- * plugins that did not change, and a registry from one version would break the
- * moment another shipped. Overwriting a same-named asset is exactly what a
- * rolling tag is for.
+ * They go to **this version's tag**, next to the dmgs — same visibility
+ * boundary: whoever can download the app can download its plugins. The
+ * repository is private, so a separate public tag would not make the zips any
+ * more reachable; it would only add a release to manage.
  *
- * The tag is created on first use. `--clobber` replaces the old asset: without
- * it the endpoint answers 422 and the new build silently keeps the old bytes
- * behind an unchanged URL — which is worse than a failure, because the version
- * in the registry says the new one is available.
+ * Runs after `publish`, which is where the tag gets created. Doing it the other
+ * way round leaves a release whose notes and dmgs are missing while the plugin
+ * zip sits there alone.
  */
 function publishPlugins() {
   const dir = resolve(root, "release", "plugins");
   if (!existsSync(dir)) {
-    console.error(`no plugin zips in ${relative(root, dir)}`);
-    console.error("Run: node scripts/build-market.mjs");
-    process.exit(1);
+    console.log("  (no non-bundled plugin zips to upload)");
+    return;
   }
   const zips = readdirSync(dir).filter((name) => name.endsWith(".zip")).sort();
+  // 没有选装插件要发 —— 不是错误。挂在 `publish` 末尾时，一个只有内置
+  // 插件的版本不该因此失败。
   if (zips.length === 0) {
-    console.error(`no .zip files in ${relative(root, dir)}`);
-    process.exit(1);
+    console.log("  (no non-bundled plugin zips to upload)");
+    return;
   }
 
-  // Create the tag if this is the first time. `gh release view` exits non-zero
-  // when the tag has no release, which is the only case that needs creating.
-  try {
-    execFileSync("gh", ["release", "view", PLUGIN_RELEASE_TAG], { cwd: root, stdio: "ignore" });
-  } catch {
-    console.log(`creating rolling release ${PLUGIN_RELEASE_TAG}`);
-    execFileSync(
-      "gh",
-      ["release", "create", PLUGIN_RELEASE_TAG, "--title", "Plugins",
-        "--notes", "选装插件。由 `node scripts/release-local.mjs plugins` 上传，URL 固定。",
-        "--latest=false"],
-      { cwd: root, stdio: "inherit" },
-    );
+  if (!releaseId()) {
+    console.error(`\nrelease ${tag} does not exist — the plugin zips go next to the dmgs.`);
+    console.error("Run: node scripts/release-local.mjs publish");
+    process.exit(1);
   }
 
   const { repo, token } = github();
   const existing = new Map();
   const listed = execFileSync(
     "gh",
-    ["release", "view", PLUGIN_RELEASE_TAG, "--json", "assets"],
+    ["release", "view", tag, "--json", "assets"],
     { cwd: root, encoding: "utf8" },
   );
   for (const asset of JSON.parse(listed).assets) existing.set(asset.name, asset.databaseId);
@@ -339,7 +330,7 @@ function publishPlugins() {
         "-sSf", "--retry", "3", "--retry-delay", "5",
         "--speed-limit", "50000", "--speed-time", "60", "--max-time", "1800",
         "-X", "POST",
-        `https://uploads.github.com/repos/${repo}/releases/${pluginReleaseId()}/assets?name=${encodeURIComponent(name)}`,
+        `https://uploads.github.com/repos/${repo}/releases/${releaseId()}/assets?name=${encodeURIComponent(name)}`,
         "-H", `Authorization: token ${token}`,
         "-H", "Content-Type: application/octet-stream",
         "-H", `Content-Length: ${bytes}`,
@@ -348,17 +339,7 @@ function publishPlugins() {
       { cwd: root, stdio: ["ignore", "ignore", "inherit"] },
     );
   }
-  console.log(`\nhttps://github.com/${repo}/releases/tag/${PLUGIN_RELEASE_TAG}`);
-}
-
-/** `gh release view -q .id` returns `node_id`, not the numeric id the API wants. */
-function pluginReleaseId() {
-  const json = execFileSync(
-    "gh",
-    ["release", "view", PLUGIN_RELEASE_TAG, "--json", "databaseId", "--jq", ".databaseId"],
-    { cwd: root, encoding: "utf8" },
-  );
-  return json.trim();
+  console.log(`\n  ${zips.length} plugin zip(s) on ${tag}`);
 }
 
 // ── main ────────────────────────────────────────────────────────────────────
@@ -414,6 +395,16 @@ if (!id) {
   process.exit(1);
 }
 uploadAssets(id, assets, { announce: true });
+
+/*
+ * 选装插件的 zip 一起传，不等另一个人想起来。
+ *
+ * registry 里那些 `distribution: "release"` 的条目指向本版本的 asset ——
+ * 漏传的话，市场里那张卡片看起来正常、点下去 404。而「想起来再跑一次
+ * `plugins`」正是会忘的那一步。`publishPlugins` 在没有 zip 时直接跳过，
+ * 所以只有内置插件的版本不会因此失败。
+ */
+if (existsSync(resolve(releaseDir, "plugins"))) publishPlugins();
 
 console.log(`
 ── released ${tag} ──────────────────────────────────`);

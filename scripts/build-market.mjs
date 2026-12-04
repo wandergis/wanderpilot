@@ -46,52 +46,20 @@ const releasePluginsDir = join(root, "release", "plugins");
 /**
  * 不随包的插件发到哪里。
  *
- * 一个**滚动的** tag，不是版本号 —— 见下面 `download` 那段。
+ * 发到**当前版本的 tag** 上，跟 dmg 放在一起。理由：仓库现在是私有的，
+ * release asset 对匿名请求返回 404 —— 所以这个地址只对「有仓库权限的人」
+ * 有效。发到版本 tag 上跟 dmg 保持同一个可见性边界：能下 dmg 的人，就
+ * 能下这个 zip。发到一个独立的滚动 tag 会多出一个需要单独管理的 release，
+ * 而它的可见性还是同一个仓库说了算，没有任何收益。
+ *
+ * 仓库将来开源时，这里不用改 —— 同一个地址自动变成公开可下载。
+ *
  * `WANDERPILOT_PLUGIN_REPO` 让 fork 能指自己的仓库。
  */
 const REPO = process.env.WANDERPILOT_PLUGIN_REPO?.trim() || "wandergis/wanderpilot";
-const PLUGIN_RELEASE_TAG = "plugins";
+const APP_VERSION = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+const PLUGIN_RELEASE_TAG = `v${APP_VERSION}`;
 
-/**
- * 仓库是不是公开的。
- *
- * **release asset 的下载地址在私有仓库上是 401/404 的** —— 它对匿名请求一律
- * 不返回字节。所以「把 zip 放 release 里，应用直接下载」这个方案只在公开仓库
- * 成立。我第一版没查这一条，上传成功、asset 状态 `uploaded`、`gh release view`
- * 一切都对，但 `curl` 拿到 404 —— 因为请求没有 token，而用户装插件时更不会有。
- *
- * 返回 `undefined` 表示查不到（没装 gh、没网）。查不到时按私有处理：
- * 打出一个打不开的市场，比打出一个装不上的市场更糟。
- */
-function repoIsPublic() {
-  try {
-    const out = execFileSync("gh", ["repo", "view", REPO, "--json", "visibility", "--jq", ".visibility"], {
-      cwd: root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      timeout: 15_000,
-    }).trim();
-    return out === "PUBLIC";
-  } catch {
-    return undefined;
-  }
-}
-
-/** 只有真的要发一个 release 分发的包时才去问，别让每次构建都多一次网络往返。 */
-let publicRepoCache;
-function assertReleaseDistributionUsable(id) {
-  if (publicRepoCache === undefined) publicRepoCache = repoIsPublic();
-  if (publicRepoCache === true) return;
-  console.error(
-    `\n✗ ${id} 声明了 distribution: "release"，但仓库 ${REPO} 不是公开的。\n` +
-      (publicRepoCache === undefined
-        ? `  查不到仓库可见性（gh 没装或没登录？）—— 按私有处理。\n`
-        : `  私有仓库的 release asset 匿名请求拿不到字节，应用装插件时就会 404。\n`) +
-      `\n  要么把仓库开源，要么去掉 plugins/market/${id}/market.json 里的\n` +
-      `  "distribution": "release" —— 让它随包一起发。\n`,
-  );
-  process.exit(1);
-}
 const packScript = join(
   root,
   "plugins/builtin/plugin-dev/skills/plugin-development/scripts/plugin-pack.mjs",
@@ -194,7 +162,6 @@ for (const { name, dir } of packages) {
    *   release/plugins/             随 release 上传，安装是网络下载
    */
   const distribution = marketMeta.distribution === "release" ? "release" : "bundled";
-  if (distribution === "release") assertReleaseDistributionUsable(name);
   const outDir = distribution === "release" ? releasePluginsDir : packagesDir;
   mkdirSync(outDir, { recursive: true });
 
@@ -324,22 +291,19 @@ for (const { name, dir } of packages) {
   /*
    * 分发方式：随包，还是从网络下载。
    *
-   * `distribution: "release"` 的包**不进 dmg**，zip 作为独立 release 的
-   * asset 上传，`download` 是那个 asset 的完整 https 地址。
+   * `distribution: "release"` 的包**不进 dmg**，zip 跟着版本一起发，
+   * `download` 是那个 asset 的完整 https 地址。
    *
    * 用它的理由不是「省 7 MB」—— 用户要的是「按需下载安装」这个形态。所以
    * 判断标准不是「多大算大」，而是**这个插件是不是所有人都会装**。内置的
    * 才对所有人有意义；选装的从网络来。
    *
-   * ## 为什么用固定的 tag，而不是当前版本号
+   * ## 可见性
    *
-   * `v0.7.6` 这种 tag 每个版本都变，写进 registry 之后，同一个插件在
-   * 0.7.6 和 0.7.7 里就是两个不同的 URL —— 于是每次发版都要重新打包上传
-   * 一遍没变过的插件，而任何一个版本的 registry 只在自己那个 tag 下有效。
+   * 仓库现在是私有的，release asset 对匿名请求返回 404。所以这个地址只对
+   * 有仓库权限的人生效 —— 跟 dmg 的边界一致：能下 dmg 的人，就能下这个 zip。
    *
-   * `plugins` 是一个**滚动的** tag：每次发版覆盖同名 asset，URL 永远不变。
-   * 代价是旧版本的应用也会装到最新版插件，所以插件必须保持向后兼容 ——
-   * 而 `minAppVersion` / `apiVersion` 就是为此存在的，安装前会校验。
+   * 仓库开源的那天这里不用改，同一个地址自动变成公开可下载。
    */
   entry.distribution = distribution;
   entry.download =

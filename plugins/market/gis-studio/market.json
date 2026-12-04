@@ -1,13 +1,6 @@
 {
   "category": "developer",
-  "keywords": [
-    "gis",
-    "map",
-    "geospatial",
-    "duckdb",
-    "geoparquet",
-    "maplibre",
-    "vector-tile"
-  ],
-  "screenshots": []
+  "keywords": ["gis", "map", "geospatial", "duckdb", "geoparquet", "maplibre", "vector-tile"],
+  "screenshots": [],
+  "distribution": "release"
 }

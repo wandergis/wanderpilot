@@ -100,10 +100,10 @@
         "vector-tile"
       ],
       "source": "plugins/market/gis-studio",
-      "download": "packages/gis-studio-0.2.1.zip",
-      "sha256": "30dc85f49caa5292b5f6c6dc70e6c83e637c825d26dbef89dd031dc2ef0a9235",
-      "size": 7053852,
-      "distribution": "bundled"
+      "download": "https://github.com/wandergis/wanderpilot/releases/download/v0.7.6/gis-studio-0.2.1.zip",
+      "sha256": "2d6b3db9e25fc509f9d3ee0664848bc9378aaea125cc436275f1ca21ef5b9326",
+      "size": 7053859,
+      "distribution": "release"
     }
   ]
 }
