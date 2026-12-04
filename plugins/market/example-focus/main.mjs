@@ -68,21 +68,29 @@ export function activate(ctx) {
     },
   });
 
-  // A placeholder endpoint, not a real gateway: this plugin exists to show how a
-  // plugin contributes a provider, and reading the shell environment for an
-  // address made the example depend on the machine it ran on.
-  const baseUrl = "http://127.0.0.1:3425/v1";
-
+  /*
+   * 演示「插件可以贡献一个 provider」—— 但这个 provider **必须是死的**。
+   *
+   * 原来这里写的是 `http://127.0.0.1:3425/v1`，注释还管它叫「placeholder,
+   * not a real gateway」。它不是占位符：3425 是他自己那台机器上 Magpie
+   * 网关的端口，于是「Focus Lab」在模型来源里看起来是个真能用的提供商，
+   * 而且真的会拿 `$OPENAI_API_KEY` 去打一个活着的网关。
+   *
+   * 用一个不可能被路由的地址：`*.invalid` 是 RFC 2606 保留的顶级域，DNS
+   * 永远解析不出来。示例仍然完整（provider 会被注册、出现在列表里、能选中），
+   * 只是选它之后请求会失败 —— 那正是示例该有的行为，它展示的是接线方式，
+   * 不是提供算力。
+   */
   ctx.agent.registerProvider({
     id: "focus-lab",
-    name: "Focus Lab",
-    baseUrl,
-    apiKey: "$OPENAI_API_KEY",
+    name: "Focus Lab (example)",
+    baseUrl: "http://focus-lab.invalid/v1",
+    apiKey: "example-not-a-real-key",
     api: "openai-completions",
     models: [
       {
-        id: "qoder/dfmodel",
-        name: "DF Model (Focus Lab)",
+        id: "example/placeholder",
+        name: "Placeholder (Focus Lab example)",
         reasoning: false,
         input: ["text"],
         contextWindow: 204800,

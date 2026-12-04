@@ -6,7 +6,7 @@
       "name": "Focus Studio",
       "description": "A focus timer with a custom theme, slots, commands, an agent tool, a skill, configurable sessions and a model provider.",
       "category": "example",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "minAppVersion": ">=0.1.0",
       "apiVersion": "1.0",
       "capabilities": [
@@ -27,7 +27,7 @@
           "category": "example"
         }
       },
-      "download": "packages/example.focus-0.3.1.zip",
+      "download": "packages/example.focus-0.3.2.zip",
       "keywords": [
         "example",
         "reference",
@@ -35,8 +35,8 @@
         "localization"
       ],
       "source": "plugins/market/example-focus",
-      "sha256": "3eef9e8c58041e59993e661d0d01396844f36ecdc41b5a67218a634fdb0ca579",
-      "size": 9106,
+      "sha256": "8071f2cd775eb61a648effde1d023b395b04f510ec3bf0f534e815cff07ae5a6",
+      "size": 9635,
       "distribution": "bundled"
     },
     {
