@@ -107,22 +107,20 @@ for (const entry of plugins) {
   }
 
   /*
-   * 声明了不随包，zip 就不许留在 `resources/market/packages/`。
+   * `distribution: "release"` 的插件不许出现在市场里。
    *
-   * `extraResources` 是整个目录复制，所以「registry 里改成 release」不会
-   * 把上一次构建留下的 zip 从 dmg 里拿走 —— 那一步只能靠清理。漏掉的话
-   * 结果是：dmg 里仍然装着 7 MB 的 GIS，而 registry 指向网络地址，两边
-   * 说的不是一回事。
+   * 那个标记现在的意思是「只打包成 zip 交给人手动安装」，不是「从网上装」。
+   * 所以它不该有 registry 条目 —— 有的话市场里就会出现一张卡片，而它背后
+   * 既没有随包的 zip（`packages/…` 找不到），也没有一个应用会去下载的地址。
+   *
+   * 这条检查盯着「有人手动把条目加回来」和「build-market 的清理逻辑坏掉」
+   * 两种情况。
    */
   if (entry.distribution === "release") {
-    const name = typeof entry.download === "string" ? entry.download.split("/").pop() : "";
-    const stray = join(root, "resources", "market", "packages", name);
-    if (name && existsSync(stray)) {
-      problems.push(
-        `${id}: 声明了 distribution: "release"，但 ${name} 还在 resources/market/packages/。\n` +
-          `      那个目录整个会进 dmg —— 跑 node scripts/build-market.mjs ${id} 清掉它`,
-      );
-    }
+    problems.push(
+      `${id}: 在市场里，但它的 market.json 写着 distribution: "release"。\n` +
+        `      这个标记现在是「只打包、不上架」—— 从 plugins/registry.json 里删掉这条`,
+    );
   }
 }
 

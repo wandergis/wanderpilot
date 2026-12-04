@@ -70,40 +70,6 @@
       "sha256": "b86295135421c81bf5d67796c65ed6d63b947241a641f3ac042bacade166a306",
       "size": 672566,
       "distribution": "bundled"
-    },
-    {
-      "id": "gis-studio",
-      "name": "GIS Studio",
-      "description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
-      "category": "developer",
-      "version": "0.2.1",
-      "apiVersion": "1.0",
-      "nls": {
-        "en": {
-          "name": "GIS Studio",
-          "description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
-          "category": "developer"
-        },
-        "zh-CN": {
-          "name": "GIS Studio",
-          "description": "用 DuckDB 做地理数据的工作台：导入、查看、SQL 分析、出矢量瓦片。人和 Agent 操作同一份状态。",
-          "category": "developer"
-        }
-      },
-      "keywords": [
-        "gis",
-        "map",
-        "geospatial",
-        "duckdb",
-        "geoparquet",
-        "maplibre",
-        "vector-tile"
-      ],
-      "source": "plugins/market/gis-studio",
-      "download": "https://github.com/wandergis/wanderpilot/releases/download/v0.7.6/gis-studio-0.2.1.zip",
-      "sha256": "2d6b3db9e25fc509f9d3ee0664848bc9378aaea125cc436275f1ca21ef5b9326",
-      "size": 7053859,
-      "distribution": "release"
     }
   ]
 }

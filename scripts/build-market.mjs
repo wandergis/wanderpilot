@@ -223,6 +223,25 @@ for (const { name, dir } of packages) {
   const size = statSync(zipPath).size;
   total += size;
 
+  /*
+   * 「只打包，不进市场」。
+   *
+   * `distribution: "release"` 的插件现在还不够 —— 用户要的是它**不出现在
+   * 市场的卡片列表里**：zip 单独发给需要的人，他自己点「从文件安装」。
+   * registry 是市场唯一的条目来源（`readCatalog`），所以「市场里没有它」
+   * 就等于「registry 里没有它」。
+   *
+   * 于是这里直接跳过写 registry，但仍然打包：zip 是交付物，市场条目只是
+   * 一个陈列位。两者分开之后，「打包」这件事就不再隐含「上架」。
+   */
+  if (marketMeta.distribution === "release") {
+    // 已经在 registry 里的条目要拿掉 —— 只是「这次不写」会让上一次的
+    // 条目一直留着，市场里那张卡片也就一直在。
+    byId.delete(manifest.id);
+    process.stdout.write(`  ${name}: packed, not listed in the market\n`);
+    continue;
+  }
+
   const entry = byId.get(manifest.id) ?? { id: manifest.id };
   byId.set(manifest.id, entry);
 
