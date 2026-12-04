@@ -16,16 +16,16 @@ const ICONS = {
 
 
 const STYLE = `
-.pp { display:flex; flex-direction:column; padding:4px 0 2px; }
-.pp-head { display:flex; align-items:baseline; gap:8px; padding:8px 0 8px; }
-.pp-title { font:600 11.5px var(--font-ui); color:var(--color-text-muted); }
-.pp-updated { margin-left:auto; font:10px var(--font-mono); color:var(--color-text-dim); }
-.pp-progress { font:10.5px var(--font-mono); color:var(--color-text-dim); }
-.pp-bar { height:2px; margin:0 0 10px; border-radius:2px; background:var(--color-border); overflow:hidden; }
+.pp { display:flex; flex-direction:column; padding:0; }
+.pp-head { display:flex; align-items:baseline; gap:7px; padding:2px 0 6px; }
+.pp-title { font:600 11px var(--font-ui); color:var(--color-text-muted); letter-spacing:0.01em; }
+.pp-updated { margin-left:auto; font:9.5px var(--font-mono); color:var(--color-text-dim); }
+.pp-progress { font:10px var(--font-mono); color:var(--color-text-dim); }
+.pp-bar { height:2px; margin:0 0 6px; border-radius:2px; background:var(--color-border); overflow:hidden; }
 .pp-bar span { display:block; height:100%; background:var(--color-accent); transition:width .18s ease; }
-.pp-note { padding:0 0 8px; font:11.5px/1.6 var(--font-ui); color:var(--color-text-muted); }
+.pp-note { padding:0 0 6px; font:11px/1.5 var(--font-ui); color:var(--color-text-muted); }
 .pp-steps { display:flex; flex-direction:column; }
-.pp-step { display:flex; align-items:flex-start; gap:9px; padding:6px 0; font:12px/1.55 var(--font-ui); color:var(--color-text); }
+.pp-step { display:flex; align-items:flex-start; gap:7px; padding:3.5px 0; font:11.5px/1.45 var(--font-ui); color:var(--color-text); }
 .pp-step + .pp-step { border-top:1px solid color-mix(in srgb, var(--color-border) 62%, transparent); }
 .pp-step svg { flex:none; margin-top:2px; }
 .pp-step.completed { color:var(--color-text-muted); }
@@ -35,7 +35,7 @@ const STYLE = `
 .pp-step.canceled { color:var(--color-text-dim); }
 .pp-step.canceled svg { color:var(--color-text-dim); }
 .pp-step.pending svg { color:var(--color-text-dim); }
-.pp-empty { padding:18px 4px 22px; font:11.5px/1.8 var(--font-ui); color:var(--color-text-dim); }
+.pp-empty { padding:6px 2px 8px; font:11px/1.55 var(--font-ui); color:var(--color-text-dim); }
 `;
 
 function icon(status) {

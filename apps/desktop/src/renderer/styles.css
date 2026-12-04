@@ -847,9 +847,23 @@ body.resizing-inspector .workspace {
   min-height: 0;
 }
 
+/*
+ * 两列网格：对话区（1fr）+ 右侧插槽（264px）。
+ *
+ * 原来是 flex column，header 横跨整个宽度、body 自己再切两列。结果是右侧
+ * 插槽被 header 顶了下去 —— header 52px + aside 自己的 12px padding，
+ * 一个 82px 高的卡片从 110px 才开始，它上面整整空了 64px，而那块地方
+ * 正好是 header 在右侧那一列留下的空白。
+ *
+ * 改成网格之后 header 和 aside 各自占一个格子、从同一行开始：卡片顶在
+ * header 的底线上，跟左边的会话标题平齐。
+ */
 .chat {
-  display: flex;
-  flex-direction: column;
+  /* header 的高度。aside 的顶部 padding 要用它对齐，所以只在这里定义一次。 */
+  --chat-header-h: 52px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   /* The turn timeline is `position: absolute` and lives here. Without a
@@ -858,11 +872,55 @@ body.resizing-inspector .workspace {
   position: relative;
 }
 
+/* 有右侧插槽时才是两列；没有的时候 aside 不渲染，这一列也就不存在。 */
+.chat:has(> .chat-body.with-aside) {
+  grid-template-columns: minmax(0, 1fr) 264px;
+}
+
+/*
+ * header 只占第一列 —— 右侧那一列从第一行起就归 aside，于是卡片能顶到
+ * header 的下沿，而不是被它推下去。
+ */
 .chat-header {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.chat-aside {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.chat-body {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+/* 没有 aside 时 body 占满两列（第二列本来就不存在，这里只是让规则显式）。 */
+.chat:not(:has(> .chat-aside)) > .chat-body {
+  grid-column: 1 / -1;
+}
+
+/*
+ * 头部横跨整个 .chat，但对话区只是它的第一列。
+ *
+ * `.chat-body` 有右侧面板时是 `1fr + 264px` 两列，而 header 是 `.chat` 的
+ * 直接子元素、不在那个网格里 —— 于是它比对话区宽出整整一列。浮动开关
+ * （计划/概览那个图标）靠 `flex:1` 贴在 header 右边，就贴在 264px 外，
+ * 视觉上跑到了右侧面板上方，跟它服务的对话区脱开了。
+ *
+ * 实测：对话区右边界 806 时图标在 1044，差 238px；缩到 700 宽时差还是
+ * 238px —— 一个恒定的偏移，说明它跟的是列宽而不是内容。
+ *
+ * 修法是用同一套列定义，让 header 的第一列和 .chat-body 的第一列对齐。
+ * 图标因此贴在对话区右上角，无论有没有侧栏都跟着对话走。
+ */
+.chat-header {
+  /* header 本身已经只占 .chat 的第一列（见上面的网格），内部用回 flex。 */
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 52px;
+  height: var(--chat-header-h);
   padding: 0 22px;
   border-bottom: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-canvas) 72%, transparent);
@@ -891,15 +949,18 @@ body.resizing-inspector .workspace {
   white-space: nowrap;
 }
 
+/*
+ * `.chat-body` 现在只有一列了 —— 右侧插槽是 `.chat` 网格的第二列，不在
+ * 这里再切一次。原来的 `with-aside { 1fr 264px }` 是两层嵌套布局，header
+ * 因此永远对不齐；现在列宽只有一个来源。
+ *
+ * `.with-aside` 这个类还保留着，因为 `App.tsx` 用它决定要不要留出那一列，
+ * 也因为它出现在测试选择器里。
+ */
 .chat-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  flex: 1;
   min-height: 0;
-}
-
-.chat-body.with-aside {
-  grid-template-columns: minmax(0, 1fr) 264px;
 }
 
 .chat-main {
@@ -928,10 +989,9 @@ body.resizing-inspector .workspace {
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-  /* The header's 22px gutter is shared with the panel divider; a little more
-     space here keeps the toggle clearly inside the conversation column instead
-     of reading as the first control of the panel next to it. */
-  margin-right: 4px;
+  /* 贴到 header 内容区的右边缘。原来多留的 4px 是为了跟右侧面板的分隔线
+     拉开距离 —— 现在 header 只占对话区那一列，分隔线在列外面，不需要了。 */
+  margin-right: -6px;
 }
 
 .floating-toggle {
@@ -979,7 +1039,7 @@ body.resizing-inspector .workspace {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 12px 14px 10px;
+  padding: 9px 12px 7px;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -1026,13 +1086,21 @@ body.resizing-inspector .workspace {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 4px 14px 12px;
+  padding: 2px 12px 8px;
 }
 
+/*
+ * 右侧插槽是 `.chat` 网格的第二列，从第一行（header 那一行）开始 —— 所以
+ * 卡片顶在 header 下沿，跟左边的会话标题平齐，而不是被 header 推下去 64px。
+ *
+ * 顶部 padding 正好等于 header 高度：aside 从 header 顶边开始占位，内容
+ * 从它的下沿开始，跟左边对话内容的起点齐平。`--chat-header-h` 让这两处
+ * 只有一个来源，改 header 高度时不会漏掉这里。
+ */
 .chat-aside {
   min-height: 0;
   overflow: auto;
-  padding: 12px 12px 0;
+  padding: var(--chat-header-h, 52px) 12px 0;
   border-left: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-sidebar) 62%, transparent);
 }

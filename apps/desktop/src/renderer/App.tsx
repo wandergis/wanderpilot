@@ -1322,6 +1322,21 @@ export function App() {
               />
             ) : null}
           </div>
+          {!asideEmpty ? (
+            /*
+             * 右侧插槽是 `.chat` 的直接子元素，不是 `.chat-body` 里的第二列。
+             *
+             * 放在 body 里面的话，它会被 header 整个顶下去 —— header 52px
+             * 加自己的 12px padding，一个 82px 的卡片从 110px 才开始，上面
+             * 空了 64px，那正好是 header 在右边留下的空白。
+             *
+             * 提出来之后它跟 header 平级，从第一行起就占住第二列，卡片顶在
+             * header 下沿，跟左边的会话标题齐平。
+             */
+            <aside className="chat-aside">
+              <Slot name="chat.aside" plugins={plugins} runtime={runtime} />
+            </aside>
+          ) : null}
           <div className={`chat-body${asideEmpty ? "" : " with-aside"}`}>
             <section className={`chat-main${findOpen ? " find-open" : ""}`}>
               <MessageStream
@@ -1399,11 +1414,6 @@ export function App() {
                 onRefresh={refresh}
               />
             </section>
-            {!asideEmpty ? (
-              <aside className="chat-aside">
-                <Slot name="chat.aside" plugins={plugins} runtime={runtime} />
-              </aside>
-            ) : null}
           </div>
         </main>
 
