@@ -35,6 +35,63 @@ const root = resolve(import.meta.dirname, "..");
 const marketSourceDir = join(root, "plugins", "market");
 const registryPath = join(root, "plugins", "registry.json");
 const packagesDir = join(root, "resources", "market", "packages");
+/**
+ * 不随包的插件 zip。
+ *
+ * 放在 `release/` 而不是 `resources/` —— 这是**发布产物**，跟 dmg 同级，
+ * 不是应用资源。`release/` 已经在 .gitignore 里，也跟着清理逻辑走。
+ */
+const releasePluginsDir = join(root, "release", "plugins");
+
+/**
+ * 不随包的插件发到哪里。
+ *
+ * 一个**滚动的** tag，不是版本号 —— 见下面 `download` 那段。
+ * `WANDERPILOT_PLUGIN_REPO` 让 fork 能指自己的仓库。
+ */
+const REPO = process.env.WANDERPILOT_PLUGIN_REPO?.trim() || "wandergis/wanderpilot";
+const PLUGIN_RELEASE_TAG = "plugins";
+
+/**
+ * 仓库是不是公开的。
+ *
+ * **release asset 的下载地址在私有仓库上是 401/404 的** —— 它对匿名请求一律
+ * 不返回字节。所以「把 zip 放 release 里，应用直接下载」这个方案只在公开仓库
+ * 成立。我第一版没查这一条，上传成功、asset 状态 `uploaded`、`gh release view`
+ * 一切都对，但 `curl` 拿到 404 —— 因为请求没有 token，而用户装插件时更不会有。
+ *
+ * 返回 `undefined` 表示查不到（没装 gh、没网）。查不到时按私有处理：
+ * 打出一个打不开的市场，比打出一个装不上的市场更糟。
+ */
+function repoIsPublic() {
+  try {
+    const out = execFileSync("gh", ["repo", "view", REPO, "--json", "visibility", "--jq", ".visibility"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 15_000,
+    }).trim();
+    return out === "PUBLIC";
+  } catch {
+    return undefined;
+  }
+}
+
+/** 只有真的要发一个 release 分发的包时才去问，别让每次构建都多一次网络往返。 */
+let publicRepoCache;
+function assertReleaseDistributionUsable(id) {
+  if (publicRepoCache === undefined) publicRepoCache = repoIsPublic();
+  if (publicRepoCache === true) return;
+  console.error(
+    `\n✗ ${id} 声明了 distribution: "release"，但仓库 ${REPO} 不是公开的。\n` +
+      (publicRepoCache === undefined
+        ? `  查不到仓库可见性（gh 没装或没登录？）—— 按私有处理。\n`
+        : `  私有仓库的 release asset 匿名请求拿不到字节，应用装插件时就会 404。\n`) +
+      `\n  要么把仓库开源，要么去掉 plugins/market/${id}/market.json 里的\n` +
+      `  "distribution": "release" —— 让它随包一起发。\n`,
+  );
+  process.exit(1);
+}
 const packScript = join(
   root,
   "plugins/builtin/plugin-dev/skills/plugin-development/scripts/plugin-pack.mjs",
@@ -126,10 +183,25 @@ for (const { name, dir } of packages) {
     execFileSync("npm", ["run", "build"], { cwd: dir, stdio: "inherit" });
   }
 
+  /*
+   * 分发方式在这里就要定，因为**输出目录**由它决定。
+   *
+   * `extraResources` 把 `resources/market` 整个复制进 dmg，所以一个 zip 只要
+   * 落在 `resources/market/packages/` 就必然会进包。想让某个插件不随包，唯一
+   * 的办法是让它的 zip 从一开始就不在这里 —— 打完再删是自欺欺人。
+   *
+   *   resources/market/packages/   随包，安装是本地复制
+   *   release/plugins/             随 release 上传，安装是网络下载
+   */
+  const distribution = marketMeta.distribution === "release" ? "release" : "bundled";
+  if (distribution === "release") assertReleaseDistributionUsable(name);
+  const outDir = distribution === "release" ? releasePluginsDir : packagesDir;
+  mkdirSync(outDir, { recursive: true });
+
   // The archive name carries the version, so a cached download can never be
   // mistaken for a newer one and two versions can coexist during a rollout.
   const zipName = `${manifest.id}-${manifest.version}.zip`;
-  const zipPath = join(packagesDir, zipName);
+  const zipPath = join(outDir, zipName);
 
   /**
    * A same-version archive whose bytes change is a bug, not a rebuild.
@@ -148,10 +220,22 @@ for (const { name, dir } of packages) {
   // ever built, and the market listed only the newest, so the rest was dead
   // weight in the dmg. Only this id's files: other packages are not ours to
   // delete.
-  for (const stale of readdirSync(packagesDir)) {
-    if (stale === zipName) continue;
-    if (!stale.startsWith(`${manifest.id}-`)) continue;
-    rmSync(join(packagesDir, stale), { force: true });
+  /*
+   * 两个目录都要清，不只是这次的 `outDir`。
+   *
+   * 一个插件从「随包」改成「从网络下载」时，它的 zip 还在
+   * `resources/market/packages/` 里 —— 那是**上一次构建的产物**，而
+   * `extraResources` 会把它原样复制进 dmg。只清 `outDir` 的话，改完
+   * `distribution` 之后打出来的包**还是带着 7 MB 的 GIS 插件**，而 registry
+   * 已经改成网络地址了；两边不一致，装的时候才发现。
+   */
+  for (const dir of [packagesDir, releasePluginsDir]) {
+    if (!existsSync(dir)) continue;
+    for (const stale of readdirSync(dir)) {
+      if (dir === outDir && stale === zipName) continue;
+      if (!stale.startsWith(`${manifest.id}-`)) continue;
+      rmSync(join(dir, stale), { force: true });
+    }
   }
   process.stdout.write(`  ${name}: pack\n`);
   execFileSync(process.execPath, [packScript, dir, "--out", zipPath], { stdio: "inherit" });
@@ -234,9 +318,34 @@ for (const { name, dir } of packages) {
   // `download` can be traced back to the package that produced it.
   entry.source = `plugins/market/${name}`;
   delete entry.path;
-  entry.download = `packages/${zipName}`;
   entry.sha256 = sha256(zipPath);
   entry.size = size;
+
+  /*
+   * 分发方式：随包，还是从网络下载。
+   *
+   * `distribution: "release"` 的包**不进 dmg**，zip 作为独立 release 的
+   * asset 上传，`download` 是那个 asset 的完整 https 地址。
+   *
+   * 用它的理由不是「省 7 MB」—— 用户要的是「按需下载安装」这个形态。所以
+   * 判断标准不是「多大算大」，而是**这个插件是不是所有人都会装**。内置的
+   * 才对所有人有意义；选装的从网络来。
+   *
+   * ## 为什么用固定的 tag，而不是当前版本号
+   *
+   * `v0.7.6` 这种 tag 每个版本都变，写进 registry 之后，同一个插件在
+   * 0.7.6 和 0.7.7 里就是两个不同的 URL —— 于是每次发版都要重新打包上传
+   * 一遍没变过的插件，而任何一个版本的 registry 只在自己那个 tag 下有效。
+   *
+   * `plugins` 是一个**滚动的** tag：每次发版覆盖同名 asset，URL 永远不变。
+   * 代价是旧版本的应用也会装到最新版插件，所以插件必须保持向后兼容 ——
+   * 而 `minAppVersion` / `apiVersion` 就是为此存在的，安装前会校验。
+   */
+  entry.distribution = distribution;
+  entry.download =
+    distribution === "release"
+      ? `https://github.com/${REPO}/releases/download/${PLUGIN_RELEASE_TAG}/${zipName}`
+      : `packages/${zipName}`;
 }
 
 registry.plugins = [...byId.values()];

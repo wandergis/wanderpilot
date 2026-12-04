@@ -56,6 +56,7 @@
 | `WANDERPILOT_PLATFORM` | 目标操作系统：`darwin` / `win32`。交叉构建时用，默认取当前系统 |
 | `WANDERPILOT_SKIP_OBFUSCATE` | 打包时跳过混淆（排障用） |
 | `WANDERPILOT_RELEASES_URL` | 更新检查指向的发布页 |
+| `WANDERPILOT_PLUGIN_REPO` | 选装插件 zip 发到哪个仓库（`owner/name`），默认 `wandergis/wanderpilot`。只在有插件声明 `distribution: "release"` 时才用得上 |
 
 ## 导入（读别人的配置）
 

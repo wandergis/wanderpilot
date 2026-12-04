@@ -11,6 +11,7 @@
  *   node scripts/release-local.mjs build              # both arches → release/
  *   node scripts/release-local.mjs publish            # create + upload
  *   node scripts/release-local.mjs upload             # upload only, to an existing release
+ *   node scripts/release-local.mjs plugins            # 选装插件的 zip → 滚动 tag
  *
  * They used to be one `--upload` flag on a command that always built, so
  * re-running an upload that had been interrupted rebuilt 660 MB of dmgs first:
@@ -21,16 +22,20 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const releaseDir = resolve(root, "release");
 
-const USAGE = `usage: node scripts/release-local.mjs <build|publish|upload> [--prerelease]
+/** 选装插件的滚动 tag —— 跟 `scripts/build-market.mjs` 里的那一个必须一致。 */
+const PLUGIN_RELEASE_TAG = "plugins";
+
+const USAGE = `usage: node scripts/release-local.mjs <build|publish|upload|plugins> [--prerelease]
 
   build    compile both architectures into release/ and write SHA256SUMS.txt
   publish  create the GitHub release, then upload whatever is in release/
   upload   upload to an existing release (resumes; skips assets already there)
+  plugins  upload the插件 zips that do not ship in the app to the rolling tag
 
 --prerelease keeps "Latest release" pointing at the previous version.`;
 
@@ -39,7 +44,7 @@ const command = argv.find((a) => !a.startsWith("--"));
 const flags = argv.filter((a) => a.startsWith("--"));
 const knownFlags = new Set(["--prerelease"]);
 const unknownFlag = flags.find((a) => !knownFlags.has(a));
-if (unknownFlag || !["build", "publish", "upload"].includes(command)) {
+if (unknownFlag || !["build", "publish", "upload", "plugins"].includes(command)) {
   console.error(unknownFlag ? `unknown flag: ${unknownFlag}\n` : "");
   console.error(USAGE);
   process.exit(1);
@@ -260,10 +265,111 @@ function uploadAssets(id, assets, { announce }) {
   }
 }
 
+/**
+ * Upload the plugin zips that do not ship inside the app.
+ *
+ * They go to a **rolling** tag (`plugins`), not the version tag: the registry
+ * hard-codes the URL, so a per-version tag would make every release republish
+ * plugins that did not change, and a registry from one version would break the
+ * moment another shipped. Overwriting a same-named asset is exactly what a
+ * rolling tag is for.
+ *
+ * The tag is created on first use. `--clobber` replaces the old asset: without
+ * it the endpoint answers 422 and the new build silently keeps the old bytes
+ * behind an unchanged URL — which is worse than a failure, because the version
+ * in the registry says the new one is available.
+ */
+function publishPlugins() {
+  const dir = resolve(root, "release", "plugins");
+  if (!existsSync(dir)) {
+    console.error(`no plugin zips in ${relative(root, dir)}`);
+    console.error("Run: node scripts/build-market.mjs");
+    process.exit(1);
+  }
+  const zips = readdirSync(dir).filter((name) => name.endsWith(".zip")).sort();
+  if (zips.length === 0) {
+    console.error(`no .zip files in ${relative(root, dir)}`);
+    process.exit(1);
+  }
+
+  // Create the tag if this is the first time. `gh release view` exits non-zero
+  // when the tag has no release, which is the only case that needs creating.
+  try {
+    execFileSync("gh", ["release", "view", PLUGIN_RELEASE_TAG], { cwd: root, stdio: "ignore" });
+  } catch {
+    console.log(`creating rolling release ${PLUGIN_RELEASE_TAG}`);
+    execFileSync(
+      "gh",
+      ["release", "create", PLUGIN_RELEASE_TAG, "--title", "Plugins",
+        "--notes", "选装插件。由 `node scripts/release-local.mjs plugins` 上传，URL 固定。",
+        "--latest=false"],
+      { cwd: root, stdio: "inherit" },
+    );
+  }
+
+  const { repo, token } = github();
+  const existing = new Map();
+  const listed = execFileSync(
+    "gh",
+    ["release", "view", PLUGIN_RELEASE_TAG, "--json", "assets"],
+    { cwd: root, encoding: "utf8" },
+  );
+  for (const asset of JSON.parse(listed).assets) existing.set(asset.name, asset.databaseId);
+
+  // Delete first, upload second. The upload endpoint refuses a duplicate name,
+  // and deleting is one call we can retry — much cheaper than discovering a 422
+  // after pushing 7 MB.
+  for (const name of zips) {
+    const old = existing.get(name);
+    if (!old) continue;
+    console.log(`  replacing ${name}`);
+    execFileSync("gh", ["api", "-X", "DELETE", `repos/${repo}/releases/assets/${old}`], {
+      cwd: root,
+      stdio: "ignore",
+    });
+  }
+
+  for (const name of zips) {
+    const file = resolve(dir, name);
+    const bytes = statSync(file).size;
+    console.log(`  uploading ${name} (${humanSize(bytes)})`);
+    execFileSync(
+      "curl",
+      [
+        "-sSf", "--retry", "3", "--retry-delay", "5",
+        "--speed-limit", "50000", "--speed-time", "60", "--max-time", "1800",
+        "-X", "POST",
+        `https://uploads.github.com/repos/${repo}/releases/${pluginReleaseId()}/assets?name=${encodeURIComponent(name)}`,
+        "-H", `Authorization: token ${token}`,
+        "-H", "Content-Type: application/octet-stream",
+        "-H", `Content-Length: ${bytes}`,
+        "-T", file,
+      ],
+      { cwd: root, stdio: ["ignore", "ignore", "inherit"] },
+    );
+  }
+  console.log(`\nhttps://github.com/${repo}/releases/tag/${PLUGIN_RELEASE_TAG}`);
+}
+
+/** `gh release view -q .id` returns `node_id`, not the numeric id the API wants. */
+function pluginReleaseId() {
+  const json = execFileSync(
+    "gh",
+    ["release", "view", PLUGIN_RELEASE_TAG, "--json", "databaseId", "--jq", ".databaseId"],
+    { cwd: root, encoding: "utf8" },
+  );
+  return json.trim();
+}
+
 // ── main ────────────────────────────────────────────────────────────────────
 
 if (command === "build") {
   build();
+  process.exit(0);
+}
+
+if (command === "plugins") {
+  publishPlugins();
   process.exit(0);
 }
 
