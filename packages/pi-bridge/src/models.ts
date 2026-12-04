@@ -31,15 +31,25 @@ export function startupModel(
 /**
  * Which model a fresh session should land on, given what is available.
  *
- * Returns `undefined` when the session should be left alone. The important case
- * is the last one: a saved preference that is *not* in the available list means
- * the provider has not registered yet (or is genuinely gone). Picking the first
- * catalog entry there is how a machine with a local gateway ended up on an
- * Amazon Bedrock model — Pi's bundled catalog starts with Bedrock, and the
- * choice then looked deliberate enough to be written back over the user's.
+ * Three levels, in order of how much we know about what the person wanted:
  *
- * So: follow the preference when it resolves; otherwise only guess when there
- * was no preference to begin with.
+ *   1. **The preference resolves.** Use it. Nothing else can be more right.
+ *   2. **The preference's provider is still here, but not that model.** The
+ *      upstream renamed or dropped it. Stay inside that provider and take its
+ *      first model — the person chose a provider for a reason (a local gateway,
+ *      a plan they pay for), and silently moving them to a different one spends
+ *      money at the wrong place and sends their prompts somewhere they never
+ *      agreed to.
+ *   3. **Nothing resolves.** `undefined`, so the caller leaves the session alone.
+ *      Guessing here is how a machine with a local gateway ended up on an
+ *      Amazon Bedrock model: Pi's bundled catalog starts with Bedrock, and the
+ *      guess looked deliberate enough to be written back over the user's.
+ *
+ * Level 2 was missing until a gateway renamed one model id. The preference
+ * stopped resolving, this returned `undefined`, and the session kept whatever
+ * Pi had picked on its own — which was the first model of a *different*
+ * provider. The picker showed a model the person had never chosen, and the
+ * transcript was already being sent to it.
  */
 export function pickStartupModel<T extends ModelIdentity>(
   available: readonly T[],
@@ -53,8 +63,18 @@ export function pickStartupModel<T extends ModelIdentity>(
     const hit = byKey.get(`${preference.provider}/${preference.id}`);
     if (hit) return hit;
   }
-  if (real.length > 0) return undefined;
-  return available.find((model) => Boolean(model.id) && model.id !== "unknown");
+  if (real.length === 0) {
+    return available.find((model) => Boolean(model.id) && model.id !== "unknown");
+  }
+  // Level 2：偏好还在，只是那个 id 没了 —— 留在同一个 provider 里。
+  // 用 preference 的顺序（用户偏好优先于默认值）。
+  for (const preference of real) {
+    const sameProvider = available.find(
+      (model) => model.provider === preference.provider && Boolean(model.id) && model.id !== "unknown",
+    );
+    if (sameProvider) return sameProvider;
+  }
+  return undefined;
 }
 
 /**

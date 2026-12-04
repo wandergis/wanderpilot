@@ -2708,22 +2708,89 @@ export class PiEngine {
     }
   }
 
+  /**
+   * 给会话挑一个模型，挑不到就稍后重试。
+   *
+   * ## 为什么需要重试
+   *
+   * `getAvailable()` 在 provider 注册完成之前返回空数组 —— 它分不清
+   * 「provider 还没注册」和「provider 真的一个模型都没有」。而这个方法在
+   * `createSession` 里被调用，那时插件 provider 才刚 bind。
+   *
+   * 原来只试一次：拿不到就 `return`，会话停在 Pi 的 `unknown/unknown`
+   * 占位符上。表现就是**模型选择器显示 unknown、什么都选不了**，而
+   * provider 一秒后就好了 —— 但没人再去看一眼。
+   *
+   * 「上游更新了模型列表」触发的正是这条链：`providers.save` →
+   * `syncPluginContributions` → 重建 session → 这次查询跑在注册之前。
+   * 用户看到的是「我改了个配置，模型就全没了」。
+   *
+   * 所以：有偏好却解析不到时，等一会儿再试，最多 `MODEL_RETRY_DELAYS`。
+   * 每一次都重新查 `getAvailable()` —— provider 是异步注册的，缓存住
+   * 空结果才是真正的问题。
+   */
   private async selectModel(): Promise<void> {
-    if (!this.session) return;
-    // Only use models that are actually available from the provider
+    for (const [attempt, delay] of MODEL_RETRY_DELAYS.entries()) {
+      const settled = await this.trySelectModel();
+      if (settled) return;
+      // 最后一次尝试失败后不再等 —— 没有下一次了。
+      if (attempt === MODEL_RETRY_DELAYS.length - 1) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      // 等待期间换了会话、或者引擎被销毁了：这次重试属于上一个会话。
+      if (!this.session) return;
+    }
+  }
+
+  /**
+   * 挑一次模型。返回 `true` 表示定下来了（不管挑中哪个），`false` 表示
+   * 现在什么都挑不到、值得再试一次。
+   */
+  private async trySelectModel(): Promise<boolean> {
+    if (!this.session) return true;
     const available = await this.session.modelRuntime.getAvailable().catch(() => []);
-    const target = pickStartupModel(available, [
-      this.preferredModel,
-      this.defaultModel,
-      this.session.model
-        ? { provider: this.session.model.provider, id: this.session.model.id }
-        : undefined,
-    ]);
-    if (!target) return;
+    // 空列表一定是「还没准备好」：没有任何 provider 的引擎不是可用的引擎。
+    if (available.length === 0) return false;
+
     const current = this.session.model;
-    if (current && current.provider === target.provider && current.id === target.id) return;
+    /*
+     * `current` **不进偏好列表**。
+     *
+     * 它看起来像个合理的「第三顺位」，其实是个陷阱：新建 session 时 Pi 会
+     * 自己挑一个模型填进 `current`（打包的目录里第一个，通常是另一个
+     * provider），而 `selectModel` 正是来纠正这个选择的。把被纠正的对象
+     * 当成依据，就变成「Pi 挑了谁，就继续用谁」——纠正永远不会发生。
+     *
+     * 实测到的完整链路：上游把 `deepseek-v4.1-flash-1017` 改名之后，
+     * `defaultModel` 指向的 id 解析不到，`current` 已经是
+     * `alibaba-token-plan/qwen3.7-max`，于是「同 provider 兜底」兜到了
+     * alibaba —— 用户从没选过它，提示词已经往那儿发了。
+     */
+    const target = pickStartupModel(available, [this.preferredModel, this.defaultModel]);
+
+    /*
+     * 挑不到，要先分清是哪一种「挑不到」。
+     *
+     *   provider 在、模型不在   → 上游改名了。等也没用，`pickStartupModel`
+     *                             已经在同一 provider 内兜底过，到这里说明
+     *                             那个 provider 一个模型都没有。定下来。
+     *   provider 都不在        → 插件 provider 还没注册完。等一会儿它就会
+     *                             出现，现在放弃就会停在 Pi 自己挑的那个上。
+     *                             **这是必须重试的那一种。**
+     */
+    if (!target) {
+      const preferenceProviders = [this.preferredModel, this.defaultModel]
+        .filter((item): item is { provider: string; id: string } => Boolean(item))
+        .map((item) => item.provider);
+      return preferenceProviders.some((provider) =>
+        available.some((model) => model.provider === provider),
+      );
+    }
+
+    if (current && current.provider === target.provider && current.id === target.id) return true;
     const model = this.session.modelRuntime.getModel(target.provider, target.id);
-    if (model) await this.session.setModel(model);
+    if (!model) return false;
+    await this.session.setModel(model);
+    return true;
   }
 
   /**
@@ -3015,6 +3082,19 @@ export class PiEngine {
 const MAX_SNAPSHOT_BYTES = 400_000;
 const MAX_TURN_CHECKPOINTS = 10;
 const MAX_DELEGATE_STEPS = 40;
+
+/**
+ * 挑模型失败后隔多久再试，以及试几次。
+ *
+ * 总共约 1.5 秒。provider 注册是**同步的**（`bindExtensions` 返回前就完成），
+ * 所以真正要等的是异步加载的插件 provider —— 通常几十毫秒。给到 1.5 秒是
+ * 留余量，不是常态。
+ *
+ * 再长就不好了：等待期间界面显示 unknown，等得越久越像「坏了」。宁可
+ * 1.5 秒后放弃、让用户看到一个「配置一个提供商」的提示，也不要让选择器
+ * 空转三秒。
+ */
+const MODEL_RETRY_DELAYS = [100, 250, 400, 700];
 
 function progressTarget(args: unknown): string {
   if (!isRecord(args)) return "";

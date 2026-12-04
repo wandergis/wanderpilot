@@ -42,4 +42,32 @@ describe("pickStartupModel", () => {
     expect(pickStartupModel([], [])).toBeUndefined();
     expect(pickStartupModel([], [magpie])).toBeUndefined();
   });
+
+  /*
+   * 上游改掉一个模型 id 之后，人是想留在原来那个 provider 的。
+   *
+   * 原来的行为是返回 undefined，会话于是保留 Pi 自己挑的那个 —— 而那是
+   * **另一个 provider** 的第一个模型。选择器上突然出现一个从没选过的模型，
+   * 提示词已经往那儿发了。花钱的地方变了，数据去了不该去的地方，用户
+   * 什么都没做。
+   */
+  it("stays inside the preferred provider when that model id disappeared", () => {
+    const renamed = [
+      { provider: "magpie", id: "qwen-token-plan/deepseek-v4.2-flash" },
+      ...bedrock,
+    ];
+    expect(pickStartupModel(renamed, [magpie])).toEqual(renamed[0]);
+  });
+
+  it("does not cross providers to find a replacement", () => {
+    // 只剩 bedrock 里还有模型 —— 但偏好是 magpie，不能跳过去。
+    expect(pickStartupModel(bedrock, [magpie])).toBeUndefined();
+  });
+
+  it("keeps the preferred provider when several preferences exist", () => {
+    const second = { provider: "amazon-bedrock", id: "anthropic.claude-fable-5" };
+    const onlySecond = [second];
+    // magpie 整个没了，但第二个偏好（bedrock）能解析 —— 用它，不是 undefined。
+    expect(pickStartupModel(onlySecond, [magpie, second])).toEqual(second);
+  });
 });
