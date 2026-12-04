@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>SSH Deck preview</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-canvas: #ffffff;
+        --color-panel: #ffffff;
+        --color-panel-raised: #f6f8fa;
+        --color-border: rgba(31, 35, 40, 0.09);
+        --color-border-strong: rgba(31, 35, 40, 0.18);
+        --color-text: #1f2328;
+        --color-text-muted: #59636e;
+        --color-text-dim: #5f6975;
+        --color-accent: #0969da;
+        --color-accent-contrast: #ffffff;
+        --color-accent-soft: rgba(9, 105, 218, 0.1);
+        --color-success: #1a7f37;
+        --color-warning: #9a6700;
+        --color-danger: #cf222e;
+        --color-code-bg: #f6f8fa;
+        --color-selection: rgba(9, 105, 218, 0.12);
+        --font-ui: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", sans-serif;
+        --font-mono: Menlo, Monaco, monospace;
+      }
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --color-canvas: #0d1117;
+        --color-panel: #161b22;
+        --color-panel-raised: #21262d;
+        --color-border: rgba(230, 237, 243, 0.08);
+        --color-border-strong: rgba(230, 237, 243, 0.16);
+        --color-text: #e6edf3;
+        --color-text-muted: #8b949e;
+        --color-text-dim: #7d8590;
+        --color-accent: #1f6feb;
+        --color-accent-contrast: #ffffff;
+        --color-accent-soft: rgba(31, 111, 235, 0.15);
+        --color-success: #3fb950;
+        --color-warning: #d29922;
+        --color-danger: #f85149;
+        --color-code-bg: #010409;
+        --color-selection: rgba(31, 111, 235, 0.2);
+      }
+      body {
+        margin: 0;
+        background: var(--color-canvas);
+        padding: 10px;
+        box-sizing: border-box;
+        font-family: var(--font-ui);
+        min-height: 100vh;
+      }
+      .frame {
+        width: var(--frame-w, 360px);
+        height: var(--frame-h, 720px);
+        overflow: hidden;
+        border-radius: 10px;
+        background: var(--color-panel);
+        box-shadow: 0 0 0 1px var(--color-border), 0 8px 24px -16px rgba(0, 0, 0, 0.5);
+        display: flex;
+        flex-direction: column;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const w = Number(params.get("w") ?? 360);
+      const h = Number(params.get("h") ?? 720);
+      const theme = params.get("theme");
+      if (theme) document.documentElement.dataset.theme = theme;
+      document.write(`<style>:root{--frame-w:${w}px;--frame-h:${h}px}</style>`);
+    </script>
+    <div class="frame" id="frame"></div>
+    <script type="module" src="./preview.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,121 @@
+{
+  "id": "example.focus",
+  "name": "%plugin.name%",
+  "version": "0.3.1",
+  "apiVersion": "1.0",
+  "description": "%plugin.description%",
+  "author": "Third-party example",
+  "main": "main.mjs",
+  "engines": {
+    "workbench": ">=0.1.0"
+  },
+  "capabilities": [
+    "fs",
+    "agent",
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartup",
+    "onCommand:focus.start",
+    "onCommand:focus.reset"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "focus.start",
+        "title": "%command.start.title%",
+        "description": "%command.start.description%",
+        "keybinding": "Mod+Alt+F"
+      },
+      {
+        "id": "focus.reset",
+        "title": "%command.reset.title%",
+        "description": "%command.reset.description%"
+      }
+    ],
+    "ui": [
+      {
+        "id": "focus.hud",
+        "slot": "chat.aside",
+        "title": "%ui.hud%",
+        "entry": "ui/hud.mjs",
+        "order": 10
+      },
+      {
+        "id": "focus.chip",
+        "slot": "statusbar.left",
+        "title": "%ui.chip%",
+        "entry": "ui/chip.mjs",
+        "order": 10
+      },
+      {
+        "id": "focus.composer",
+        "slot": "composer.actions",
+        "title": "%ui.composer%",
+        "entry": "ui/composer.mjs",
+        "order": 10
+      }
+    ],
+    "menus": [
+      {
+        "id": "focus.menu.start",
+        "command": "focus.start",
+        "location": "files.context",
+        "title": "%menu.start%",
+        "when": "resourceExt == '.md'",
+        "order": 50
+      },
+      {
+        "id": "focus.menu.reset",
+        "command": "focus.reset",
+        "location": "files.context",
+        "title": "%menu.reset%",
+        "order": 60
+      }
+    ],
+    "themes": [
+      "themes/botanical.json"
+    ],
+    "skills": [
+      "skills"
+    ],
+    "configuration": {
+      "title": "%config.title%",
+      "description": "%config.description%",
+      "properties": {
+        "duration": {
+          "type": "number",
+          "title": "%config.duration.title%",
+          "description": "%config.duration.description%",
+          "default": 25,
+          "minimum": 1,
+          "maximum": 180
+        },
+        "label": {
+          "type": "string",
+          "title": "%config.label.title%",
+          "description": "%config.label.description%",
+          "default": "Deep work"
+        },
+        "notify": {
+          "type": "boolean",
+          "title": "%config.notify.title%",
+          "description": "%config.notify.description%",
+          "default": true
+        }
+      }
+    },
+    "workbench": {
+      "id": "focus",
+      "chip": "专注笔记",
+      "title": "Focus Studio",
+      "blurb": "专注计时 · 随手记下决定和杂念",
+      "tools": 1,
+      "accent": "orange",
+      "examples": [
+        "开始一个 25 分钟的专注",
+        "记一下：这个方案先做最小版本"
+      ]
+    }
+  }
+}

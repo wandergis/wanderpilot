@@ -36,14 +36,15 @@
       ],
       "source": "plugins/market/example-focus",
       "sha256": "3eef9e8c58041e59993e661d0d01396844f36ecdc41b5a67218a634fdb0ca579",
-      "size": 9106
+      "size": 9106,
+      "distribution": "bundled"
     },
     {
       "id": "ssh-deck",
       "name": "SSH Deck",
       "description": "SSH hosts from ~/.ssh/config with an interactive terminal, SFTP browsing, tunnels and host key pinning.",
       "category": "developer",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "apiVersion": "1.0",
       "nls": {
         "en": {
@@ -65,9 +66,10 @@
         "remote"
       ],
       "source": "plugins/market/ssh-deck",
-      "download": "packages/ssh-deck-0.1.5.zip",
-      "sha256": "2ad6a29a326bca15053a3c202368ce694e4aec18917e8e1f812892d9ebec024b",
-      "size": 672535
+      "download": "packages/ssh-deck-0.1.6.zip",
+      "sha256": "b86295135421c81bf5d67796c65ed6d63b947241a641f3ac042bacade166a306",
+      "size": 672566,
+      "distribution": "bundled"
     },
     {
       "id": "gis-studio",
@@ -99,8 +101,9 @@
       ],
       "source": "plugins/market/gis-studio",
       "download": "packages/gis-studio-0.2.1.zip",
-      "sha256": "74b735c376794d4d1b7ae42c23b4eae598e82547c55d28d6b9143504c12d175c",
-      "size": 7053633
+      "sha256": "30dc85f49caa5292b5f6c6dc70e6c83e637c825d26dbef89dd031dc2ef0a9235",
+      "size": 7053852,
+      "distribution": "bundled"
     }
   ]
 }
