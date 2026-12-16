@@ -13,6 +13,23 @@ export function isPlaceholderModel(model: ModelIdentity | undefined): boolean {
 }
 
 /**
+ * The model to report to the UI, with the placeholder erased.
+ *
+ * `unknown/unknown` is Pi's internal "nothing configured" marker. Passing it
+ * through put that literal on the composer button and `unknown/unknown` in its
+ * tooltip — a string that names no model and tells nobody what to do about it.
+ * `undefined` is what the composer already renders as "no model selected",
+ * next to the empty-list card that offers the provider settings, so the same
+ * state reads as something the person can act on.
+ *
+ * The list side has filtered this placeholder since the picker was written;
+ * the active model was the one path still handing it over verbatim.
+ */
+export function publicModel<T extends ModelIdentity>(model: T | undefined): T | undefined {
+  return isPlaceholderModel(model) ? undefined : model;
+}
+
+/**
  * The model an engine should start on: whatever the user picked last, or
  * `undefined` when there is no real choice yet.
  *

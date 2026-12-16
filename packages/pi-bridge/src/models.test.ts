@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlaceholderModel, shouldCacheModels, startupModel } from "./models";
+import { isPlaceholderModel, publicModel, shouldCacheModels, startupModel } from "./models";
 
 describe("isPlaceholderModel", () => {
   it("rejects the placeholder Pi reports without a configured provider", () => {
@@ -32,6 +32,29 @@ describe("startupModel", () => {
 
   it("treats a missing setting as no choice at all", () => {
     expect(startupModel(undefined)).toBeUndefined();
+  });
+});
+
+describe("publicModel", () => {
+  /*
+   * What a person sees when a profile has no providers: the composer button
+   * read "unknown" and its tooltip read `unknown/unknown` — Pi's internal
+   * marker, leaked. The UI already has a state for "nothing selected", and it
+   * sits next to the button that opens the provider settings.
+   */
+  it("erases the placeholder so the UI can say 'no model selected'", () => {
+    expect(publicModel({ provider: "unknown", id: "unknown" })).toBeUndefined();
+  });
+
+  it("passes a real model through unchanged", () => {
+    const model = { provider: "magpie", id: "qwen-token-plan/glm-5.3", name: "GLM 5.3" };
+    expect(publicModel(model)).toBe(model);
+  });
+
+  it("treats a provider id that happens to be 'unknown' as a placeholder", () => {
+    // Both halves are checked, so either one is enough to disqualify it.
+    expect(publicModel({ provider: "unknown", id: "glm-5.3" })).toBeUndefined();
+    expect(publicModel({ provider: "magpie", id: "unknown" })).toBeUndefined();
   });
 });
 

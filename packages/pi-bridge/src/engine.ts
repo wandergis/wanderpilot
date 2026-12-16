@@ -79,7 +79,7 @@ import { writeFileSync } from "node:fs";
 import { withReplyLanguage } from "./reply-language";
 import { probeRuntimeFacts, runtimePrompt } from "./runtime-prompt";
 import { createFileDiff } from "./diff";
-import { isPlaceholderModel, pickStartupModel, shouldCacheModels } from "./models";
+import { isPlaceholderModel, pickStartupModel, publicModel, shouldCacheModels } from "./models";
 import { mcpToolsFor } from "./mcp-tools";
 import { estimateContextBreakdown } from "./context-usage";
 import {
@@ -505,13 +505,19 @@ export class PiEngine {
   }
 
   getState(): PiEngineState {
-    const sessionModel = this.session?.model
-      ? {
-          provider: this.session.model.provider,
-          id: this.session.model.id,
-          name: this.session.model.name ?? this.session.model.id,
-        }
-      : this.restoredModel;
+    // Both sources can hold Pi's `unknown/unknown` placeholder: the live session
+    // on a profile with no providers, and `restoredModel` read back from a
+    // session file that was written while there were none.
+    const current = this.session?.model ?? this.restoredModel;
+    const sessionModel = publicModel(
+      current
+        ? {
+            provider: current.provider,
+            id: current.id,
+            name: current.name ?? current.id,
+          }
+        : undefined,
+    );
     return {
       cwd: this.cwd,
       profileDir: this.profileDir,
