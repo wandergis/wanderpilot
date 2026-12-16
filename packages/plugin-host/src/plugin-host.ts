@@ -1,8 +1,19 @@
 import { EventEmitter } from "node:events";
 import { unzipSync } from "fflate";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { preserveDamagedState, readStateFile, writeStateFile } from "./plugin-state";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import {
@@ -278,6 +289,18 @@ export class PluginHost extends EventEmitter {
   private readonly logs = new Map<string, PluginLogEntry[]>();
   readonly themes: ThemeRegistry;
   private state: PersistedState = { disabled: [], data: {} };
+
+  /**
+   * Whether `state` reflects what is on disk.
+   *
+   * False after a file that would not parse: saving over it would destroy the
+   * copy the person might still rescue by hand, and rotating it to `.bak` would
+   * replace the last good generation with a broken one.
+   */
+  private stateHealthy = true;
+
+  /** Saves in flight, so `destroy()` can wait for them. */
+  private saveChain: Promise<void> = Promise.resolve();
   private initialized = false;
 
   constructor(options: PluginHostOptions) {
@@ -1028,6 +1051,9 @@ export class PluginHost extends EventEmitter {
     for (const plugin of this.plugins.values()) {
       await this.deactivateEntry(plugin);
     }
+    // Deactivation saves state; a caller that removes the data directory right
+    // after this returns must not race a write that is still queued.
+    await this.saveChain;
   }
 
   private async discover(
@@ -2184,26 +2210,104 @@ export class PluginHost extends EventEmitter {
     };
   }
 
+  /**
+   * Loads `<dataDir>/plugin-state.json`, falling back to its previous generation.
+   *
+   * This file holds everything a person configured through plugins — providers
+   * and their API keys, SSH hosts, layers, the active theme. Treating an
+   * unreadable file as "no settings" is a data-loss bug, not a fallback: the
+   * next save writes that empty state back over the user's configuration.
+   *
+   * So a file that will not parse is set aside rather than discarded, and the
+   * copy taken before the last save is tried. Nothing here can invent the lost
+   * data; what it can do is stop the loss from being silent.
+   */
   private async loadState(): Promise<void> {
-    if (!existsSync(this.statePath)) return;
-    try {
-      const parsed = JSON.parse(await readFile(this.statePath, "utf8")) as Partial<PersistedState>;
-      this.state = {
-        disabled: Array.isArray(parsed.disabled) ? parsed.disabled : [],
-        data: parsed.data && typeof parsed.data === "object" ? parsed.data : {},
-        settings:
-          parsed.settings && typeof parsed.settings === "object" ? parsed.settings : {},
-        activeTheme: typeof parsed.activeTheme === "string" ? parsed.activeTheme : undefined,
-      };
-      if (this.state.activeTheme) this.themes.setActive(this.state.activeTheme);
-    } catch {
-      this.state = { disabled: [], data: {}, settings: {} };
+    const loaded = await readStateFile(this.statePath);
+    if (loaded.ok) {
+      this.applyState(loaded.state ?? {});
+      this.stateHealthy = true;
+      return;
     }
+
+    if (loaded.damaged) {
+      // Set aside, not deleted: a truncated JSON document usually lost only its
+      // tail, and it is the only record of what the person had configured.
+      const kept = await preserveDamagedState(this.statePath);
+      // A warning in diagnostics, not a toast: the file is set aside, so the
+      // only thing left to act on is that something went wrong.
+      void this.services.diagnostics.record({
+        level: "warn",
+        message: `plugin-state.json could not be read (${loaded.reason}); kept as ${kept ?? this.statePath}`,
+        context: { source: "plugin-host" },
+      });
+    }
+
+    const backup = await readStateFile(`${this.statePath}.bak`);
+    if (backup.ok) {
+      this.applyState(backup.state ?? {});
+      this.stateHealthy = true;
+      void this.services.diagnostics.record({
+        level: "warn",
+        message: `recovered plugin state from ${this.statePath}.bak`,
+        context: { source: "plugin-host" },
+      });
+      return;
+    }
+
+    this.state = { disabled: [], data: {}, settings: {} };
+    // Nothing was recovered, so the next save must not overwrite the only
+    // remaining evidence.
+    this.stateHealthy = !loaded.damaged;
   }
 
+  private applyState(parsed: Partial<PersistedState>): void {
+    this.state = {
+      disabled: Array.isArray(parsed.disabled) ? parsed.disabled : [],
+      data: parsed.data && typeof parsed.data === "object" ? parsed.data : {},
+      settings: parsed.settings && typeof parsed.settings === "object" ? parsed.settings : {},
+      activeTheme: typeof parsed.activeTheme === "string" ? parsed.activeTheme : undefined,
+    };
+    if (this.state.activeTheme) this.themes.setActive(this.state.activeTheme);
+  }
+
+  /**
+   * Writes the state beside the target and renames it into place.
+   *
+   * A plain `writeFile` truncates first: a process killed mid-write — a crash, a
+   * force quit, a full disk — leaves half a JSON document, and the next launch
+   * reads it as "no settings". Rename is atomic, so the file is either the old
+   * content or the new one.
+   *
+   * The previous version is kept as `.bak` first, and only while this run's
+   * state is trustworthy. Rotating a file that failed to parse would destroy the
+   * one good copy left.
+   */
   private async saveState(): Promise<void> {
-    await mkdir(join(this.statePath, ".."), { recursive: true });
-    await writeFile(this.statePath, `${JSON.stringify(this.state, null, 2)}\n`, "utf8");
+    // Saves queue behind each other: `setData` is fire-and-forget from the
+    // plugin bridge, so several can overlap, and `destroy()` has to be able to
+    // wait for all of them — a write that lands after teardown creates a file in
+    // a directory the caller already removed.
+    const run = this.saveChain.then(() =>
+      writeStateFile(this.statePath, this.state, { rotate: this.stateHealthy }),
+    );
+    this.saveChain = run.catch(() => undefined);
+    try {
+      await run;
+      this.stateHealthy = true;
+    } catch (error) {
+      // A save that cannot complete must not become an unhandled rejection:
+      // most call sites are `void setData(...)`. Recording it keeps the failure
+      // visible in diagnostics, which is where a missing provider would be
+      // traced back from.
+      void this.services.diagnostics.record({
+        level: "error",
+        message: `plugin-state.json could not be written: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+        context: { source: "plugin-host" },
+      });
+    }
   }
 }
 
