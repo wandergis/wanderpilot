@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -73,18 +74,26 @@ describe("harness packages", () => {
   });
 
   /*
-   * image-guard ships TypeScript and is loaded through jiti, so it goes on the
-   * unpack list for the same reason the loader does: it should be read from a
-   * real file. Its own `src/` is resolvable through jiti from either place, but
-   * a package whose entry is a `.ts` file is the one case where "it works from
-   * the repo" and "it works from app.asar" are least alike — and the failure is
-   * silent: the extension just never loads.
+   * Resolving the package root is not the same as the package being loadable:
+   * `DefaultResourceLoader` follows `pi.extensions` from there, and a repack
+   * that drops those files (or a manifest that never had them) would look fine
+   * to every check above and then load nothing. TypeScript entries are normal
+   * here — five of the bundled packages point at a `.ts` file — and they are
+   * read from app.asar through jiti, which is why none of them need unpacking.
    */
-  it("unpacks the harness package that ships TypeScript", async () => {
-    const manifest = JSON.parse(
-      await readFile(join(import.meta.dirname, "../../../package.json"), "utf8"),
-    );
-    expect(manifest.build.asarUnpack).toContain("node_modules/pi-image-guard/**");
+  it("every bundled package declares an extension entry that exists", async () => {
+    for (const entry of HARNESS_PACKAGES) {
+      const root = resolvePackageRoot(entry.name);
+      expect(root, entry.name).toBeTruthy();
+      const manifest = JSON.parse(await readFile(join(root!, "package.json"), "utf8")) as {
+        pi?: { extensions?: string[] };
+      };
+      const extensions = manifest.pi?.extensions ?? [];
+      expect(extensions.length, `${entry.name} declares no pi.extensions`).toBeGreaterThan(0);
+      for (const relative of extensions) {
+        expect(existsSync(join(root!, relative)), `${entry.name} → ${relative}`).toBe(true);
+      }
+    }
   });
 
   it("reports every package as enabled and available by default", async () => {

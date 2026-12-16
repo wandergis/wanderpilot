@@ -156,7 +156,6 @@
       "node_modules/@silvia-odwyer/**",
       "node_modules/jiti/**",
       "node_modules/node-pty/**",
-      "node_modules/pi-image-guard/**",
       "node_modules/quickjs-wasi/**",
       "**/*.node",
       "**/*.dylib"
