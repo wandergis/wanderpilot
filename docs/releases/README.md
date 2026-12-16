@@ -61,6 +61,18 @@ otherwise. Explain the mechanism, not the commit message.
 write them by hand — they are generated from what was actually built, and a
 hand-written table goes wrong the first time an arch is renamed.
 
+## Disk
+
+`build` keeps the newest **two** versions in `release/` and deletes the rest —
+`scripts/keep-builds.mjs`, eight files and ~1.3 GB per version. Each artifact has
+already been uploaded to its release by then, so the local copy is a
+convenience: the previous version stays because that is what you install when
+the new one misbehaves, and anything older is one `git checkout <tag> &&
+build` away.
+
+Nothing else in `release/` is touched: `plugins/`, the checksums and the update
+manifest all belong to the current version.
+
 ## Language
 
 Chinese, matching the app's default interface and the two notes before this

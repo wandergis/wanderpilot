@@ -21,8 +21,16 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, resolve } from "node:path";
+import { KEEP_BUILDS, staleBuilds } from "./keep-builds.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const releaseDir = resolve(root, "release");
@@ -151,7 +159,44 @@ function build() {
     console.log(`  ${name}  ${humanSize(statSync(file).size)}  ${sha256(file).slice(0, 16)}…`);
   }
   console.log("  SHA256SUMS.txt");
+
+  const pruned = pruneOldBuilds();
+  if (pruned.count > 0) {
+    console.log(
+      `\npruned ${pruned.count} file(s) from older builds — kept the newest ${KEEP_BUILDS} versions, freed ${humanSize(pruned.bytes)}`,
+    );
+  }
+
   console.log("\nNext: node scripts/release-local.mjs publish");
+}
+
+/**
+ * Deletes artifacts from builds older than the newest `KEEP_BUILDS` versions.
+ *
+ * Every artifact here has already been uploaded to its release, so the local
+ * copy is a convenience. Keeping two versions means the previous one is a
+ * double-click away when the new one misbehaves; anything older costs 1.3 GB
+ * per release and is one `git checkout <tag> && build` from being reproduced.
+ *
+ * Runs after `SHA256SUMS.txt` is written, so the checksums still describe the
+ * files that remain.
+ */
+function pruneOldBuilds() {
+  const { remove } = staleBuilds(readdirSync(releaseDir));
+  let bytes = 0;
+  let count = 0;
+  for (const name of remove) {
+    const file = resolve(releaseDir, name);
+    try {
+      bytes += statSync(file).size;
+      rmSync(file, { force: true });
+      count += 1;
+    } catch {
+      // A file that vanished or cannot be removed is not worth failing a build
+      // over; it will be a candidate again next time.
+    }
+  }
+  return { count, bytes };
 }
 
 // ── release notes ───────────────────────────────────────────────────────────
