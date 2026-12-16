@@ -55,6 +55,20 @@ export const HARNESS_PACKAGES = [
     description: "Native fuzzy file search and grep with ranked results.",
     tools: ["ffgrep", "fffind", "fff-multi-grep"],
   },
+  {
+    /**
+     * No tools: image-guard works through the `tool_result`, `message_end` and
+     * `context` hooks plus an `/imageguard` command. That is why its card shows
+     * no tool list and never gets the "live" badge — `liveTools` is matched
+     * against registered tools, and there are none to match.
+     */
+    id: "image-guard",
+    name: "pi-image-guard",
+    title: "Image guard",
+    description:
+      "Shrinks oversized images from tools, replaces ones that cannot be decoded, and keeps history under an image byte budget.",
+    tools: [],
+  },
 ] as const;
 
 export type HarnessPackageId = (typeof HARNESS_PACKAGES)[number]["id"];

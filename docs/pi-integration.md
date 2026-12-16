@@ -142,7 +142,8 @@ window.workbenchBridge.invoke("agent:prompt", { text: "Say exactly: OK" })
 ### 什么时候只升级插件包
 
 `@aliou/pi-processes`、`@juicesharp/rpiv-*`、`@tintinweb/pi-subagents`、
-`pi-mcp-adapter` 只在根 `package.json` 出现一次，改动风险低，跑一次门禁就够。
+`pi-image-guard`、`pi-mcp-adapter` 只在根 `package.json` 出现一次，改动风险低，
+跑一次门禁就够。
 它们通过 host API 通信，Pi 小版本升级通常不影响。
 
 ## Compatibility Matrix
@@ -156,12 +157,13 @@ window.workbenchBridge.invoke("agent:prompt", { text: "Say exactly: OK" })
 | Custom providers | Native `models.json` loaded by `ModelRuntime`; plugin providers use `pi.registerProvider` |
 | Codemode / tool search | Both public extension factories load alongside the bridge. `codemode` registers inactive by default, so the workbench passes `tools: ["+codemode"]` to `createAgentSession`; a bare modifier extends the default loadout instead of replacing it. Tool search keeps its own default |
 | Context + reasoning | `AgentSession.getContextUsage()`, `compact()`, `setThinkingLevel()` and `getAvailableThinkingLevels()` are surfaced through the `agent` services and the composer meter. Compaction only changes the model-facing projection (`session.messages` / `buildSessionContext()`); the visible transcript is rebuilt from `SessionManager.getBranch()` message entries, so summarized turns remain on screen after a reload |
+| Image intake | Two separate gates. Composer images are re-encoded in the main process (`image-transform.ts`, photon, ≤2048px JPEG) before they ever reach Pi. `pi-image-guard` covers everything that arrives afterwards: every image in a tool result is decoded — a truncated JPEG has a valid header and broken pixels, and once it is in history every later request fails — oversized ones are re-encoded, undecodable ones are replaced with text, and the request is trimmed against an image byte budget. It reads `PI_CODING_AGENT_DIR`, so its settings land in `<data>/agent/image-guard.json` and travel with the profile |
 | Rewind / fork | `navigateTree()` moves the branch in place; `SessionManager.forkFrom()` creates a new session file, then the fork navigates to the chosen entry. Checkpoints are filtered to the current branch |
 | Steering | `session.steer(text, images)` delivers a message between the running turn's tool calls. The app marks the transcript item `Steer` and keeps the run alive; plain Enter still queues a follow-up for after the turn |
 | Turn file restore | `tool_call`/`tool_result` snapshots are grouped per prompt and persisted; restoring writes the turn-start contents back (or removes created files) and recomputes the session-baseline diff |
 | Skill management | `DefaultResourceLoader.skillsOverride` filters disabled skill `baseDir`s; the list comes from the loader's own resolved skills, including plugin-contributed roots |
 | MCP management | The Capabilities panel writes the app-profile `mcp.json` (never `~/.pi`). `createMcpExtension()` reads it on the next `session_start` |
-| Harness packages | Six bundled Pi ecosystem packages plus user installs are declared as absolute package roots in `SettingsManager.inMemory`, loaded by `DefaultResourceLoader`, and toggled through `<data>/agent/harness.json`. Installs go through `DefaultPackageManager` into `<data>/agent` and are recorded in `<data>/agent/packages.json`; nothing touches `~/.pi`. Toggling rebuilds the idle engine so `bindExtensions({ mode: "rpc" })` re-registers only the enabled packages |
+| Harness packages | Seven bundled Pi ecosystem packages plus user installs are declared as absolute package roots in `SettingsManager.inMemory`, loaded by `DefaultResourceLoader`, and toggled through `<data>/agent/harness.json`. Installs go through `DefaultPackageManager` into `<data>/agent` and are recorded in `<data>/agent/packages.json`; nothing touches `~/.pi`. Toggling rebuilds the idle engine so `bindExtensions({ mode: "rpc" })` re-registers only the enabled packages |
 | Processes | The `@aliou/pi-processes` event-bus protocol (`processes:request:list`, `request:combined_output`, `command:start|kill|clear`) is bridged in the engine and exposed as `services.processes`. Requests time out instead of hanging when the package is disabled |
 | Unattended runs | `builtin.automations` reuses `createChildSession()`: `SessionManager.create(cwd, sessions/)`, the parent's model and thinking level, the same skills, and no plugin tools. Each run is a normal session file, disposed after its prompt settles |
 
@@ -175,7 +177,7 @@ safety rules.
 
 ## Harness Packages
 
-`packages/pi-bridge/src/harness.ts` lists the six bundled ecosystem packages, resolves their
+`packages/pi-bridge/src/harness.ts` lists the seven bundled ecosystem packages, resolves their
 absolute roots, and records user installs. `PiEngine` adds the enabled roots to
 `SettingsManager.inMemory({ packages })`, so `DefaultResourceLoader` loads them exactly like any
 other Pi package. User installs use `DefaultPackageManager.install()` with the app profile as

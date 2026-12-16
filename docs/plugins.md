@@ -33,7 +33,7 @@ Manifest field reference: [plugin-api.md](plugin-api.md). Contribution walkthrou
 | `builtin.plan` | Todo-driven collapsed plan card and the top-right floating plan dock |
 | `builtin.delegate` | `Agent` conversation card for the bundled subagents package |
 | `builtin.agents` | Subagent fleet strip above the composer (task, elapsed, tokens, tools, child transcript drawer) |
-| `builtin.harness` | Bundled Pi packages (Subagents / Ask / Todo / MCP / Processes / Fast search) and compact Ask / Process / Search / MCP cards |
+| `builtin.harness` | Bundled Pi packages (Subagents / Ask / Todo / MCP / Processes / Fast search / Image guard) and compact Ask / Process / Search / MCP cards |
 | `builtin.processes` | Always-visible activity strip above the composer for the `process` tool: live list, combined output, start/stop/clear, bound to the active session; same width as the composer, with stdout and stderr sharing one color so ordinary access logs do not read as errors |
 | `builtin.scripts` | Scripts card above the composer: scans `package.json` in the workspace root plus `workspaces` / `pnpm-workspace.yaml` packages, infers pnpm / npm / yarn / bun, and runs a script through the processes strip in that package's folder |
 | `builtin.widgets` | `show_widget` agent tool: streamed HTML/SVG cards in a sandboxed iframe, painted-bounds sizing, 760×440 inline preview, maximize, clipboard screenshot and standalone-HTML export |

@@ -60,6 +60,33 @@ describe("harness packages", () => {
     }
   });
 
+  /*
+   * photon is a wasm-bindgen module, so it has to be a real file too: both the
+   * main-process image intake and `pi-image-guard` (bundled) decode with it,
+   * and dropping it from the unpack list breaks both at once.
+   */
+  it("unpacks the image codec the guard and the composer share", async () => {
+    const manifest = JSON.parse(
+      await readFile(join(import.meta.dirname, "../../../package.json"), "utf8"),
+    );
+    expect(manifest.build.asarUnpack).toContain("node_modules/@silvia-odwyer/**");
+  });
+
+  /*
+   * image-guard ships TypeScript and is loaded through jiti, so it goes on the
+   * unpack list for the same reason the loader does: it should be read from a
+   * real file. Its own `src/` is resolvable through jiti from either place, but
+   * a package whose entry is a `.ts` file is the one case where "it works from
+   * the repo" and "it works from app.asar" are least alike — and the failure is
+   * silent: the extension just never loads.
+   */
+  it("unpacks the harness package that ships TypeScript", async () => {
+    const manifest = JSON.parse(
+      await readFile(join(import.meta.dirname, "../../../package.json"), "utf8"),
+    );
+    expect(manifest.build.asarUnpack).toContain("node_modules/pi-image-guard/**");
+  });
+
   it("reports every package as enabled and available by default", async () => {
     const snapshot = await harnessSnapshot(dir);
     expect(snapshot).toHaveLength(HARNESS_PACKAGES.length);
