@@ -1,11 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, MessageSquare, Send, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, MessageSquare, Send, X } from "lucide-react";
 import type { EngineDialogRequest } from "@wanderpilot/pi-bridge";
 import { encodeAnswer } from "@wanderpilot/pi-bridge/questionnaire";
 import { useT } from "../i18n";
 
 const tabLabel = (value: string, length = 22): string =>
   value.length > length ? `${value.slice(0, length)}…` : value;
+
+/**
+ * The one control that folds the card down to its header.
+ *
+ * Deliberately a button and not a click on the header: the header is where the
+ * eye rests while reading the question, and a card that collapses when the
+ * person meant to click an option is worse than one that never collapses.
+ */
+function CollapseButton({
+  collapsed,
+  onToggle,
+  label,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  const Icon = collapsed ? ChevronDown : ChevronUp;
+  return (
+    <button
+      type="button"
+      className="ext-dialog-collapse"
+      data-testid="extension-dialog-collapse"
+      aria-expanded={!collapsed}
+      aria-label={label}
+      title={label}
+      onClick={onToggle}
+    >
+      <Icon size={13} />
+    </button>
+  );
+}
 
 /**
  * Inline host for Pi extension dialogs (`ui.select` / `ui.confirm` / `ui.input`).
@@ -30,11 +62,25 @@ export function ExtensionDialogCard({
   const [custom, setCustom] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
+  /*
+   * Collapsing exists because the card sits above the composer and the answer
+   * often depends on something further up the transcript — a widget the model
+   * just rendered, a diff, a screenshot. At full height it takes the room the
+   * person needs to look at that, and the question cannot be answered without
+   * seeing it.
+   *
+   * Each question starts open: collapsing is a deliberate "let me go look",
+   * never the state you land in and forget. Answers typed so far survive it —
+   * they live in this component's state, so hiding the body loses nothing.
+   */
+  const [collapsed, setCollapsed] = useState(false);
+
   useEffect(() => {
     setValue("");
     setPicked([]);
     setCustom("");
     setBusy(false);
+    setCollapsed(false);
     inputRef.current?.focus();
   }, [request.id]);
 
@@ -99,6 +145,7 @@ export function ExtensionDialogCard({
         data-testid="extension-questionnaire"
         data-index={questionnaire.index}
         data-total={questionnaire.questions.length}
+        data-collapsed={collapsed ? "true" : "false"}
       >
         <header className="ext-dialog-head">
           <span className="ext-dialog-icon">
@@ -112,8 +159,21 @@ export function ExtensionDialogCard({
           </span>
           {current.header ? <span className="ext-q-header">{current.header}</span> : null}
           <span className="ext-dialog-waiting">{t("dialog.waiting")}</span>
+          <CollapseButton
+            collapsed={collapsed}
+            onToggle={() => setCollapsed((open) => !open)}
+            label={collapsed ? t("dialog.expand") : t("dialog.collapse")}
+          />
         </header>
 
+        {collapsed ? (
+          <p className="ext-q-collapsed" title={current.question}>
+            {current.question}
+          </p>
+        ) : null}
+
+        {collapsed ? null : (
+        <>
         <div className="ext-q-tabs" role="list">
           {questionnaire.questions.map((question, index) => {
             const answered = index < questionnaire.index;
@@ -206,25 +266,44 @@ export function ExtensionDialogCard({
               : t("dialog.next")}
           </button>
         </div>
+        </>
+        )}
       </section>
     );
   }
 
   return (
-    <section className="ext-dialog" data-testid="extension-dialog" data-kind={request.kind}>
+    <section
+      className="ext-dialog"
+      data-testid="extension-dialog"
+      data-kind={request.kind}
+      data-collapsed={collapsed ? "true" : "false"}
+    >
       <header className="ext-dialog-head">
         <span className="ext-dialog-icon">
           <MessageSquare size={14} />
         </span>
         <span className="ext-dialog-heading">{heading}</span>
         <span className="ext-dialog-waiting">{t("dialog.waiting")}</span>
+        <CollapseButton
+          collapsed={collapsed}
+          onToggle={() => setCollapsed((open) => !open)}
+          label={collapsed ? t("dialog.expand") : t("dialog.collapse")}
+        />
       </header>
-      {detail ? <pre className="ext-dialog-detail">{detail}</pre> : null}
-      {request.kind === "confirm" ? (
+      {collapsed ? (
+        <p className="ext-q-collapsed" title={request.kind === "confirm" ? request.message : heading}>
+          {request.kind === "confirm" ? request.message : detail || heading}
+        </p>
+      ) : null}
+      {collapsed ? null : detail ? (
+        <pre className="ext-dialog-detail">{detail}</pre>
+      ) : null}
+      {collapsed ? null : request.kind === "confirm" ? (
         <p className="ext-dialog-message">{request.message}</p>
       ) : null}
 
-      {request.kind === "select" ? (
+      {collapsed ? null : request.kind === "select" ? (
         <div className="ext-dialog-options">
           {request.options.map((option) => (
             <button
@@ -240,7 +319,7 @@ export function ExtensionDialogCard({
         </div>
       ) : null}
 
-      {request.kind === "confirm" ? (
+      {collapsed ? null : request.kind === "confirm" ? (
         <div className="ext-dialog-actions">
           <button
             type="button"

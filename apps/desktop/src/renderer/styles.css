@@ -4566,6 +4566,45 @@ kbd {
   cursor: default;
 }
 
+/* Folds the card to its header so the conversation above stays readable. */
+.ext-dialog-collapse {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-dim);
+  cursor: pointer;
+}
+
+.ext-dialog-collapse:hover {
+  background: var(--color-selection);
+  color: var(--color-text);
+}
+
+.ext-dialog-collapse:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/*
+ * The question still has to be readable while folded: a card collapsed to a
+ * bare "1 of 3" leaves the person unable to tell what they are coming back to.
+ */
+.ext-q-collapsed {
+  display: -webkit-box;
+  margin: 7px 0 1px;
+  overflow: hidden;
+  color: var(--color-text);
+  font: 12px/1.5 var(--font-ui);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .ext-question {
   padding: 10px 12px 10px;
 }
