@@ -26,36 +26,59 @@ python3 -m http.server 8099
 This page is for someone deciding whether to try the app. It answers "what does it
 do for me" and "how do I get it" — nothing else.
 
-**Keep out of it:** shortcuts, plugin manifests, slot names, file paths, install
-commands, test counts, commit counts, architecture. Those belong in the repository
-docs (`README.md`, `docs/`), which is a separate artifact. An earlier version of
-this page listed all of it and read like a spec.
+**Keep out of it:** shortcuts, plugin manifests, slot names, file paths, test counts,
+commit counts, architecture. Those belong in the repository docs (`README.md`, `docs/`),
+which is a separate artifact. An earlier version of this page listed all of it and read
+like a spec. Two exceptions, both checked before a Download click: the one-row strip of
+facts under the hero (30 built-in plugins, 16 UI slots, 25 themes, 0 telemetry, MIT) and
+the five-line build-from-source block. When one of those numbers changes in the repo —
+the `plugins/builtin/*/plugin.json` count, `UI_SLOTS` in
+`packages/plugin-api/src/manifest.ts`, the theme JSON files — change it here too.
 
 Sections, in order:
 
+0. **Hero** — the `04-conversation.png` shot, then the facts strip
 1. **Kernel** — the interface is plugins, all the way down (three numbered proofs)
-2. **Generative UI** — no schema, streamed mid-argument, patched in place
+2. **Generative UI** — no schema, streamed mid-argument, patched in place, plus the
+   live card (below) that replays the widget above as it streams
 3. **Built on Pi** — read-only integration, nothing forked, plus the dsh path
 4. **How it works** — subagents, steering, plan, memory, reviewability, tools
-5. **Download** — three platform placeholders
+   (`06-change-review.png`)
+5. **Download** — platform buttons, then the five-line build-from-source block
 
 The ordering is deliberate: the differentiators come first, the familiar
 capabilities last. A page that opens with "inline diffs and a terminal" describes
 every AI coding tool on the market and says nothing about this one.
 
+## Motion
+
+Two pieces of motion, both added by the script and both off under
+`prefers-reduced-motion: reduce` — the markup carries final state, so with no JS the
+page reads the same.
+
+- **The live card** (`.live`, in the Generative UI section) replays the cost widget:
+  each row's bar grows to its `data-pct` and the cost / token figures count up. It
+  starts when the block scrolls into view, loops every 4.6 s until it leaves, and
+  the Replay button restarts it.
+- **Scroll reveal**: blocks that start below the fold get `.reveal` in JS (never in
+  the markup) and `.is-in` when they intersect, with a small stagger for siblings.
+
+The hero plate keeps its one-shot `rise` keyframe; it is not part of the reveal.
+
 ## Mobile
 
-Checked at 375 / 390 / 412 / 768 / 1440 px with touch emulation. Three things
-change below 820px: section heads drop the number gutter (a 2.75rem margin costs
-more than the ordinal is worth on a phone), proof items stack the same way, and
-the language pills grow to 44×36 so they are tappable. No horizontal overflow at
-any width, in either language.
+Checked at 375 / 390 / 412 / 768 / 1440 px with touch emulation. Below 820px the
+section heads drop the number gutter (a 2.75rem margin costs more than the ordinal
+is worth on a phone), proof items stack the same way, the facts strip goes to two
+columns without the rules between them, and the language pills grow to 44×36 so
+they are tappable. No horizontal overflow at any width, in either language.
 
 ## Link previews
 
 `og:*` and `twitter:*` tags point at
-`https://wandergis.com/wanderpilot/docs/screenshots/01-welcome-en.png`. Update
-them if the hero screenshot is recaptured or the deployed origin moves.
+`https://wandergis.com/wanderpilot/docs/screenshots/04-conversation.png` — the same
+shot the hero opens with. Update them if that screenshot is recaptured or the
+deployed origin moves.
 
 ## Deployment
 

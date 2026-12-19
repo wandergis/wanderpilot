@@ -22,12 +22,12 @@
 <meta property="og:url" content="https://wandergis.com/wanderpilot/">
 <meta property="og:title" content="WanderPilot — not a chat window, a workbench">
 <meta property="og:description" content="Built on the Pi coding agent. Plugins all the way down, generative interfaces that stream, and your existing Pi setup left untouched.">
-<meta property="og:image" content="https://wandergis.com/wanderpilot/docs/screenshots/01-welcome-en.png">
+<meta property="og:image" content="https://wandergis.com/wanderpilot/docs/screenshots/04-conversation.png">
 <meta property="og:image:alt" content="The WanderPilot window: activity rail, session sidebar, conversation and file inspector.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="WanderPilot — not a chat window, a workbench">
 <meta name="twitter:description" content="Built on the Pi coding agent. Plugins all the way down, generative interfaces that stream, and your existing Pi setup left untouched.">
-<meta name="twitter:image" content="https://wandergis.com/wanderpilot/docs/screenshots/01-welcome-en.png">
+<meta name="twitter:image" content="https://wandergis.com/wanderpilot/docs/screenshots/04-conversation.png">
 <style>
 :root {
   --canvas: #0b0d0c;
@@ -367,7 +367,7 @@ h1 .h1-second {
   font-size: .8125rem;
   letter-spacing: .12em;
   text-transform: uppercase;
-  color: var(--accent, #0969da);
+  color: var(--ember);
 }
 
 .hero-sub {
@@ -535,12 +535,44 @@ figcaption .cap-id {
 
 /* ---------- facts ---------- */
 
+.facts {
+  margin-top: clamp(2rem, 4vw, 3rem);
+}
 
+.facts-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+}
 
+.fact {
+  padding: 1.15rem 1.25rem 1.2rem 0;
+  min-width: 0;
+}
 
+.fact + .fact {
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--line);
+}
 
+.fact-n {
+  display: block;
+  font-family: var(--display);
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  line-height: 1.05;
+  color: var(--accent);
+}
 
-
+.fact-l {
+  display: block;
+  margin-top: 0.45rem;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
 
 /* ---------- sections ---------- */
 
@@ -566,7 +598,7 @@ figcaption .cap-id {
   font-size: 0.75rem;
   line-height: 1;
   padding-top: 0.85em;
-  color: var(--dim);
+  color: var(--ember);
 }
 
 h2 {
@@ -863,6 +895,158 @@ kbd {
   margin-top: 0.75rem;
 }
 
+/* ---------- the live card ---------- */
+
+/* A replay of the widget above: the markup already carries the final values,
+   so with no JS (or reduced motion) it is simply a finished card. The script
+   resets the bars and numbers and plays them back when the block scrolls in. */
+.live {
+  margin-top: clamp(2.25rem, 4vw, 3.25rem);
+  padding-top: clamp(1.5rem, 3vw, 1.75rem);
+  border-top: 1px solid var(--line);
+}
+
+.live-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.live-kicker {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ember);
+}
+
+.live-replay {
+  flex: none;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.live-replay:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.live-stage {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 52rem;
+}
+
+.live-prompt {
+  justify-self: end;
+  margin: 0;
+  max-width: 44rem;
+  padding: 0.7rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-raised);
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.live-prompt code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: var(--accent);
+}
+
+.lw {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+  padding: 1.05rem 1.25rem 0.85rem;
+}
+
+.lw-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.lw-title {
+  font-family: var(--display);
+  font-size: 1.125rem;
+  color: var(--text);
+}
+
+.lw-state {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ember);
+}
+
+.lw-row {
+  display: grid;
+  grid-template-columns: minmax(5.4rem, 8.5rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 1rem;
+  padding: 0.62rem 0;
+}
+
+.lw-row + .lw-row {
+  border-top: 1px solid var(--line);
+}
+
+.lw-name {
+  font-size: 0.875rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lw-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--panel-raised);
+  overflow: hidden;
+}
+
+.lw-bar {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 720ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.lw-num {
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.lw-tok {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--dim);
+}
+
 /* ---------- built on pi ---------- */
 
 .kernel {
@@ -1035,7 +1219,7 @@ a.dl-btn:focus-visible {
 }
 
 .cta-alt {
-  margin: 0 0 0.75rem;
+  margin: 1.25rem 0 0.75rem;
   font-size: 0.9375rem;
   color: var(--muted);
 }
@@ -1044,6 +1228,68 @@ a.dl-btn:focus-visible {
   margin: 0;
   font-size: 0.8125rem;
   color: var(--dim);
+}
+
+.cta-alt a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---------- build from source ---------- */
+
+.install {
+  margin: 1.75rem auto 0;
+  max-width: 34rem;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--code-bg);
+  overflow: hidden;
+}
+
+.install-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.install-copy {
+  flex: none;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.install-copy:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.install pre {
+  margin: 0;
+  padding: 0.85rem 0.95rem 0.95rem;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.75;
+  color: var(--text);
 }
 
 /* ---------- nav CTA ---------- */
@@ -1136,6 +1382,25 @@ a.dl-btn:focus-visible {
   font-size: 0.6875rem;
   line-height: 1.6;
   color: var(--dim);
+}
+
+/* ---------- scroll reveal ---------- */
+
+/* The script adds `.reveal` to blocks that start below the fold and `.is-in`
+   once they scroll into view. Without JS — or with reduced motion — none of
+   this applies and the page is simply static. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 620ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      transform 620ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .reveal.is-in {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ---------- responsive ---------- */
@@ -1238,6 +1503,22 @@ a.dl-btn:focus-visible {
     margin-bottom: 0.4rem;
   }
 
+  /* Five facts in one row get too narrow here: two per row, no rules between. */
+  .facts-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.5rem;
+    padding-block: 1.15rem;
+  }
+
+  .fact {
+    padding: 0;
+  }
+
+  .fact + .fact {
+    padding-left: 0;
+    border-left: 0;
+  }
+
   .footer-bottom {
     justify-content: flex-start;
   }
@@ -1284,6 +1565,10 @@ a.dl-btn:focus-visible {
 
   .dl-btn {
     justify-content: center;
+  }
+
+  .live-prompt {
+    justify-self: stretch;
   }
 }
 </style>
@@ -1343,12 +1628,37 @@ a.dl-btn:focus-visible {
       </div>
       <figure class="plate">
         <div class="plate-head">
-          <span><span class="en">Start from an empty session or pick up where you left off.</span><span class="zh">从新会话开始，或者接着上次的进度。</span></span>
+          <span><span class="en">One turn: the request, the steps, the diff — and what it cost.</span><span class="zh">一轮对话：请求、步骤、diff，还有这一轮花掉的钱。</span></span>
         </div>
         <div class="shot shot-cut">
-          <img src="../docs/screenshots/01-welcome-en.png" width="2960" height="1880" alt="WanderPilot with the GitHub Light theme: activity rail, session sidebar, conversation with recent sessions, and overview inspector."">
+          <img src="../docs/screenshots/04-conversation.png" width="2960" height="1880" alt="A finished turn in WanderPilot: the request at the top, four tool steps folded into one card, the edit shown as a diff, and the session's token and cost accounting in the inspector.">
         </div>
       </figure>
+    </div>
+  </section>
+
+  <section class="facts" aria-label="At a glance">
+    <div class="wrap facts-row">
+      <div class="fact">
+        <span class="fact-n">30</span>
+        <span class="fact-l"><span class="en">built-in plugins</span><span class="zh">个内置插件</span></span>
+      </div>
+      <div class="fact">
+        <span class="fact-n">16</span>
+        <span class="fact-l"><span class="en">UI slots</span><span class="zh">个界面插槽</span></span>
+      </div>
+      <div class="fact">
+        <span class="fact-n">25</span>
+        <span class="fact-l"><span class="en">themes</span><span class="zh">套主题</span></span>
+      </div>
+      <div class="fact">
+        <span class="fact-n">0</span>
+        <span class="fact-l"><span class="en">telemetry sent</span><span class="zh">条遥测数据</span></span>
+      </div>
+      <div class="fact">
+        <span class="fact-n">MIT</span>
+        <span class="fact-l"><span class="en">licensed</span><span class="zh">协议</span></span>
+      </div>
     </div>
   </section>
 
@@ -1459,6 +1769,37 @@ a.dl-btn:focus-visible {
           </figcaption>
         </figure>
       </div>
+
+      <div class="live">
+        <div class="live-head">
+          <p class="live-kicker"><span class="en">The same card, drawn as it streams</span><span class="zh">同一张卡片，边传边长出来的样子</span></p>
+          <button class="live-replay" type="button" data-live-replay><span class="en">Replay</span><span class="zh">重播</span></button>
+        </div>
+        <div class="live-stage" data-live>
+          <p class="live-prompt"><code>show_widget</code> <span class="en">Call it once. Title: “Session cost”. Three rows — DeepSeek Flash, GLM-5, Qwen3.7 Plus — each with a token bar and a cost.</span><span class="zh">调用一次。标题“Session cost”，三行——DeepSeek Flash、GLM-5、Qwen3.7 Plus，每行一个 token 条和一个花费。</span></p>
+          <div class="lw" role="img" aria-label="A generated card inside the conversation: session cost per model — DeepSeek Flash $0.012 on 41.2k tokens, GLM-5 $0.084 on 128.4k tokens, Qwen3.7 Plus $0.007 on 26.9k tokens.">
+            <div class="lw-head">
+              <span class="lw-title">Session cost</span>
+              <span class="lw-state" data-live-state>done</span>
+            </div>
+            <div class="lw-row" data-pct="32" data-cost="0.012" data-tok="41.2">
+              <span class="lw-name">DeepSeek Flash</span>
+              <span class="lw-track"><span class="lw-bar" style="width:32%"></span></span>
+              <span class="lw-num"><span data-live-cost>$0.012</span><span class="lw-tok" data-live-tok>41.2k tok</span></span>
+            </div>
+            <div class="lw-row" data-pct="100" data-cost="0.084" data-tok="128.4">
+              <span class="lw-name">GLM-5</span>
+              <span class="lw-track"><span class="lw-bar" style="width:100%"></span></span>
+              <span class="lw-num"><span data-live-cost>$0.084</span><span class="lw-tok" data-live-tok>128.4k tok</span></span>
+            </div>
+            <div class="lw-row" data-pct="21" data-cost="0.007" data-tok="26.9">
+              <span class="lw-name">Qwen3.7 Plus</span>
+              <span class="lw-track"><span class="lw-bar" style="width:21%"></span></span>
+              <span class="lw-num"><span data-live-cost>$0.007</span><span class="lw-tok" data-live-tok>26.9k tok</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1520,10 +1861,10 @@ a.dl-btn:focus-visible {
 
       <figure class="gen-shot turn-shot">
         <div class="shot">
-          <img loading="lazy" decoding="async" src="../docs/screenshots/04-conversation.png" width="2960" height="1880" alt="A finished turn: the request at the top, four tool steps folded into one card, the edits shown as diffs, and the session's real token and cost accounting in the inspector.">
+          <img loading="lazy" decoding="async" src="../docs/screenshots/06-change-review.png" width="2960" height="1880" alt="The change review sheet: one file changed, both hunks shown as diffs, a comment box for any line, and a revert button per hunk.">
         </div>
         <figcaption>
-          <span><span class="en">One turn, unrolled: the steps fold into a card with their own timing, the edits show as diffs, and the inspector keeps the session's real accounting.</span><span class="zh">一轮对话展开的样子：步骤收进一张带各自耗时的卡片，改动直接显示成 diff，侧边栏记的是这一轮的真实账目。</span></span>
+          <span><span class="en">The change review: every file the turn touched, both hunks, a comment on any line and a revert button per hunk.</span><span class="zh">改动审查：这一轮碰过的文件、两处 hunk、每行都能留评论，每个 hunk 都能单独回退。</span></span>
         </figcaption>
       </figure>
 
@@ -1602,14 +1943,26 @@ a.dl-btn:focus-visible {
           </span>
         </div>
 
-        <p class="cta-alt">
-          <span class="en">Building it yourself? The source is on GitHub.</span>
-          <span class="zh">想自己构建？源码在 GitHub 上。</span>
-        </p>
-
         <p class="cta-fine">
           <span class="en">macOS builds are unsigned for now, so Gatekeeper will ask you to confirm the first launch.</span>
           <span class="zh">macOS 版本暂时没有签名，首次启动时 Gatekeeper 会让你确认一次。</span>
+        </p>
+
+        <div class="install">
+          <div class="install-head">
+            <span><span class="en">Or build from source — Node 24, pnpm 10</span><span class="zh">或者从源码构建 · Node 24，pnpm 10</span></span>
+            <button class="install-copy" type="button" data-copy><span class="en">Copy</span><span class="zh">复制</span></button>
+          </div>
+          <pre><code>git clone https://github.com/wandergis/wanderpilot.git
+cd wanderpilot
+pnpm install
+pnpm rebuild:native
+pnpm dev</code></pre>
+        </div>
+
+        <p class="cta-alt">
+          <span class="en">Source and issues: <a href="https://github.com/wandergis/wanderpilot">github.com/wandergis/wanderpilot</a></span>
+          <span class="zh">源码和 issue：<a href="https://github.com/wandergis/wanderpilot">github.com/wandergis/wanderpilot</a></span>
         </p>
       </div>
     </div>
@@ -1640,7 +1993,7 @@ a.dl-btn:focus-visible {
       </nav>
     </div>
     <div class="footer-bottom">
-      <span>v0.1.0</span>
+      <span>v0.7.8</span>
       <span><span class="en">Local only — no account, no cloud</span><span class="zh">纯本地——无需账号，不上云</span></span>
     </div>
   </div>
@@ -1742,6 +2095,145 @@ a.dl-btn:focus-visible {
   onScroll();
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll, { passive: true });
+
+  /* ---------- the live card ---------- */
+
+  /**
+   * The widget screenshot above is a still of something the model writes while
+   * the turn runs. This block replays the arrival: each row appears in turn, its
+   * bar grows to the value and the numbers count up. The markup already holds
+   * the final values, so with JS off — or reduced motion — it is just a card.
+   */
+  var live = document.querySelector("[data-live]");
+  if (live) {
+    var liveRows = Array.prototype.slice.call(live.querySelectorAll(".lw-row"));
+    var liveState = live.querySelector("[data-live-state]");
+    var liveReplay = document.querySelector("[data-live-replay]");
+    var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var liveTimers = [];
+    var liveRunning = false;
+
+    var money = function (value) { return "$" + value.toFixed(3); };
+    var tokens = function (value) { return value.toFixed(1) + "k tok"; };
+
+    function countUp(el, to, format) {
+      var started = null;
+      function step(now) {
+        if (started === null) started = now;
+        var t = Math.min(1, (now - started) / 520);
+        el.textContent = format(to * (1 - Math.pow(1 - t, 3)));
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function settleLive() {
+      liveRows.forEach(function (row) {
+        row.querySelector(".lw-bar").style.width = row.getAttribute("data-pct") + "%";
+        row.querySelector("[data-live-cost]").textContent = money(Number(row.getAttribute("data-cost")));
+        row.querySelector("[data-live-tok]").textContent = tokens(Number(row.getAttribute("data-tok")));
+      });
+      liveState.textContent = "done";
+    }
+
+    function stopLive() {
+      liveTimers.forEach(clearTimeout);
+      liveTimers = [];
+      liveRunning = false;
+    }
+
+    function playLive() {
+      stopLive();
+      if (reduceMotion.matches) {
+        settleLive();
+        return;
+      }
+      liveRunning = true;
+      liveState.textContent = "streaming";
+      liveRows.forEach(function (row) {
+        row.querySelector(".lw-bar").style.width = "0%";
+        row.querySelector("[data-live-cost]").textContent = money(0);
+        row.querySelector("[data-live-tok]").textContent = tokens(0);
+      });
+
+      var at = 240;
+      liveRows.forEach(function (row) {
+        liveTimers.push(setTimeout(function () {
+          row.querySelector(".lw-bar").style.width = row.getAttribute("data-pct") + "%";
+          countUp(row.querySelector("[data-live-cost]"), Number(row.getAttribute("data-cost")), money);
+          countUp(row.querySelector("[data-live-tok]"), Number(row.getAttribute("data-tok")), tokens);
+        }, at));
+        at += 520;
+      });
+      liveTimers.push(setTimeout(function () {
+        liveState.textContent = "done";
+        liveTimers.push(setTimeout(playLive, 4600));
+      }, at + 260));
+    }
+
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            if (!liveRunning) playLive();
+          } else {
+            stopLive();
+          }
+        });
+      }, { threshold: 0.35 }).observe(live);
+    }
+
+    if (liveReplay) {
+      liveReplay.addEventListener("click", function () { playLive(); });
+    }
+  }
+
+  /* ---------- copy the build commands ---------- */
+
+  var copyButton = document.querySelector("[data-copy]");
+  if (copyButton) {
+    copyButton.addEventListener("click", function () {
+      var install = copyButton.closest(".install");
+      var text = install ? install.querySelector("code").textContent : "";
+      if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+      navigator.clipboard.writeText(text).then(function () {
+        var label = copyButton.querySelector(root.lang === "zh" ? ".zh" : ".en");
+        if (!label) return;
+        var original = label.textContent;
+        label.textContent = root.lang === "zh" ? "已复制" : "Copied";
+        setTimeout(function () { label.textContent = original; }, 1600);
+      }, function () {});
+    });
+  }
+
+  /* ---------- below-the-fold blocks rise in ---------- */
+
+  /**
+   * `.reveal` is added here rather than in the markup: without JS the page has
+   * to stay readable, and the transition itself lives behind
+   * `prefers-reduced-motion: no-preference` in the stylesheet. Blocks already on
+   * screen are skipped so nothing fades in over the reader's first view.
+   */
+  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    var revealTargets = Array.prototype.slice.call(document.querySelectorAll(
+      "#creed article, .s-head, .proof-item, #generative .gen, #generative .live, #pi .kernel-item, #pi .aside, #working .turn-shot, #working .g-item, #download .cta"
+    ));
+    var revealObserver = new IntersectionObserver(function (entries, observer) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-in");
+        observer.unobserve(entry.target);
+      });
+    }, { rootMargin: "0px 0px -5% 0px", threshold: 0.08 });
+
+    revealTargets.forEach(function (el) {
+      if (el.getBoundingClientRect().top < window.innerHeight) return;
+      el.classList.add("reveal");
+      var index = Array.prototype.indexOf.call(el.parentNode.children, el);
+      el.style.transitionDelay = Math.min(index, 4) * 70 + "ms";
+      revealObserver.observe(el);
+    });
+  }
 })();
 </script>
 </body>
