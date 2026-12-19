@@ -50,6 +50,12 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # `check-registry-sources` (inside `pnpm lint`) asserts each bundled market
+      # zip exists under resources/market/packages — they are build output and
+      # gitignored, so they must be built before lint runs.
+      - name: Build market packages
+        run: pnpm build:market
+
       - name: Lint
         run: pnpm lint
 
