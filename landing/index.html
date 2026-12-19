@@ -338,7 +338,9 @@ h1 .h1-second {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 1.5rem;
-  max-width: 68rem;
+  /* Same side gutter as .wrap, capped at 68rem: the section has no .wrap
+     around it, and without this the text touched both screen edges on a phone. */
+  width: min(100% - clamp(2rem, 6vw, 5rem), 68rem);
   margin: 0 auto;
 }
 .creed-grid h2 {
