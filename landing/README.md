@@ -25,12 +25,19 @@ python3 -m http.server 8099
 Swiss print: one paper tone, one ink, one signal colour. Everything is in the `:root`
 tokens at the top of `<style>`.
 
-- Paper `#f1eee6`, ink `#14120e`. Signal red `--accent #c93a17` for the primary button,
-  the facts numbers, links and code; blue `--ember #1c3fd6` for section numbers and
-  state labels.
+- Paper `#f1eee6`, ink `#14120e`. Signal red `--accent #c93a17` for the headline's
+  second line, the primary button, links and code; blue `--ember #1c3fd6` for section
+  numbers, the slogan, figure numbers and state labels.
 - Headings are Helvetica Neue / Segoe UI at weight 600 with tight tracking; body copy is
   the system UI face. Corners are square (`--r: 2px`), screenshots carry one hairline
   border and no shadow.
+- The hero is a three-row grid (`grid-template-areas`: `slogan mark` / `title title` /
+  `sub side`): slogan left plus a large copy of the brand mark right, the full-width
+  headline, then the sub copy with the action column. Below 1080px it becomes one column
+  and the mark is hidden.
+- The facts strip under the hero is the one solid ink block on the page (`background:
+  var(--text)`, paper-coloured numerals). The mid-page CTA band uses `--canvas-deep`.
+- Figures are numbered in the caption line: `Fig. 01` … `Fig. 04`, in `.figcap-id`.
 - No gradients or glows. The only texture is the 2.6 % noise overlay on `body::before`.
 
 Copy is written per language, not translated. The English and Chinese columns say the

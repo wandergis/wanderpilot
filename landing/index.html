@@ -301,37 +301,60 @@ main > section[id],
 
 .hero-top {
   display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
-  gap: clamp(2rem, 4vw, 4rem);
-  align-items: end;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  grid-template-areas:
+    "slogan mark"
+    "title title"
+    "sub side";
+  column-gap: clamp(2rem, 4vw, 4rem);
+  row-gap: clamp(0.9rem, 1.8vw, 1.5rem);
+  align-items: start;
 }
 
-.hero-copy {
-  min-width: 0;
+.hero-slogan {
+  grid-area: slogan;
+  align-self: center;
+}
+
+/* A large copy of the nav mark sits at the right of the first row. */
+.hero-mark {
+  grid-area: mark;
+  justify-self: end;
+  align-self: center;
+  width: clamp(64px, 7vw, 100px);
+  color: var(--text);
+}
+
+.hero-mark svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hero-mark .mark-ember {
+  color: var(--accent);
 }
 
 .hero-side {
+  grid-area: side;
   min-width: 0;
-  padding-bottom: 0.35rem;
+  align-self: end;
 }
 
 h1 {
-  margin: 0 0 1.25rem;
+  grid-area: title;
+  margin: 0;
   font-family: var(--display);
   font-weight: 600;
-  font-size: clamp(2.45rem, 4.6vw, 3.95rem);
-  line-height: 1.02;
-  letter-spacing: -0.035em;
+  font-size: clamp(2.5rem, 6.3vw, 5.2rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
   overflow-wrap: break-word;
   text-wrap: balance;
 }
 
 h1 .h1-second {
   color: var(--accent);
-}
-
-.hero-copy h1 {
-  margin-bottom: 0;
 }
 
 .creed-grid {
@@ -358,7 +381,7 @@ h1 .h1-second {
 }
 
 .hero-slogan {
-  margin: 0 0 .9rem;
+  margin: 0;
   font-family: var(--mono, monospace);
   font-size: .8125rem;
   letter-spacing: .12em;
@@ -367,8 +390,9 @@ h1 .h1-second {
 }
 
 .hero-sub {
-  margin: 0 0 1.55rem;
-  max-width: 42ch;
+  grid-area: sub;
+  margin: 0;
+  max-width: 46ch;
   color: var(--muted);
   font-size: 1.0625rem;
   line-height: 1.62;
@@ -418,16 +442,21 @@ h1 .h1-second {
   border-color: var(--text);
 }
 
-.btn-text {
-  border-color: transparent;
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.62rem 0.1rem;
   color: var(--muted);
-  padding-inline: 0.6rem;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-strong);
+  transition: color 140ms ease, border-color 140ms ease;
 }
 
-.btn-text:hover {
-  background: transparent;
-  border-color: transparent;
+.hero-link:hover {
   color: var(--text);
+  border-color: var(--accent);
 }
 
 .hero-meta {
@@ -477,24 +506,18 @@ figcaption {
   color: var(--dim);
 }
 
-figcaption .cap-id {
-  color: var(--dim);
+figcaption .figcap-id {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ember);
 }
 
 .plate {
   margin-top: clamp(2rem, 3.6vw, 2.75rem);
   animation: rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.plate-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.35rem 1rem;
-  margin-bottom: 0.55rem;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  color: var(--dim);
 }
 
 .shot-cut {
@@ -521,33 +544,34 @@ figcaption .cap-id {
 
 /* ---------- facts ---------- */
 
+/* An ink band between the hero and the text: the one solid block on the page. */
 .facts {
   margin-top: clamp(2rem, 4vw, 3rem);
+  background: var(--text);
+  color: var(--canvas);
 }
 
 .facts-row {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  border-top: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line);
 }
 
 .fact {
-  padding: 1.15rem 1.25rem 1.2rem 0;
+  padding: 1.2rem 1.25rem 1.3rem 0;
   min-width: 0;
 }
 
 .fact + .fact {
   padding-left: 1.25rem;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid rgba(241, 238, 230, 0.22);
 }
 
 .fact-n {
   display: block;
   font-family: var(--display);
-  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-size: clamp(1.55rem, 2.4vw, 2.1rem);
   line-height: 1.05;
-  color: var(--accent);
+  color: var(--canvas);
 }
 
 .fact-l {
@@ -557,7 +581,7 @@ figcaption .cap-id {
   font-size: 0.6875rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--dim);
+  color: rgba(241, 238, 230, 0.55);
 }
 
 /* ---------- sections ---------- */
@@ -1480,7 +1504,16 @@ a.dl-btn:focus-visible {
 @media (max-width: 1080px) {
   .hero-top {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.75rem;
+    grid-template-areas:
+      "slogan"
+      "title"
+      "sub"
+      "side";
+    row-gap: 1.4rem;
+  }
+
+  .hero-mark {
+    display: none;
   }
 
   .hero-side {
@@ -1668,21 +1701,26 @@ a.dl-btn:focus-visible {
   <section class="hero" id="top">
     <div class="wrap hero-grid">
       <div class="hero-top">
-        <div class="hero-copy">
-          <p class="hero-slogan">Wonder. Wander. Ship.</p>
-          <h1>
-            <span class="en">A workbench for<br><span class="h1-second">the Pi coding agent.</span></span>
-            <span class="zh">Pi 编码代理的<br><span class="h1-second">桌面工作台。</span></span>
-          </h1>
+        <p class="hero-slogan">Wonder. Wander. Ship.</p>
+        <div class="hero-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.5" stroke-linecap="square">
+            <path d="M4 4h16v16H4z"/>
+            <path class="mark-ember" d="M8 8h8v8H8z" stroke="currentColor"/>
+            <path d="M4 12h4M16 12h4M12 4v4M12 16v4"/>
+          </svg>
         </div>
+        <h1>
+          <span class="en">A workbench for<br><span class="h1-second">the Pi coding agent.</span></span>
+          <span class="zh">Pi 编码代理的<br><span class="h1-second">桌面工作台。</span></span>
+        </h1>
+        <p class="hero-sub">
+          <span class="en">WanderPilot puts the Pi coding agent in a desktop app. Panels are plugins you can turn off, cards and charts are written by the model while it answers, and your existing Pi setup is used as it is.</span>
+          <span class="zh">WanderPilot 把 Pi 编码代理放进桌面应用里。面板都是插件，可以单独关掉。卡片和图表由模型在回答时直接写出。原有的 Pi 配置照原样使用，不会被改动。</span>
+        </p>
         <div class="hero-side">
-          <p class="hero-sub">
-            <span class="en">WanderPilot puts the Pi coding agent in a desktop app. Panels are plugins you can turn off, cards and charts are written by the model while it answers, and your existing Pi setup is used as it is.</span>
-            <span class="zh">WanderPilot 把 Pi 编码代理放进桌面应用里。面板都是插件，可以单独关掉。卡片和图表由模型在回答时直接写出。原有的 Pi 配置照原样使用，不会被改动。</span>
-          </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#download"><span class="en">Download for macOS</span><span class="zh">下载 macOS 版</span></a>
-            <a class="btn btn-text" href="#kernel"><span class="en">How it is built</span><span class="zh">它是怎么搭的</span></a>
+            <a class="hero-link" href="#kernel"><span class="en">How it is built</span><span class="zh">它是怎么搭的</span><span aria-hidden="true">→</span></a>
           </div>
           <p class="hero-meta">
             <span class="en">Free, MIT licensed, no account. macOS only for now; Windows and Linux are not ready.</span>
@@ -1691,12 +1729,13 @@ a.dl-btn:focus-visible {
         </div>
       </div>
       <figure class="plate">
-        <div class="plate-head">
-          <span><span class="en">One finished turn: the request, the steps, the diff, and the session's cost.</span><span class="zh">一轮完成的对话：请求、步骤、diff，以及这一轮的花费。</span></span>
-        </div>
         <div class="shot shot-cut">
           <img src="../docs/screenshots/04-conversation.png" width="2960" height="1880" alt="A finished turn in WanderPilot: the request at the top, four tool steps folded into one card, the edit shown as a diff, and the session's token and cost accounting in the inspector.">
         </div>
+        <figcaption>
+          <span class="figcap-id">Fig. 01</span>
+          <span><span class="en">One finished turn: the request, the steps, the diff, and the session's cost.</span><span class="zh">一轮完成的对话：请求、步骤、diff，以及这一轮的花费。</span></span>
+        </figcaption>
       </figure>
     </div>
   </section>
@@ -1795,6 +1834,7 @@ a.dl-btn:focus-visible {
           <img loading="lazy" decoding="async" src="../docs/screenshots/10-plugins.png" width="2960" height="1880" alt="The Plugins settings page: 30 built-in plugins, each with its own on and off switch.">
         </div>
         <figcaption>
+          <span class="figcap-id">Fig. 02</span>
           <span><span class="en">The plugin list in Settings. Every row has its own switch.</span><span class="zh">设置里的插件列表。每一行都有自己的开关。</span></span>
         </figcaption>
       </figure>
@@ -1838,6 +1878,7 @@ a.dl-btn:focus-visible {
             <img loading="lazy" decoding="async" src="../docs/screenshots/05-widget.png" width="2960" height="1880" alt="A generated interface inside the conversation: a cost breakdown with a bar per model, built by the model as the turn ran.">
           </div>
           <figcaption>
+            <span class="figcap-id">Fig. 03</span>
             <span><span class="en">The cost breakdown in the screenshot is HTML the model wrote during the turn, not a built-in component.</span><span class="zh">截图里的花费拆解是模型在这一轮里写的 HTML，不是内置组件。</span></span>
           </figcaption>
         </figure>
@@ -1947,6 +1988,7 @@ a.dl-btn:focus-visible {
           <img loading="lazy" decoding="async" src="../docs/screenshots/06-change-review.png" width="2960" height="1880" alt="The change review sheet: one file changed, both hunks shown as diffs, a comment box for any line, and a revert button per hunk.">
         </div>
         <figcaption>
+          <span class="figcap-id">Fig. 04</span>
           <span><span class="en">The change review: every file the turn touched, a comment box on any line, and a revert button for each hunk.</span><span class="zh">改动审查：这一轮碰过的文件都在这里，任意一行都能留评论，每个 hunk 都能单独回退。</span></span>
         </figcaption>
       </figure>
