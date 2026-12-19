@@ -50,11 +50,12 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      # `check-registry-sources` (inside `pnpm lint`) asserts each bundled market
-      # zip exists under resources/market/packages — they are build output and
-      # gitignored, so they must be built before lint runs.
-      - name: Build market packages
-        run: pnpm build:market
+      # Generated inputs both lint and test depend on, and both gitignored:
+      #   - resources/runtime/dsh/runtime.mjs — imported by pi-bridge tests
+      #   - resources/market/packages/*.zip   — asserted by check-registry-sources
+      #     (part of `pnpm lint`)
+      - name: Build generated inputs
+        run: pnpm build:dsh-runtime && pnpm build:market
 
       - name: Lint
         run: pnpm lint
