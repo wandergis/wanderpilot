@@ -107,21 +107,20 @@ readable, or the menu reports "no release published yet".
 
 ## Targets
 
-The release workflow builds **one artifact: macOS arm64**. Everything else is
-configured but deliberately not run in CI, because runner minutes are metered
-(macOS bills at 10x the Linux rate).
+Releases are built **locally** with `scripts/release-local.mjs build` (both macOS
+arches: arm64 and x64), then published with `publish`. CI (`.github/workflows/ci.yml`)
+only runs the checks on push/PR; its macOS packaging job is a manual opt-in via the
+`full` workflow_dispatch input.
 
-| Target | In CI | Config | Build locally |
+| Target | Where | Config | Build |
 | --- | --- | --- | --- |
-| macOS arm64 | yes (`macos-latest`) | `build.mac` | `node scripts/dist.mjs` |
-| macOS x64 | no | same block | needs a `macos-13` runner or an Intel Mac |
-| Windows | no | `build.win` | `WANDERPILOT_TARGET=win node scripts/dist.mjs` on Windows |
-| Linux | no | `build.linux` | `WANDERPILOT_TARGET=linux node scripts/dist.mjs` on Linux |
+| macOS arm64 | local (`release-local.mjs build`) | `build.mac` | `node scripts/dist.mjs` |
+| macOS x64 | local (`release-local.mjs build`) | same block | `node scripts/dist.mjs` with `WANDERPILOT_ARCH=x64` |
+| Windows | not built | `build.win` | `WANDERPILOT_TARGET=win node scripts/dist.mjs` on Windows |
+| Linux | not built | `build.linux` | `WANDERPILOT_TARGET=linux node scripts/dist.mjs` on Linux |
 
-Adding a platform back to CI is two edits in `.github/workflows/release.yml`: a
-matrix entry (`os`, `target`, `arch`, `artifact`) and its file globs under the
-upload step. Nothing in the build scripts needs to change — they read
-`WANDERPILOT_TARGET` and `WANDERPILOT_ARCH`.
+Everything reads `WANDERPILOT_TARGET` and `WANDERPILOT_ARCH`, so another platform
+only needs its own run on a machine of that platform.
 
 **Cross-compiling does not work.** `node-pty` and the other native modules in
 `asarUnpack` compile for the host, so each platform's artifact must be produced

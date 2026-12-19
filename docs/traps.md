@@ -114,8 +114,7 @@
   `downloadElectron()` 是在别人 `require('electron')` 时才触发下载。全新 checkout 上
   `node_modules/electron/dist` 不存在，而 `electron-builder` 直接读 `-c.electronDist`
   不会去 require 它 —— CI 报 `The specified electronDist does not exist`，本机没事
-  （跑过 `pnpm dev`）。`dist.mjs` 现在检测到目录缺失就交给 electron-builder 自己下载；
-  `release.yml` 也加了一步 `node -e "require('electron')"` 提前预热。
+  （跑过 `pnpm dev`）。`dist.mjs` 现在检测到目录缺失就交给 electron-builder 自己下载。
   往 `pnpm-workspace.yaml` 加 `onlyBuiltDependencies: [electron]` **没用** ——
   那个包根本没有 `scripts` 字段。
 - 扩展目录按架构清理是必须的。先打 x64 再打 arm64 时，`duckdb-ext/<version>/` 下两个平台

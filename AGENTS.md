@@ -17,7 +17,10 @@
 ## 分支与提交
 
 - 新改动先走功能分支，再 `merge --ff-only` 到主分支。
-- 部署由 `.github/workflows/release.yml` 负责，打 tag 触发。
+- CI 是 `.github/workflows/ci.yml`：push `main` 和 PR 上跑 typecheck / lint / test / build:plugins；
+  打包检查是手动触发的可选项（`full` 输入）。
+- 发布在本地走 `node scripts/release-local.mjs build` → `publish`（两个架构、SHA256SUMS、
+  插件 zip、手写说明），发完 `pnpm release:check`。
 
 ## 常用命令
 

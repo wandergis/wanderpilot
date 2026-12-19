@@ -1,16 +1,16 @@
 name: CI
 
-# Manual only.
-#
-# This repository is private, and Actions minutes on a private repo are metered
-# in Linux-equivalent minutes with a 10x multiplier for macOS. A full three-OS
-# check costs far more than it looks, so it runs when asked, not on every push.
-# Push a branch locally, then run this from the Actions tab (or `gh workflow run`).
+# Runs on every push to main and on pull requests. This repository is public, so
+# standard GitHub-hosted runners are free — the macOS packaging job is still
+# opt-in, but because it is slow, not because it costs minutes.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
     inputs:
       full:
-        description: "Also run the macOS packaging check (slow, ~10x the minutes)"
+        description: "Also run the macOS packaging check (slow)"
         type: boolean
         default: false
 
@@ -24,7 +24,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      # `pnpm lint` runs `check-commit-msg.mjs --range origin/main..HEAD`, which
+      # needs the remote-tracking ref. The default shallow checkout has only the
+      # ref being built, so `origin/main` would not exist and the range fails.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -55,8 +60,8 @@ jobs:
         run: pnpm build:plugins
 
   # The one thing that genuinely needs macOS: producing a .app and proving the
-  # native module inside it is built for the right architecture. Opt-in, because
-  # this job alone can cost as much as ten Linux runs.
+  # native module inside it is built for the right architecture. Opt-in through
+  # the workflow_dispatch input — it is slow, not metered.
   package:
     if: inputs.full
     runs-on: macos-latest
