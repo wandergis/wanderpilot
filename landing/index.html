@@ -1379,6 +1379,75 @@ a.dl-btn:focus-visible {
   color: var(--dim);
 }
 
+/* ---------- mid-page CTA ---------- */
+
+.midcta {
+  border-top: 1px solid var(--line-strong);
+  background: var(--canvas-deep);
+}
+
+.midcta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 2rem;
+  padding-block: 1.1rem;
+}
+
+.midcta p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.midcta .btn {
+  flex: none;
+}
+
+/* The band carries the rule for the section that follows it. */
+.midcta + .section {
+  border-top: 0;
+}
+
+/* ---------- questions ---------- */
+
+.faq {
+  border-top: 1px solid var(--line-strong);
+}
+
+.faq-item {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 0.4rem 2rem;
+  padding: 1.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.faq-item h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(1.02rem, 1.3vw, 1.16rem);
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+
+.faq-item p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.68;
+  color: var(--muted);
+}
+
+.faq-item code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: var(--accent);
+}
+
 /* ---------- scroll reveal ---------- */
 
 /* The script adds `.reveal` to blocks that start below the fold and `.is-in`
@@ -1514,6 +1583,10 @@ a.dl-btn:focus-visible {
     border-left: 0;
   }
 
+  .faq-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .footer-bottom {
     justify-content: flex-start;
   }
@@ -1608,12 +1681,12 @@ a.dl-btn:focus-visible {
             <span class="zh">WanderPilot 把 Pi 编码代理放进桌面应用里。面板都是插件，可以单独关掉。卡片和图表由模型在回答时直接写出。原有的 Pi 配置照原样使用，不会被改动。</span>
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#download"><span class="en">Download</span><span class="zh">下载</span></a>
+            <a class="btn btn-primary" href="#download"><span class="en">Download for macOS</span><span class="zh">下载 macOS 版</span></a>
             <a class="btn btn-text" href="#kernel"><span class="en">How it is built</span><span class="zh">它是怎么搭的</span></a>
           </div>
           <p class="hero-meta">
-            <span class="en">macOS only, for now. Windows and Linux are not ready.</span>
-            <span class="zh">目前只有 macOS 版。Windows 和 Linux 还没做好。</span>
+            <span class="en">Free, MIT licensed, no account. macOS only for now; Windows and Linux are not ready.</span>
+            <span class="zh">免费，MIT 协议，不需要账号。目前只有 macOS 版，Windows 和 Linux 还没做好。</span>
           </p>
         </div>
       </div>
@@ -1848,6 +1921,16 @@ a.dl-btn:focus-visible {
     </div>
   </section>
 
+  <div class="midcta">
+    <div class="wrap midcta-row">
+      <p>
+        <span class="en">Free, MIT licensed, runs on your machine. macOS, Apple Silicon and Intel.</span>
+        <span class="zh">免费，MIT 协议，装在本机运行。macOS，Apple Silicon 和 Intel。</span>
+      </p>
+      <a class="btn btn-primary" href="#download"><span class="en">Download for macOS</span><span class="zh">下载 macOS 版</span></a>
+    </div>
+  </div>
+
   <section class="section" id="working">
     <div class="wrap">
       <header class="s-head">
@@ -1911,6 +1994,64 @@ a.dl-btn:focus-visible {
             <span class="zh">终端、代理能自己操作的浏览器，还有编辑器，都在对话所在的同一个窗口里。</span>
           </p>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq">
+    <div class="wrap">
+      <header class="s-head">
+        <span class="s-num">05</span>
+        <h2><span class="en">Questions</span><span class="zh">常见问题</span></h2>
+        <p class="s-lead">
+          <span class="en">Short answers to what people ask before they download.</span>
+          <span class="zh">下载前最常被问到的几个问题。</span>
+        </p>
+      </header>
+
+      <div class="faq">
+        <div class="faq-item">
+          <h3><span class="en">Do I need an API key?</span><span class="zh">需要自己准备 API key 吗？</span></h3>
+          <p>
+            <span class="en">Yes. Open Settings → Providers, add any OpenAI-compatible endpoint or a local gateway, and paste a key. Keys are stored in the app's own data folder and are sent only to the provider you configured.</span>
+            <span class="zh">需要。打开「设置 → 模型来源」，加一个兼容 OpenAI 的接口或者本地网关，把 key 填进去。密钥保存在应用自己的数据目录里，只会发给你配置的那家供应商。</span>
+          </p>
+        </div>
+        <div class="faq-item">
+          <h3><span class="en">Will it touch my Pi setup?</span><span class="zh">会改动我现有的 Pi 配置吗？</span></h3>
+          <p>
+            <span class="en">No. It reads <code>~/.pi</code> and <code>~/.agents</code> and opens the shared skill library read-only. Its own sessions, settings and keys live in its own profile folder.</span>
+            <span class="zh">不会。它读取 <code>~/.pi</code> 和 <code>~/.agents</code>，共享技能库按只读打开。应用自己的会话、设置和密钥都在自己的配置目录里。</span>
+          </p>
+        </div>
+        <div class="faq-item">
+          <h3><span class="en">Is there a paid version?</span><span class="zh">有付费版吗？</span></h3>
+          <p>
+            <span class="en">No. The code is MIT licensed and runs locally: no account, no subscription, no telemetry.</span>
+            <span class="zh">没有。代码是 MIT 协议，跑在本地。没有账号，没有订阅，也没有遥测。</span>
+          </p>
+        </div>
+        <div class="faq-item">
+          <h3><span class="en">What about Windows and Linux?</span><span class="zh">Windows 和 Linux 呢？</span></h3>
+          <p>
+            <span class="en">Only macOS builds are published so far (Apple Silicon and Intel). The app is Electron and Node throughout, so other platforms are mostly packaging work — it just has not been done yet.</span>
+            <span class="zh">目前只发布 macOS 版（Apple Silicon 和 Intel）。整个应用都是 Electron 和 Node，其他平台主要是打包的活，只是还没做。</span>
+          </p>
+        </div>
+        <div class="faq-item">
+          <h3><span class="en">The macOS app is unsigned. Is that OK?</span><span class="zh">macOS 版没有签名，能装吗？</span></h3>
+          <p>
+            <span class="en">It is not signed by Apple yet, so Gatekeeper asks for confirmation on the first launch: right-click the app → Open, or allow it under System Settings → Privacy &amp; Security. You can also build it from source with the commands above.</span>
+            <span class="zh">目前还没有 Apple 签名，首次打开时 Gatekeeper 会让你确认：右键点应用 → 打开，或者到「系统设置 → 隐私与安全性」里放行。也可以用上面的命令自己从源码构建。</span>
+          </p>
+        </div>
+        <div class="faq-item">
+          <h3><span class="en">Who is it not for?</span><span class="zh">什么样的人用不上？</span></h3>
+          <p>
+            <span class="en">There is no browser version, no cloud sync and no team account, and you have to bring your own model provider. Plugins also run without a sandbox, so only install ones you trust.</span>
+            <span class="zh">没有浏览器版，没有云同步，也没有团队账号，而且模型供应商要自己配。插件运行时也没有沙箱，所以只装你信得过的插件。</span>
+          </p>
+        </div>
       </div>
     </div>
   </section>
@@ -1988,6 +2129,8 @@ pnpm dev</code></pre>
       </div>
       <nav class="footer-links" aria-label="Links">
         <a href="https://github.com/wandergis/wanderpilot">GitHub</a>
+        <a href="https://github.com/wandergis/wanderpilot/releases">Releases</a>
+        <a href="https://github.com/wandergis/wanderpilot/blob/main/CHANGELOG.md">Changelog</a>
         <a href="../README.md">README (English)</a>
         <a href="../README.zh-CN.md">README (简体中文)</a>
       </nav>
@@ -2216,7 +2359,7 @@ pnpm dev</code></pre>
    */
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     var revealTargets = Array.prototype.slice.call(document.querySelectorAll(
-      "#creed article, .s-head, .proof-item, #kernel .kernel-shot, #generative .gen, #generative .live, #pi .kernel-item, #pi .aside, #working .turn-shot, #working .g-item, #download .cta"
+      "#creed article, .s-head, .proof-item, #kernel .kernel-shot, #generative .gen, #generative .live, #pi .kernel-item, #pi .aside, #working .turn-shot, #working .g-item, #faq .faq-item, #download .cta"
     ));
     var revealObserver = new IntersectionObserver(function (entries, observer) {
       entries.forEach(function (entry) {

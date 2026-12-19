@@ -54,19 +54,30 @@ the `plugins/builtin/*/plugin.json` count, `UI_SLOTS` in
 
 Sections, in order:
 
-0. **Hero** — the `04-conversation.png` shot, then the facts strip
+0. **Hero** — the `04-conversation.png` shot and the `Download for macOS` button,
+   then the facts strip
 1. **Kernel** — every panel is a plugin (three numbered proofs), then the Settings
    plugin list (`10-plugins.png`)
 2. **Generative UI** — HTML written by the model, rendered while it streams, plus the
    live card that replays the widget above
 3. **Built on Pi** — the SDK, read-only shared files, no fork, plus the dsh path
+   (a mid-page CTA band follows this section)
 4. **How it works** — subagents, steering, plan, memory, review, tools
    (`06-change-review.png`)
-5. **Download** — platform buttons, then the five-line build-from-source block
+5. **Questions** — six short answers: API key, Pi setup, paid version, Windows and
+   Linux, the unsigned build, and who it is not for
+6. **Download** — platform buttons, then the five-line build-from-source block
 
 The ordering is deliberate: the differentiators come first, the familiar
 capabilities last. A page that opens with "inline diffs and a terminal" describes
 every AI coding tool on the market and says nothing about this one.
+
+Conversion: one primary action on the page (`Download for macOS`), repeated in the
+hero, the nav, the mid-page band and the download block. Trust sits next to it —
+MIT, zero telemetry and the source link are in the facts strip and beside the
+download buttons — and the Questions section answers objections before they come up,
+including who the app is not for. There is no pricing section because there is no
+paid tier.
 
 ## Motion
 
