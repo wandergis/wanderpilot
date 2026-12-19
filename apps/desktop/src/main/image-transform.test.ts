@@ -5,19 +5,21 @@ import { MAX_EDGE, transformImage } from "./image-transform";
 /**
  * A real PNG from a raw RGBA buffer.
  *
- * photon can decode PNG but has no encoder, so the fixture is built with sharp —
- * which is available locally but is *not* a project dependency, so it must stay
- * confined to the test. If it ever disappears, this is the only thing that
- * breaks, and only under test.
+ * Built with photon — the project's own image dependency, the same wasm module
+ * the app decodes with. It used to be sharp, which is not a project dependency:
+ * it resolved on the author's machine but not on a CI runner, where `tsc` failed
+ * on the import before any test ran.
  */
 async function makePng(width: number, height: number): Promise<Uint8Array> {
-  const sharp = (await import("sharp")).default;
-  const buffer = await sharp({
-    create: { width, height, channels: 3, background: { r: 30, g: 120, b: 200 } },
-  })
-    .png()
-    .toBuffer();
-  return new Uint8Array(buffer);
+  const { PhotonImage } = await import("@silvia-odwyer/photon-node");
+  const pixels = new Uint8Array(width * height * 4);
+  for (let index = 0; index < pixels.length; index += 4) {
+    pixels[index] = 30;
+    pixels[index + 1] = 120;
+    pixels[index + 2] = 200;
+    pixels[index + 3] = 255;
+  }
+  return new PhotonImage(pixels, width, height).get_bytes();
 }
 
 describe("looksLikeImage", () => {
