@@ -11,15 +11,32 @@ python3 -m http.server 8099
 - `index.html` holds all markup, CSS and the language switch script. No build step.
 - **No webfonts.** The page has no `@font-face` and no `fonts/` directory: it uses the
   platform stacks in `--ui` / `--display` / `--mono`. That means zero font requests, no flash
-  of unstyled text, and nothing to licence. Headings are Georgia (macOS and Windows both ship
-  it) with a serif CJK fallback, not a display serif — the earlier Instrument Serif read as an
-  editorial masthead rather than a tool's page.
+  of unstyled text, and nothing to licence. Headings are Helvetica Neue (Segoe UI on
+  Windows, Arial elsewhere), with the UI's own CJK face as fallback.
 - Screenshots are linked from `docs/screenshots/`, which is tracked. They are captured by
   `node scripts/capture-landing.mjs` from a real build driving a real throwaway profile, not
   mockups. Four of them (04, 05, 06, 07) need a live model turn, so the script needs the
   bundled gateway — or `OPENAI_BASE_URL` — to be reachable.
 - Copy is bilingual: `<span class="en">` / `<span class="zh">`, toggled by `document.documentElement.lang`
   from the nav switch. English is the default, matching the app.
+
+## Style
+
+Swiss print: one paper tone, one ink, one signal colour. Everything is in the `:root`
+tokens at the top of `<style>`.
+
+- Paper `#f1eee6`, ink `#14120e`. Signal red `--accent #c93a17` for the primary button,
+  the facts numbers, links and code; blue `--ember #1c3fd6` for section numbers and
+  state labels.
+- Headings are Helvetica Neue / Segoe UI at weight 600 with tight tracking; body copy is
+  the system UI face. Corners are square (`--r: 2px`), screenshots carry one hairline
+  border and no shadow.
+- No gradients or glows. The only texture is the 2.6 % noise overlay on `body::before`.
+
+Copy is written per language, not translated. The English and Chinese columns say the
+same thing in different words and sentence lengths, and neither mirrors the other. No
+slogans, triads or "not X, but Y" constructions; short sentences that state facts. The
+earlier draft was full of those and got rewritten.
 
 ## What belongs here
 
@@ -38,11 +55,12 @@ the `plugins/builtin/*/plugin.json` count, `UI_SLOTS` in
 Sections, in order:
 
 0. **Hero** — the `04-conversation.png` shot, then the facts strip
-1. **Kernel** — the interface is plugins, all the way down (three numbered proofs)
-2. **Generative UI** — no schema, streamed mid-argument, patched in place, plus the
-   live card (below) that replays the widget above as it streams
-3. **Built on Pi** — read-only integration, nothing forked, plus the dsh path
-4. **How it works** — subagents, steering, plan, memory, reviewability, tools
+1. **Kernel** — every panel is a plugin (three numbered proofs), then the Settings
+   plugin list (`10-plugins.png`)
+2. **Generative UI** — HTML written by the model, rendered while it streams, plus the
+   live card that replays the widget above
+3. **Built on Pi** — the SDK, read-only shared files, no fork, plus the dsh path
+4. **How it works** — subagents, steering, plan, memory, review, tools
    (`06-change-review.png`)
 5. **Download** — platform buttons, then the five-line build-from-source block
 
