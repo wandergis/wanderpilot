@@ -136,12 +136,17 @@ We do not take it, and we do not upload it quietly.
 
 ## Quick start
 
-Requires **Node 24** and **pnpm 10**. Electron 43 runs Node 24, so the tests and the app
-share one runtime instead of drifting apart on API availability. `.nvmrc` pins the Node
-version; `package.json` → `packageManager` pins pnpm, which `corepack enable` reads.
+Prebuilt macOS builds are on
+[Releases](https://github.com/wandergis/wanderpilot/releases) — unsigned, so Gatekeeper
+asks for confirmation on first launch.
+
+To build from source you need **Node 24** and **pnpm 10**. Electron 43 runs Node 24, so
+the tests and the app share one runtime instead of drifting apart on API availability.
+`.nvmrc` pins the Node version; `package.json` → `packageManager` pins pnpm, which
+`corepack enable` reads.
 
 ```bash
-git clone git@github.com:wandergis/wanderpilot.git
+git clone https://github.com/wandergis/wanderpilot.git
 cd wanderpilot
 pnpm install
 pnpm rebuild:native   # node-pty against Electron's ABI — required once
@@ -269,7 +274,7 @@ newer version and opens the download page instead.
 ```bash
 pnpm typecheck    # tsc --noEmit
 pnpm lint         # oxlint + the panel chrome token check
-pnpm test         # vitest — 114 files, 834 tests
+pnpm test         # vitest — 168 files, 1585 tests
 pnpm build:plugins
 ```
 
@@ -288,6 +293,3 @@ edit. See [CONTRIBUTING.md](CONTRIBUTING.md) for the verification ladder and
 ## License
 
 [MIT](LICENSE).
-
-The repository is still private while the feature set is moving. That is the license it
-will carry when it opens; nothing is granted today.

@@ -99,25 +99,17 @@ does the part that survives without signing: ask the release host for the newest
 version, compare it, and open the download page.
 
 **This requires a repository readable without credentials.** The check calls
-`https://api.github.com/repos/wandergis/wanderpilot/releases/latest` anonymously. A
-private repository answers 404 to anonymous callers — indistinguishable from a
-repository that has never published a release. While the repository is private the
-menu will always report "no release published yet", which is accurate but not
-useful.
-
-Three ways out, in order of effort:
-
-1. Make the repository public. The releases API is then readable anonymously and
-   nothing else needs to change.
-2. Keep it private and publish releases to a public location (a small static JSON
-   on GitHub Pages works), then point `WANDERPILOT_RELEASES_URL` at it.
-3. Accept that the menu reports nothing and ship download links by hand.
+`https://api.github.com/repos/wandergis/wanderpilot/releases/latest` anonymously,
+which works because the repository is public. A private repository answers 404 to
+anonymous callers — indistinguishable from one that has never published a release —
+so a fork kept private needs `WANDERPILOT_RELEASES_URL` pointed at somewhere
+readable, or the menu reports "no release published yet".
 
 ## Targets
 
 The release workflow builds **one artifact: macOS arm64**. Everything else is
-configured but deliberately not run in CI, because this repository is private and
-runner minutes are metered (macOS bills at 10x the Linux rate).
+configured but deliberately not run in CI, because runner minutes are metered
+(macOS bills at 10x the Linux rate).
 
 | Target | In CI | Config | Build locally |
 | --- | --- | --- | --- |

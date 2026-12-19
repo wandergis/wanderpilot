@@ -4,9 +4,140 @@ All notable changes to WanderPilot. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+From 0.7.0 on, each release also has user-facing notes (in Chinese, with the
+before/after measurements) under [`docs/releases/`](docs/releases/).
+
 ## [Unreleased]
 
 Nothing yet.
+
+## [0.7.8] - 2026-12-16
+
+### Fixed
+
+- **Configured providers could disappear after reopening the app.**
+  `plugin-state.json` was written with a plain `writeFile` (truncate, then write),
+  and an unreadable file was read as "no settings" — which the next save then
+  wrote back over the user's configuration. Writes are atomic now, the previous
+  generation is kept as `.bak`, and a damaged file is moved to `.broken-<time>`
+  instead of being discarded.
+- **The composer showed `unknown/unknown`** when no provider was configured. The
+  placeholder is filtered out at the boundary; the button reads 未选择模型 and the
+  panel links to the provider settings.
+
+### Added
+
+- **Question cards can be collapsed** (362 px → 68 px; transcript 280 px → 574 px)
+  so a widget or diff above can be read before answering. The selected option
+  survives collapsing.
+- **`pi-image-guard` is bundled**: images over 300 KB in tool results are
+  re-encoded, undecodable images are replaced with a line of text, and history is
+  trimmed against an image byte budget.
+
+### Changed
+
+- `release/` keeps only the newest two builds after a build.
+
+## [0.7.7] - 2026-12-08
+
+### Changed
+
+- **GIS is gone from the plugin market.** It had already been dropped from the DMG
+  in 0.7.6; `distribution: "release"` now also means "not listed in the registry".
+  Install it from a zip file instead.
+
+### Fixed
+
+- The plan icon at the chat's top-right jumped to the right-hand panel when the
+  window narrowed.
+- The right-hand plugin slot left 64 px of empty space at the top.
+- The plan panel needed scrolling after five steps; spacing was tightened.
+
+## [0.7.6] - 2026-12-04
+
+### Changed
+
+- **GIS no longer ships inside the DMG** — it is a separate zip.
+- Plugin download URLs point at the version tag.
+
+### Fixed
+
+- After an upstream renamed a model id, the picker jumped to another provider;
+  startup model selection now stays inside the chosen provider and retries while
+  providers are still registering.
+- Editing a provider's models did not take effect until restart.
+- Drag-selected features did not highlight on the map; plugin overlays could cover
+  the settings page; dragging a panel flickered the map.
+- The example plugin's Focus Lab preset pointed at a real local gateway.
+
+## [0.7.5] - 2026-12-03
+
+### Added
+
+- **Tools are mounted per session**: a new session no longer carries every
+  installed plugin's tools.
+- **The capability strip moved to the welcome page** and is rendered by the host —
+  one row for any number of plugins.
+- The plugin market can install a zip file directly.
+
+### Fixed
+
+- Plugin names showed as `%plugin.name%`.
+- Clicking Install gave no feedback.
+
+## [0.7.4] - 2026-11-30
+
+### Fixed
+
+- The SSH file list's dates still wrapped after 0.7.3 — the date column was 1 px
+  too narrow for `11/30 17:57`. Fixed at the cause this time.
+- Two different builds shared one version number (ssh-deck 0.1.4).
+
+## [0.7.3] - 2026-11-30
+
+### Fixed
+
+- **SSH Deck's Download never wrote a file** and still reported "saved".
+- The date overlapped the download buttons.
+- A horizontal scrollbar appeared under the sidebar.
+
+## [0.7.2] - 2026-11-30
+
+### Fixed
+
+- Changing a provider's models did not update the list until restart.
+- Saving an empty model list reported success, then the provider vanished.
+- The save button in the provider form sat below the fold.
+- Providers whose endpoint reports no model list fill it from the catalogue, and
+  the editor says where the list came from.
+
+### Added
+
+- Install a plugin from a zip file in the app.
+
+## [0.7.1] - 2026-11-30
+
+### Fixed
+
+- **The model list could show empty at startup** — a failed `getAvailable()` was
+  cached as an empty list for 15 seconds.
+- Onboarding treated people who had already configured a provider as new users.
+
+### Changed
+
+- Reproducible packaging.
+- SSH Deck 0.1.1.
+
+## [0.7.0] - 2026-11-30
+
+### Added
+
+- **Plugin market** (Settings → Plugins → Market): category groups, size and
+  capability tags, per-card toggle, updates. One plugin = one zip, installed the
+  same way for builtin and downloaded packages.
+- **Browser panel**: no more device emulation — the page is as wide as the panel;
+  the annotation box grows with its text.
+- **SSH Deck**, the first package in the market.
 
 ## [0.6.2] - 2026-11-27
 
@@ -235,7 +366,16 @@ engine's cost fields, so turns record what they actually cost instead of zero.
 - `deepseek-chat` and `deepseek-reasoner` are retired upstream; presets use the
   current ids.
 
-[Unreleased]: https://github.com/wandergis/wanderpilot/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/wandergis/wanderpilot/compare/v0.7.8...HEAD
+[0.7.8]: https://github.com/wandergis/wanderpilot/compare/v0.7.7...v0.7.8
+[0.7.7]: https://github.com/wandergis/wanderpilot/compare/v0.7.6...v0.7.7
+[0.7.6]: https://github.com/wandergis/wanderpilot/compare/v0.7.5...v0.7.6
+[0.7.5]: https://github.com/wandergis/wanderpilot/compare/v0.7.4...v0.7.5
+[0.7.4]: https://github.com/wandergis/wanderpilot/compare/v0.7.3...v0.7.4
+[0.7.3]: https://github.com/wandergis/wanderpilot/compare/v0.7.2...v0.7.3
+[0.7.2]: https://github.com/wandergis/wanderpilot/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/wandergis/wanderpilot/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/wandergis/wanderpilot/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/wandergis/wanderpilot/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/wandergis/wanderpilot/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/wandergis/wanderpilot/compare/v0.5.1...v0.6.0

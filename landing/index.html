@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#0b0d0c">
 <title>WanderPilot — a workbench built on the Pi coding agent</title>
 <meta name="description" content="A desktop workbench built on the Pi coding agent. The interface is plugins all the way down, answers can build themselves while they stream, and your existing Pi setup keeps working untouched. Local only: no account, no cloud.">
-<!-- The page is not hosted yet: the repository is private and GitHub Pages needs
-     a public repository (or an org on Enterprise Cloud). Both the canonical URL
-     and the social images below become absolute once it has a home — crawlers
-     fetch og:image from their own servers, so they need a real origin. -->
+<!-- Deployed to GitHub Pages by .github/workflows/pages.yml. `canonical` and the
+     social images below are still relative: fine to open from disk, but crawlers
+     fetch og:image from their own servers, so they need an absolute URL once
+     Pages has an origin. -->
 <link rel="canonical" href="https://github.com/wandergis/wanderpilot">
 <link rel="icon" href="../build/icon.png">
 <link rel="apple-touch-icon" href="../build/icon-mac.png">
@@ -996,6 +996,7 @@ kbd {
   border-radius: 8px;
   color: var(--text);
   font-size: 0.9375rem;
+  text-decoration: none;
 }
 
 .dl-btn svg {
@@ -1018,7 +1019,13 @@ kbd {
   color: var(--dim);
 }
 
-/* Downloads are not live yet; the control says so rather than pretending. */
+a.dl-btn:hover,
+a.dl-btn:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Platforms with no build yet say so rather than pretending. */
 .dl-btn.is-soon {
   cursor: default;
   color: var(--muted);
@@ -1576,11 +1583,11 @@ kbd {
         </p>
 
         <div class="dl-actions">
-          <span class="dl-btn is-soon" aria-disabled="true">
+          <a class="dl-btn" href="https://github.com/wandergis/wanderpilot/releases/latest">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
             <span class="dl-label"><span class="en">macOS</span><span class="zh">macOS</span></span>
-            <span class="dl-note"><span class="en">Coming soon</span><span class="zh">即将提供</span></span>
-          </span>
+            <span class="dl-note"><span class="en">Apple Silicon &amp; Intel</span><span class="zh">Apple Silicon 与 Intel</span></span>
+          </a>
           <span class="dl-btn is-soon" aria-disabled="true">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
             <span class="dl-label"><span class="en">Windows</span><span class="zh">Windows</span></span>

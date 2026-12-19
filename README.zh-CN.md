@@ -123,13 +123,16 @@ WanderPilot 没有遥测、没有崩溃上报、没有使用统计，也不做�
 
 ## 快速开始
 
-需要 **Node 24** 和 **pnpm 10**。Electron 43 内置的正好是 Node 24，这样测试和实际运行
+现成的 macOS 安装包在 [Releases](https://github.com/wandergis/wanderpilot/releases)
+（没有签名，第一次启动时 Gatekeeper 会让你确认一次）。
+
+从源码构建需要 **Node 24** 和 **pnpm 10**。Electron 43 内置的正好是 Node 24，这样测试和实际运行
 用的是同一个大版本，不会出现「测试能过、跑起来却用了新 API」的问题。Node 版本写在
 `.nvmrc` 里，pnpm 版本写在 `package.json` 的 `packageManager` 字段里
 （`corepack enable` 会读它）。
 
 ```bash
-git clone git@github.com:wandergis/wanderpilot.git
+git clone https://github.com/wandergis/wanderpilot.git
 cd wanderpilot
 pnpm install
 pnpm rebuild:native   # node-pty 对齐 Electron 的 ABI，首次必做
@@ -250,7 +253,7 @@ DMG_PASSWORD='…' pnpm dist:encrypted   # AES-256 加密 DMG
 ```bash
 pnpm typecheck    # tsc --noEmit
 pnpm lint         # oxlint + 面板 chrome token 检查
-pnpm test         # vitest，114 个文件 / 834 个用例
+pnpm test         # vitest，168 个文件 / 1585 个用例
 pnpm build:plugins
 ```
 
@@ -268,5 +271,3 @@ pnpm build:plugins
 ## 许可证
 
 [MIT](LICENSE)。
-
-仓库目前仍是私有的，因为功能还在变动。开源之后会采用这个协议，但现在还没有授予任何权利。

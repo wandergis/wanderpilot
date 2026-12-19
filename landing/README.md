@@ -67,19 +67,18 @@ both.
 `.github/workflows/pages.yml` publishes this page to GitHub Pages on every push
 that touches `landing/`, the screenshots, the icons or the READMEs.
 
-**It does nothing while the repository is private.** GitHub serves Pages from a
-private repository only under an organization on Enterprise Cloud; a private
-repository on a personal account cannot host Pages at all. The workflow guards on
-`github.event.repository.private` and skips rather than failing, because the
-alternative is a red check on every push that no code change can fix.
+**The build job is skipped when the repository is private.** GitHub serves Pages
+from a private repository only under an organization on Enterprise Cloud, and the
+workflow guards on `github.event.repository.private` rather than failing on every
+push.
 
-Two things to do when the repository becomes public:
+Two things to do once the repository is public:
 
 1. Settings → Pages → Source: **GitHub Actions**. This is a one-time manual step —
    `GITHUB_TOKEN` has no admin scope, so `configure-pages` cannot create the site
    itself (`enablement: true` fails with "Resource not accessible by
    integration").
-2. Make `canonical` and the `og:image` / `twitter:image` tags absolute again,
+2. Make `canonical` and the `og:image` / `twitter:image` tags absolute,
    pointing at the deployed origin. They are relative right now: fine for local
    preview, but crawlers fetch the image from their own servers.
 
