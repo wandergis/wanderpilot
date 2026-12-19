@@ -3,7 +3,8 @@
 [English](CONTRIBUTING.md) · [简体中文](CONTRIBUTING.zh-CN.md)
 
 这份文件讲怎么构建、怎么验证、怎么把一个改动交上来。产品能力看
-`README.zh-CN.md`；架构说明和踩过的坑在 `docs/` 与 `AGENTS.md`。
+`README.zh-CN.md`；架构说明在 `docs/`，踩过的坑在 `docs/traps.md`，
+`AGENTS.md` 是给 agent 看的简短入口。
 
 ## 准备环境
 
@@ -99,7 +100,7 @@ Electron 在主进程里托管 `@earendil-works/pi-coding-agent`。渲染层只�
 - 描述写在「行为变成什么样」，而不是「改了哪些文件」。
 - 如果改动会影响截图，跑一次 `node scripts/capture-landing.mjs`，
   让 `docs/screenshots/` 保持最新。
-- 如果踩到一个花了你时间的坑，把它写进 `AGENTS.md` 的「已知坑」。那一节存在
+- 如果踩到一个花了你时间的坑，把它写进 `docs/traps.md` 的对应小节。那个文件存在
   的意义，就是别让下一个人再付一次学费。
 
 ## 授权

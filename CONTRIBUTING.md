@@ -3,8 +3,9 @@
 [English](CONTRIBUTING.md) · [简体中文](CONTRIBUTING.zh-CN.md)
 
 Thanks for looking. This file covers what you need to build, test and land a
-change. Product capabilities live in `README.md`; architectural notes and the
-list of traps already hit are in `docs/` and `AGENTS.md`.
+change. Product capabilities live in `README.md`; architectural notes are in
+`docs/`, the traps already hit are in `docs/traps.md`, and `AGENTS.md` is the
+short entry point for agents.
 
 ## Setup
 
@@ -121,8 +122,8 @@ Node built-ins.
 - The change is described in terms of behaviour, not files touched.
 - If it changes a screenshot-worthy surface, run
   `node scripts/capture-landing.mjs` so `docs/screenshots/` stays current.
-- If you hit a trap that cost you time, add it to `AGENTS.md` under 已知坑. That
-  section exists so the next person does not pay for it twice.
+- If you hit a trap that cost you time, add it to `docs/traps.md` under the
+  matching section. That file exists so the next person does not pay for it twice.
 
 ## Licensing
 

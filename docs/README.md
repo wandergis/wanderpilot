@@ -23,6 +23,7 @@ other one is a bug.
 | [plugin-api-gaps.md](plugin-api-gaps.md) | Decision record: what mainstream extension models have, what we have, what we skip on purpose. |
 | [naming.md](naming.md) | The rename to WanderPilot, and what it cost. |
 | [research-embedded-browser-preview.md](research-embedded-browser-preview.md), [plan-browser-preview-modes.md](plan-browser-preview-modes.md) | Measurements and a failed plan for the embedded browser. Kept so nobody retries it. |
+| [traps.md](traps.md) | Traps already hit, by topic: symptom, cause, what to do now. Read the matching section before touching an area. |
 
 ## Reference
 
