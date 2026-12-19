@@ -53,48 +53,37 @@ any width, in either language.
 
 ## Link previews
 
-`og:*` and `twitter:*` tags point at `docs/screenshots/01-welcome-en.png`. Update
-them if the hero screenshot is recaptured.
-
-`og:image` is currently relative, which is enough to open the file locally but
-does not produce a link preview: crawlers fetch the image from their own servers,
-so it needs an absolute URL. `canonical` points at the repository for the same
-reason — there is no deployed origin yet. See Deployment below for when to change
-both.
+`og:*` and `twitter:*` tags point at
+`https://wandergis.com/wanderpilot/docs/screenshots/01-welcome-en.png`. Update
+them if the hero screenshot is recaptured or the deployed origin moves.
 
 ## Deployment
 
 `.github/workflows/pages.yml` publishes this page to GitHub Pages on every push
-that touches `landing/`, the screenshots, the icons or the READMEs.
+that touches `landing/`, the screenshots, the icons or the READMEs. It is live at
+`https://wandergis.com/wanderpilot/` (the account's custom domain).
 
 **The build job is skipped when the repository is private.** GitHub serves Pages
 from a private repository only under an organization on Enterprise Cloud, and the
 workflow guards on `github.event.repository.private` rather than failing on every
 push.
 
-Two things to do once the repository is public:
-
-1. Settings → Pages → Source: **GitHub Actions**. This is a one-time manual step —
-   `GITHUB_TOKEN` has no admin scope, so `configure-pages` cannot create the site
-   itself (`enablement: true` fails with "Resource not accessible by
-   integration").
-2. Make `canonical` and the `og:image` / `twitter:image` tags absolute,
-   pointing at the deployed origin. They are relative right now: fine for local
-   preview, but crawlers fetch the image from their own servers.
+`canonical`, `og:url` and the `og:image` / `twitter:image` tags are absolute,
+pointing at `https://wandergis.com/wanderpilot/` — crawlers fetch the image from
+their own servers.
 
 The page is authored to open from disk, reaching README and the screenshots
 through `../` because `landing/` sits one level below the repo root. Pages serves
-exactly one directory with no parent, so the workflow rebuilds that same layout
-flat in `_site/`: `index.html` at the top, the files it links to beside it at the
-paths the page already asks for. Nothing in the HTML needs to know how it is
-hosted.
+exactly one directory with no parent, so the workflow copies the same layout flat
+in `_site/` and rewrites those `../` links to `./` as it copies `index.html`.
+Nothing in the HTML needs to know how it is hosted.
 
 To preview the deployed shape locally, build `_site/` the way the workflow does
 and serve it from its root:
 
 ```bash
 mkdir -p _site/docs/screenshots _site/build
-cp landing/index.html _site/
+sed 's#\.\./#./#g' landing/index.html > _site/index.html
 cp README.md README.zh-CN.md _site/
 cp build/icon.png build/icon-mac.png _site/build/
 cp docs/screenshots/*.png _site/docs/screenshots/
@@ -103,9 +92,9 @@ python3 -m http.server -d _site 8000
 
 ## Downloads
 
-The three platform buttons are marked "coming soon" and are `aria-disabled`. When
-builds exist, turn each into an `<a href>` to the release asset and drop the
-`is-soon` class.
+The macOS button is a link to the latest release (Apple Silicon and Intel are
+both in the release assets). Windows and Linux have no build yet — they stay
+`aria-disabled` with `is-soon`; turn them into `<a href>` when a build exists.
 
 The scratch profile and workspace live in the system temp directory and are removed at the end
 of a run, so a capture leaves no trace in the repository apart from the PNGs it writes to

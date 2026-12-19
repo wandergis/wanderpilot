@@ -48,12 +48,15 @@ jobs:
       - uses: actions/checkout@v4
 
       # Rebuild the `landing/ + one level up` layout flat, so `../README.md`
-      # resolves to `/README.md` on the deployed site.
+      # resolves to the site root's `README.md` on the deployed site.
       - name: Assemble site
         run: |
           set -euo pipefail
           mkdir -p _site/docs/screenshots _site/build
-          cp landing/index.html _site/index.html
+          # The page is authored for the repo layout — `landing/` sits one level
+          # below the root, so it links through `../`. The site root has no
+          # parent: rewrite those to `./` while copying the file flat.
+          sed 's#\.\./#./#g' landing/index.html > _site/index.html
           cp README.md README.zh-CN.md _site/
           cp build/icon.png build/icon-mac.png _site/build/
           cp docs/screenshots/*.png _site/docs/screenshots/
